@@ -23,24 +23,25 @@ Bu dosya bu repoda çalışan her Claude Code oturumu için talimattır. Sahibi 
 
 Hepsi repo kökünden çalışır.
 
-- `bash tools/install-godot.sh` - Godot 4.8 ve export şablonlarını kurar/yeniler (`/opt/godot`, `godot` komutu `/usr/local/bin`'e bağlanır). Tekrar çalıştırmak güvenlidir; kuruluysa hiçbir şey indirmez. İlk kurulum yaklaşık 1 dakika sürer. Godot yoksa ilk iş bu.
-- `bash tools/run-tests.sh` - testleri headless çalıştırır. Şu durumlarda sıfırdan farklı kodla çıkar: başarısız test, hiç test bulunamaması, herhangi bir GDScript betik/ayrıştırma hatası. İsteğe bağlı: `bash tools/run-tests.sh --dir=res://tests/fixtures/failing` gibi başka klasör verilebilir.
+- `bash tools/install-godot.sh` - Godot 4.8 ve export şablonlarını kurar/yeniler (`/opt/godot`, `godot` komutu `/usr/local/bin`'e bağlanır). Tekrar çalıştırmak güvenlidir; kuruluysa (editör + 10 şablon dosyasının hepsi yerinde ve boş değilse) hiçbir şey indirmez, biri eksikse yeniden kurar. İlk kurulum yaklaşık 1 dakika sürer. Godot yoksa ilk iş bu.
+- `bash tools/run-tests.sh` - testleri headless çalıştırır. Şu durumlarda sıfırdan farklı kodla çıkar: başarısız test, hiç test bulunamaması, herhangi bir GDScript betik/ayrıştırma hatası. Testlerden sonra bir açılış testi (boot test) yapar: oyunu `godot --headless --path . --quit-after 120` ile 120 kare çalıştırır; çıktıda `SCRIPT ERROR`, `Parse Error` ya da `Failed to load` varsa başarısız olur (Godot bu durumda bile 0 ile çıktığı için çıktıya bakılır). Böylece `_ready()`/`_process()` içindeki hatalar da yakalanır. İsteğe bağlı: `bash tools/run-tests.sh --dir=res://tests/fixtures/failing` gibi başka klasör verilebilir.
 - `bash tools/export.sh "<Windows Desktop|Linux|Android>" <debug|release>` - `build/` altına dışa aktarır (`build/windows/ElmaOyun.exe`, `build/linux/ElmaOyun.x86_64`, `build/android/ElmaOyun.apk`). Çıktı boşsa hata verir.
   - Windows ve Linux konteynerde yerelde derlenir.
   - Android yalnızca CI'da derlenir (Android SDK adreslerine konteynerden erişilemiyor).
   - Android release imzası için `GODOT_ANDROID_KEYSTORE_RELEASE_*` gerekir; henüz kurulu DEĞİL. CI Android'i debug olarak dışa aktarır.
 - `python3 -I tools/mcp_smoke.py` - MCP uçtan uca duman testi (sarmalayıcı -> `run_project` -> `take_screenshot` -> `stop_project`).
+- `tools/ci-run-annotated.sh <komut> [argümanlar]` - CI yardımcısı: komutu çalıştırır, başarısız olursa çıktının son 40 satırını GitHub Actions hata notu (annotation) olarak yazar; böylece hata, günlük indirmeden API'den okunabilir.
 
 ### Test yazma
 
 - Test dosyası `tests/test_*.gd`, `extends RefCounted`; test metodu `test_*() -> bool`.
 - Yalnızca tam olarak `true` döndüren test geçer. `false`, `null` (çalışma hatası) ya da başka değer başarısızdır.
 - `tests/` taraması özyinelemeli DEĞİL; alt klasörlerdeki testler çalışmaz.
-- Her `.gd` betiği derlenebilmeli; çalıştırıcı projedeki tüm betikleri derleme denetiminden geçirir.
+- Her `.gd` betiği derlenebilmeli; çalıştırıcı projedeki tüm betikleri derleme denetiminden geçirir. `@abstract` sınıflar örneklenemez ama geçerlidir; denetim bunları kabul eder (`can_instantiate() or is_abstract()`).
 
 ## Değişiklikten sonra görsel kontrol (MCP)
 
-`.mcp.json` içindeki `godot` sunucusu (`godot-mcp-runtime@4.0.1`, `tools/godot-mcp.sh` ile; `DISPLAY` yoksa `Xvfb :99` başlatır). Oyunu etkileyen her değişiklikten sonra:
+`.mcp.json` içindeki `godot` sunucusu (`godot-mcp-runtime@4.0.1`, `tools/godot-mcp.sh` ile; `DISPLAY` yoksa ve çalışan bir Xvfb süreci yoksa eski `/tmp/.X99-lock` ve `/tmp/.X11-unix/X99` dosyalarını silip `Xvfb :99` başlatır, sonra soketi bekler). Oyunu etkileyen her değişiklikten sonra:
 
 1. `run_project` (`projectPath` = repo kökü)
 2. `take_screenshot` - sonuçtaki `likelyBlank` değerine bak ve görüntüye gerçekten bak
@@ -55,14 +56,20 @@ Hepsi repo kökünden çalışır.
 
 ## CI ve yayın
 
-- `main`'e her push `.github/workflows/build.yml` çalıştırır: testler, üç dışa aktarma (Windows, Linux, Android debug) ve `son-surum` ön sürümünü (prerelease) `ElmaOyun-windows.zip`, `ElmaOyun-linux.zip`, `ElmaOyun.apk` ile yeniler.
+- `main`'e her push `.github/workflows/build.yml` çalıştırır: testler (açılış testi dahil), üç dışa aktarma (Windows, Linux, Android debug), dışa aktarılan Linux oyununun headless açılış testi ve `son-surum` ön sürümünün (prerelease) `ElmaOyun-windows.zip`, `ElmaOyun-linux.zip`, `ElmaOyun.apk` ile güncellenmesi. Çalışmalar sabit `son-surum` concurrency grubunda sıraya girer; yayın adımı yalnızca `main`'de çalışır.
+- Yayın yerinde güncellenir (silinip yeniden oluşturulmaz): dosyalar `--clobber` ile değiştirilir, etiket yeni commit'e taşınır, notlar düzenlenir. Bunun için repo ayarlarındaki "immutable releases" (değiştirilemez sürümler) KAPALI kalmalı; açılırsa güncelleme başarısız olur.
 - İndirme sayfası: https://github.com/elma4224/ELMA-OYUN/releases/tag/son-surum
-- Durumu kimlik doğrulamasız oku: `curl -s https://api.github.com/repos/elma4224/ELMA-OYUN/actions/runs?per_page=1`. Konteynerdeki `gh` belirteci geçersiz; yerelde `gh` kullanma.
-- Android: her CI derlemesi yeni bir debug anahtarı kullanır, bu yüzden telefonda eski uygulama silinmeden yenisi kurulmaz (kayıtlı veri gider). Sahibine bunu hatırlat.
+- Konteynerdeki `gh` belirteci geçersiz; yerelde `gh` kullanma. API'yi kimlik doğrulamasız `curl` ile oku (saatte en fazla 60 istek; 60-120 saniyede bir yokla).
+- Push'tan sonra mutlaka kontrol et:
+  1. Son çalışma: `curl -s "https://api.github.com/repos/elma4224/ELMA-OYUN/actions/runs?per_page=1"` -> `head_sha` senin commit'in mi, `status`/`conclusion` ne.
+  2. Adımlar: `curl -s https://api.github.com/repos/elma4224/ELMA-OYUN/actions/runs/<run_id>/jobs` -> hangi adım başarısız.
+  3. Hata/bilgi notları: `curl -s https://api.github.com/repos/elma4224/ELMA-OYUN/check-runs/<job_id>/annotations` (`ci-run-annotated.sh` hataları ve anahtar/etiket notları burada).
+  4. `son-surum` senin commit'ine taşındı mı: `curl -s https://api.github.com/repos/elma4224/ELMA-OYUN/git/refs/tags/son-surum` -> `object.sha`.
+- Android imzası: debug anahtarı (keystore) CI önbelleğinde (`actions/cache`, anahtar `android-debug-keystore-v1`) saklanır, repoda değildir; yalnızca önbellekte yoksa yeni üretilir. Sürüm kodu `github.run_number`'dan gelir (her derleme daha yüksek). Bu yüzden yeni APK eskisinin üzerine kurulur, kayıtlı veri kalır. GitHub 7 günden uzun kullanılmayan önbelleği siler; o zaman yeni anahtar üretilir ve telefonda bir kez eski uygulamayı kaldırmak gerekir (kayıtlı veri gider). Notlarda `Android keystore` notu `cache-hit` ve SHA256 parmak izini gösterir.
 
 ## Kurallar
 
-- Doğrudan `main`'e gönder (sahibinin talimatı); Pull Request açma. Gönderim: `git -c push.negotiate=true push origin main`.
+- Doğrudan `main`'e gönder (sahibinin talimatı); Pull Request açma. Gönderim: `git -c push.negotiate=true push origin main`. `push.negotiate=true` gerekli: oturumun git vekili üzerinden sığ (shallow) klonda git, sunucuda olan commit'leri bilmeden tüm ağacı yeniden yüklemeye çalışır ve HTTP 413 alabilir; negotiate ortak commit'leri bulup yalnızca yenileri gönderir.
 - Testler geçmeden gönderme: önce `bash tools/run-tests.sh`.
 - Commit mesajı oturumun verdiği ek satırlarla biter (Co-Authored-By ve Claude-Session).
 - `.godot/`, `build/`, `.mcp/` git'e girmez (`.gitignore`'da).

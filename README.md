@@ -14,7 +14,7 @@ Sayfanın altındaki "Assets" bölümünden dosyayı indir:
 - Android: `ElmaOyun.apk`
 - Linux: `ElmaOyun-linux.zip`
 
-Sayfada dosya yoksa derleme sürüyordur; birkaç dakika sonra yenile.
+Sayfa her güncellemede yerinde yenilenir; derleme sürerken eski dosyalar indirilebilir kalır.
 
 ## Windows'ta çalıştırma
 
@@ -29,7 +29,9 @@ Sayfada dosya yoksa derleme sürüyordur; birkaç dakika sonra yenile.
 2. İstenirse "bilinmeyen kaynaklardan yükleme" iznini ver.
 3. "Yükle" de.
 
-**Önemli:** Her yeni sürüm farklı bir geçici anahtarla imzalanır. Telefonda eski sürüm kuruluysa önce onu sil, sonra yenisini kur. Silince oyunun kayıtlı verisi gider.
+Yeni sürüm eskisinin üzerine kurulur ("Güncelle"), kayıtlı veri kalır.
+
+**Ara sıra gerekebilir:** Telefon "Uygulama yüklenmedi" derse eski sürümü bir kez sil, sonra yenisini kur (silince oyunun kayıtlı verisi gider). Bu yalnızca 7 günden uzun süre güncelleme olmadığında olur, çünkü o zaman imza anahtarı yenilenir.
 
 ## İsteğe bağlı: Godot editöründe aç
 
