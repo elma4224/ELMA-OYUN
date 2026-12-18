@@ -1,0 +1,175 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Two quick pushes must not race on the son-surum release: runs queue up
+# (the newest pending run replaces an older pending one), none is cancelled
+# halfway through replacing the release.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: "4.8"
+  RELEASE_TAG: son-surum
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Cache Godot and export templates
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-${{ runner.os }}
+
+      - name: Install Godot
+        run: GODOT_INSTALL_DIR="$HOME/godot" tools/install-godot.sh
+
+      - name: Run tests
+        run: tools/run-tests.sh
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Create Android debug keystore
+        run: |
+          keystore="$RUNNER_TEMP/debug.keystore"
+          rm -f "$keystore"
+          keytool -genkeypair -v -keystore "$keystore" -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          {
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$keystore"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android"
+          } >> "$GITHUB_ENV"
+
+      - name: Configure Android SDK and Java paths for Godot
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "JAVA_HOME=$JAVA_HOME"
+          ls "$ANDROID_HOME"
+          ls "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platform-tools"
+          # Creates ~/.config/godot/editor_settings-<ver>.tres.
+          godot --headless --editor --path . --quit || true
+          settings="$HOME/.config/godot/editor_settings-${GODOT_VERSION}.tres"
+          test -s "$settings"
+          python3 -I - "$settings" "$ANDROID_HOME" "$JAVA_HOME" <<'PY'
+          import sys
+          path, sdk, java = sys.argv[1:]
+          keys = {
+              "export/android/android_sdk_path": sdk,
+              "export/android/java_sdk_path": java,
+          }
+          with open(path, encoding="utf-8") as f:
+              lines = [l for l in f.read().splitlines()
+                       if l.split(" = ", 1)[0] not in keys]
+          lines += [f'{k} = "{v}"' for k, v in keys.items()]
+          with open(path, "w", encoding="utf-8") as f:
+              f.write("\n".join(lines) + "\n")
+          PY
+          grep -n "export/android/" "$settings"
+
+      - name: Export Windows
+        run: tools/export.sh "Windows Desktop" release
+
+      - name: Export Linux
+        run: tools/export.sh Linux release
+
+      - name: Export Android (debug)
+        run: tools/export.sh Android debug
+
+      - name: Check outputs and package release files
+        run: |
+          set -euo pipefail
+          test -s build/windows/ElmaOyun.exe
+          test -s build/linux/ElmaOyun.x86_64
+          test -s build/android/ElmaOyun.apk
+          mkdir -p dist
+          (cd build/windows && zip -9 -r ../../dist/ElmaOyun-windows.zip .)
+          (cd build/linux && zip -9 -r ../../dist/ElmaOyun-linux.zip .)
+          cp build/android/ElmaOyun.apk dist/ElmaOyun.apk
+          for f in dist/ElmaOyun-windows.zip dist/ElmaOyun-linux.zip dist/ElmaOyun.apk; do
+            test -s "$f"
+          done
+          ls -l build/*/ dist/
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ElmaOyun-windows
+          path: build/windows/
+          if-no-files-found: error
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ElmaOyun-linux
+          path: build/linux/
+          if-no-files-found: error
+
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ElmaOyun-android
+          path: build/android/ElmaOyun.apk
+          if-no-files-found: error
+
+      - name: Update son-surum release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          short="${GITHUB_SHA:0:7}"
+          subject="$(git log -1 --format=%s "$GITHUB_SHA")"
+          notes="$RUNNER_TEMP/notes.md"
+          {
+            echo "Bu sayfa her güncellemede otomatik olarak yenilenir."
+            echo
+            echo "Commit: [\`$short\`](https://github.com/$repo/commit/$GITHUB_SHA) — $subject"
+            echo
+            echo "## Windows"
+            echo "1. \`ElmaOyun-windows.zip\` dosyasını indir."
+            echo "2. Zip dosyasına sağ tıkla → \"Tümünü ayıkla\"."
+            echo "3. Çıkan klasördeki \`ElmaOyun.exe\` dosyasını çalıştır."
+            echo "4. \"Windows bilgisayarınızı korudu\" uyarısı çıkarsa: \"Ek bilgi\" → \"Yine de çalıştır\"."
+            echo
+            echo "## Android"
+            echo "1. Telefonda \`ElmaOyun.apk\` dosyasını indir ve aç."
+            echo "2. İstenirse \"bilinmeyen kaynaklardan yükleme\" iznini ver."
+            echo "3. Eski sürüm yüklüyse önce onu kaldır, sonra yenisini yükle."
+            echo
+            echo "## Linux"
+            echo "\`ElmaOyun-linux.zip\` dosyasını aç ve \`ElmaOyun.x86_64\` dosyasını çalıştır."
+          } > "$notes"
+
+          # Move the tag to this commit: drop the old release and tag, then recreate.
+          gh release delete "$RELEASE_TAG" --repo "$repo" --cleanup-tag --yes || true
+          gh api -X DELETE "repos/$repo/git/refs/tags/$RELEASE_TAG" >/dev/null 2>&1 || true
+
+          gh release create "$RELEASE_TAG" --repo "$repo" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Son sürüm (otomatik)" \
+            --notes-file "$notes" \
+            dist/ElmaOyun-windows.zip dist/ElmaOyun-linux.zip dist/ElmaOyun.apk
+
+          gh release view "$RELEASE_TAG" --repo "$repo" --json tagName,isPrerelease,assets \
+            --jq '.tagName, .isPrerelease, (.assets[] | "\(.name) \(.size)")'
