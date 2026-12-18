@@ -8,11 +8,11 @@ on:
 permissions:
   contents: write
 
-# Two quick pushes must not race on the son-surum release: runs queue up
-# (the newest pending run replaces an older pending one), none is cancelled
-# halfway through replacing the release.
+# Two quick pushes must not race on the son-surum release: all runs share one
+# fixed group, so they queue up (the newest pending run replaces an older
+# pending one) and none is cancelled halfway through updating the release.
 concurrency:
-  group: build-${{ github.ref }}
+  group: son-surum
   cancel-in-progress: false
 
 env:
@@ -33,7 +33,7 @@ jobs:
           path: |
             ~/godot
             ~/.local/share/godot/export_templates
-          key: godot-${{ env.GODOT_VERSION }}-${{ runner.os }}
+          key: godot-${{ env.GODOT_VERSION }}-${{ runner.os }}-${{ hashFiles('tools/install-godot.sh') }}
 
       - name: Install Godot
         run: GODOT_INSTALL_DIR="$HOME/godot" tools/install-godot.sh
@@ -47,13 +47,31 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Create Android debug keystore
+      # The debug keystore is kept between runs (actions/cache, not in the repo),
+      # so every APK has the same signature and installs over the previous one.
+      # GitHub evicts caches unused for 7 days; then a new key is generated once.
+      - name: Restore Android debug keystore
+        id: keystore-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.android-ci/debug.keystore
+          key: android-debug-keystore-v1
+
+      - name: Create Android debug keystore (only if not cached)
+        env:
+          CACHE_HIT: ${{ steps.keystore-cache.outputs.cache-hit }}
         run: |
-          keystore="$RUNNER_TEMP/debug.keystore"
-          rm -f "$keystore"
-          keytool -genkeypair -v -keystore "$keystore" -storepass android \
-            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
-            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          set -euo pipefail
+          keystore="$HOME/.android-ci/debug.keystore"
+          if [ ! -s "$keystore" ]; then
+            mkdir -p "$(dirname "$keystore")"
+            keytool -genkeypair -v -keystore "$keystore" -storepass android \
+              -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+              -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          sha256=$(keytool -list -v -keystore "$keystore" -storepass android \
+            -alias androiddebugkey | sed -n 's/^[[:space:]]*SHA256: //p')
+          echo "::notice title=Android keystore::cache-hit=${CACHE_HIT:-false} SHA256=$sha256"
           {
             echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$keystore"
             echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey"
@@ -95,6 +113,47 @@ jobs:
       - name: Export Linux
         run: tools/ci-run-annotated.sh tools/export.sh Linux release
 
+      # Boot the exported game headless; Godot exits 0 even on script errors,
+      # so the output is checked too.
+      - name: Boot test (exported Linux build)
+        run: |
+          set -uo pipefail
+          log="$RUNNER_TEMP/boot.log"
+          build/linux/ElmaOyun.x86_64 --headless --quit-after 120 2>&1 | tee "$log"
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ] || grep -qE "SCRIPT ERROR|Parse Error|Failed to load" "$log"; then
+            msg=$(tail -n 40 "$log" | sed 's/%/%25/g; s/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Boot test failed (exit $code)::$msg"
+            exit 1
+          fi
+
+      # Each build gets a higher Android version code, so it installs as an update.
+      - name: Set Android version from run number
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          python3 -I - export_presets.cfg "$RUN_NUMBER" <<'PY'
+          import sys
+          path, num = sys.argv[1:]
+          keys = {"version/code": num, "version/name": f'"1.0.{num}"'}
+          out, section = [], None
+          with open(path, encoding="utf-8") as f:
+              lines = f.read().splitlines()
+          for line in lines:
+              if line.startswith("["):
+                  section = line
+              elif section == "[preset.2.options]" and line.split("=", 1)[0] in keys:
+                  continue
+              out.append(line)
+              if line == "[preset.2.options]":
+                  out += [f"{k}={v}" for k, v in keys.items()]
+          if not any(l == "[preset.2.options]" for l in out):
+              sys.exit("preset.2.options not found")
+          with open(path, "w", encoding="utf-8") as f:
+              f.write("\n".join(out) + "\n")
+          PY
+          grep -n -E '^(name|version/)' export_presets.cfg
+
       - name: Export Android (debug)
         run: tools/ci-run-annotated.sh tools/export.sh Android debug
 
@@ -135,6 +194,7 @@ jobs:
           if-no-files-found: error
 
       - name: Update son-surum release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -159,22 +219,36 @@ jobs:
             echo "## Android"
             echo "1. Telefonda \`ElmaOyun.apk\` dosyasını indir ve aç."
             echo "2. İstenirse \"bilinmeyen kaynaklardan yükleme\" iznini ver."
-            echo "3. Eski sürüm yüklüyse önce onu kaldır, sonra yenisini yükle."
+            echo "3. \"Güncelle\" / \"Yükle\" de. Yeni sürüm eskisinin üzerine kurulur, kayıtlı veri kalır."
+            echo "4. Telefon \"Uygulama yüklenmedi\" derse: eski sürümü bir kez kaldır, sonra yenisini yükle (kayıtlı veri gider). Bu yalnızca ara sıra gerekir (örneğin 7 günden uzun süre güncelleme olmadıysa)."
             echo
             echo "## Linux"
             echo "\`ElmaOyun-linux.zip\` dosyasını aç ve \`ElmaOyun.x86_64\` dosyasını çalıştır."
           } > "$notes"
 
-          # Move the tag to this commit: drop the old release and tag, then recreate.
-          gh release delete "$RELEASE_TAG" --repo "$repo" --cleanup-tag --yes || true
-          gh api -X DELETE "repos/$repo/git/refs/tags/$RELEASE_TAG" >/dev/null 2>&1 || true
-
-          gh release create "$RELEASE_TAG" --repo "$repo" \
-            --target "$GITHUB_SHA" \
-            --prerelease \
-            --title "Son sürüm (otomatik)" \
-            --notes-file "$notes" \
-            dist/ElmaOyun-windows.zip dist/ElmaOyun-linux.zip dist/ElmaOyun.apk
+          assets=(dist/ElmaOyun-windows.zip dist/ElmaOyun-linux.zip dist/ElmaOyun.apk)
+          # Update the release in place, so the download page never disappears
+          # (needs the repo's "immutable releases" setting to stay off).
+          if gh release view "$RELEASE_TAG" --repo "$repo" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" --repo "$repo" --clobber "${assets[@]}"
+            # Move the tag to this commit (create it if it went missing).
+            gh api -X PATCH "repos/$repo/git/refs/tags/$RELEASE_TAG" \
+              -f sha="$GITHUB_SHA" -F force=true >/dev/null \
+              || gh api -X POST "repos/$repo/git/refs" \
+                   -f ref="refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA" >/dev/null
+            gh release edit "$RELEASE_TAG" --repo "$repo" \
+              --prerelease \
+              --title "Son sürüm (otomatik)" \
+              --notes-file "$notes"
+          else
+            gh release create "$RELEASE_TAG" --repo "$repo" \
+              --target "$GITHUB_SHA" \
+              --prerelease \
+              --title "Son sürüm (otomatik)" \
+              --notes-file "$notes" \
+              "${assets[@]}"
+          fi
 
           gh release view "$RELEASE_TAG" --repo "$repo" --json tagName,isPrerelease,assets \
             --jq '.tagName, .isPrerelease, (.assets[] | "\(.name) \(.size)")'
+          echo "::notice title=son-surum::tag -> $(gh api "repos/$repo/git/refs/tags/$RELEASE_TAG" --jq .object.sha), HEAD $GITHUB_SHA"
