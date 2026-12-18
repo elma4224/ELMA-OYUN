@@ -33,7 +33,7 @@
 
 ---
 
-### Görev 1: Godot kurulum betiği
+### Task 1 (Görev 1): Godot kurulum betiği
 
 **Dosyalar:**
 - Oluştur: `tools/install-godot.sh`
@@ -75,7 +75,7 @@ git -c push.negotiate=true push origin main
 
 ---
 
-### Görev 2: Başlangıç Godot projesi ve test çalıştırıcısı
+### Task 2 (Görev 2): Başlangıç Godot projesi ve test çalıştırıcısı
 
 **Dosyalar:**
 - Oluştur: `project.godot`, `scenes/main.tscn`, `scripts/main.gd`, `tests/run_tests.gd`, `tests/test_main.gd`, `tests/fixtures/failing/test_always_fails.gd`, `tools/run-tests.sh`, `.gitignore`
@@ -131,7 +131,7 @@ Beklenen: çıkış 0, `ERROR` satırı yok (ALSA ses uyarıları hariç).
 
 ---
 
-### Görev 3: Godot MCP (godot-mcp-runtime) kurulumu
+### Task 3 (Görev 3): Godot MCP (godot-mcp-runtime) kurulumu
 
 **Dosyalar:**
 - Oluştur: `.mcp.json`, `tools/godot-mcp.sh`, `tools/mcp_smoke.py`, `.claude/settings.json`
@@ -165,7 +165,7 @@ Beklenen: `exit=0`, Xvfb süreç sayısı `1`.
 
 ---
 
-### Görev 4: Dışa aktarma ayarları (Windows, Linux, Android)
+### Task 4 (Görev 4): Dışa aktarma ayarları (Windows, Linux, Android)
 
 **Dosyalar:**
 - Oluştur: `export_presets.cfg`, `tools/export.sh`
@@ -197,7 +197,7 @@ Beklenen: `exit=0`.
 
 ---
 
-### Görev 5: GitHub Actions ile otomatik derleme ve `son-surum` sayfası
+### Task 5 (Görev 5): GitHub Actions ile otomatik derleme ve `son-surum` sayfası
 
 **Dosyalar:**
 - Oluştur: `.github/workflows/build.yml`
@@ -223,7 +223,7 @@ Beklenen: üç dosya; `ElmaOyun.apk` 20 MB'tan büyük.
 
 ---
 
-### Görev 6: CLAUDE.md ve README
+### Task 6 (Görev 6): CLAUDE.md ve README
 
 **Dosyalar:**
 - Oluştur: `CLAUDE.md`. Değiştir: `README.md`
@@ -234,7 +234,7 @@ Beklenen: üç dosya; `ElmaOyun.apk` 20 MB'tan büyük.
 
 ---
 
-### Görev 7: Bulut ortamı (her oturumda Godot hazır)
+### Task 7 (Görev 7): Bulut ortamı (her oturumda Godot hazır)
 
 **Arayüzler:**
 - Tüketir: `tools/install-godot.sh`.
@@ -253,7 +253,7 @@ Beklenen: "zaten kurulu", çıkış 0. Ardından repo olmayan bir klasörden (`c
 
 ---
 
-### Görev 8: Katalog eklentileri
+### Task 8 (Görev 8): Katalog eklentileri
 
 - [ ] **Adım 1:** `SuggestPluginInstall` ile SpriteCook ve Mojulo 3D Studio kartını göster; kullanıcı claude.ai'de kurar.
 - [ ] **Adım 2:** Kullanıcı kurduğunu söyleyince `ListPlugins` ile `enabled` olduklarını doğrula. Yeni bir oturumda yükleneceklerini kullanıcıya söyle.
