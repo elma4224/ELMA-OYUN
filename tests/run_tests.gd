@@ -2,9 +2,22 @@ extends SceneTree
 ## Tiny test runner. Scans one directory (non-recursive) for test_*.gd files,
 ## calls every method starting with "test_". A test passes only if it returns
 ## exactly true; false, null (runtime error) or any other value is a failure.
+## Tests run inside the live scene tree (physics, _ready and tweens work), and a
+## test may be a coroutine: it can `await` frames before returning its result.
+## A test that never finishes (or stops on a runtime error after an await)
+## fails after TEST_TIMEOUT seconds; the whole run gives up after RUN_TIMEOUT.
 ## Usage: godot --headless --path . --script res://tests/run_tests.gd -- [--dir=res://tests]
 
+const TEST_TIMEOUT := 60.0
+const RUN_TIMEOUT := 900.0
+
+
 func _initialize() -> void:
+	create_timer(RUN_TIMEOUT, true).timeout.connect(func() -> void:
+		print("FAIL run timed out after %d s" % int(RUN_TIMEOUT))
+		quit(1))
+	# the root joins the tree only after _initialize returns: wait one frame
+	await process_frame
 	var dir_path := "res://tests"
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--dir="):
@@ -25,7 +38,7 @@ func _initialize() -> void:
 
 	for f in files:
 		var script := load(dir_path.path_join(f)) as GDScript
-		if script == null:
+		if script == null or not script.can_instantiate():
 			print("FAIL %s::<load>" % f)
 			failed += 1
 			continue
@@ -36,7 +49,7 @@ func _initialize() -> void:
 				methods.append(m.name)
 		methods.sort()
 		for m in methods:
-			var result = instance.call(m)
+			var result = await _run_test(instance, m)
 			if result is bool and result == true:
 				print("PASS %s::%s" % [f, m])
 				passed += 1
@@ -57,6 +70,23 @@ func _initialize() -> void:
 
 	print("%d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
+
+
+## Calls one test. A coroutine test is waited for, at most TEST_TIMEOUT seconds.
+func _run_test(instance: Object, method: String) -> Variant:
+	var result = instance.call(method)
+	if not (result is Object and result.get_class() == "GDScriptFunctionState"):
+		return result
+	var box := [null, false]
+	result.completed.connect(func(v: Variant) -> void:
+		box[0] = v
+		box[1] = true)
+	var start := Time.get_ticks_msec()
+	while not box[1] and Time.get_ticks_msec() - start < TEST_TIMEOUT * 1000.0:
+		await process_frame
+	if not box[1]:
+		print("TIMEOUT %s (no result after %d s)" % [method, int(TEST_TIMEOUT)])
+	return box[0]
 
 
 func _find_scripts(path: String) -> Array[String]:

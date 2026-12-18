@@ -149,6 +149,9 @@ const FRONT := Vector3(0.0, 0.5, 0.8660254)
 ## degrees): the front, below the lamp-lit crown where a glint would wash out.
 const WANDER_AZ := Vector2(-70.0, 70.0)
 const WANDER_EL := Vector2(-5.0, 44.0)
+## Physics layer of the click sphere: only the bench's own click ray looks at
+## it, so the player body and the interaction ray never touch it.
+const CLICK_LAYER := 1 << 4
 const CRACK_COL := StationMats.CHARCOAL
 const SPARK_COL := StationMats.LED_YELLOW
 const MISS_DUST := Color("6b6e74")
@@ -188,6 +191,9 @@ var _click: StaticBody3D
 var _shake_tween: Tween
 var _cam_base: Transform3D
 var _last_probe := -1000.0
+## Off while the player walks the room (or the camera is moving): clicks, Space,
+## probing and presses are then ignored. On by default (tests, tools).
+var input_enabled := true
 
 
 func setup(p_hammer: Node3D, p_chisel: Node3D, p_tray: Node3D, p_surface_y: float, p_bench_y: float, p_slot: Vector3, p_queue: Array, seed_value := 1) -> void:
@@ -209,6 +215,8 @@ func setup(p_hammer: Node3D, p_chisel: Node3D, p_tray: Node3D, p_surface_y: floa
 	add_child(_sfx)
 	_click = StaticBody3D.new()
 	_click.name = "ClickArea"
+	_click.collision_layer = CLICK_LAYER
+	_click.collision_mask = 0
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
 	sphere.radius = 0.13
@@ -220,6 +228,20 @@ func setup(p_hammer: Node3D, p_chisel: Node3D, p_tray: Node3D, p_surface_y: floa
 	_activate(active)
 	for q in queue_slots:
 		queue.append(_new_geode(q, bench_y))
+
+
+## The workshop turns hand input on only at the bench (BENCH mode). Turning it
+## off drops a waiting press and settles any camera shake at once.
+func set_input_enabled(on: bool) -> void:
+	input_enabled = on
+	if on:
+		return
+	_pending = {}
+	if _shake_tween and _shake_tween.is_valid():
+		_shake_tween.kill()
+		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+		if cam:
+			cam.transform = _cam_base
 
 
 func is_busy() -> bool:
@@ -271,7 +293,7 @@ func is_sweet_dir(dir: Vector3) -> bool:
 ## (hover_probe_mult x tolerance) a little dust trembles and a quiet tick
 ## sounds, at most once per probe_cooldown. Returns whether it answered.
 func probe_at(world_pos: Vector3, now := -1.0) -> bool:
-	if _busy or not (state in [State.IDLE, State.CRACKING]) or SHELLS[shell]["sweet"] != "on_vein":
+	if not input_enabled or _busy or not (state in [State.IDLE, State.CRACKING]) or SHELLS[shell]["sweet"] != "on_vein":
 		return false
 	var dir := (_from_world(world_pos) - active.position).normalized()
 	if rad_to_deg(dir.angle_to(sweet_dir())) > hover_probe_mult * sweet_tolerance_deg():
@@ -286,6 +308,8 @@ func probe_at(world_pos: Vector3, now := -1.0) -> bool:
 
 
 func _request(action: Dictionary) -> void:
+	if not input_enabled:
+		return
 	if _busy:
 		_pending = action           # at most one press waits; newer replaces older
 		return
@@ -297,6 +321,8 @@ func _request(action: Dictionary) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not input_enabled:
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var cam := get_viewport().get_camera_3d()
 		if cam == null:
@@ -304,7 +330,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var from := cam.project_ray_origin(event.position)
 		var dir := cam.project_ray_normal(event.position)
 		if state == State.REVEALED or state == State.COLLECTING or state == State.OPENING:
-			var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + dir * 10.0))
+			var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + dir * 10.0, CLICK_LAYER))
 			if hit and hit.collider == _click:
 				get_viewport().set_input_as_handled()
 				press()
@@ -1323,7 +1349,7 @@ func _vibrate(g: Node3D) -> void:
 
 ## Tiny, quickly damped camera nudge (a few millimetres, under 0.3 degrees).
 func _shake(strength: float, time: float) -> void:
-	if instant or not is_inside_tree():
+	if instant or not is_inside_tree() or not input_enabled:
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:

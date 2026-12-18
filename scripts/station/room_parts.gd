@@ -71,8 +71,9 @@ static func _decal(parent: Node3D, size: Vector2, pos: Vector3, rot_deg := Vecto
 # --- wall -------------------------------------------------------------------
 
 ## A run of modular wall panels. `skip` holds Rect2 areas (in wall X/Y) that
-## stay empty for modules such as the porthole and the vent.
-static func panel_wall(width: float, height: float, skip: Array, seed_value := 1) -> Node3D:
+## stay empty for modules such as the porthole and the vent; `base_gaps` holds
+## Vector2(x0, x1) spans where the baseboard stops (a doorway).
+static func panel_wall(width: float, height: float, skip: Array, seed_value := 1, base_gaps := []) -> Node3D:
 	var root := Node3D.new()
 	root.name = "PanelWall"
 	var rng := RandomNumberGenerator.new()
@@ -111,8 +112,16 @@ static func panel_wall(width: float, height: float, skip: Array, seed_value := 1
 				for sy in [-1.0, 1.0]:
 					bolts.append([centre + Vector3(sx * (size.x / 2.0 - 0.025), sy * (size.y / 2.0 - 0.025), PANEL_T / 2.0), Vector3.BACK])
 		y += ph
-	# baseboard trim
-	MeshKit.add_box(root, Vector3(width, BASEBOARD_H, 0.03), Vector3(0, BASEBOARD_H / 2.0, -0.005), StationMats.BASEBOARD, StationMats.polymer(), 0.006, "Baseboard")
+	# baseboard trim, in runs between the gaps
+	var x0 := -width / 2.0
+	var runs := []
+	for gap in base_gaps:
+		runs.append(Vector2(x0, (gap as Vector2).x))
+		x0 = (gap as Vector2).y
+	runs.append(Vector2(x0, width / 2.0))
+	for r in runs:
+		if r.y - r.x > 0.01:
+			MeshKit.add_box(root, Vector3(r.y - r.x, BASEBOARD_H, 0.03), Vector3((r.x + r.y) / 2.0, BASEBOARD_H / 2.0, -0.005), StationMats.BASEBOARD, StationMats.polymer(), 0.006, "Baseboard")
 	MeshKit.add_bolts(root, bolts, 0.0065, 0.003, StationMats.BOLT_WALL)
 	return root
 
@@ -410,6 +419,77 @@ static func ore_bin(seed_value := 2) -> Node3D:
 		var r := rng.randf_range(0.06, 0.09)
 		var rock := MeshKit.add_mesh(root, MeshKit.faceted_rock(r, rng.randi(), StationMats.ROCK, 0.8), StationMats.stone(), Vector3(rng.randf_range(-0.19, 0.19), h - 0.04 + rng.randf_range(-0.02, 0.05), rng.randf_range(-0.12, 0.12)), "BinRock")
 		rock.rotation = Vector3(rng.randf() * TAU, rng.randf() * TAU, 0)
+	return root
+
+
+## Closed airlock door module for a panel wall, in the wall's local space
+## (door bottom on the floor, centred on x = 0). It fills the wall cells in
+## x -module_w/2..module_w/2, y BASEBOARD_H..module_h, so the wall should skip
+## that area and leave a baseboard gap of door_w + 2 * frame.
+## Thick chamfered cream frame, thin terracotta seal, two cream leaves with a
+## slate opening handle panel, a dark sill and a small, dim cyan status light.
+const DOOR_W := 1.0        # clear opening
+const DOOR_H := 2.05
+const DOOR_FRAME := 0.13   # frame bar width
+const DOOR_DEPTH := 0.1    # frame depth; it stands DOOR_DEPTH - 0.02 out of the wall
+
+
+static func airlock_door(module_w := 3 * PANEL_W, module_h := BASEBOARD_H + 4 * PANEL_H) -> Node3D:
+	var root := Node3D.new()
+	root.name = "AirlockDoor"
+	var bolts := []
+	var hw := DOOR_W / 2.0
+	var outer := hw + DOOR_FRAME
+	var top := DOOR_H + DOOR_FRAME
+	var cream := StationMats.WHITE
+	# surround: wall panels in the same rows as the wall, around the frame
+	var y := BASEBOARD_H
+	while y < module_h - 0.01:
+		var ph := minf(PANEL_H, module_h - y)
+		for sx in [-1.0, 1.0]:
+			var w := module_w / 2.0 - outer
+			var cx: float = sx * (outer + w / 2.0)
+			MeshKit.add_box(root, Vector3(w - PANEL_GAP, ph - PANEL_GAP, PANEL_T), Vector3(cx, y + ph / 2.0, -PANEL_T / 2.0), StationMats.WHITE_PANEL, StationMats.wall(), 0.006, "Surround")
+			MeshKit.add_box(root, Vector3(w, ph, 0.01), Vector3(cx, y + ph / 2.0, -0.012), StationMats.SEAM, StationMats.wall(), 0.0, "Backing")
+			for by in [-1.0, 1.0]:
+				bolts.append([Vector3(cx + sx * (w / 2.0 - 0.025), y + ph / 2.0 + by * (ph / 2.0 - 0.025), 0.0), Vector3.BACK])
+		y += ph
+	# lintel panel over the frame
+	var lh := module_h - top
+	MeshKit.add_box(root, Vector3(2.0 * outer - PANEL_GAP, lh - PANEL_GAP, PANEL_T), Vector3(0, top + lh / 2.0, -PANEL_T / 2.0), StationMats.WHITE_PANEL, StationMats.wall(), 0.006, "Lintel")
+	MeshKit.add_box(root, Vector3(2.0 * outer, lh, 0.01), Vector3(0, top + lh / 2.0, -0.012), StationMats.SEAM, StationMats.wall(), 0.0, "Backing")
+	# the heavy frame: two posts and a header, deeply chamfered
+	var fz := DOOR_DEPTH / 2.0 - 0.02
+	for sx in [-1.0, 1.0]:
+		MeshKit.add_box(root, Vector3(DOOR_FRAME, top, DOOR_DEPTH), Vector3(sx * (hw + DOOR_FRAME / 2.0), top / 2.0, fz), cream, StationMats.polymer(), 0.035, "Frame")
+		bolts.append([Vector3(sx * (hw + DOOR_FRAME / 2.0), 0.18, fz + DOOR_DEPTH / 2.0), Vector3.BACK])
+		bolts.append([Vector3(sx * (hw + DOOR_FRAME / 2.0), top - 0.18, fz + DOOR_DEPTH / 2.0), Vector3.BACK])
+	MeshKit.add_box(root, Vector3(2.0 * outer, DOOR_FRAME, DOOR_DEPTH), Vector3(0, DOOR_H + DOOR_FRAME / 2.0, fz), cream, StationMats.polymer(), 0.035, "Frame")
+	# thin terracotta seal just inside the frame
+	var seal := 0.018
+	for sx in [-1.0, 1.0]:
+		MeshKit.add_box(root, Vector3(seal, DOOR_H, 0.03), Vector3(sx * (hw - seal / 2.0), DOOR_H / 2.0, 0.0), StationMats.ORANGE, StationMats.plastic(), 0.005, "Seal")
+	MeshKit.add_box(root, Vector3(DOOR_W, seal, 0.03), Vector3(0, DOOR_H - seal / 2.0, 0.0), StationMats.ORANGE, StationMats.plastic(), 0.005, "Seal")
+	# two closed leaves, set back, with a fine centre split and an inset plate
+	var leaf_w := hw - seal
+	var leaf_h := DOOR_H - seal - 0.03
+	for sx in [-1.0, 1.0]:
+		var cx: float = sx * leaf_w / 2.0
+		MeshKit.add_box(root, Vector3(leaf_w - 0.006, leaf_h, 0.04), Vector3(cx, 0.03 + leaf_h / 2.0, -0.025), MeshKit._tint(StationMats.WHITE_PANEL, 0.97), StationMats.wall(), 0.008, "Leaf")
+		MeshKit.add_box(root, Vector3(leaf_w - 0.12, leaf_h * 0.42, 0.01), Vector3(cx, 0.03 + leaf_h * 0.73, 0.0), MeshKit._tint(StationMats.WHITE_PANEL, 1.02), StationMats.wall(), 0.004, "LeafPlate")
+		MeshKit.add_box(root, Vector3(leaf_w - 0.12, leaf_h * 0.3, 0.01), Vector3(cx, 0.03 + leaf_h * 0.22, 0.0), MeshKit._tint(StationMats.WHITE_PANEL, 1.02), StationMats.wall(), 0.004, "LeafPlate")
+	MeshKit.add_box(root, Vector3(0.008, leaf_h, 0.02), Vector3(0, 0.03 + leaf_h / 2.0, -0.04), StationMats.SEAM, StationMats.wall(), 0.0, "Split")
+	# slate opening panel with a vertical pull handle on the right leaf
+	MeshKit.add_box(root, Vector3(0.11, 0.6, 0.014), Vector3(0.1, 1.05, 0.0), StationMats.ANTHRACITE, StationMats.metal(), 0.006, "HandlePanel")
+	MeshKit.add_box(root, Vector3(0.03, 0.4, 0.035), Vector3(0.1, 1.05, 0.02), StationMats.CHARCOAL, StationMats.metal(), 0.01, "Handle")
+	# dark sill on the floor
+	MeshKit.add_box(root, Vector3(2.0 * outer, 0.025, DOOR_DEPTH), Vector3(0, 0.0125, fz + 0.01), StationMats.BASEBOARD, StationMats.metal(), 0.008, "Sill")
+	# small status light beside the door: slate housing, dim cyan lens
+	var lx := outer + 0.12
+	MeshKit.add_box(root, Vector3(0.08, 0.13, 0.03), Vector3(lx, 1.38, 0.015), StationMats.ANTHRACITE, StationMats.metal(), 0.008, "StatusLightHousing")
+	var lens := MeshKit.add_box(root, Vector3(0.04, 0.07, 0.012), Vector3(lx, 1.39, 0.034), StationMats.LED_CYAN, StationMats.emissive(StationMats.LED_CYAN, 0.6), 0.004, "StatusLight")
+	lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	MeshKit.add_bolts(root, bolts, 0.0065, 0.003, StationMats.BOLT_WALL)
 	return root
 
 

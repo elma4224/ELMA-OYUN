@@ -24,7 +24,7 @@ Bu dosya bu repoda çalışan her Claude Code oturumu için talimattır. Sahibi 
 Hepsi repo kökünden çalışır.
 
 - `bash tools/install-godot.sh` - Godot 4.8 ve export şablonlarını kurar/yeniler (`/opt/godot`, `godot` komutu `/usr/local/bin`'e bağlanır). Tekrar çalıştırmak güvenlidir; kuruluysa (editör + 10 şablon dosyasının hepsi yerinde ve boş değilse) hiçbir şey indirmez, biri eksikse yeniden kurar. İlk kurulum yaklaşık 1 dakika sürer. Godot yoksa ilk iş bu.
-- `bash tools/run-tests.sh` - testleri headless çalıştırır. Şu durumlarda sıfırdan farklı kodla çıkar: başarısız test, hiç test bulunamaması, herhangi bir GDScript betik/ayrıştırma hatası. Testlerden sonra bir açılış testi (boot test) yapar: oyunu `godot --headless --path . --quit-after 120` ile 120 kare çalıştırır; çıktıda `SCRIPT ERROR`, `Parse Error` ya da `Failed to load` varsa başarısız olur (Godot bu durumda bile 0 ile çıktığı için çıktıya bakılır). Böylece `_ready()`/`_process()` içindeki hatalar da yakalanır. İsteğe bağlı: `bash tools/run-tests.sh --dir=res://tests/fixtures/failing` gibi başka klasör verilebilir.
+- `bash tools/run-tests.sh` - testleri headless çalıştırır. Şu durumlarda sıfırdan farklı kodla çıkar: başarısız test, hiç test bulunamaması, herhangi bir GDScript betik/ayrıştırma hatası. Testlerden sonra iki açılış testi (boot test) yapar: oyunu `godot --headless --path . --quit-after 120` ile, atölye sahnesini (`res://scenes/workshop_room.tscn`) de aynı şekilde 120 kare çalıştırır; çıktıda `SCRIPT ERROR`, `Parse Error` ya da `Failed to load` varsa başarısız olur (Godot bu durumda bile 0 ile çıktığı için çıktıya bakılır). Böylece `_ready()`/`_process()` içindeki hatalar da yakalanır. İsteğe bağlı: `bash tools/run-tests.sh --dir=res://tests/fixtures/failing` gibi başka klasör verilebilir.
 - `bash tools/export.sh "<Windows Desktop|Linux|Android>" <debug|release>` - `build/` altına dışa aktarır (`build/windows/ElmaOyun.exe`, `build/linux/ElmaOyun.x86_64`, `build/android/ElmaOyun.apk`). Çıktı boşsa hata verir.
   - Windows ve Linux konteynerde yerelde derlenir.
   - Android yalnızca CI'da derlenir (Android SDK adreslerine konteynerden erişilemiyor).
@@ -36,6 +36,7 @@ Hepsi repo kökünden çalışır.
 
 - Test dosyası `tests/test_*.gd`, `extends RefCounted`; test metodu `test_*() -> bool`.
 - Yalnızca tam olarak `true` döndüren test geçer. `false`, `null` (çalışma hatası) ya da başka değer başarısızdır.
+- Testler canlı sahne ağacında çalışır (fizik, `_ready`, tween çalışır). Test `await` ile kare bekleyebilir (ör. `await tree.physics_frame`); çalıştırıcı bekler. 60 saniyede bitmeyen test `TIMEOUT` ile başarısız sayılır; tüm çalıştırma 900 saniyede kesilir.
 - `tests/` taraması özyinelemeli DEĞİL; alt klasörlerdeki testler çalışmaz.
 - Her `.gd` betiği derlenebilmeli; çalıştırıcı projedeki tüm betikleri derleme denetiminden geçirir. `@abstract` sınıflar örneklenemez ama geçerlidir; denetim bunları kabul eder (`can_instantiate() or is_abstract()`).
 
