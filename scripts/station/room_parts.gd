@@ -8,7 +8,7 @@ extends RefCounted
 const PANEL_W := 0.72
 const PANEL_H := 0.6
 const PANEL_T := 0.04
-const PANEL_GAP := 0.012
+const PANEL_GAP := 0.004   # thin, shallow seams
 const BASEBOARD_H := 0.12
 
 
@@ -61,7 +61,8 @@ static func _decal(parent: Node3D, size: Vector2, pos: Vector3, rot_deg := Vecto
 	var q := QuadMesh.new()
 	q.size = size
 	var m := StationMats.warning_decal().duplicate() as StandardMaterial3D
-	m.uv1_scale = Vector3(size.x / size.y, 1, 1)
+	var short := minf(size.x, size.y)
+	m.uv1_scale = Vector3(size.x / short, size.y / short, 1)
 	var mi := MeshKit.add_mesh(parent, q, m, pos, "WarningStripe")
 	mi.rotation_degrees = rot_deg
 	return mi
@@ -77,7 +78,7 @@ static func panel_wall(width: float, height: float, skip: Array, seed_value := 1
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var bolts := []
-	var backing := Color("3a3d44")
+	var backing := StationMats.SEAM
 	var cols := int(round(width / PANEL_W))
 	var pw := width / cols
 	var y := BASEBOARD_H
@@ -93,36 +94,36 @@ static func panel_wall(width: float, height: float, skip: Array, seed_value := 1
 					# filler strips for the parts of the cell the module leaves free
 					for span in [[cell.position.y, r.position.y], [r.end.y, cell.end.y]]:
 						if span[1] - span[0] > 0.04:
-							MeshKit.add_box(root, Vector3(pw - PANEL_GAP, span[1] - span[0] - PANEL_GAP, PANEL_T), Vector3(cx, (span[0] + span[1]) / 2.0, -PANEL_T / 2.0), StationMats.WHITE_PANEL, StationMats.polymer(), 0.012, "Panel")
-							MeshKit.add_box(root, Vector3(pw, span[1] - span[0], 0.02), Vector3(cx, (span[0] + span[1]) / 2.0, -PANEL_T - 0.01), backing, StationMats.polymer(), 0.0, "Backing")
+							MeshKit.add_box(root, Vector3(pw - PANEL_GAP, span[1] - span[0] - PANEL_GAP, PANEL_T), Vector3(cx, (span[0] + span[1]) / 2.0, -PANEL_T / 2.0), StationMats.WHITE_PANEL, StationMats.wall(), 0.006, "Panel")
+							MeshKit.add_box(root, Vector3(pw, span[1] - span[0], 0.01), Vector3(cx, (span[0] + span[1]) / 2.0, -0.012), backing, StationMats.wall(), 0.0, "Backing")
 			if blocked:
 				continue
-			var col := MeshKit._tint(StationMats.WHITE_PANEL, rng.randf_range(0.97, 1.03))
+			var col := MeshKit._tint(StationMats.WHITE_PANEL, rng.randf_range(0.985, 1.015))
 			var size := Vector3(pw - PANEL_GAP, ph - PANEL_GAP, PANEL_T)
 			var centre := Vector3(cx, y + ph / 2.0, -PANEL_T / 2.0)
-			MeshKit.add_box(root, size, centre, col, StationMats.polymer(), 0.012, "Panel")
-			# dark backing behind the cell shows through the seams
-			MeshKit.add_box(root, Vector3(pw, ph, 0.02), Vector3(cx, y + ph / 2.0, -PANEL_T - 0.01), backing, StationMats.polymer(), 0.0, "Backing")
+			MeshKit.add_box(root, size, centre, col, StationMats.wall(), 0.006, "Panel")
+			# soft grey backing just behind the panel faces: seams stay shallow
+			MeshKit.add_box(root, Vector3(pw, ph, 0.01), Vector3(cx, y + ph / 2.0, -0.012), backing, StationMats.wall(), 0.0, "Backing")
 			# every other panel gets a raised inner plate: reads as an inset seam
 			if (c + int(y / PANEL_H)) % 2 == 0 and ph > 0.3:
-				MeshKit.add_box(root, Vector3(size.x - 0.12, size.y - 0.12, 0.012), centre + Vector3(0, 0, PANEL_T / 2.0 + 0.004), MeshKit._tint(col, 1.03), StationMats.polymer(), 0.005)
+				MeshKit.add_box(root, Vector3(size.x - 0.12, size.y - 0.12, 0.012), centre + Vector3(0, 0, PANEL_T / 2.0 + 0.004), MeshKit._tint(col, 1.02), StationMats.wall(), 0.004)
 			for sx in [-1.0, 1.0]:
 				for sy in [-1.0, 1.0]:
 					bolts.append([centre + Vector3(sx * (size.x / 2.0 - 0.025), sy * (size.y / 2.0 - 0.025), PANEL_T / 2.0), Vector3.BACK])
 		y += ph
 	# baseboard trim
-	MeshKit.add_box(root, Vector3(width, BASEBOARD_H, 0.05), Vector3(0, BASEBOARD_H / 2.0, -0.015), StationMats.CHARCOAL, StationMats.metal(), 0.01, "Baseboard")
-	MeshKit.add_bolts(root, bolts, 0.007, 0.004)
+	MeshKit.add_box(root, Vector3(width, BASEBOARD_H, 0.03), Vector3(0, BASEBOARD_H / 2.0, -0.005), StationMats.BASEBOARD, StationMats.polymer(), 0.006, "Baseboard")
+	MeshKit.add_bolts(root, bolts, 0.0065, 0.003, StationMats.BOLT_WALL)
 	return root
 
 
 ## Porthole module: holed plate, thick white bolted flange, radial clamps,
 ## orange gasket, glass, and a deep starfield with a faint nebula and a moon.
-static func porthole(r_glass := 0.26, module := 0.72) -> Node3D:
+static func porthole(r_glass := 0.26, module := 0.72, with_moon := true) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Porthole"
 	var bolts := []
-	MeshKit.add_mesh(root, holed_plate(module - PANEL_GAP, r_glass + 0.01, PANEL_T, StationMats.WHITE_PANEL), StationMats.polymer(), Vector3(0, 0, -PANEL_T / 2.0), "Plate")
+	MeshKit.add_mesh(root, holed_plate(module - 0.001, r_glass + 0.01, PANEL_T, StationMats.WHITE_PANEL), StationMats.wall(), Vector3(0, 0, -PANEL_T / 2.0), "Plate")
 	# tunnel through the wall
 	MeshKit.add_mesh(root, ring(r_glass, r_glass + 0.03, 0.3, StationMats.ANTHRACITE), StationMats.metal(), Vector3(0, 0, -0.15), "Tunnel")
 	# thick white flange in two steps (reads as a chamfer)
@@ -158,6 +159,9 @@ static func porthole(r_glass := 0.26, module := 0.72) -> Node3D:
 	sky_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sky_mat.albedo_texture = starfield_texture(512, 384, 7)
 	MeshKit.add_mesh(root, sky, sky_mat, Vector3(0, 0, -1.6), "Starfield")
+	if not with_moon:
+		MeshKit.add_bolts(root, bolts, 0.008, 0.006)
+		return root
 	var moon := MeshKit.add_mesh(root, MeshKit.faceted_rock(0.2, 11, Color("9a9ca3"), 0.95, 6, 10, 0.12), StationMats.stone(), Vector3(-0.17, -0.12, -0.95), "Moon")
 	moon.rotation_degrees = Vector3(20, 35, 0)
 	var rng := RandomNumberGenerator.new()
@@ -204,19 +208,19 @@ static func starfield_texture(w: int, h: int, seed_value: int) -> ImageTexture:
 static func conduit(a: Vector3, b: Vector3, radius := 0.03, spacing := 0.6) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Conduit"
-	var pipe := MeshKit.add_mesh(root, MeshKit.cylinder(radius, radius, a.distance_to(b), 12), StationMats.solid(StationMats.STEEL_DARK, 0.45, 0.7), Vector3.ZERO, "Pipe")
+	var pipe := MeshKit.add_mesh(root, MeshKit.cylinder(radius, radius, a.distance_to(b), 12), StationMats.solid(StationMats.ANTHRACITE, 0.5, 0.55), Vector3.ZERO, "Pipe")
 	pipe.transform = Transform3D(MeshKit.basis_y(b - a), (a + b) / 2.0)
 	var n := int(a.distance_to(b) / spacing)
 	var bolts := []
 	for i in n:
 		var t := (i + 0.5) / n
 		var p := a.lerp(b, t)
-		var clamp_mesh := MeshKit.add_mesh(root, MeshKit.cylinder(radius + 0.008, radius + 0.008, 0.028, 12), StationMats.solid(StationMats.CHARCOAL, 0.4, 0.8), Vector3.ZERO, "PipeClamp")
+		var clamp_mesh := MeshKit.add_mesh(root, MeshKit.cylinder(radius + 0.008, radius + 0.008, 0.028, 12), StationMats.solid(StationMats.STEEL_DARK, 0.45, 0.6), Vector3.ZERO, "PipeClamp")
 		clamp_mesh.transform = Transform3D(MeshKit.basis_y(b - a), p)
 		var side := (b - a).normalized().cross(Vector3.BACK).normalized()
 		for s in [-1.0, 1.0]:
 			var foot: Vector3 = p + side * s * (radius + 0.02) - Vector3(0, 0, radius - 0.006)
-			MeshKit.add_box(root, Vector3(0.024, 0.024, 0.012), foot, StationMats.CHARCOAL, StationMats.metal(), 0.003, "ClampFoot")
+			MeshKit.add_box(root, Vector3(0.024, 0.024, 0.012), foot, StationMats.STEEL_DARK, StationMats.metal(), 0.003, "ClampFoot")
 			bolts.append([foot + Vector3(0, 0, 0.006), Vector3.BACK])
 	MeshKit.add_bolts(root, bolts, 0.005, 0.004)
 	return root
@@ -227,11 +231,11 @@ static func vent(size := Vector2(0.56, 0.4)) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Vent"
 	MeshKit.add_box(root, Vector3(size.x, size.y, 0.05), Vector3(0, 0, -0.01), StationMats.ANTHRACITE, StationMats.metal(), 0.01, "VentFrame")
-	MeshKit.add_box(root, Vector3(size.x - 0.06, size.y - 0.06, 0.02), Vector3(0, 0, 0.008), Color("17191d"), StationMats.polymer(), 0.0, "VentHole")
+	MeshKit.add_box(root, Vector3(size.x - 0.06, size.y - 0.06, 0.02), Vector3(0, 0, 0.008), Color("2f353d"), StationMats.polymer(), 0.0, "VentHole")
 	var n := 7
 	for i in n:
 		var y := -size.y / 2.0 + 0.05 + (size.y - 0.1) * i / (n - 1)
-		var slat := MeshKit.add_box(root, Vector3(size.x - 0.07, 0.03, 0.006), Vector3(0, y, 0.02), StationMats.STEEL_DARK, StationMats.metal(), 0.002, "Slat")
+		var slat := MeshKit.add_box(root, Vector3(size.x - 0.07, 0.03, 0.006), Vector3(0, y, 0.02), StationMats.STEEL_DARK.lightened(0.08), StationMats.metal(), 0.002, "Slat")
 		slat.rotation_degrees = Vector3(-35, 0, 0)
 	var bolts := []
 	for sx in [-1.0, 1.0]:
@@ -340,18 +344,80 @@ static func desk_lamp(reach := 0.52, height := 0.44) -> Node3D:
 	bulb.height = 0.05
 	bulb.radial_segments = 12
 	bulb.rings = 6
-	var bulb_mi := MeshKit.add_mesh(head, bulb, StationMats.emissive(StationMats.LAMP_AMBER, 4.0), Vector3(0, -0.13, 0), "Bulb")
+	var bulb_mi := MeshKit.add_mesh(head, bulb, StationMats.emissive(StationMats.LAMP_AMBER, 2.2), Vector3(0, -0.13, 0), "Bulb")
 	bulb_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var spot := SpotLight3D.new()
 	spot.name = "LampLight"
 	spot.light_color = StationMats.LAMP_AMBER
-	spot.light_energy = 2.4
-	spot.spot_range = 1.2
-	spot.spot_angle = 46.0
-	spot.spot_angle_attenuation = 0.8
+	spot.light_energy = 1.6
+	spot.spot_range = 1.6
+	spot.spot_angle = 68.0
+	spot.spot_angle_attenuation = 0.35   # <1 = very soft, wide falloff toward the cone edge
+	spot.spot_attenuation = 0.9
 	spot.shadow_enabled = true
+	spot.shadow_blur = 2.5
+	spot.shadow_opacity = 0.55
 	spot.position = Vector3(0, -0.18, 0)
 	spot.rotation_degrees = Vector3(-90, 0, 0)
 	head.add_child(spot)
 	MeshKit.add_bolts(root, bolts, 0.007, 0.004)
 	return root
+
+
+# --- floor props ------------------------------------------------------------
+
+## Supply crate: cream body, blue-grey band, bolted orange corner bumpers.
+static func crate(size := Vector3(0.6, 0.42, 0.44), seed_value := 1) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Crate"
+	var bolts := []
+	var body := MeshKit._tint(StationMats.WHITE, 0.96)
+	MeshKit.add_box(root, size - Vector3(0.02, 0, 0.02), Vector3(0, size.y / 2.0, 0), body, StationMats.polymer(), 0.02, "CrateBody")
+	MeshKit.add_box(root, Vector3(size.x - 0.06, 0.07, size.z + 0.006), Vector3(0, size.y * 0.55, 0), StationMats.TRAY_BLUE, StationMats.plastic(), 0.008, "Band")
+	MeshKit.add_box(root, Vector3(size.x * 0.32, 0.05, 0.012), Vector3(0, size.y * 0.25, size.z / 2.0 - 0.006), StationMats.ANTHRACITE, StationMats.metal(), 0.006, "Handle")
+	var b := 0.085
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			for sy in [0.0, 1.0]:
+				var p := Vector3(sx * (size.x / 2.0 - b / 2.0 + 0.008), b / 2.0 + sy * (size.y - b), sz * (size.z / 2.0 - b / 2.0 + 0.008))
+				MeshKit.add_box(root, Vector3(b, b, b), p, StationMats.ORANGE, StationMats.plastic(), 0.016, "CrateBumper")
+				bolts.append([p + Vector3(0, 0, sz * b / 2.0), Vector3(0, 0, sz)])
+	MeshKit.add_bolts(root, bolts, 0.008, 0.004)
+	return root
+
+
+## Open ore bin with a heap of uncracked geodes from the tractor beam.
+static func ore_bin(seed_value := 2) -> Node3D:
+	var root := Node3D.new()
+	root.name = "OreBin"
+	var w := 0.62
+	var d := 0.46
+	var h := 0.36
+	var t := 0.03
+	var shell := StationMats.TRAY_BLUE
+	MeshKit.add_box(root, Vector3(w, 0.04, d), Vector3(0, 0.02, 0), shell, StationMats.plastic(), 0.01, "BinFloor")
+	for sz in [-1.0, 1.0]:
+		MeshKit.add_box(root, Vector3(w, h, t), Vector3(0, h / 2.0, sz * (d / 2.0 - t / 2.0)), shell, StationMats.plastic(), 0.01)
+	for sx in [-1.0, 1.0]:
+		MeshKit.add_box(root, Vector3(t, h, d), Vector3(sx * (w / 2.0 - t / 2.0), h / 2.0, 0), shell, StationMats.plastic(), 0.01)
+	for sz in [-1.0, 1.0]:
+		MeshKit.add_box(root, Vector3(w + 0.02, 0.035, 0.05), Vector3(0, h, sz * (d / 2.0 - 0.015)), StationMats.ORANGE, StationMats.plastic(), 0.012, "BinRim")
+	for sx in [-1.0, 1.0]:
+		MeshKit.add_box(root, Vector3(0.05, 0.035, d - 0.06), Vector3(sx * (w / 2.0 - 0.015), h, 0), StationMats.ORANGE, StationMats.plastic(), 0.012, "BinRim")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	for i in 9:
+		var r := rng.randf_range(0.06, 0.09)
+		var rock := MeshKit.add_mesh(root, MeshKit.faceted_rock(r, rng.randi(), StationMats.ROCK, 0.8), StationMats.stone(), Vector3(rng.randf_range(-0.19, 0.19), h - 0.04 + rng.randf_range(-0.02, 0.05), rng.randf_range(-0.12, 0.12)), "BinRock")
+		rock.rotation = Vector3(rng.randf() * TAU, rng.randf() * TAU, 0)
+	return root
+
+
+## Rounded vertical trim that closes a wall corner (no dark gap).
+static func corner_post(height: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = "CornerPost"
+	mi.mesh = MeshKit.chamfer_box(Vector3(0.1, height, 0.1), 0.035, StationMats.WHITE_PANEL.darkened(0.04))
+	mi.material_override = StationMats.wall()
+	mi.position = Vector3(0, height / 2.0, 0)
+	return mi

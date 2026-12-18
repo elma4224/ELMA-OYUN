@@ -4,31 +4,38 @@ extends RefCounted
 ## Meshes built by MeshKit carry their colour in vertex colours, so one material
 ## per surface *type* (matte polymer, plastic, metal) serves every colour.
 
-const WHITE := Color("d9d5cc")       # off-white / light cream-grey polymer
-const WHITE_PANEL := Color("c9c5bd")
-const ORANGE := Color("e66f2a")      # safety orange
-const ORANGE_DARK := Color("c25620")
-const SOCKET_RED := Color("d9442a")
-const ANTHRACITE := Color("3b3f47")
-const CHARCOAL := Color("2a2d33")
-const ALU := Color("a7adb5")
-const STEEL_DARK := Color("4a4f58")
-const RUBBER := Color("26282d")
-const FLOOR := Color("1d2749")       # dark navy-blue floor
-const MAT_BLACK := Color("24262c")
-const TRAY_BLUE := Color("22356e")
-const SEAM := Color("8f8b84")
+# Soft, eye-friendly palette: warm greige walls, cream bench, terracotta-apricot
+# orange, mid steel greys instead of black, slate floor. Nothing pure white or black.
+const WHITE := Color("d6d0c4")       # bench top and white bodies: matte warm cream-beige
+const WHITE_PANEL := Color("d2cec6") # wall panels: warm matte light greige
+const SEAM := Color("9b968d")        # shallow panel seams, soft grey
+const ORANGE := Color("c96f40")      # soft terracotta-apricot orange
+const ORANGE_DARK := Color("a95a33")
+const SOCKET_RED := Color("b5553c")
+const ANTHRACITE := Color("454d57")  # mid-dark steel grey: pipes, vent, rack panel
+const CHARCOAL := Color("383e46")    # bolts, grips, small frames
+const ALU := Color("a9afb6")
+const STEEL_DARK := Color("525a64")
+const RUBBER := Color("2a2f35")
+const FLOOR := Color("344354")       # muted slate blue
+const BASEBOARD := Color("59616b")
+const MAT_SLATE := Color("3b414a")   # work mat
+const MAT_GRID := Color("58606b")
+const TRAY_BLUE := Color("4a5a74")   # blue-grey sorting tray
+const BOLT_WALL := Color("aaa59c")   # wall rivets, close to the panel tone
 
-const LED_YELLOW := Color("ffd23f")
-const LED_CYAN := Color("3fe6f0")
-const LAMP_AMBER := Color("ffc27a")
+const LED_YELLOW := Color("f2cf6b")
+const LED_CYAN := Color("6fd6dc")
+const LAMP_AMBER := Color("ffd6a3")
 
-const CRYSTAL_YELLOW := Color("ffd447")
-const CRYSTAL_CYAN := Color("5fe3f2")
-const CRYSTAL_WHITE := Color("f2f2ee")
-const ROCK := Color("6c6f77")
-const ROCK_INNER := Color("3e414a")
-const ROCK_RIM := Color("9fa2a9")
+# powders in the shelf jars
+const POWDER_AMBER := Color("e0a050")
+const POWDER_WHITE := Color("ecebe6")
+const POWDER_CYAN := Color("74d3d6")
+
+const ROCK := Color("74767c")
+const ROCK_INNER := Color("55585e")  # geode hollow: plain dark grey matte stone
+const ROCK_RIM := Color("a4a6ab")
 
 static var _cache := {}
 
@@ -44,7 +51,17 @@ static func polymer() -> Material:
 	return _cached("polymer", func():
 		var m := StandardMaterial3D.new()
 		m.vertex_color_use_as_albedo = true
-		m.roughness = 0.72
+		m.roughness = 0.78
+		m.metallic = 0.0
+		return m)
+
+
+## Vertex-coloured matte wall polymer.
+static func wall() -> Material:
+	return _cached("wall", func():
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.roughness = 0.85
 		m.metallic = 0.0
 		return m)
 
@@ -100,18 +117,6 @@ static func emissive(col: Color, energy := 2.0) -> Material:
 		return m)
 
 
-## Crystal: faceted, slightly glossy, softly glowing from inside.
-static func crystal(col: Color) -> Material:
-	return _cached("crystal_%s" % col.to_html(false), func():
-		var m := StandardMaterial3D.new()
-		m.albedo_color = col
-		m.roughness = 0.22
-		m.emission_enabled = true
-		m.emission = col
-		m.emission_energy_multiplier = 0.55
-		return m)
-
-
 static func glass() -> Material:
 	return _cached("glass", func():
 		var m := StandardMaterial3D.new()
@@ -127,7 +132,7 @@ static func glass() -> Material:
 static func hazard() -> Material:
 	return _cached("hazard", func():
 		var m := StandardMaterial3D.new()
-		m.albedo_texture = stripe_texture(Color("f2c230"), CHARCOAL, 64, 16)
+		m.albedo_texture = stripe_texture(Color("e3bb4a"), CHARCOAL, 64, 16)
 		m.roughness = 0.6
 		m.uv1_scale = Vector3(4, 1, 1)
 		return m)
@@ -137,7 +142,7 @@ static func hazard() -> Material:
 static func warning_decal() -> Material:
 	return _cached("warning", func():
 		var m := StandardMaterial3D.new()
-		m.albedo_texture = stripe_texture(ORANGE, Color(0, 0, 0, 0), 64, 12)
+		m.albedo_texture = stripe_texture(ORANGE, Color(0, 0, 0, 0), 64, 32)
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		m.alpha_scissor_threshold = 0.5
 		m.roughness = 0.7

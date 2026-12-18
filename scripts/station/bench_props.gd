@@ -7,18 +7,17 @@ extends RefCounted
 const MAT_THICK := 0.012
 
 
-## Black work mat with a white technical grid and a chamfered frame.
+## Dark slate work mat with a soft grey technical grid and a chamfered frame.
 static func work_mat(size := Vector2(0.72, 0.44)) -> Node3D:
 	var root := Node3D.new()
 	root.name = "WorkMat"
 	var thick := MAT_THICK
-	MeshKit.add_box(root, Vector3(size.x, thick, size.y), Vector3(0, thick / 2.0, 0), StationMats.MAT_BLACK, StationMats.polymer(), 0.006, "MatBody")
+	MeshKit.add_box(root, Vector3(size.x, thick, size.y), Vector3(0, thick / 2.0, 0), StationMats.MAT_SLATE, StationMats.polymer(), 0.006, "MatBody")
 	var plane := PlaneMesh.new()
-	plane.size = size - Vector2(0.012, 0.012)
+	plane.size = size - Vector2(0.014, 0.014)
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = _grid_texture(size)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.roughness = 0.8
+	m.roughness = 0.85
 	MeshKit.add_mesh(root, plane, m, Vector3(0, thick + 0.0006, 0), "MatGrid")
 	return root
 
@@ -27,14 +26,14 @@ static func _grid_texture(size: Vector2) -> ImageTexture:
 	var ppm := 800.0  # pixels per metre
 	var w := int(size.x * ppm)
 	var h := int(size.y * ppm)
-	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	var minor := Color(0.78, 0.8, 0.84, 0.22)
-	var major := Color(0.85, 0.87, 0.9, 0.55)
+	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
+	img.fill(StationMats.MAT_SLATE)
+	var minor := StationMats.MAT_SLATE.lerp(StationMats.MAT_GRID, 0.7)
+	var major := StationMats.MAT_GRID
 	var step := int(0.05 * ppm)
-	for x in range(0, w, step):
+	for x in range(step, w, step):
 		img.fill_rect(Rect2i(x, 0, 2, h), minor)
-	for y in range(0, h, step):
+	for y in range(step, h, step):
 		img.fill_rect(Rect2i(0, y, w, 2), minor)
 	var inset := 14
 	img.fill_rect(Rect2i(inset, inset, w - 2 * inset, 3), major)
@@ -94,7 +93,10 @@ static func chisel() -> Node3D:
 	return root
 
 
-## Dark-blue sorting box: 3 x 2 compartments, bolted orange corner bumpers.
+const TRAY_MINERALS := [&"amethyst", &"quartz", &"turquoise", &"malachite", &"lapis", &"citrine"]
+
+
+## Blue-grey sorting box: 3 x 2 compartments, bolted orange corner bumpers.
 static func sorting_tray(seed_value := 4) -> Node3D:
 	var root := Node3D.new()
 	root.name = "SortingTray"
@@ -120,37 +122,46 @@ static func sorting_tray(seed_value := 4) -> Node3D:
 			MeshKit.add_box(root, Vector3(0.046, 0.064, 0.046), p, StationMats.ORANGE, pl, 0.01, "Bumper")
 			bolts.append([p + Vector3(0, 0.032, 0), Vector3.UP])
 	MeshKit.add_bolts(root, bolts, 0.006, 0.004)
-	# a few sorted crystals: yellow, white, cyan columns
-	var cols := [StationMats.CRYSTAL_YELLOW, StationMats.CRYSTAL_WHITE, StationMats.CRYSTAL_CYAN]
-	for cx in 3:
-		for cz in 2:
-			if rng.randf() < 0.25:
-				continue
-			for k in rng.randi_range(1, 2):
-				var c := MeshKit.add_mesh(root, MeshKit.crystal(rng.randf_range(0.04, 0.055), 0.011), StationMats.crystal(cols[cx]))
-				c.position = Vector3((cx - 1) * w / 3.0 + rng.randf_range(-0.02, 0.02), 0.026, (cz - 0.5) * d / 2.0 + rng.randf_range(-0.015, 0.015))
-				c.rotation = Vector3(PI / 2.0, rng.randf() * TAU, 0)
+	# one natural specimen per compartment, each a different mineral
+	var kinds: Array = TRAY_MINERALS
+	for k in kinds.size():
+		var cx := k % 3
+		var cz := k / 3
+		var sp := Minerals.specimen(kinds[k], 0.024, seed_value * 10 + k)
+		root.add_child(sp)
+		sp.position = Vector3((cx - 1) * w / 3.0, 0.0, (cz - 0.5) * d / 2.0)
+		sp.rotation_degrees.y = rng.randf_range(0, 360)
+		MeshKit.rest_on(sp, 0.014)
 	return root
 
 
-## Half of a cracked geode with crystals growing inward; cut face is y = 0.
-static func geode_half(radius: float, seed_value: int, colours: Array) -> Node3D:
+## Half of a cracked geode, cut face y = 0, its plain dark-grey hollow filled
+## with a dense prism cluster of `mineral` growing inward from the walls.
+static func geode_half(radius: float, seed_value: int, mineral: StringName) -> Node3D:
 	var root := Node3D.new()
 	root.name = "GeodeHalf"
+	root.set_meta("mineral", mineral)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	MeshKit.add_mesh(root, MeshKit.geode_half(radius, seed_value), StationMats.stone(), Vector3.ZERO, "Shell")
-	var inner := radius * 0.82
-	for n in 11:
-		var th := rng.randf_range(0.45, 1.35)
-		var ph := rng.randf() * TAU
-		var dir := Vector3(cos(th) * cos(ph), -sin(th), cos(th) * sin(ph))
-		var axis := (-dir * 0.5 + Vector3(0, 1.0, 0)).normalized()
-		var length := radius * rng.randf_range(0.45, 0.75)
-		var c := MeshKit.add_mesh(root, MeshKit.crystal(length, length * 0.28), StationMats.crystal(colours[n % colours.size()]))
-		c.transform = Transform3D(MeshKit.basis_y(axis).rotated(axis, rng.randf() * TAU), dir * inner * 0.92)
-	var big := MeshKit.add_mesh(root, MeshKit.crystal(radius * 0.95, radius * 0.26), StationMats.crystal(colours[0]))
-	big.transform = Transform3D(MeshKit.basis_y(Vector3(0.12, 1.0, 0.1)), Vector3(0, -inner * 0.85, 0))
+	var d := Minerals.info(mineral)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var inner := radius * 0.8
+	var target := Vector3(0, radius * 0.35, 0)
+	for n in 16:
+		var th := rng.randf_range(0.25, 1.2)
+		var ph := TAU * n / 16.0 + rng.randf_range(-0.2, 0.2)
+		var foot := Vector3(cos(th) * cos(ph), -sin(th), cos(th) * sin(ph)) * inner * 0.97
+		var axis := (target - foot).normalized().lerp(Vector3.UP, 0.25)
+		var length := radius * rng.randf_range(0.4, 0.62)
+		Minerals.add_prism(st, foot, axis, length, length * float(d["slender"]) * 0.5, d["base"], d["tip"], rng)
+	for n in 4:
+		var foot := Vector3(rng.randf_range(-0.25, 0.25), -0.85, rng.randf_range(-0.25, 0.25)) * inner
+		var axis := Vector3(foot.x * 3.0, 1.0, foot.z * 3.0)
+		var length := radius * rng.randf_range(0.85, 1.15)
+		Minerals.add_prism(st, foot, axis, length, length * float(d["slender"]) * 0.45, d["base"], d["tip"], rng)
+	MeshKit.add_mesh(root, st.commit(), Minerals.crystal_material(mineral), Vector3.ZERO, "Crystals")
 	return root
 
 
@@ -158,12 +169,4 @@ static func rock(radius: float, seed_value: int) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Rock"
 	MeshKit.add_mesh(root, MeshKit.faceted_rock(radius, seed_value, StationMats.ROCK), StationMats.stone())
-	return root
-
-
-static func loose_crystal(length: float, col: Color) -> Node3D:
-	var root := Node3D.new()
-	root.name = "Crystal"
-	var c := MeshKit.add_mesh(root, MeshKit.crystal(length, length * 0.3), StationMats.crystal(col))
-	c.rotation = Vector3(PI / 2.0, 0, 0)
 	return root

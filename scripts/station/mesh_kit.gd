@@ -169,29 +169,6 @@ static func geode_half(radius: float, seed_value: int, wall := 0.18) -> ArrayMes
 	return st.commit()
 
 
-## Faceted crystal: hexagonal prism with a pointed tip, base at y = 0.
-static func crystal(length: float, radius: float, sides := 6) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var y_top := length * 0.68
-	var apex := Vector3(0, length, 0)
-	var ring_b := []
-	var ring_t := []
-	for k in sides:
-		var a := TAU * float(k) / sides
-		ring_b.append(Vector3(cos(a), 0, sin(a)) * radius)
-		ring_t.append(Vector3(cos(a) * radius * 0.92, y_top, sin(a) * radius * 0.92))
-	var white := Color.WHITE
-	for k in sides:
-		var k2 := (k + 1) % sides
-		var mid := ((ring_b[k] + ring_b[k2]) * 0.5) as Vector3
-		_poly(st, [ring_b[k], ring_b[k2], ring_t[k2], ring_t[k]], white, Vector3(mid.x, 0, mid.z))
-		var tc: Vector3 = (ring_t[k] + ring_t[k2] + apex) / 3.0 - Vector3(0, y_top, 0)
-		_poly(st, [ring_t[k], ring_t[k2], apex], white, tc)
-	_poly(st, ring_b, white, Vector3.DOWN)
-	return st.commit()
-
-
 ## Basis whose Y axis points along `axis`.
 static func basis_y(axis: Vector3) -> Basis:
 	var y := axis.normalized()
@@ -236,7 +213,7 @@ static func add_bar(parent: Node, a: Vector3, b: Vector3, width: float, thick: f
 
 ## All bolts of one part in a single draw call: low-poly hex heads.
 ## Each entry of `spots` is [position, normal] in the parent's space.
-static func add_bolts(parent: Node, spots: Array, radius := 0.008, height := 0.006) -> MultiMeshInstance3D:
+static func add_bolts(parent: Node, spots: Array, radius := 0.008, height := 0.006, col := StationMats.CHARCOAL) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = cylinder(radius * 0.85, radius, height, 6)
@@ -248,7 +225,7 @@ static func add_bolts(parent: Node, spots: Array, radius := 0.008, height := 0.0
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "Bolts"
 	mmi.multimesh = mm
-	mmi.material_override = StationMats.solid(StationMats.CHARCOAL, 0.38, 0.85)
+	mmi.material_override = StationMats.solid(col, 0.45, 0.6)
 	parent.add_child(mmi)
 	return mmi
 

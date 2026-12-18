@@ -79,18 +79,18 @@ func _build_fascia() -> void:
 	for i in 6:
 		var b := BoxMesh.new()
 		b.size = Vector3(0.024, 0.026, 0.006)
-		MeshKit.add_mesh(self, b, StationMats.emissive(StationMats.LED_YELLOW, 3.0), Vector3(x0 - 0.075 + 0.03 * i, y, z + 0.006), "PowerSegment%d" % i)
+		MeshKit.add_mesh(self, b, StationMats.emissive(StationMats.LED_YELLOW, 1.1), Vector3(x0 - 0.075 + 0.03 * i, y, z + 0.006), "PowerSegment%d" % i)
 	MeshKit.add_box(self, Vector3(0.07, 0.03, 0.012), Vector3(x0 + 0.17, y, z), StationMats.CHARCOAL, StationMats.metal(), 0.004)
 	var cap := CapsuleMesh.new()
 	cap.radius = 0.009
 	cap.height = 0.05
 	cap.radial_segments = 12
 	cap.rings = 2
-	var status := MeshKit.add_mesh(self, cap, StationMats.emissive(StationMats.LED_CYAN, 2.5), Vector3(x0 + 0.17, y, z + 0.006), "StatusLight")
+	var status := MeshKit.add_mesh(self, cap, StationMats.emissive(StationMats.LED_CYAN, 1.0), Vector3(x0 + 0.17, y, z + 0.006), "StatusLight")
 	status.rotation_degrees = Vector3(0, 0, 90)
 	var glow := OmniLight3D.new()
 	glow.light_color = StationMats.LED_CYAN
-	glow.light_energy = 0.25
+	glow.light_energy = 0.12
 	glow.omni_range = 0.35
 	glow.position = Vector3(x0 + 0.17, y, z + 0.05)
 	add_child(glow)
