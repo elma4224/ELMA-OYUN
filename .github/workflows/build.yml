@@ -85,15 +85,18 @@ jobs:
               f.write("\n".join(lines) + "\n")
           PY
           grep -n "export/android/" "$settings"
+          echo "::notice title=Android SDK::$(ls "$ANDROID_HOME" | tr '\n' ' ') | build-tools: $(ls "$ANDROID_HOME/build-tools" | tr '\n' ' ') | JAVA_HOME=$JAVA_HOME"
 
+      # On failure the tail of the Godot output is also posted as an annotation,
+      # so it can be read on the run page without downloading the logs.
       - name: Export Windows
-        run: tools/export.sh "Windows Desktop" release
+        run: tools/ci-run-annotated.sh tools/export.sh "Windows Desktop" release
 
       - name: Export Linux
-        run: tools/export.sh Linux release
+        run: tools/ci-run-annotated.sh tools/export.sh Linux release
 
       - name: Export Android (debug)
-        run: tools/export.sh Android debug
+        run: tools/ci-run-annotated.sh tools/export.sh Android debug
 
       - name: Check outputs and package release files
         run: |
