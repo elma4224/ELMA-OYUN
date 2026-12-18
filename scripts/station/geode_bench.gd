@@ -6,8 +6,9 @@ extends Node3D
 ## on the geode's seam and the hammer strikes it. The mineral is rolled from
 ## Minerals' weight table when cracking starts, so the faint glow seen through
 ## the second crack already belongs to the stone inside. On the third blow the
-## shell splits into two halves that lean left and right, and the whole stone
-## pops up and settles in the middle. One more press sends the stone into the
+## shell splits: the lid flips over to the right, the bottom half leans a little
+## to the left with its inside toward the viewer, and the whole stone resting in
+## it lifts slightly and settles back. One more press sends the stone into the
 ## sorting tray, the empty halves shrink away and the next closed geode rolls
 ## in from the queue at the back.
 ## This node must sit at the room origin: it works in the room's coordinates.
@@ -28,7 +29,7 @@ enum State { IDLE, CRACK_1, CRACK_2, OPENING, REVEALED, COLLECTING }
 @export var return_time := 0.18        ## tools back to rest (ease-out)
 @export var squash_time := 0.16        ## geode squash, wobble and recovery
 @export var open_time := 0.3           ## the two halves lean aside and settle
-@export var reveal_time := 0.35        ## stone pops out of the shell and settles (soft overshoot)
+@export var reveal_time := 0.35        ## stone lifts in the open shell and settles (soft overshoot)
 @export var reveal_up_part := 0.4      ## share of reveal_time spent rising
 @export var chip_life_min := 0.6       ## crumbs fade out within min..max
 @export var chip_life_max := 0.9
@@ -47,11 +48,14 @@ enum State { IDLE, CRACK_1, CRACK_2, OPENING, REVEALED, COLLECTING }
 @export var shake_pos := 0.003         ## camera micro shake, metres
 @export var shake_deg := 0.25          ## camera micro shake, degrees (keep < 0.3)
 @export var hint_glow := 0.35          ## inner glow at CRACK_2 (low, never neon)
-@export var reveal_rise := 0.015       ## how far the stone clears the shell rim at the top of its pop
-@export var reveal_pop := 0.08         ## brief size overshoot while it pops out
-@export var halves_tilt_deg := 22.0    ## how far each half leans left / right
-@export var halves_face_deg := 14.0    ## and toward the viewer, to show the inside
-@export var halves_spread := 1.7       ## half offset from the centre, in geode radii
+@export var reveal_rise := 0.02        ## how high the stone lifts in the shell before settling, metres
+@export var reveal_pop := 0.08         ## brief size overshoot while it lifts
+@export var stone_size := 0.55         ## stone size, in geode radii
+@export var bowl_shift := 0.45         ## bottom half (with the stone) moves left, in geode radii
+@export var bowl_tilt_deg := 10.0      ## and leans left
+@export var lid_spread := 2.0          ## top half lands this far right, in geode radii
+@export var lid_tilt_deg := 22.0       ## and leans right
+@export var halves_face_deg := 16.0    ## both halves tip toward the viewer to show the inside
 
 @export_group("Sound")
 @export var sound_enabled := true:
@@ -234,10 +238,24 @@ func _start_cracking() -> void:
 	mineral = Minerals.roll(_rng)
 	var g := active
 	var r: float = g.get_meta("radius")
-	specimen = Minerals.specimen(mineral, r * 0.5, _rng.randi())
+	specimen = Minerals.specimen(mineral, r * stone_size, _rng.randi())
 	var bottom := _half(g, "Bottom")
 	bottom.add_child(specimen)
-	MeshKit.rest_on(specimen, -r * 0.62)   # hidden inside the closed shell
+	specimen.rotation.y = _rng.randf_range(0.0, TAU)
+	_rest_in_shell(specimen, r, g.get_meta("seed"))   # hidden until the shell opens
+
+
+## Sets `sp` (centred in the bottom shell) down onto the shell's hollow: the
+## lowest height at which no vertex dips below the inside surface.
+func _rest_in_shell(sp: Node3D, r: float, seed_value: int) -> void:
+	var tris := MeshKit.geode_inner_tris(r, seed_value)
+	sp.position = Vector3.ZERO
+	var need := -INF
+	for v in MeshKit.points(sp):
+		var h := MeshKit.height_on(tris, v.x, v.z)
+		if is_finite(h):
+			need = maxf(need, h - v.y)
+	sp.position.y = need
 
 
 func _remove(g: Node3D, path: String) -> void:
@@ -371,28 +389,22 @@ func _open(g: Node3D) -> void:
 	_begin()
 	var r: float = g.get_meta("radius")
 	var floor_y := surface_y - g.position.y          # the mat, in geode space
-	var tilt := deg_to_rad(halves_tilt_deg)
 	var face := deg_to_rad(halves_face_deg)
-	var off := r * halves_spread
+	var b_tilt := deg_to_rad(bowl_tilt_deg)
+	var t_tilt := deg_to_rad(lid_tilt_deg)
 	var bottom := _half(g, "Bottom")
 	var top := _half(g, "Top")
-	# the stone leaves the bottom shell but keeps its place
-	var sp := specimen
-	var sp_xf := bottom.transform * sp.transform
-	bottom.remove_child(sp)
-	g.add_child(sp)
-	sp.transform = sp_xf
+	var sp := specimen                                 # stays in the bottom shell
 	var b_start := bottom.transform
 	var t_start := top.transform
 	var b_rot := func(e: float) -> Basis:
-		return Basis(Vector3.RIGHT, face * e) * Basis(Vector3.BACK, tilt * e)
+		return Basis(Vector3.RIGHT, face * e) * Basis(Vector3.BACK, b_tilt * e)
 	var t_rot := func(e: float) -> Basis:
-		return Basis(Vector3.RIGHT, face * e) * Basis(Vector3.BACK, -tilt * e) * Basis(Vector3.FORWARD, PI * e)
-	var b_end := _seated(bottom, b_rot.call(1.0) * b_start.basis, Vector3(-off, 0, 0), floor_y)
-	var t_end := _seated(top, t_rot.call(1.0) * t_start.basis, Vector3(off, 0, 0), floor_y)
-	var s_start := sp.transform
-	var apex := s_start.origin + Vector3(0, reveal_rise - MeshKit.lowest_y(sp), 0)
-	var s_end := _seated(sp, s_start.basis, Vector3(s_start.origin.x, 0, s_start.origin.z), floor_y)
+		return Basis(Vector3.RIGHT, face * e) * Basis(Vector3.BACK, -t_tilt * e) * Basis(Vector3.FORWARD, PI * e)
+	var b_end := _seated(bottom, b_rot.call(1.0) * b_start.basis, Vector3(-r * bowl_shift, 0, 0), floor_y)
+	var t_end := _seated(top, t_rot.call(1.0) * t_start.basis, Vector3(r * lid_spread, 0, 0), floor_y)
+	var s_rest := sp.transform
+	var stone_at := g.transform * (b_end * s_rest.origin)
 	var spin := deg_to_rad(25.0)
 	var up := clampf(reveal_up_part, 0.05, 0.95)
 	var move_bottom := func(t: float) -> void:
@@ -401,18 +413,22 @@ func _open(g: Node3D) -> void:
 	var move_top := func(t: float) -> void:
 		var e := ease(t, -1.6)
 		top.transform = Transform3D(t_rot.call(e) * t_start.basis, t_start.origin.lerp(t_end.origin, e) + Vector3(0, sin(PI * t) * r * 0.9, 0))
+	# the stone lifts a little in its shell, turning to catch the lamp, then settles
 	var rise := func(t: float) -> void:
-		var p: Vector3
+		var lift: float
+		var turn: float
 		if t < up:
-			p = s_start.origin.lerp(apex, ease(t / up, 0.5))
+			lift = ease(t / up, 0.5)
+			turn = 1.0 - ease(t / up, 0.6)
 		else:
-			p = apex.lerp(s_end.origin, ease((t - up) / (1.0 - up), -2.0))
-		sp.transform = Transform3D(Basis(Vector3.UP, spin * ease(t, 0.6)) * s_start.basis, p)
+			lift = 1.0 - ease((t - up) / (1.0 - up), -2.0)
+			turn = 0.0
+		sp.transform = Transform3D(Basis(Vector3.UP, -spin * turn) * s_rest.basis, s_rest.origin + Vector3(0, reveal_rise * lift, 0))
 		sp.scale = Vector3.ONE * (1.0 + reveal_pop * sin(PI * t))
 	if instant:
 		move_top.call(1.0)
 		move_bottom.call(1.0)
-		_opened(g)
+		_opened(stone_at)
 		rise.call(1.0)
 		_set_state(State.REVEALED)
 		_end()
@@ -421,7 +437,7 @@ func _open(g: Node3D) -> void:
 	tw.tween_method(move_top, 0.0, 1.0, open_time)
 	tw.parallel().tween_method(move_bottom, 0.0, 1.0, open_time)
 	tw.parallel().tween_method(rise, 0.0, 1.0, reveal_time)
-	tw.parallel().tween_callback(_opened.bind(g)).set_delay(reveal_time * up)
+	tw.parallel().tween_callback(_opened.bind(stone_at)).set_delay(reveal_time * up)
 	tw.tween_callback(_set_state.bind(State.REVEALED))
 	tw.tween_callback(_end)
 
@@ -435,12 +451,11 @@ func _seated(node: Node3D, basis: Basis, at: Vector3, floor_y: float) -> Transfo
 	return Transform3D(basis, Vector3(at.x, at.y + floor_y - low, at.z))
 
 
-func _opened(g: Node3D) -> void:
+func _opened(stone_at: Vector3) -> void:
 	var tier := _tier()
-	var centre := Vector3(g.position.x, surface_y, g.position.z)
 	_sfx.play_chime(tier)
-	_rarity_fx(centre, tier)
-	geode_opened.emit(String(mineral), tier, _world(centre + Vector3(0, 0.03, 0)))
+	_rarity_fx(stone_at, tier)
+	geode_opened.emit(String(mineral), tier, _world(stone_at))
 
 
 # --- collecting ---------------------------------------------------------------
@@ -452,9 +467,9 @@ func _collect() -> void:
 	var sp := specimen
 	var id := mineral
 	var tier := _tier()
-	# the stone moves out of the geode node, keeping its place
-	var xf := g.transform * sp.transform
-	g.remove_child(sp)
+	# the stone moves out of the shell, keeping its place
+	var xf := _local(sp)
+	sp.get_parent().remove_child(sp)
 	add_child(sp)
 	sp.transform = xf
 	var k := _rng.randi_range(0, 5)
@@ -570,17 +585,20 @@ func _crumb(from: Vector3, land: Vector3, cr: float, col: Color) -> void:
 ##   common    - a clean ring of stone dust
 ##   uncommon  - plus a few small sparkles in the stone's colour
 ##   rare+     - plus a faint warm dust ring spreading over the mat
-func _rarity_fx(centre: Vector3, tier: String) -> void:
+## `stone` is where the stone rests in its open shell.
+func _rarity_fx(stone: Vector3, tier: String) -> void:
 	if instant:
 		return
+	var r: float = active.get_meta("radius")
+	var foot := Vector3(stone.x, surface_y, stone.z)      # under the open shell
 	var n := 10
 	for i in n:
-		var a := TAU * i / n + _rng.randf_range(-0.15, 0.15)
+		# around the shell's left, front and back: the lid lies on the right
+		var a := lerpf(0.45 * PI, 1.55 * PI, (i + 0.5) / n) + _rng.randf_range(-0.1, 0.1)
 		var cr := _rng.randf_range(0.003, 0.006)
-		# an oval ring: narrow between the halves, wider toward and away from the viewer
-		var k := _rng.randf_range(1.0, 1.3)
-		var land := centre + Vector3(cos(a) * 0.035 * k, cr * 0.6, sin(a) * 0.075 * k)
-		_crumb(centre + Vector3(0, 0.02, 0), land, cr, DUST_A if i % 2 == 0 else DUST_B)
+		var d := r * _rng.randf_range(1.2, 1.5)
+		var land := foot + Vector3(cos(a) * d, cr * 0.6, sin(a) * d)
+		_crumb(stone + Vector3(0, 0.015, 0), land, cr, DUST_A if i % 2 == 0 else DUST_B)
 	if tier == "common":
 		return
 	var tone := Minerals.hint_color(mineral)
@@ -597,7 +615,7 @@ func _rarity_fx(centre: Vector3, tier: String) -> void:
 		m.emission_energy_multiplier = 0.8
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		var a := TAU * i / 5.0 + _rng.randf()
-		var p0 := centre + Vector3(cos(a) * 0.05, 0.03, sin(a) * 0.05)
+		var p0 := stone + Vector3(cos(a) * 0.025, 0.02, sin(a) * 0.025)
 		var s := MeshKit.add_mesh(self, spark, m, p0, "Sparkle")
 		var p1 := p0 + Vector3(cos(a) * 0.03, _rng.randf_range(0.05, 0.08), sin(a) * 0.03)
 		var tw := create_tween()
@@ -607,8 +625,8 @@ func _rarity_fx(centre: Vector3, tier: String) -> void:
 	if tier == "uncommon":
 		return
 	var ring := TorusMesh.new()
-	ring.inner_radius = 0.05
-	ring.outer_radius = 0.058
+	ring.inner_radius = r * 1.05
+	ring.outer_radius = r * 1.05 + 0.008
 	ring.rings = 32
 	ring.ring_segments = 4
 	var rm := StandardMaterial3D.new()
@@ -618,10 +636,10 @@ func _rarity_fx(centre: Vector3, tier: String) -> void:
 	rm.emission_energy_multiplier = 0.5
 	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var halo := MeshKit.add_mesh(self, ring, rm, centre + Vector3(0, 0.004, 0), "WarmRing")
-	halo.scale = Vector3(0.6, 0.15, 0.6)
+	var halo := MeshKit.add_mesh(self, ring, rm, foot + Vector3(0, 0.004, 0), "WarmRing")
+	halo.scale = Vector3(1.0, 0.15, 1.0)
 	var tw := create_tween()
-	tw.tween_property(halo, "scale", Vector3(2.4, 0.15, 2.4), halo_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(halo, "scale", Vector3(2.2, 0.15, 2.2), halo_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(rm, "albedo_color:a", 0.0, halo_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	tw.tween_callback(halo.queue_free)
 
@@ -684,6 +702,16 @@ func _end() -> void:
 	if _pending:
 		_pending = false
 		press()
+
+
+## Transform of a descendant node in this node's space.
+func _local(n: Node3D) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	var cur: Node = n
+	while cur != self:
+		xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf
 
 
 func _world(p: Vector3) -> Vector3:

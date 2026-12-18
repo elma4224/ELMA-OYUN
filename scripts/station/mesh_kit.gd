@@ -136,27 +136,13 @@ static func geode_rim(radius: float, seed_value: int) -> PackedVector3Array:
 ## Half of a cracked geode: faceted outer shell, pale cut rim, darker hollow.
 ## The cut face is the plane y = 0, opening upward.
 static func geode_half(radius: float, seed_value: int, wall := 0.18) -> ArrayMesh:
-	var noise := FastNoiseLite.new()
-	noise.seed = seed_value
-	noise.frequency = 1.2
+	var rings := _geode_rings(radius, seed_value, wall)
+	var outer: Array = rings[0]
+	var inner: Array = rings[1]
+	var NT := outer.size() - 1
+	var NP: int = outer[0].size()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var NT := 4
-	var NP := 11
-	var outer := []
-	var inner := []
-	for i in NT + 1:
-		var th := (PI / 2.0) * float(i) / NT
-		var ro := []
-		var ri := []
-		for j in NP:
-			var ph := TAU * (float(j) + 0.5 * (i % 2)) / NP
-			var d := _geo_dir(th, ph)
-			var k := 1.0 + 0.16 * noise.get_noise_3dv(d)
-			ro.append(d * radius * k)
-			ri.append(d * radius * k * (1.0 - wall))
-		outer.append(ro)
-		inner.append(ri)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in NT:
@@ -180,6 +166,69 @@ static func geode_half(radius: float, seed_value: int, wall := 0.18) -> ArrayMes
 		var pts := [outer[0][j], outer[0][j2], inner[0][j2], inner[0][j]]
 		_poly(st, pts, _tint(StationMats.ROCK_RIM, rng.randf_range(0.96, 1.03)), Vector3.UP)
 	return st.commit()
+
+
+## Outer and inner vertex rings of geode_half, from the cut rim (row 0) down
+## to the bottom pole.
+static func _geode_rings(radius: float, seed_value: int, wall: float) -> Array:
+	var noise := FastNoiseLite.new()
+	noise.seed = seed_value
+	noise.frequency = 1.2
+	var NT := 4
+	var NP := 11
+	var outer := []
+	var inner := []
+	for i in NT + 1:
+		var th := (PI / 2.0) * float(i) / NT
+		var ro := []
+		var ri := []
+		for j in NP:
+			var ph := TAU * (float(j) + 0.5 * (i % 2)) / NP
+			var d := _geo_dir(th, ph)
+			var k := 1.0 + 0.16 * noise.get_noise_3dv(d)
+			ro.append(d * radius * k)
+			ri.append(d * radius * k * (1.0 - wall))
+		outer.append(ro)
+		inner.append(ri)
+	return [outer, inner]
+
+
+## Triangles (3 points each) of the hollow inside of geode_half(radius, seed),
+## for resting things in the open shell.
+static func geode_inner_tris(radius: float, seed_value: int, wall := 0.18) -> PackedVector3Array:
+	var inner: Array = _geode_rings(radius, seed_value, wall)[1]
+	var tris := PackedVector3Array()
+	for i in inner.size() - 1:
+		var n: int = inner[i].size()
+		for j in n:
+			var j2 := (j + 1) % n
+			for q in [inner[i][j], inner[i][j2], inner[i + 1][j], inner[i][j2], inner[i + 1][j2], inner[i + 1][j]]:
+				tris.append(q)
+	return tris
+
+
+## Height of the surface `tris` straight below/above (x, z); -INF if the
+## vertical line misses it. For a bowl this is the floor under that point.
+static func height_on(tris: PackedVector3Array, x: float, z: float) -> float:
+	var best := -INF
+	var p := Vector2(x, z)
+	for t in range(0, tris.size(), 3):
+		var a := tris[t]
+		var b := tris[t + 1]
+		var c := tris[t + 2]
+		var a2 := Vector2(a.x, a.z)
+		var v0 := Vector2(b.x, b.z) - a2
+		var v1 := Vector2(c.x, c.z) - a2
+		var v2 := p - a2
+		var den := v0.x * v1.y - v1.x * v0.y
+		if absf(den) < 1e-12:
+			continue
+		var u := (v2.x * v1.y - v1.x * v2.y) / den
+		var v := (v0.x * v2.y - v2.x * v0.y) / den
+		if u < -1e-6 or v < -1e-6 or u + v > 1.0 + 1e-6:
+			continue
+		best = maxf(best, a.y + u * (b.y - a.y) + v * (c.y - a.y))
+	return best
 
 
 ## Basis whose Y axis points along `axis`.
@@ -264,6 +313,26 @@ static func lowest_y(node: Node3D) -> float:
 			for v in verts:
 				best = minf(best, (xf * v).y)
 	return best
+
+
+## Every visible mesh vertex under `node`, in the space of node's parent.
+static func points(node: Node3D) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var stack: Array = [[node, node.transform]]
+	while not stack.is_empty():
+		var item: Array = stack.pop_back()
+		var n: Node = item[0]
+		var xf: Transform3D = item[1]
+		for ch in n.get_children():
+			if ch is Node3D:
+				stack.append([ch, xf * (ch as Node3D).transform])
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null or not mi.visible:
+			continue
+		for s in mi.mesh.get_surface_count():
+			for v in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				out.append(xf * v)
+	return out
 
 
 ## Moves `node` vertically so its lowest vertex sits exactly at height `y`

@@ -180,25 +180,39 @@ func test_spam_presses_never_break_the_cycle() -> bool:
 	return ok
 
 
-func test_opened_halves_stay_on_the_mat_and_the_stone_sits_between_them() -> bool:
+func test_opened_halves_stay_on_the_mat_and_the_stone_rests_in_the_shell() -> bool:
 	var ok := true
-	for seed_value in [2, 11, 23]:
+	for seed_value in [2, 11, 23, 31, 47]:
 		var gb := _bench(seed_value)
 		for i in 3:
 			gb.press()
 		ok = ok and gb.state == GeodeBench.State.REVEALED
-		var halves := [gb.active.get_node("Bottom"), gb.active.get_node("Top")]
-		for h in halves:
+		var bowl := gb.active.get_node("Bottom") as Node3D
+		var lid := gb.active.get_node("Top") as Node3D
+		for h in [bowl, lid]:
 			var box := _bounds(h, gb)
 			var foot := Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
 			if absf(box.position.y - MAT_Y) > TOLERANCE or not MAT_RECT.encloses(foot):
 				push_error("seed %d: %s at y %.4f, footprint %s" % [seed_value, h.name, box.position.y, foot])
 				ok = false
-		var left := _bounds(halves[0], gb)
-		var right := _bounds(halves[1], gb)
-		var stone := _bounds(gb.specimen, gb)
-		ok = ok and absf(stone.position.y - MAT_Y) < TOLERANCE
-		ok = ok and left.get_center().x < stone.get_center().x and stone.get_center().x < right.get_center().x
+		# bowl on the left, lid on the right
+		ok = ok and _bounds(bowl, gb).get_center().x < _bounds(lid, gb).get_center().x
+		# the whole stone lies in the open bottom shell: it touches the hollow,
+		# never dips through it and stays inside the rim
+		var sp := gb.specimen
+		ok = ok and sp.get_parent() == bowl and sp.scale.is_equal_approx(Vector3.ONE)
+		var tris := MeshKit.geode_inner_tris(gb.active.get_meta("radius"), gb.active.get_meta("seed"))
+		var gap := INF
+		for p in MeshKit.points(sp):          # in the bowl's own space
+			var h := MeshKit.height_on(tris, p.x, p.z)
+			if not is_finite(h):
+				push_error("seed %d: stone sticks out past the shell rim" % seed_value)
+				ok = false
+				break
+			gap = minf(gap, p.y - h)
+		if gap < -TOLERANCE or gap > 0.002:
+			push_error("seed %d: stone sits %.4f above the shell's hollow" % [seed_value, gap])
+			ok = false
 		_done(gb)
 	return ok
 
