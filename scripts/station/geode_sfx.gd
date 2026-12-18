@@ -1,8 +1,9 @@
 class_name GeodeSfx
 extends Node
-## Placeholder sounds synthesised in code (no audio files): a dull stone "tık"
-## for hits, a soft split for the opening, and a calm "tın" chime that gets
-## higher and richer with rarity. Samples are generated once into AudioStreamWAV
+## Placeholder sounds synthesised in code (no audio files): a clear bright
+## "çıt" for a blow on the sweet spot, a dull low "tuk" for a blow on the plain
+## shell, a very quiet probing "tık", a soft split for the opening, and a calm
+## "tın" chime that gets higher and richer with rarity. Samples are generated once into AudioStreamWAV
 ## buffers. Turn off with `enabled = false`; silent and safe when headless or
 ## outside the scene tree.
 
@@ -32,8 +33,17 @@ func _ready() -> void:
 		_players.append(p)
 
 
-func play_hit(stage: int) -> void:
-	_play(hit_stream(stage), randf_range(0.96, 1.04))
+## A blow: bright and a little higher as the crack grows (sweet spot), or dull.
+func play_strike(sweet: bool, progress := 0.5) -> void:
+	if sweet:
+		_play(sweet_stream(), randf_range(0.97, 1.03) * (1.0 + 0.08 * progress))
+	else:
+		_play(miss_stream(), randf_range(0.95, 1.02))
+
+
+## Very quiet probing tick while the cursor feels for a hidden sweet spot.
+func play_probe() -> void:
+	_play(probe_stream(), randf_range(0.97, 1.05), -14.0)
 
 
 func play_split() -> void:
@@ -44,13 +54,14 @@ func play_chime(tier: String) -> void:
 	_play(chime_stream(tier))
 
 
-func _play(stream: AudioStream, pitch := 1.0) -> void:
+func _play(stream: AudioStream, pitch := 1.0, volume_offset := 0.0) -> void:
 	if not enabled or not is_inside_tree() or _players.is_empty():
 		return
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
 	p.stream = stream
 	p.pitch_scale = pitch
+	p.volume_db = volume_db + volume_offset
 	p.play()
 
 
@@ -73,28 +84,62 @@ static func _wav(samples: PackedFloat32Array) -> AudioStreamWAV:
 	return w
 
 
-## Short dull stone knock: low-passed noise burst, a small click and a thump.
-static func hit_stream(stage: int) -> AudioStreamWAV:
-	var key := "hit%d" % stage
-	if _cache.has(key):
-		return _cache[key]
+## Sweet spot "çıt": a firm knock with a clear, quickly fading high ring.
+static func sweet_stream() -> AudioStreamWAV:
+	if _cache.has("sweet"):
+		return _cache["sweet"]
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 40 + stage
-	var n := int(RATE * 0.2)
+	rng.seed = 41
+	var n := int(RATE * 0.32)
 	var out := PackedFloat32Array()
 	out.resize(n)
 	var lp := 0.0
-	var thump := 140.0 + stage * 22.0
 	for i in n:
 		var t := float(i) / RATE
 		var x := rng.randf_range(-1.0, 1.0)
 		lp += 0.3 * (x - lp)
-		var body := lp * exp(-t * 45.0)
-		var click := (x - lp) * exp(-t * 160.0) * 0.35
-		var low := sin(TAU * thump * t) * exp(-t * 28.0) * 0.7
-		out[i] = body + click + low
-	_cache[key] = _wav(out)
-	return _cache[key]
+		var body := lp * exp(-t * 50.0) * 0.8
+		var click := (x - lp) * exp(-t * 170.0) * 0.45
+		var low := sin(TAU * 175.0 * t) * exp(-t * 30.0) * 0.5
+		var ring := (sin(TAU * 1880.0 * t) + 0.45 * sin(TAU * 2870.0 * t)) * exp(-t * 16.0) * 0.32
+		out[i] = body + click + low + ring
+	_cache["sweet"] = _wav(out)
+	return _cache["sweet"]
+
+
+## Plain-shell "tuk": short, muffled and low, no ring.
+static func miss_stream() -> AudioStreamWAV:
+	if _cache.has("miss"):
+		return _cache["miss"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 43
+	var n := int(RATE * 0.15)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var lp := 0.0
+	var lp2 := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		lp += 0.08 * (rng.randf_range(-1.0, 1.0) - lp)
+		lp2 += 0.2 * (lp - lp2)
+		var low := sin(TAU * 92.0 * t) * exp(-t * 38.0)
+		out[i] = lp2 * exp(-t * 55.0) * 2.2 + low * 0.8
+	_cache["miss"] = _wav(out)
+	return _cache["miss"]
+
+
+## Probing "tık": a tiny soft tap.
+static func probe_stream() -> AudioStreamWAV:
+	if _cache.has("probe"):
+		return _cache["probe"]
+	var n := int(RATE * 0.06)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		out[i] = sin(TAU * 2300.0 * t) * minf(t / 0.002, 1.0) * exp(-t * 90.0)
+	_cache["probe"] = _wav(out)
+	return _cache["probe"]
 
 
 ## Soft split: a longer, gentle crumble with a low falling tone.

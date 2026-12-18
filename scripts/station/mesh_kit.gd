@@ -135,7 +135,7 @@ static func geode_rim(radius: float, seed_value: int) -> PackedVector3Array:
 
 ## Half of a cracked geode: faceted outer shell, pale cut rim, darker hollow.
 ## The cut face is the plane y = 0, opening upward.
-static func geode_half(radius: float, seed_value: int, wall := 0.18) -> ArrayMesh:
+static func geode_half(radius: float, seed_value: int, wall := 0.18, outer_col := StationMats.ROCK, inner_col := StationMats.ROCK_INNER, rim_col := StationMats.ROCK_RIM) -> ArrayMesh:
 	var rings := _geode_rings(radius, seed_value, wall)
 	var outer: Array = rings[0]
 	var inner: Array = rings[1]
@@ -152,19 +152,19 @@ static func geode_half(radius: float, seed_value: int, wall := 0.18) -> ArrayMes
 			var b: Vector3 = outer[i][j2]
 			var c: Vector3 = outer[i + 1][j]
 			var d: Vector3 = outer[i + 1][j2]
-			_poly(st, [a, b, c], _tint(StationMats.ROCK, rng.randf_range(0.92, 1.06)), (a + b + c) / 3.0)
-			_poly(st, [b, d, c], _tint(StationMats.ROCK, rng.randf_range(0.92, 1.06)), (b + c + d) / 3.0)
+			_poly(st, [a, b, c], _tint(outer_col, rng.randf_range(0.92, 1.06)), (a + b + c) / 3.0)
+			_poly(st, [b, d, c], _tint(outer_col, rng.randf_range(0.92, 1.06)), (b + c + d) / 3.0)
 			var ia: Vector3 = inner[i][j]
 			var ib: Vector3 = inner[i][j2]
 			var ic: Vector3 = inner[i + 1][j]
 			var idd: Vector3 = inner[i + 1][j2]
-			_poly(st, [ia, ib, ic], _tint(StationMats.ROCK_INNER, rng.randf_range(0.9, 1.05)), -(ia + ib + ic) / 3.0)
-			_poly(st, [ib, idd, ic], _tint(StationMats.ROCK_INNER, rng.randf_range(0.9, 1.05)), -(ib + ic + idd) / 3.0)
+			_poly(st, [ia, ib, ic], _tint(inner_col, rng.randf_range(0.9, 1.05)), -(ia + ib + ic) / 3.0)
+			_poly(st, [ib, idd, ic], _tint(inner_col, rng.randf_range(0.9, 1.05)), -(ib + ic + idd) / 3.0)
 	# flat cut rim
 	for j in NP:
 		var j2 := (j + 1) % NP
 		var pts := [outer[0][j], outer[0][j2], inner[0][j2], inner[0][j]]
-		_poly(st, pts, _tint(StationMats.ROCK_RIM, rng.randf_range(0.96, 1.03)), Vector3.UP)
+		_poly(st, pts, _tint(rim_col, rng.randf_range(0.96, 1.03)), Vector3.UP)
 	return st.commit()
 
 
@@ -205,6 +205,44 @@ static func geode_inner_tris(radius: float, seed_value: int, wall := 0.18) -> Pa
 			for q in [inner[i][j], inner[i][j2], inner[i + 1][j], inner[i][j2], inner[i + 1][j2], inner[i + 1][j]]:
 				tris.append(q)
 	return tris
+
+
+## Triangles (3 points each) of the outside of geode_half(radius, seed).
+static func geode_outer_tris(radius: float, seed_value: int) -> PackedVector3Array:
+	var outer: Array = _geode_rings(radius, seed_value, 0.0)[0]
+	var tris := PackedVector3Array()
+	for i in outer.size() - 1:
+		var n: int = outer[i].size()
+		for j in n:
+			var j2 := (j + 1) % n
+			for q in [outer[i][j], outer[i][j2], outer[i + 1][j], outer[i][j2], outer[i + 1][j2], outer[i + 1][j]]:
+				tris.append(q)
+	return tris
+
+
+## Nearest hit of a ray on the triangles `tris`: {"point", "normal" (facing the
+## ray's origin), "distance"}, or an empty dictionary.
+static func ray_tris(tris: PackedVector3Array, from: Vector3, dir: Vector3) -> Dictionary:
+	var best := {}
+	var best_d := INF
+	for t in range(0, tris.size(), 3):
+		var a := tris[t]
+		var b := tris[t + 1]
+		var c := tris[t + 2]
+		var hit: Variant = Geometry3D.ray_intersects_triangle(from, dir, a, b, c)
+		if hit == null:
+			continue
+		var d := (hit as Vector3).distance_to(from)
+		if d < best_d:
+			var n := (b - a).cross(c - a)
+			if n.length_squared() < 1e-14:
+				continue
+			n = n.normalized()
+			if n.dot(dir) > 0.0:
+				n = -n
+			best_d = d
+			best = {"point": hit, "normal": n, "distance": d}
+	return best
 
 
 ## Height of the surface `tris` straight below/above (x, z); -INF if the

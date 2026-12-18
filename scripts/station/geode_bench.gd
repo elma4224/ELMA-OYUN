@@ -1,33 +1,98 @@
 class_name GeodeBench
 extends Node3D
-## Hands-on geode cracking on the work mat, three blows by hand:
-##   IDLE -> CRACK_1 -> CRACK_2 -> OPENING -> REVEALED -> COLLECTING -> IDLE
-## Each press (left click on the active geode, or Space/Enter) sets the chisel
-## on the geode's seam and the hammer strikes it. The mineral is rolled from
-## Minerals' weight table when cracking starts, so the faint glow seen through
-## the second crack already belongs to the stone inside. On the third blow the
-## shell splits: the lid flips over to the right, the bottom half leans a little
-## to the left with its inside toward the viewer, and the whole stone resting in
-## it lifts slightly and settles back. One more press sends the stone into the
-## sorting tray, the empty halves shrink away and the next closed geode rolls
-## in from the queue at the back.
+## Hands-on geode cracking on the work mat.
+##   IDLE -> CRACKING (blow 1 .. max_hits-1) -> OPENING -> REVEALED -> COLLECTING -> IDLE
+## Geodes come in four shells (SHELLS). Each has its own colours and pattern,
+## needs its own number of good blows (max_hits) and holds stones from its own
+## weighted pool. Every geode has a sweet spot on the side that faces the
+## viewer. A blow there (HIT_SWEET) moves the crack on; a blow on the thick
+## plain shell (HIT_MISS) only chips it and costs integrity, which sets the
+## quality of the stone that comes out (QUALITY). Two misses in a row still
+## move the crack on, so the player is never stuck.
+## Left click strikes where the cursor is on the geode; Space always strikes
+## the sweet spot. The chisel is set on the struck point and the hammer hits
+## its butt. The mineral is rolled from the shell's pool when cracking starts,
+## so the glow that leaks out one blow before the opening already belongs to
+## the stone inside. When it opens, the lid flips over to the right, the bottom
+## half leans left with its inside toward the viewer and the whole stone rests
+## in it. One more press sends the stone into the sorting tray, the empty
+## halves shrink away and the next closed geode rolls in from the queue.
 ## This node must sit at the room origin: it works in the room's coordinates.
 
-signal geode_hit(stage: int, rarity_tier: String, world_pos: Vector3)
-signal geode_opened(mineral_id: String, rarity_tier: String, world_pos: Vector3)
-signal mineral_collected(mineral_id: String, rarity_tier: String)
+signal geode_hit(hit_index: int, max_hits: int, is_sweet_spot: bool, geode_tier: String, rarity_tier: String, world_pos: Vector3)
+signal geode_opened(mineral_id: String, geode_tier: String, rarity_tier: String, integrity: int, quality_tier: String, value_multiplier: float, world_pos: Vector3)
+signal mineral_collected(mineral_id: String, geode_tier: String, rarity_tier: String, integrity: int, quality_tier: String, value_multiplier: float)
 signal state_changed(new_state: int)
 
-enum State { IDLE, CRACK_1, CRACK_2, OPENING, REVEALED, COLLECTING }
+enum State { IDLE, CRACKING, OPENING, REVEALED, COLLECTING }
 
-# --- tuning: every duration and strength lives here ---------------------------
+# --- geode shells ---------------------------------------------------------------
+## outer / inner / rim: shell colours. pattern + pattern_col: what tells the
+## shell apart at a glance. max_hits: good blows needed. weight: chance (of 100)
+## that the queue brings this shell. pool: weighted stones inside (of 100).
+## sweet: how the sweet spot behaves; sweet_mult scales sweet_spot_angle_deg.
+const SHELLS := {
+	"standart_gri": {
+		"outer": Color("74767c"), "inner": Color("55585e"), "rim": Color("a4a6ab"),
+		"pattern": "seam", "pattern_col": Color("a4a6ab"),
+		"max_hits": 3, "weight": 50, "sweet": "seam", "sweet_mult": 1.1,
+		"pool": {&"quartz": 56, &"amethyst": 28, &"citrine": 10, &"rose_quartz": 6},
+	},
+	"kumtasi_kehribar": {
+		"outer": Color("9c8d78"), "inner": Color("695c4c"), "rim": Color("beb09a"),
+		"pattern": "cross_veins", "pattern_col": Color("c29b5b"),
+		"max_hits": 4, "weight": 25, "sweet": "vein_knot", "sweet_mult": 1.0,
+		"pool": {&"citrine": 36, &"rose_quartz": 36, &"turquoise": 22, &"amethyst": 6},
+	},
+	"arduvaz_mavi": {
+		"outer": Color("4e5c6e"), "inner": Color("3d4652"), "rim": Color("8d99a6"),
+		"pattern": "specks", "pattern_col": Color("7fa3b0"),
+		"max_hits": 5, "weight": 15, "sweet": "wandering", "sweet_mult": 0.95,
+		"pool": {&"amethyst": 20, &"turquoise": 26, &"malachite": 30, &"lapis": 24},
+	},
+	"demir_murdum": {
+		"outer": Color("5c494e"), "inner": Color("46393d"), "rim": Color("9b8a8e"),
+		"pattern": "thin_vein", "pattern_col": Color("9e4b49"),
+		"max_hits": 5, "weight": 10, "sweet": "on_vein", "sweet_mult": 0.9,
+		"pool": {&"malachite": 30, &"lapis": 40, &"ruby": 30},
+	},
+}
+## Opening quality from integrity: [lowest integrity, quality tier, value multiplier].
+const QUALITY := [
+	[100, "kusursuz", 1.2],
+	[70, "temiz", 1.0],
+	[40, "catlak", 0.75],
+]
+## Fixed sweet spots, as [azimuth deg (0 = toward the viewer, + = right), elevation deg].
+const SEAM_SPOT := Vector2(-20.0, 0.0)
+const KNOT_SPOT := Vector2(15.0, 25.0)
+const VEIN_SPOT := Vector2(-12.0, 14.0)
+
+# --- tuning: every tolerance, weight, duration and strength lives here ----------
+@export_group("Sweet spot")
+@export var sweet_spot_angle_deg := 38.0   ## how close to the sweet spot a blow must land (x shell sweet_mult)
+@export var hover_probe_mult := 1.6        ## demir_murdum: cursor this many tolerances away starts probing
+@export var probe_cooldown := 0.35         ## seconds between probing ticks
+@export var wander_min_deg := 45.0         ## arduvaz_mavi: next spot at least this far from the last
+@export var front_cone_deg := 55.0         ## sweet spots stay this close to facing the viewer
+@export var sweet_glow := 0.18             ## faint warm glow on the standart_gri seam notch
+
+@export_group("Integrity")
+@export var integrity_start := 100
+@export var miss_damage := 15              ## integrity lost per miss
+@export var integrity_floor := 40          ## never lower: the stone always survives
+@export var miss_advances_stage := false   ## every miss also moves the crack on
+@export var max_consecutive_misses_before_advance := 2
+
 @export_group("Timing (seconds)")
 @export var lift_time := 0.12          ## hammer raise and chisel placement (ease-out)
 @export var strike_time := 0.075       ## hammer coming down (ease-in)
-@export var hitstop := 0.03            ## freeze at the moment of impact
-@export var hitstop_rare := 0.07       ## third blow on a rare / very rare stone
+@export var hitstop := 0.03            ## freeze at a sweet-spot blow
+@export var hitstop_rare := 0.07       ## the opening blow on a rare / very rare stone
+@export var miss_hitstop := 0.0        ## a miss does not freeze
 @export var return_time := 0.18        ## tools back to rest (ease-out)
-@export var squash_time := 0.16        ## geode squash, wobble and recovery
+@export var squash_time := 0.16        ## geode squash, wobble and recovery (sweet)
+@export var vibrate_time := 0.12       ## sideways shudder (miss)
 @export var open_time := 0.3           ## the two halves lean aside and settle
 @export var reveal_time := 0.35        ## stone lifts in the open shell and settles (soft overshoot)
 @export var reveal_up_part := 0.4      ## share of reveal_time spent rising
@@ -39,23 +104,29 @@ enum State { IDLE, CRACK_1, CRACK_2, OPENING, REVEALED, COLLECTING }
 @export var roll_time := 0.8           ## next geode rolls onto the mat
 @export var queue_shift_time := 0.45
 @export var drop_time := 0.55          ## a fresh geode drops in at the back
-@export var shake_time := 0.15         ## camera micro shake decay
+@export var shake_time := 0.15         ## camera micro shake decay (sweet)
+@export var miss_shake_time := 0.08    ## shorter for a miss
+@export var spot_fade_out := 0.12      ## arduvaz_mavi: old spot dims away
+@export var spot_fade_in := 0.25       ## and the new one softly appears
 
 @export_group("Strength")
 @export var windup_deg := 28.0         ## how far the hammer swings back
-@export var squash := 0.06             ## 5-8 % squash on impact
-@export var wobble_deg := 3.0          ## sideways wobble on impact
+@export var squash := 0.06             ## 5-8 % squash on a sweet blow
+@export var wobble_deg := 3.0          ## sideways wobble on a sweet blow
+@export var vibrate_dist := 0.0015     ## sideways shudder on a miss, metres
 @export var shake_pos := 0.003         ## camera micro shake, metres
 @export var shake_deg := 0.25          ## camera micro shake, degrees (keep < 0.3)
-@export var hint_glow := 0.35          ## inner glow at CRACK_2 (low, never neon)
+@export var miss_shake_mult := 0.5     ## a miss shakes the camera less
+@export var hint_glow := 0.35          ## inner glow one blow before opening (low, never neon)
 @export var reveal_rise := 0.02        ## how high the stone lifts in the shell before settling, metres
 @export var reveal_pop := 0.08         ## brief size overshoot while it lifts
-@export var stone_size := 0.55         ## stone size, in geode radii
+@export var stone_size := 0.62         ## stone size, in geode radii
 @export var bowl_shift := 0.45         ## bottom half (with the stone) moves left, in geode radii
-@export var bowl_tilt_deg := 10.0      ## and leans left
+@export var bowl_tilt_deg := 6.0       ## and leans left
 @export var lid_spread := 2.0          ## top half lands this far right, in geode radii
 @export var lid_tilt_deg := 22.0       ## and leans right
-@export var halves_face_deg := 16.0    ## both halves tip toward the viewer to show the inside
+@export var halves_face_deg := 26.0    ## both halves tip toward the viewer to show the inside
+@export var cracked_rough_add := 0.18  ## a "catlak" stone looks this much rougher
 
 @export_group("Sound")
 @export var sound_enabled := true:
@@ -72,17 +143,30 @@ const CHISEL_TIP := Vector3(-0.125, 0.018, 0.0)
 const CHISEL_BUTT := Vector3(0.08, 0.018, 0.0)
 const HAMMER_FACE := Vector3(-0.17, 0.035, 0.099)
 const HAMMER_GRIP := Vector3(0.18, 0.034, 0.0)
-## Side of the geode the chisel is set against (toward the viewer, left).
-const CHISEL_SIDE := Vector3(-0.55, 0.0, 0.83)
+## Straight at the viewer from the geode: in front and above (the camera).
+const FRONT := Vector3(0.0, 0.5, 0.8660254)
+## Where the arduvaz_mavi spot may wander (azimuth range, elevation range in
+## degrees): the front, below the lamp-lit crown where a glint would wash out.
+const WANDER_AZ := Vector2(-70.0, 70.0)
+const WANDER_EL := Vector2(-5.0, 44.0)
 const CRACK_COL := StationMats.CHARCOAL
-const DUST_A := StationMats.ROCK
-const DUST_B := StationMats.ROCK_RIM
+const SPARK_COL := StationMats.LED_YELLOW
+const MISS_DUST := Color("6b6e74")
+const DECOR_LIFT := 0.0008             # patterns sit this far off the shell
+const CAP_Y := -0.72                   # no pattern on the bottom cap the geode stands on
 
 var state := State.IDLE
 var active: Node3D                      # closed geode on the mat
 var queue: Array[Node3D] = []           # closed geodes waiting at the back
+var shell := ""                         # shell of the active geode
+var max_hits := 3
+var hit_index := 0                      # good blows so far (and advances from misses)
+var integrity := 100
+var misses_in_row := 0
 var mineral: StringName = &""           # rolled when cracking starts
 var specimen: Node3D
+var quality := ""                       # set when the geode opens
+var value_multiplier := 1.0
 
 var hammer: Node3D
 var chisel: Node3D
@@ -96,13 +180,14 @@ var _hammer_rest: Transform3D
 var _chisel_rest: Transform3D
 var _anims := 0
 var _busy := false
-var _pending := false
+var _pending := {}
 var _rng := RandomNumberGenerator.new()
 var _seed := 500
 var _sfx: GeodeSfx
 var _click: StaticBody3D
 var _shake_tween: Tween
 var _cam_base: Transform3D
+var _last_probe := -1000.0
 
 
 func setup(p_hammer: Node3D, p_chisel: Node3D, p_tray: Node3D, p_surface_y: float, p_bench_y: float, p_slot: Vector3, p_queue: Array, seed_value := 1) -> void:
@@ -126,12 +211,13 @@ func setup(p_hammer: Node3D, p_chisel: Node3D, p_tray: Node3D, p_surface_y: floa
 	_click.name = "ClickArea"
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
-	sphere.radius = 0.1
+	sphere.radius = 0.13
 	shape.shape = sphere
 	_click.add_child(shape)
 	_click.position = Vector3(slot.x, surface_y + 0.07, slot.z)
 	add_child(_click)
 	active = _new_geode(Vector3(slot.x, 0, slot.z), surface_y)
+	_activate(active)
 	for q in queue_slots:
 		queue.append(_new_geode(q, bench_y))
 
@@ -140,20 +226,72 @@ func is_busy() -> bool:
 	return _busy
 
 
-## One press: strike, or collect the revealed stone. Presses that arrive while
-## an animation runs fold into one queued press, so the tools never pile up.
+func has_pending() -> bool:
+	return not _pending.is_empty()
+
+
+## Space / keyboard: a blow on the sweet spot, or collect the revealed stone.
 func press() -> void:
+	_request({"sweet": true})
+
+
+## A blow at a world point on the active geode (the mouse), or collect.
+func press_at(world_pos: Vector3) -> void:
+	_request({"point": world_pos})
+
+
+## A blow that is a sweet-spot hit or a plain-shell miss (tests, tools).
+func press_hit(sweet: bool) -> void:
+	_request({"sweet": sweet})
+
+
+## Swaps the waiting geode on the mat for a fresh one of `shell_id` (tests, tools).
+func set_active_shell(shell_id: String) -> void:
+	if _busy or state != State.IDLE or not SHELLS.has(shell_id):
+		return
+	_dispose(active)
+	active = _new_geode(Vector3(slot.x, 0, slot.z), surface_y, shell_id)
+	_activate(active)
+
+
+## Sweet spot of the active geode, as a direction from its centre.
+func sweet_dir() -> Vector3:
+	return active.get_meta("sweet")
+
+
+func sweet_tolerance_deg() -> float:
+	return sweet_spot_angle_deg * float(SHELLS[shell]["sweet_mult"])
+
+
+func is_sweet_dir(dir: Vector3) -> bool:
+	return rad_to_deg(dir.normalized().angle_to(sweet_dir())) <= sweet_tolerance_deg()
+
+
+## demir_murdum: the cursor at `world_pos` feels for the hidden spot. Near it
+## (hover_probe_mult x tolerance) a little dust trembles and a quiet tick
+## sounds, at most once per probe_cooldown. Returns whether it answered.
+func probe_at(world_pos: Vector3, now := -1.0) -> bool:
+	if _busy or not (state in [State.IDLE, State.CRACKING]) or SHELLS[shell]["sweet"] != "on_vein":
+		return false
+	var dir := (_from_world(world_pos) - active.position).normalized()
+	if rad_to_deg(dir.angle_to(sweet_dir())) > hover_probe_mult * sweet_tolerance_deg():
+		return false
+	var t := now if now >= 0.0 else Time.get_ticks_msec() / 1000.0
+	if t - _last_probe < probe_cooldown:
+		return false
+	_last_probe = t
+	_sfx.play_probe()
+	_probe_fx(dir)
+	return true
+
+
+func _request(action: Dictionary) -> void:
 	if _busy:
-		_pending = true
+		_pending = action           # at most one press waits; newer replaces older
 		return
 	match state:
-		State.IDLE:
-			_start_cracking()
-			_strike(1)
-		State.CRACK_1:
-			_strike(2)
-		State.CRACK_2:
-			_strike(3)
+		State.IDLE, State.CRACKING:
+			_blow(action)
 		State.REVEALED:
 			_collect()
 
@@ -164,40 +302,92 @@ func _unhandled_input(event: InputEvent) -> void:
 		if cam == null:
 			return
 		var from := cam.project_ray_origin(event.position)
-		var to := from + cam.project_ray_normal(event.position) * 10.0
-		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to))
-		if hit and hit.collider == _click:
+		var dir := cam.project_ray_normal(event.position)
+		if state == State.REVEALED or state == State.COLLECTING or state == State.OPENING:
+			var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + dir * 10.0))
+			if hit and hit.collider == _click:
+				get_viewport().set_input_as_handled()
+				press()
+			return
+		var on_geode: Variant = _ray_geode(from, dir)
+		if on_geode != null:
 			get_viewport().set_input_as_handled()
-			press()
+			press_at(on_geode)
+	elif event is InputEventMouseMotion:
+		if shell == "" or SHELLS[shell]["sweet"] != "on_vein" or _busy:
+			return
+		var cam := get_viewport().get_camera_3d()
+		if cam == null:
+			return
+		var on_geode: Variant = _ray_geode(cam.project_ray_origin(event.position), cam.project_ray_normal(event.position))
+		if on_geode != null:
+			probe_at(on_geode)
 	elif event.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
 		press()
 
 
 func _set_state(s: State) -> void:
+	if state == s:
+		return
 	state = s
 	state_changed.emit(s)
 
 
-func _tier() -> String:
+func _rarity() -> String:
 	return Minerals.rarity_tier(mineral)
 
 
 # --- geodes -------------------------------------------------------------------
 
-## A closed geode: two shell halves meeting at the seam plane (the node origin).
-func _new_geode(pos: Vector3, rest_y: float) -> Node3D:
+func _roll_shell() -> String:
+	var total := 0
+	for id in SHELLS:
+		total += int(SHELLS[id]["weight"])
+	var pick := _rng.randi_range(1, total)
+	for id in SHELLS:
+		pick -= int(SHELLS[id]["weight"])
+		if pick <= 0:
+			return id
+	return SHELLS.keys()[0]
+
+
+static func roll_pool(pool: Dictionary, rng: RandomNumberGenerator) -> StringName:
+	var total := 0
+	for id in pool:
+		total += int(pool[id])
+	var pick := rng.randi_range(1, total)
+	for id in pool:
+		pick -= int(pool[id])
+		if pick <= 0:
+			return id
+	return pool.keys()[0]
+
+
+## A closed geode: two shell halves meeting at the seam plane (the node origin),
+## coloured and patterned after its shell.
+func _new_geode(pos: Vector3, rest_y: float, shell_id := "") -> Node3D:
 	_seed += 1
+	if shell_id == "":
+		shell_id = _roll_shell()
+	var d: Dictionary = SHELLS[shell_id]
 	var radius := _rng.randf_range(0.058, 0.068)
 	var g := Node3D.new()
 	g.name = "Geode"
 	g.set_meta("radius", radius)
 	g.set_meta("seed", _seed)
-	var shell := MeshKit.geode_half(radius, _seed)
+	g.set_meta("shell", shell_id)
+	var tris := MeshKit.geode_outer_tris(radius, _seed)
+	var cen := PackedVector3Array()
+	for t in range(0, tris.size(), 3):
+		cen.append(((tris[t] + tris[t + 1] + tris[t + 2]) / 3.0).normalized())
+	g.set_meta("outer", tris)
+	g.set_meta("centres", cen)
+	var mesh := MeshKit.geode_half(radius, _seed, 0.18, d["outer"], d["inner"], d["rim"])
 	var bottom := Node3D.new()
 	bottom.name = "Bottom"
 	g.add_child(bottom)
-	MeshKit.add_mesh(bottom, shell, StationMats.stone(), Vector3.ZERO, "Shell")
+	MeshKit.add_mesh(bottom, mesh, StationMats.stone(), Vector3.ZERO, "Shell")
 	var top := Node3D.new()
 	top.name = "Top"
 	g.add_child(top)
@@ -205,15 +395,231 @@ func _new_geode(pos: Vector3, rest_y: float) -> Node3D:
 	mirror.name = "Mirror"
 	mirror.scale = Vector3(1, -1, 1)     # the same shell mirrored: the seams match exactly
 	top.add_child(mirror)
-	MeshKit.add_mesh(mirror, shell, StationMats.stone(), Vector3.ZERO, "Shell")
+	MeshKit.add_mesh(mirror, mesh, StationMats.stone(), Vector3.ZERO, "Shell")
+	_decorate(g)
 	add_child(g)
 	g.position = pos
 	MeshKit.rest_on(g, rest_y)
 	return g
 
 
+## The geode on the mat becomes the one being worked: its sweet spot is set.
+func _activate(g: Node3D) -> void:
+	shell = g.get_meta("shell")
+	max_hits = int(SHELLS[shell]["max_hits"])
+	hit_index = 0
+	integrity = integrity_start
+	misses_in_row = 0
+	var dir: Vector3
+	match SHELLS[shell]["sweet"]:
+		"seam":
+			dir = _dir(SEAM_SPOT)
+		"vein_knot":
+			dir = _dir(KNOT_SPOT)
+		"on_vein":
+			dir = _dir(VEIN_SPOT)
+		_:
+			dir = _wander_dir(Vector3.ZERO)
+	g.set_meta("sweet", dir)
+	_place_marker(g, dir, false)
+
+
 func _half(g: Node3D, which: String) -> Node3D:
 	return g.get_node(which) as Node3D
+
+
+## Half that holds the shell point in direction `dir` (geode space).
+func _half_for(g: Node3D, dir: Vector3) -> Node3D:
+	return _half(g, "Top" if dir.y > 0.0 else "Bottom")
+
+
+static func _dir(az_el: Vector2) -> Vector3:
+	var az := deg_to_rad(az_el.x)
+	var el := deg_to_rad(az_el.y)
+	return Vector3(sin(az) * cos(el), sin(el), cos(az) * cos(el))
+
+
+## A fresh direction facing the viewer, at least wander_min_deg from `prev`.
+func _wander_dir(prev: Vector3) -> Vector3:
+	var best := FRONT
+	var best_gap := -1.0
+	for i in 200:
+		var az := _rng.randf_range(WANDER_AZ.x, WANDER_AZ.y)
+		var el := _rng.randf_range(WANDER_EL.x, WANDER_EL.y)
+		var d := _dir(Vector2(az, el))
+		if rad_to_deg(d.angle_to(FRONT)) > front_cone_deg:
+			continue
+		if prev == Vector3.ZERO:
+			return d
+		var gap := rad_to_deg(d.angle_to(prev))
+		if gap >= wander_min_deg:
+			return d
+		if gap > best_gap:
+			best_gap = gap
+			best = d
+	return best
+
+
+## Where a deliberate miss lands: the front point farthest from the sweet spot.
+func _miss_dir() -> Vector3:
+	var s := sweet_dir()
+	var best := FRONT
+	var best_gap := -1.0
+	for az in range(-60, 61, 10):
+		for el in range(0, 51, 10):
+			var d := _dir(Vector2(az, el))
+			if rad_to_deg(d.angle_to(FRONT)) > front_cone_deg + 10.0:
+				continue
+			var gap := d.angle_to(s)
+			if gap > best_gap:
+				best_gap = gap
+				best = d
+	return best
+
+
+## The shell's outside straight out along `dir` (geode space): [point, normal].
+func _surface(g: Node3D, dir: Vector3) -> Array:
+	var tris: PackedVector3Array = g.get_meta("outer")
+	var cen: PackedVector3Array = g.get_meta("centres")
+	var r: float = g.get_meta("radius")
+	var m := Vector3(1, -1, 1) if dir.y > 0.0 else Vector3.ONE
+	var dm := dir.normalized() * m
+	if dm.y > -0.004:                   # keep off the exact seam plane
+		dm = Vector3(dm.x, -0.004, dm.z).normalized()
+	var from := dm * r * 2.0
+	var best_d := INF
+	var out := [dir.normalized() * r, dir.normalized()]
+	for k in cen.size():
+		if cen[k].dot(dm) < 0.7:
+			continue
+		var a := tris[k * 3]
+		var b := tris[k * 3 + 1]
+		var c := tris[k * 3 + 2]
+		var hit: Variant = Geometry3D.ray_intersects_triangle(from, -dm, a, b, c)
+		if hit == null:
+			continue
+		var dist := (hit as Vector3).distance_to(from)
+		if dist < best_d:
+			var n := (b - a).cross(c - a).normalized()
+			if n.dot(dm) < 0.0:
+				n = -n
+			best_d = dist
+			out = [(hit as Vector3) * m, n * m]
+	return out
+
+
+## Nearest point where a world ray meets the active geode, or null.
+func _ray_geode(from_world: Vector3, dir_world: Vector3) -> Variant:
+	var g := active
+	var from := _from_world(from_world) - g.position
+	var dir := (global_transform.basis.inverse() * dir_world) if is_inside_tree() else dir_world
+	var tris: PackedVector3Array = g.get_meta("outer")
+	var best: Variant = null
+	var best_d := INF
+	for m in [Vector3.ONE, Vector3(1, -1, 1)]:
+		var hit := MeshKit.ray_tris(tris, from * m, dir * m)
+		if hit.is_empty() or hit["distance"] >= best_d:
+			continue
+		best_d = hit["distance"]
+		best = (hit["point"] as Vector3) * m
+	if best == null:
+		return null
+	return _world(g.position + best)
+
+
+# --- patterns -----------------------------------------------------------------
+
+## Shell pattern: seam line, crossing amber veins, pale specks or a thin red vein.
+func _decorate(g: Node3D) -> void:
+	var d: Dictionary = SHELLS[g.get_meta("shell")]
+	var col: Color = d["pattern_col"]
+	var r: float = g.get_meta("radius")
+	var parts := {"Bottom": _surface_tool(), "Top": _surface_tool()}
+	match d["pattern"]:
+		"seam":
+			var rim := MeshKit.geode_rim(r, g.get_meta("seed"))
+			MeshKit.add_mesh(g, _band(rim, -0.0011, 0.0011, 1.006, col), _matte(Color.WHITE), Vector3.ZERO, "Seam")
+		"cross_veins":
+			var knot := _dir(KNOT_SPOT)
+			_vein(g, parts, knot, 42.0, 0.0032, col, 0.05)
+			_vein(g, parts, knot, -42.0, 0.0032, col.darkened(0.06), 0.05)
+		"specks":
+			var rng := RandomNumberGenerator.new()
+			rng.seed = int(g.get_meta("seed")) * 7
+			for i in 26:
+				var y := rng.randf_range(CAP_Y + 0.05, 0.97)
+				var ph := rng.randf_range(0.0, TAU)
+				var dir := Vector3(sqrt(1.0 - y * y) * cos(ph), y, sqrt(1.0 - y * y) * sin(ph))
+				var sp := _surface(g, dir)
+				_patch(parts["Top" if dir.y > 0.0 else "Bottom"], sp[0], sp[1], rng.randf_range(0.0024, 0.0042), 6, col.lerp(d["outer"], rng.randf_range(0.0, 0.3)), DECOR_LIFT)
+		"thin_vein":
+			_vein(g, parts, _dir(VEIN_SPOT), 72.0, 0.0021, col, 0.09)
+	for half in parts:
+		var mesh: ArrayMesh = (parts[half] as SurfaceTool).commit()
+		if mesh.get_surface_count() > 0:
+			MeshKit.add_mesh(_half(g, half), mesh, _matte(Color.WHITE, 0.9), Vector3.ZERO, "Pattern")
+
+
+func _surface_tool() -> SurfaceTool:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	return st
+
+
+## A wavy vein on a great circle through `through`, at `beta_deg` from level.
+func _vein(g: Node3D, parts: Dictionary, through: Vector3, beta_deg: float, width: float, col: Color, wiggle: float) -> void:
+	var east := Vector3.UP.cross(through).normalized()
+	var north := through.cross(east).normalized()
+	var b := deg_to_rad(beta_deg)
+	var t := east * cos(b) + north * sin(b)
+	var axis := through.cross(t).normalized()
+	var n := 96
+	var run: Array = []
+	var run_half := ""
+	for i in n + 1:
+		var ang := TAU * float(i) / n
+		var dir := (through * cos(ang) + t * sin(ang) + axis * wiggle * sin(3.0 * ang)).normalized()
+		var half := "Top" if dir.y > 0.0 else "Bottom"
+		if dir.y < CAP_Y or half != run_half:
+			_strip(parts.get(run_half, null), run, width, col, false)
+			run = []
+			run_half = half
+		if dir.y >= CAP_Y:
+			run.append(_surface(g, dir))
+	_strip(parts.get(run_half, null), run, width, col, false)
+
+
+## A ribbon along shell points [[point, normal], ...], lifted off the shell.
+func _strip(st: SurfaceTool, pts: Array, width: float, col: Color, taper: bool, lift := DECOR_LIFT) -> void:
+	if st == null or pts.size() < 2:
+		return
+	var sides: Array = []
+	for i in pts.size():
+		var a: Vector3 = pts[maxi(i - 1, 0)][0]
+		var c: Vector3 = pts[mini(i + 1, pts.size() - 1)][0]
+		var n: Vector3 = pts[i][1]
+		var w := width * (1.0 - 0.75 * float(i) / (pts.size() - 1) if taper else 1.0)
+		sides.append((c - a).cross(n).normalized() * w * 0.5)
+	for i in pts.size() - 1:
+		var p0: Vector3 = pts[i][0] + pts[i][1] * lift
+		var p1: Vector3 = pts[i + 1][0] + pts[i + 1][1] * lift
+		var s0: Vector3 = sides[i]
+		var s1: Vector3 = sides[i + 1]
+		MeshKit._poly(st, [p0 - s0, p0 + s0, p1 + s1, p1 - s1], col, pts[i][1])
+
+
+## A small flat polygon on the shell at `p` (normal `n`), lifted off it.
+## `along` stretches it along a direction (a notch); vertices are made
+## relative to `origin` so the patch can scale about its own centre.
+func _patch(st: SurfaceTool, p: Vector3, n: Vector3, radius: float, sides: int, col: Color, lift: float, along := Vector3.ZERO, stretch := 1.0, origin := Vector3.ZERO) -> void:
+	var u := along.normalized() if along != Vector3.ZERO else n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
+	var v := n.cross(u).normalized()
+	var c := p + n * lift - origin
+	var ring: Array = []
+	for i in sides:
+		var a := TAU * float(i) / sides
+		ring.append(c + u * cos(a) * radius * stretch + v * sin(a) * radius)
+	MeshKit._poly(st, ring, col, n)
 
 
 static func _band(rim: PackedVector3Array, y0: float, y1: float, grow: float, col: Color) -> ArrayMesh:
@@ -234,8 +640,87 @@ func _matte(col: Color, rough := 0.92) -> StandardMaterial3D:
 	return m
 
 
+## Visible mark of the sweet spot: a pale notch on the seam with a faint warm
+## glow (standart_gri), a small dark knot where the veins cross
+## (kumtasi_kehribar) or a soft warm glint (arduvaz_mavi). The thin red
+## vein of demir_murdum has none: the cursor has to feel for it.
+func _place_marker(g: Node3D, dir: Vector3, fade_in: bool) -> void:
+	var d: Dictionary = SHELLS[g.get_meta("shell")]
+	if d["sweet"] == "on_vein":
+		return
+	var sp := _surface(g, dir)
+	var p: Vector3 = sp[0]
+	var n: Vector3 = sp[1]
+	var st := _surface_tool()
+	var mat := _matte(Color.WHITE, 0.8)
+	match d["sweet"]:
+		"seam":
+			_patch(st, p, n, 0.0034, 6, (d["rim"] as Color).lerp(SPARK_COL, 0.12), 0.0016, Vector3.UP.cross(n), 2.1, p)
+			mat.emission_enabled = true
+			mat.emission = SPARK_COL
+			mat.emission_energy_multiplier = sweet_glow
+		"vein_knot":
+			_patch(st, p, n, 0.0046, 7, (d["pattern_col"] as Color).darkened(0.22), 0.0012, Vector3.ZERO, 1.0, p)
+			_patch(st, p, n, 0.002, 6, (d["outer"] as Color).darkened(0.45), 0.0016, Vector3.ZERO, 1.0, p)
+		"wandering":
+			# warm, so it never reads as one of the cool pale specks
+			_patch(st, p, n, 0.0058, 8, (d["pattern_col"] as Color).lerp(SPARK_COL, 0.6), 0.0012, Vector3.ZERO, 1.0, p)
+			_patch(st, p, n, 0.0024, 6, SPARK_COL.lightened(0.15), 0.0016, Vector3.ZERO, 1.0, p)
+			mat.emission_enabled = true
+			mat.emission = SPARK_COL
+			mat.emission_energy_multiplier = sweet_glow
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var mi := MeshKit.add_mesh(_half_for(g, dir), st.commit(), mat, p, "SweetSpot")
+	if fade_in and not instant:
+		mi.scale = Vector3.ONE * 0.01
+		mat.albedo_color.a = 0.0
+		var tw := create_tween()
+		tw.tween_property(mi, "scale", Vector3.ONE, spot_fade_in).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(mat, "albedo_color:a", 1.0, spot_fade_in)
+
+
+func _remove_marker(g: Node3D, fade: bool) -> void:
+	for half in ["Bottom", "Top"]:
+		var mi := g.get_node_or_null(half + "/SweetSpot") as MeshInstance3D
+		if mi == null:
+			continue
+		if not fade or instant:
+			_dispose(mi)
+			continue
+		mi.name = "SweetSpotFading"
+		var mat := mi.material_override as StandardMaterial3D
+		var tw := create_tween()
+		tw.tween_property(mi, "scale", Vector3.ONE * 0.01, spot_fade_out).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		if mat:
+			tw.parallel().tween_property(mat, "albedo_color:a", 0.0, spot_fade_out)
+		tw.tween_callback(mi.queue_free)
+
+
+## arduvaz_mavi: after a good blow the spot dims away and softly reappears
+## somewhere else on the side facing the viewer.
+func _relocate_sweet(g: Node3D) -> void:
+	var dir := _wander_dir(sweet_dir())
+	g.set_meta("sweet", dir)
+	_remove_marker(g, true)
+	if instant:
+		_place_marker(g, dir, false)
+		return
+	var tw := create_tween()
+	tw.tween_interval(spot_fade_out)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(g) and g == active and state == State.CRACKING:
+			_place_marker(g, dir, true))
+
+
+# --- cracking -----------------------------------------------------------------
+
 func _start_cracking() -> void:
-	mineral = Minerals.roll(_rng)
+	mineral = roll_pool(SHELLS[shell]["pool"], _rng)
+	integrity = integrity_start
+	hit_index = 0
+	misses_in_row = 0
+	quality = ""
+	value_multiplier = 1.0
 	var g := active
 	var r: float = g.get_meta("radius")
 	specimen = Minerals.specimen(mineral, r * stone_size, _rng.randi())
@@ -265,17 +750,49 @@ func _remove(g: Node3D, path: String) -> void:
 		n.free()
 
 
-# --- strikes ------------------------------------------------------------------
+## A sweet hit moves the crack on; a miss costs integrity, and enough misses
+## in a row move it on anyway.
+func _score(sweet: bool) -> void:
+	if sweet:
+		hit_index += 1
+		misses_in_row = 0
+		return
+	integrity = maxi(integrity_floor, integrity - miss_damage)
+	misses_in_row += 1
+	if miss_advances_stage or misses_in_row >= max_consecutive_misses_before_advance:
+		hit_index += 1
+		misses_in_row = 0
 
-## Chisel hold pose on the seam and the hammer poses for one blow.
-func _plan(g: Node3D) -> Dictionary:
-	var rim := MeshKit.geode_rim(g.get_meta("radius"), g.get_meta("seed"))
-	var side := CHISEL_SIDE.normalized()
-	var reach := 0.0
-	for p in rim:
-		reach = maxf(reach, p.dot(side))
-	var tip_at := g.position + side * (reach + 0.004) + Vector3(0, 0.002, 0)
-	var tdir := (-side * 0.6 + Vector3.DOWN * 0.8).normalized()
+
+func _blow(action: Dictionary) -> void:
+	if state == State.IDLE:
+		_start_cracking()
+	var g := active
+	var dir: Vector3
+	var sweet: bool
+	if action.has("point"):
+		dir = (_from_world(action["point"]) - g.position).normalized()
+		sweet = is_sweet_dir(dir)
+	else:
+		sweet = action["sweet"]
+		dir = sweet_dir() if sweet else _miss_dir()
+	var surf := _surface(g, dir)
+	var before := hit_index
+	_score(sweet)
+	_strike({"sweet": sweet, "dir": dir, "p": surf[0], "n": surf[1],
+		"advanced": hit_index > before, "opens": hit_index >= max_hits})
+
+
+## Chisel set on the struck point and the hammer poses for one blow.
+func _plan(g: Node3D, blow: Dictionary) -> Dictionary:
+	var half := _half_for(g, blow["dir"])
+	var p: Vector3 = blow["p"]
+	var nl: Vector3 = blow["n"]
+	var n := (half.basis * nl).normalized()
+	var tip_at := g.position + half.transform * p + n * 0.002
+	var tdir := (-n * 0.65 + Vector3.DOWN * 0.75).normalized()
+	if tdir.y > -0.45:                   # keep the chisel's butt well above its tip
+		tdir = Vector3(tdir.x, -0.45, tdir.z).normalized()
 	var cx := -tdir
 	var cy := (Vector3.UP - cx * Vector3.UP.dot(cx)).normalized()
 	var cb := Basis(cx, cy, cx.cross(cy))
@@ -294,7 +811,7 @@ func _plan(g: Node3D) -> Dictionary:
 		"windup": _about(strike, grip, hb.y, -deg_to_rad(windup_deg)),
 		"lift": _about(strike, grip, hb.y, -deg_to_rad(windup_deg) * 0.8),
 		"contact": tip_at,
-		"side": side,
+		"side": Vector3(n.x, 0.0, n.z).normalized() if Vector2(n.x, n.z).length() > 0.05 else Vector3.BACK,
 	}
 
 
@@ -303,24 +820,29 @@ static func _about(t: Transform3D, pivot: Vector3, axis: Vector3, ang: float) ->
 	return Transform3D(r * t.basis, pivot + r * (t.origin - pivot))
 
 
-func _strike(stage: int) -> void:
+func _strike(blow: Dictionary) -> void:
 	_begin()
-	var plan := _plan(active)
+	var plan := _plan(active, blow)
 	if instant:
-		_impact(stage, plan)
-		if stage == 3:
+		_impact(blow, plan)
+		if blow["opens"]:
 			_open(active)
 		_end()
 		return
-	var pause := hitstop_rare if stage == 3 and _tier() in ["rare", "very_rare"] else hitstop
+	var pause := miss_hitstop
+	if blow["opens"]:
+		pause = hitstop_rare if _rarity() in ["rare", "very_rare"] else hitstop
+	elif blow["sweet"]:
+		pause = hitstop
+	var jolt := clampf(pause, 0.015, 0.03)
 	var tw := create_tween()
 	tw.tween_property(chisel, "transform", plan["hold"], lift_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(hammer, "transform", plan["windup"], lift_time).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(hammer, "transform", plan["strike"], strike_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(_impact.bind(stage, plan))
-	tw.tween_property(chisel, "transform", plan["jolt"], minf(0.03, pause))
-	tw.tween_interval(maxf(pause - 0.03, 0.0))
-	if stage == 3:
+	tw.tween_callback(_impact.bind(blow, plan))
+	tw.tween_property(chisel, "transform", plan["jolt"], jolt)
+	tw.tween_interval(maxf(pause - jolt, 0.0))
+	if blow["opens"]:
 		tw.tween_callback(func() -> void: _open(active))   # it splits once the freeze ends
 	# back to rest: the hammer clears the geode with a short lift, then both settle
 	var strike_xf: Transform3D = plan["strike"]
@@ -339,54 +861,111 @@ func _strike(stage: int) -> void:
 	tw.tween_callback(_end)
 
 
-func _impact(stage: int, plan: Dictionary) -> void:
+func _impact(blow: Dictionary, plan: Dictionary) -> void:
 	var g := active
-	var r: float = g.get_meta("radius")
-	var rim := MeshKit.geode_rim(r, g.get_meta("seed"))
 	var contact: Vector3 = plan["contact"]
 	var side: Vector3 = plan["side"]
-	match stage:
-		1:
-			_set_state(State.CRACK_1)
-			MeshKit.add_mesh(g, _band(rim, -0.0025, 0.0025, 1.012, CRACK_COL), _matte(Color.WHITE), Vector3.ZERO, "CrackBand")
-			_sfx.play_hit(1)
-			_chips(contact, side, _rng.randi_range(6, 10), 0.004, 0.008)
-		2:
-			_set_state(State.CRACK_2)
-			_remove(g, "CrackBand")
-			# the seam opens a few millimetres: two dark lips and a faint inner glow
-			MeshKit.add_mesh(_half(g, "Bottom"), _band(rim, -0.004, 0.0, 1.014, CRACK_COL), _matte(Color.WHITE), Vector3.ZERO, "LipLow")
-			MeshKit.add_mesh(_half(g, "Top"), _band(rim, 0.0, 0.004, 1.014, CRACK_COL), _matte(Color.WHITE), Vector3.ZERO, "LipHigh")
-			var top := _half(g, "Top")
-			top.position.y = 0.0035
-			top.rotation.z = deg_to_rad(1.2)
-			var tone := Minerals.hint_color(mineral)
-			var glow := StandardMaterial3D.new()
-			glow.albedo_color = tone.darkened(0.2)
-			glow.roughness = 0.4
-			glow.emission_enabled = true
-			glow.emission = tone
-			glow.emission_energy_multiplier = hint_glow
-			MeshKit.add_mesh(g, _band(rim, -0.0025, 0.006, 0.985, Color.WHITE), glow, Vector3.ZERO, "Hint")
-			_sfx.play_hit(2)
-			_chips(contact, side, _rng.randi_range(8, 12), 0.006, 0.011)
-		3:
-			_set_state(State.OPENING)
-			for n in ["Hint", "Bottom/LipLow", "Top/LipHigh"]:
-				_remove(g, n)
-			_sfx.play_split()
-			_chips(contact, side, _rng.randi_range(8, 12), 0.005, 0.01)
-	if stage < 3:
-		_squash(g)
-	_shake()
-	geode_hit.emit(stage, _tier(), _world(contact))
+	var d: Dictionary = SHELLS[shell]
+	var f := float(hit_index) / max_hits
+	_set_state(State.OPENING if blow["opens"] else State.CRACKING)
+	if blow["sweet"]:
+		_sfx.play_strike(true, f)
+		_chips(contact, side, _rng.randi_range(6, 10), 0.004 + 0.002 * f, 0.008 + 0.003 * f, [d["outer"], d["rim"]])
+		_sparks(contact, side)
+		_shake(1.0, shake_time)
+		if not blow["opens"]:
+			_squash(g)
+			_branch(g, blow["dir"])
+	else:
+		_sfx.play_strike(false)
+		_chips(contact, side, _rng.randi_range(3, 5), 0.002, 0.0045, [MISS_DUST])
+		_shake(miss_shake_mult, miss_shake_time)
+		if not blow["opens"]:
+			_scuff(g, blow)
+			_vibrate(g)
+	if blow["opens"]:
+		_sfx.play_split()
+		for n in ["CrackBand", "Hint", "Seam", "Bottom/LipLow", "Top/LipHigh"]:
+			_remove(g, n)
+		_remove_marker(g, false)
+	elif blow["advanced"]:
+		_crack_progress(g)
+		if blow["sweet"] and d["sweet"] == "wandering":
+			_relocate_sweet(g)
+	geode_hit.emit(hit_index, max_hits, blow["sweet"], shell, _rarity(), _world(contact))
 
 
-## Third blow: the stone pops up out of the shell while the halves part: the
-## top flips over to the right, the bottom leans to the left, both seated on
-## the mat, and the stone settles on the mat between them.
+## The crack grows with hit_index / max_hits: a thin dark line that widens,
+## then the seam opens a little; one blow before opening the stone's own
+## colour glows faintly through it.
+func _crack_progress(g: Node3D) -> void:
+	var r: float = g.get_meta("radius")
+	var rim := MeshKit.geode_rim(r, g.get_meta("seed"))
+	var f := float(hit_index) / max_hits
+	for n in ["CrackBand", "Hint", "Bottom/LipLow", "Top/LipHigh"]:
+		_remove(g, n)
+	var top := _half(g, "Top")
+	var gap := 0.0
+	if f < 0.5:
+		var hh := lerpf(0.0014, 0.003, f / 0.5)
+		MeshKit.add_mesh(g, _band(rim, -hh, hh, 1.012, CRACK_COL), _matte(Color.WHITE), Vector3.ZERO, "CrackBand")
+	else:
+		gap = lerpf(0.0025, 0.0045, (f - 0.5) / 0.5)
+		MeshKit.add_mesh(_half(g, "Bottom"), _band(rim, -0.004, 0.0, 1.014, CRACK_COL), _matte(Color.WHITE), Vector3.ZERO, "LipLow")
+		MeshKit.add_mesh(top, _band(rim, 0.0, 0.004, 1.014, CRACK_COL), _matte(Color.WHITE), Vector3.ZERO, "LipHigh")
+	top.position.y = gap
+	top.rotation.z = deg_to_rad(1.4) * f if gap > 0.0 else 0.0
+	if hit_index == max_hits - 1:
+		var tone := Minerals.hint_color(mineral)
+		var glow := StandardMaterial3D.new()
+		glow.albedo_color = tone.darkened(0.2)
+		glow.roughness = 0.4
+		glow.emission_enabled = true
+		glow.emission = tone
+		glow.emission_energy_multiplier = hint_glow
+		MeshKit.add_mesh(g, _band(rim, -0.0025, gap + 0.002, 0.985, Color.WHITE), glow, Vector3.ZERO, "Hint")
+
+
+## A short dark crack running from a good blow toward the seam.
+func _branch(g: Node3D, dir: Vector3) -> void:
+	var start := dir.normalized()
+	var flat := Vector3(start.x, 0.0, start.z).normalized()
+	var end: Vector3
+	if absf(start.y) < 0.12:              # struck on the seam: the crack climbs from it
+		end = (flat * cos(0.3) + Vector3.UP * sin(0.3)).normalized()
+		start = flat
+	else:
+		var toward := (flat * 0.998 + Vector3(0, 0.02 * signf(start.y), 0)).normalized()
+		end = start.slerp(toward, minf(1.0, deg_to_rad(30.0) / maxf(start.angle_to(toward), 0.001)))
+	var side := start.cross(end).normalized()
+	var pts: Array = []
+	var steps := 7
+	for i in steps + 1:
+		var k := float(i) / steps
+		var jitter := side * _rng.randf_range(-0.035, 0.035) * (0.0 if i == 0 else 1.0)
+		pts.append(_surface(g, (start.slerp(end, k) + jitter).normalized()))
+	var half := _half_for(g, end)
+	var st := _surface_tool()
+	_strip(st, pts, 0.0017, CRACK_COL, true, 0.001)
+	MeshKit.add_mesh(half, st.commit(), _matte(Color.WHITE), Vector3.ZERO, "Branch")
+
+
+## A miss leaves a small dull scuff on the shell.
+func _scuff(g: Node3D, blow: Dictionary) -> void:
+	var st := _surface_tool()
+	_patch(st, blow["p"], blow["n"], 0.003, 6, (SHELLS[shell]["outer"] as Color).darkened(0.3), 0.0009)
+	MeshKit.add_mesh(_half_for(g, blow["dir"]), st.commit(), _matte(Color.WHITE), Vector3.ZERO, "Scuff")
+
+
+# --- opening ------------------------------------------------------------------
+
+## Opening blow: the lid flips over to the right, the bottom half leans left
+## with its inside toward the viewer, both seated on the mat; the stone in it
+## lifts slightly, turns to catch the lamp and settles back.
 func _open(g: Node3D) -> void:
 	_begin()
+	_set_quality()
+	_apply_quality_look(specimen)
 	var r: float = g.get_meta("radius")
 	var floor_y := surface_y - g.position.y          # the mat, in geode space
 	var face := deg_to_rad(halves_face_deg)
@@ -413,7 +992,6 @@ func _open(g: Node3D) -> void:
 	var move_top := func(t: float) -> void:
 		var e := ease(t, -1.6)
 		top.transform = Transform3D(t_rot.call(e) * t_start.basis, t_start.origin.lerp(t_end.origin, e) + Vector3(0, sin(PI * t) * r * 0.9, 0))
-	# the stone lifts a little in its shell, turning to catch the lamp, then settles
 	var rise := func(t: float) -> void:
 		var lift: float
 		var turn: float
@@ -451,11 +1029,42 @@ func _seated(node: Node3D, basis: Basis, at: Vector3, floor_y: float) -> Transfo
 	return Transform3D(basis, Vector3(at.x, at.y + floor_y - low, at.z))
 
 
+static func quality_for(value: int) -> Array:
+	for q in QUALITY:
+		if value >= int(q[0]):
+			return [q[1], q[2]]
+	return [QUALITY[-1][1], QUALITY[-1][2]]
+
+
+func _set_quality() -> void:
+	var q := quality_for(integrity)
+	quality = q[0]
+	value_multiplier = q[1]
+
+
+## A "catlak" stone is still one whole stone, just a little rougher and duller.
+func _apply_quality_look(sp: Node3D) -> void:
+	sp.set_meta("quality", quality)
+	if quality != "catlak":
+		return
+	var mi := sp.get_node("Stone") as MeshInstance3D
+	for i in mi.mesh.get_surface_count():
+		var m := mi.mesh.surface_get_material(i) as BaseMaterial3D
+		if m == null:
+			continue
+		var c := m.duplicate() as BaseMaterial3D
+		c.roughness = minf(1.0, m.roughness + cracked_rough_add)
+		c.albedo_color = m.albedo_color.darkened(0.08)
+		if c.emission_enabled:
+			c.emission_energy_multiplier = m.emission_energy_multiplier * 0.5
+		mi.set_surface_override_material(i, c)
+
+
 func _opened(stone_at: Vector3) -> void:
-	var tier := _tier()
-	_sfx.play_chime(tier)
-	_rarity_fx(stone_at, tier)
-	geode_opened.emit(String(mineral), tier, _world(stone_at))
+	var rare := _rarity()
+	_sfx.play_chime(rare)
+	_rarity_fx(stone_at, rare)
+	geode_opened.emit(String(mineral), shell, rare, integrity, quality, value_multiplier, _world(stone_at))
 
 
 # --- collecting ---------------------------------------------------------------
@@ -465,8 +1074,7 @@ func _collect() -> void:
 	_set_state(State.COLLECTING)
 	var g := active
 	var sp := specimen
-	var id := mineral
-	var tier := _tier()
+	var result := [String(mineral), shell, _rarity(), integrity, quality, value_multiplier]
 	# the stone moves out of the shell, keeping its place
 	var xf := _local(sp)
 	sp.get_parent().remove_child(sp)
@@ -514,7 +1122,7 @@ func _collect() -> void:
 		fresh.scale = Vector3.ONE
 		fresh.position.y = fresh_y + 0.12 * (1.0 - _bounce(t))
 	var done := func() -> void:
-		mineral_collected.emit(String(id), tier)
+		mineral_collected.emit(result[0], result[1], result[2], result[3], result[4], result[5])
 		_dispose(sp)
 		_dispose(g)
 		queue.append(fresh)
@@ -522,6 +1130,9 @@ func _collect() -> void:
 		active = next
 		specimen = null
 		mineral = &""
+		quality = ""
+		value_multiplier = 1.0
+		_activate(next)
 		_set_state(State.IDLE)
 		_end()
 	if instant:
@@ -556,16 +1167,15 @@ static func _bounce(t: float) -> float:
 # --- feedback -----------------------------------------------------------------
 
 ## Matte stone crumbs that hop onto the mat and fade within chip_life_min..max.
-func _chips(at: Vector3, side: Vector3, n: int, size_min: float, size_max: float) -> void:
+func _chips(at: Vector3, side: Vector3, n: int, size_min: float, size_max: float, cols: Array) -> void:
 	if instant:
 		return
 	var base_ang := atan2(side.z, side.x)
 	for i in n:
 		var cr := _rng.randf_range(size_min, size_max)
-		var col: Color = DUST_A if i % 2 == 0 else DUST_B
 		var ang := base_ang + _rng.randf_range(-1.3, 1.3)
 		var dist := _rng.randf_range(0.03, 0.09)
-		_crumb(at, Vector3(at.x + cos(ang) * dist, surface_y + cr * 0.6, at.z + sin(ang) * dist), cr, col)
+		_crumb(at, Vector3(at.x + cos(ang) * dist, surface_y + cr * 0.6, at.z + sin(ang) * dist), cr, cols[i % cols.size()])
 
 
 func _crumb(from: Vector3, land: Vector3, cr: float, col: Color) -> void:
@@ -581,16 +1191,59 @@ func _crumb(from: Vector3, land: Vector3, cr: float, col: Color) -> void:
 	tw.tween_callback(chip.queue_free)
 
 
-## Calm rarity cue at the opening:
+## Tiny glowing mote that drifts from `from` to `to` and fades.
+func _mote(from: Vector3, to: Vector3, col: Color, radius: float, energy: float, life: float) -> void:
+	var m := SphereMesh.new()
+	m.radius = radius
+	m.height = radius * 2.0
+	m.radial_segments = 6
+	m.rings = 3
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = energy
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var s := MeshKit.add_mesh(self, m, mat, from, "Mote")
+	var tw := create_tween()
+	tw.tween_property(s, "position", to, life).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(mat, "albedo_color:a", 0.0, life).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_callback(s.queue_free)
+
+
+## A good blow: a few small, dim warm sparks.
+func _sparks(at: Vector3, side: Vector3) -> void:
+	if instant:
+		return
+	for i in _rng.randi_range(3, 5):
+		var a := atan2(side.z, side.x) + _rng.randf_range(-1.0, 1.0)
+		var to := at + Vector3(cos(a) * _rng.randf_range(0.02, 0.045), _rng.randf_range(0.01, 0.035), sin(a) * _rng.randf_range(0.02, 0.045))
+		_mote(at, to, SPARK_COL, 0.0018, 0.4, _rng.randf_range(0.18, 0.28))
+
+
+## demir_murdum probing: two or three motes of dust tremble on the shell.
+func _probe_fx(dir: Vector3) -> void:
+	if instant or active == null:
+		return
+	var sp := _surface(active, dir)
+	var at := active.position + (sp[0] as Vector3) + (sp[1] as Vector3) * 0.003
+	for i in 3:
+		var jitter := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(0, 1), _rng.randf_range(-1, 1)) * 0.004
+		_mote(at, at + jitter, StationMats.ROCK_RIM, 0.0012, 0.0, 0.3)
+
+
+## Calm cue at the opening, by rarity, softened for a "catlak" stone:
 ##   common    - a clean ring of stone dust
 ##   uncommon  - plus a few small sparkles in the stone's colour
 ##   rare+     - plus a faint warm dust ring spreading over the mat
-## `stone` is where the stone rests in its open shell.
-func _rarity_fx(stone: Vector3, tier: String) -> void:
+##   kusursuz  - plus a thin warm trail of motes rising from the stone
+func _rarity_fx(stone: Vector3, rare: String) -> void:
 	if instant:
 		return
 	var r: float = active.get_meta("radius")
 	var foot := Vector3(stone.x, surface_y, stone.z)      # under the open shell
+	var plain := quality == "catlak"
+	var dust := [SHELLS[shell]["outer"], SHELLS[shell]["rim"]]
 	var n := 10
 	for i in n:
 		# around the shell's left, front and back: the lid lies on the right
@@ -598,31 +1251,22 @@ func _rarity_fx(stone: Vector3, tier: String) -> void:
 		var cr := _rng.randf_range(0.003, 0.006)
 		var d := r * _rng.randf_range(1.2, 1.5)
 		var land := foot + Vector3(cos(a) * d, cr * 0.6, sin(a) * d)
-		_crumb(stone + Vector3(0, 0.015, 0), land, cr, DUST_A if i % 2 == 0 else DUST_B)
-	if tier == "common":
+		_crumb(stone + Vector3(0, 0.015, 0), land, cr, dust[i % 2])
+	if quality == "kusursuz":
+		for i in 7:
+			var a := TAU * i / 7.0
+			var p0 := stone + Vector3(cos(a) * 0.012, 0.012, sin(a) * 0.012)
+			var p1 := stone + Vector3(cos(a + 1.4) * 0.022, 0.06 + 0.008 * i, sin(a + 1.4) * 0.022)
+			_mote(p0, p1, SPARK_COL, 0.0014, 0.35, halo_time * 1.3)
+	if rare == "common":
 		return
 	var tone := Minerals.hint_color(mineral)
-	for i in 5:
-		var spark := SphereMesh.new()
-		spark.radius = 0.0035
-		spark.height = 0.007
-		spark.radial_segments = 6
-		spark.rings = 3
-		var m := StandardMaterial3D.new()
-		m.albedo_color = tone
-		m.emission_enabled = true
-		m.emission = tone
-		m.emission_energy_multiplier = 0.8
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for i in (2 if plain else 5):
 		var a := TAU * i / 5.0 + _rng.randf()
 		var p0 := stone + Vector3(cos(a) * 0.025, 0.02, sin(a) * 0.025)
-		var s := MeshKit.add_mesh(self, spark, m, p0, "Sparkle")
 		var p1 := p0 + Vector3(cos(a) * 0.03, _rng.randf_range(0.05, 0.08), sin(a) * 0.03)
-		var tw := create_tween()
-		tw.tween_property(s, "position", p1, halo_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		tw.parallel().tween_property(m, "albedo_color:a", 0.0, halo_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-		tw.tween_callback(s.queue_free)
-	if tier == "uncommon":
+		_mote(p0, p1, tone, 0.0035, 0.8, halo_time)
+	if rare == "uncommon":
 		return
 	var ring := TorusMesh.new()
 	ring.inner_radius = r * 1.05
@@ -630,7 +1274,7 @@ func _rarity_fx(stone: Vector3, tier: String) -> void:
 	ring.rings = 32
 	ring.ring_segments = 4
 	var rm := StandardMaterial3D.new()
-	rm.albedo_color = Color(StationMats.LAMP_AMBER, 0.45)
+	rm.albedo_color = Color(StationMats.LAMP_AMBER, 0.22 if plain else 0.45)
 	rm.emission_enabled = true
 	rm.emission = StationMats.LAMP_AMBER
 	rm.emission_energy_multiplier = 0.5
@@ -665,8 +1309,20 @@ func _squash(g: Node3D) -> void:
 		g.rotation = Vector3.ZERO)
 
 
+## A miss: a short, dull sideways shudder instead of a squash.
+func _vibrate(g: Node3D) -> void:
+	if instant:
+		return
+	var base := g.position
+	var f := func(t: float) -> void:
+		g.position = base + Vector3(sin(t * PI * 7.0), 0.0, 0.35 * sin(t * PI * 5.0)) * vibrate_dist * (1.0 - t)
+	var tw := create_tween()
+	tw.tween_method(f, 0.0, 1.0, vibrate_time)
+	tw.tween_callback(func() -> void: g.position = base)
+
+
 ## Tiny, quickly damped camera nudge (a few millimetres, under 0.3 degrees).
-func _shake() -> void:
+func _shake(strength: float, time: float) -> void:
 	if instant or not is_inside_tree():
 		return
 	var cam := get_viewport().get_camera_3d()
@@ -679,11 +1335,11 @@ func _shake() -> void:
 	var base := _cam_base
 	var dir := Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)).normalized()
 	var f := func(t: float) -> void:
-		var k := (1.0 - t) * sin(t * PI * 5.0)
+		var k := (1.0 - t) * sin(t * PI * 5.0) * strength
 		var rot := Basis(base.basis.x.normalized(), deg_to_rad(shake_deg) * k * dir.y) * Basis(base.basis.y.normalized(), deg_to_rad(shake_deg) * k * dir.x)
 		cam.transform = Transform3D(rot * base.basis, base.origin + base.basis * Vector3(dir.x, dir.y, 0) * shake_pos * k)
 	_shake_tween = create_tween()
-	_shake_tween.tween_method(f, 0.0, 1.0, shake_time)
+	_shake_tween.tween_method(f, 0.0, 1.0, time)
 	_shake_tween.tween_callback(func() -> void: cam.transform = base)
 
 
@@ -699,9 +1355,10 @@ func _end() -> void:
 	if _anims > 0:
 		return
 	_busy = false
-	if _pending:
-		_pending = false
-		press()
+	if not _pending.is_empty():
+		var action := _pending
+		_pending = {}
+		_request(action)
 
 
 ## Transform of a descendant node in this node's space.
@@ -716,6 +1373,10 @@ func _local(n: Node3D) -> Transform3D:
 
 func _world(p: Vector3) -> Vector3:
 	return global_transform * p if is_inside_tree() else transform * p
+
+
+func _from_world(p: Vector3) -> Vector3:
+	return global_transform.affine_inverse() * p if is_inside_tree() else transform.affine_inverse() * p
 
 
 func _dispose(n: Node) -> void:
