@@ -14,7 +14,7 @@ func _room() -> WorkshopRoom:
 
 func test_room_has_main_parts() -> bool:
 	var room := _room()
-	var names := ["Workbench", "BackWall", "BackWall/Porthole", "BackWall/Vent", "WallShelf", "DeskLamp", "WorkMat", "Hammer", "Chisel", "SortingTray", "Camera", "Workbench/ToolRack", "Workbench/StatusLight", "Workbench/PowerSegment5", "BackWall/Porthole1", "OreBin", "GeodeAmethyst", "GeodeQuartz", "SortingTray/Specimen_lapis"]
+	var names := ["Workbench", "BackWall", "BackWall/Porthole", "BackWall/Vent", "WallShelf", "DeskLamp", "WorkMat", "Hammer", "Chisel", "SortingTray", "Camera", "Workbench/ToolRack", "Workbench/StatusLight", "Workbench/PowerSegment5", "BackWall/Porthole1", "OreBin", "GeodeAmethyst", "GeodeQuartz", "SortingTray/Specimen_lapis", "GeodeBench", "GeodeBench/ClickArea", "GeodeBench/Sfx"]
 	var ok := true
 	for n in names:
 		if room.get_node_or_null(n) == null:
@@ -46,14 +46,14 @@ func test_tabletop_surface_height() -> bool:
 	return ok
 
 
-func test_cracking_a_geode_leaves_a_seated_specimen() -> bool:
+func test_geode_bench_waits_on_the_mat() -> bool:
 	var room := _room()
-	var before := room.closed_geodes.size()
-	var geode := room.closed_geodes[0]
-	var sp := room.crack(geode, 99)
-	var id: StringName = sp.get_meta("mineral")
-	var ok := before == 2 and room.closed_geodes.size() == 1 and Minerals.ids().has(id)
-	ok = ok and room.supports.has(sp) and not room.supports.has(geode)
-	ok = ok and absf(MeshKit.lowest_y(sp) - Workbench.TOP_Y) < TOLERANCE
+	var gb := room.geode_bench
+	var mat_top := Workbench.TOP_Y + BenchProps.MAT_THICK
+	var ok := gb.state == GeodeBench.State.IDLE and gb.queue.size() == 3
+	ok = ok and gb.hammer == room.get_node("Hammer") and gb.chisel == room.get_node("Chisel")
+	ok = ok and absf(MeshKit.lowest_y(gb.active) - mat_top) < TOLERANCE
+	for q in gb.queue:
+		ok = ok and absf(MeshKit.lowest_y(q) - Workbench.TOP_Y) < TOLERANCE
 	room.free()
 	return ok

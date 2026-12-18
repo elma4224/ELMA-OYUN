@@ -3,11 +3,9 @@ extends Node3D
 ## The workshop: wall with portholes, shelf, vent and conduits, the modular
 ## workbench and the stones on it, supply crates and an ore bin, lit by a soft
 ## warm lamp against cool space light.
-## Click a closed geode on the bench (or press Space) to crack it: a weighted
-## random mineral from Minerals.DATA appears as one whole natural specimen.
+## Geode cracking happens on the work mat (see GeodeBench): click the geode
+## or press Space three times to crack it open, once more to collect the stone.
 ## Run with  -- --view=wide|close  --shot=<png path>  to capture a picture.
-
-signal geode_cracked(mineral: StringName, specimen: Node3D)
 
 const ROOM_W := 6.48                      # 9 wall columns: plenty of floor beside the bench
 const ROOM_H := 2.6
@@ -19,6 +17,8 @@ const SHELF := Vector3(0.66, 1.56, 0.0)   # shelf top centre (z set from WALL_Z)
 const LAMP_POS := Vector2(0.6, -0.26)     # lamp base on the tabletop (x, z)
 const MAT_POS := Vector2(-0.02, 0.06)
 const SPECIMEN_SIZE := 0.036
+const ACTIVE_SLOT := Vector3(-0.04, 0.0, 0.03)  # the geode being cracked, on the mat
+const QUEUE_SLOTS := [Vector3(0.1, 0.0, -0.3), Vector3(0.24, 0.0, -0.3), Vector3(0.38, 0.0, -0.3)]
 const AMBIENT := 0.5                     # strength of the warm/cool hemisphere fill
 
 const CAMERAS := {
@@ -30,12 +30,10 @@ const CAMERAS := {
 
 ## Every seated object: node -> the height it must rest on. Used by the tests.
 var supports := {}
-## Closed geodes on the bench that can still be cracked.
-var closed_geodes: Array[Node3D] = []
 var bench: Workbench
+var geode_bench: GeodeBench
 var camera: Camera3D
 var _built := false
-var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
@@ -48,7 +46,6 @@ func build() -> void:
 	if _built:
 		return
 	_built = true
-	_rng.randomize()
 	_read_args()
 	_build_environment()
 	_build_shell()
@@ -77,58 +74,6 @@ func place(node: Node3D, pos: Vector3, y: float, yaw_deg := 0.0, tilt_deg := 0.0
 	MeshKit.rest_on(node, y)
 	supports[node] = y
 	return node
-
-
-# --- geode cracking ---------------------------------------------------------
-
-## Cracks a closed geode: it disappears and one whole specimen of a weighted
-## random mineral takes its place on the bench. Returns the specimen.
-func crack(geode: Node3D, seed_value := -1) -> Node3D:
-	if not closed_geodes.has(geode):
-		return null
-	closed_geodes.erase(geode)
-	supports.erase(geode)
-	var pos := geode.position
-	var y: float = Workbench.TOP_Y
-	remove_child(geode)
-	geode.queue_free()
-	var rng := _rng
-	if seed_value >= 0:
-		rng = RandomNumberGenerator.new()
-		rng.seed = seed_value
-	var id := Minerals.roll(rng)
-	var sp := Minerals.specimen(id, SPECIMEN_SIZE * 1.2, rng.randi())
-	place(sp, pos, y, rng.randf_range(0, 360))
-	print("Jeot kırıldı: %s (%s)" % [Minerals.info(id)["tr"], Minerals.rarity(id)])
-	geode_cracked.emit(id, sp)
-	return sp
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if closed_geodes.is_empty():
-		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var from := camera.project_ray_origin(event.position)
-		var to := from + camera.project_ray_normal(event.position) * 10.0
-		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to))
-		if hit and hit.collider.get_parent() in closed_geodes:
-			crack(hit.collider.get_parent())
-	elif event.is_action_pressed("ui_accept"):
-		crack(closed_geodes[0])
-
-
-func _closed_geode(radius: float, seed_value: int) -> Node3D:
-	var g := BenchProps.rock(radius, seed_value)
-	g.name = "ClosedGeode"
-	var body := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	var sphere := SphereShape3D.new()
-	sphere.radius = radius
-	shape.shape = sphere
-	body.add_child(shape)
-	g.add_child(body)
-	closed_geodes.append(g)
-	return g
 
 
 func _build_environment() -> void:
@@ -246,21 +191,24 @@ func _build_desk_props() -> void:
 	var mat := place(BenchProps.work_mat(), Vector3(MAT_POS.x, top, MAT_POS.y), top)
 	mat.name = "WorkMat"
 	var mat_top := top + BenchProps.MAT_THICK
-	place(BenchProps.chisel(), Vector3(-0.29, top, 0.17), mat_top, 18.0)
-	var left := place(BenchProps.geode_half(0.088, 21, &"amethyst"), Vector3(-0.13, top, -0.01), mat_top, 10.0, 38.0)
+	var chisel := place(BenchProps.chisel(), Vector3(-0.29, top, 0.17), mat_top, 18.0)
+	# two opened display halves at the back left of the bench
+	var left := place(BenchProps.geode_half(0.088, 21, &"amethyst"), Vector3(-0.27, top, -0.27), top, 10.0, 38.0)
 	left.name = "GeodeAmethyst"
-	var right := place(BenchProps.geode_half(0.08, 8, &"quartz"), Vector3(0.13, top, 0.0), mat_top, -25.0, 32.0)
+	var right := place(BenchProps.geode_half(0.08, 8, &"quartz"), Vector3(-0.1, top, -0.29), top, -25.0, 32.0)
 	right.name = "GeodeQuartz"
 	# sample row in front of the mat
 	var row := [&"citrine", &"rose_quartz", &"ruby", &"turquoise"]
 	for i in row.size():
 		var sp := Minerals.specimen(row[i], SPECIMEN_SIZE, 30 + i)
 		place(sp, Vector3(-0.14 + i * 0.12, top, 0.185), mat_top, -20.0 + i * 25.0)
-	place(BenchProps.hammer(), Vector3(0.53, top, 0.12), top, -60.0)
-	place(BenchProps.sorting_tray(), Vector3(-0.56, top, -0.17), top, 4.0)
-	# closed geodes waiting to be cracked
-	place(_closed_geode(0.06, 3), Vector3(0.22, top, -0.3), top, 0.0)
-	place(_closed_geode(0.048, 9), Vector3(0.05, top, -0.31), top, 40.0)
+	var hammer := place(BenchProps.hammer(), Vector3(0.53, top, 0.12), top, -60.0)
+	var tray := place(BenchProps.sorting_tray(), Vector3(-0.56, top, -0.17), top, 4.0)
+	# the geode on the mat and the closed ones waiting behind it
+	geode_bench = GeodeBench.new()
+	geode_bench.name = "GeodeBench"
+	add_child(geode_bench)
+	geode_bench.setup(hammer, chisel, tray, mat_top, top, ACTIVE_SLOT, QUEUE_SLOTS, randi() % 100000 + 1)
 	var lamp_dir := (MAT_POS + Vector2(0.03, -0.07)) - LAMP_POS
 	var yaw := rad_to_deg(atan2(lamp_dir.y, -lamp_dir.x))
 	place(RoomParts.desk_lamp(), Vector3(LAMP_POS.x, top, LAMP_POS.y), top, yaw)

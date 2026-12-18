@@ -41,6 +41,18 @@ const DATA := {
 		"weight": 3},
 }
 
+## Main tone of each stone: the faint glow that leaks through the second crack.
+const HINT := {
+	&"quartz": Color("d9dcd8"),
+	&"amethyst": Color("a77fdc"),
+	&"citrine": Color("f2b545"),
+	&"rose_quartz": Color("e3a0b0"),
+	&"turquoise": Color("5fc2b9"),
+	&"malachite": Color("3fa36b"),
+	&"lapis": Color("3553a8"),
+	&"ruby": Color("c4223d"),
+}
+
 static var _mats := {}
 
 
@@ -48,19 +60,29 @@ static func ids() -> Array:
 	return DATA.keys()
 
 
+static func hint_color(id: StringName) -> Color:
+	return HINT[id]
+
+
 static func info(id: StringName) -> Dictionary:
 	return DATA[id]
 
 
-static func rarity(id: StringName) -> String:
+## Stable rarity tier for code and signals: common, uncommon, rare, very_rare.
+static func rarity_tier(id: StringName) -> String:
 	var w: int = DATA[id]["weight"]
 	if w >= 15:
-		return "Yaygın"
+		return "common"
 	if w >= 8:
-		return "Sık"
+		return "uncommon"
 	if w >= 5:
-		return "Nadir"
-	return "Çok nadir"
+		return "rare"
+	return "very_rare"
+
+
+## Turkish rarity label for display.
+static func rarity(id: StringName) -> String:
+	return {"common": "Yaygın", "uncommon": "Sık", "rare": "Nadir", "very_rare": "Çok nadir"}[rarity_tier(id)]
 
 
 ## Weighted random mineral for a freshly cracked geode.

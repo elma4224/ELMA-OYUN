@@ -120,6 +120,19 @@ static func _geo_dir(th: float, ph: float) -> Vector3:
 	return Vector3(cos(th) * cos(ph), -sin(th), cos(th) * sin(ph))
 
 
+## The 11 outer rim points of geode_half(radius, seed) on the cut plane y = 0,
+## computed the same way, so crack bands follow the shell exactly.
+static func geode_rim(radius: float, seed_value: int) -> PackedVector3Array:
+	var noise := FastNoiseLite.new()
+	noise.seed = seed_value
+	noise.frequency = 1.2
+	var pts := PackedVector3Array()
+	for j in 11:
+		var d := _geo_dir(0.0, TAU * float(j) / 11)
+		pts.append(d * radius * (1.0 + 0.16 * noise.get_noise_3dv(d)))
+	return pts
+
+
 ## Half of a cracked geode: faceted outer shell, pale cut rim, darker hollow.
 ## The cut face is the plane y = 0, opening upward.
 static func geode_half(radius: float, seed_value: int, wall := 0.18) -> ArrayMesh:
