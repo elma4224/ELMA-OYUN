@@ -40,24 +40,28 @@ eklentiler, otomatik derleme. Oyunun konusu sonraki aşamada seçilecek.
 | Unity | Mobil reklam/gelir araçları olgun, pazar payı büyük | Editör kullanıcının bilgisayarında sürekli açık olmalı; Linux konteynerde çalışmaz; lisans |
 | Godot, kullanıcının bilgisayarında | Gerçek ekran kartıyla çalışır | Bilgisayarın açık olması ve Remote Control kurulumu gerekir |
 
-Seçim: **Godot 4.7.1 (kararlı), bulutta.** Kullanıcı kodu Claude'un yazmasını
+Seçim: **Godot 4.8 (en yeni kararlı sürüm, 2026-12-18 itibarıyla), bulutta.** Kullanıcı kodu Claude'un yazmasını
 ve Windows kullandığını söyledi; Unity editörünün sürekli açık olması bu düzene
 uymuyor. Motor seçimi Claude'un kararı.
 
 ## Bileşenler
 
 1. **Repo:** `elma4224/elma-oyun`, tek kaynak. Varsayılan dala doğrudan gönderim.
-2. **Ortam kurulum betiği:** Godot 4.7.1 Linux ikili dosyası + dışa aktarma
-   şablonları (GitHub sürümlerinden), Node.js tabanlı MCP'ler için bağımlılıklar.
+2. **Ortam kurulum betiği:** Godot 4.8 Linux ikili dosyası + yalnızca Windows,
+   Linux ve Android dışa aktarma şablonları (GitHub sürümlerinden; tam arşiv 1,35 GB),
+   Xvfb (sanal ekran).
 3. **MCP'ler** (repodaki `.mcp.json`):
-   - Godot projesini çalıştırma, hata okuma, sahne düzenleme için bir Godot MCP.
-   - Çalışan oyundan ekran görüntüsü ve girdi taklidi için bir araç.
-   - Hangi sunucuların seçileceği planda doğrulanır (aday: Coding-Solo/godot-mcp,
-     godot-mcp-runtime).
+   - **godot-mcp-runtime 4.0.1** (tek sunucu): ekransız sahne/düğüm/betik düzenleme,
+     oyunu çalıştırma, hata çıktısı, ekran görüntüsü, girdi taklidi, profil.
+     Projeye eklenti kurmaz. Coding-Solo/godot-mcp çalışan oyunu kontrol edemediği
+     için elendi.
+   - Konteynerde sanal ekran (Xvfb) ile çalışır; denendi: "mobile" renderer
+     otomatik olarak OpenGL'e (gl_compatibility) düşüyor ve ekran görüntüsü alınıyor.
 4. **Katalog eklentileri:** SpriteCook (2D görseller), Mojulo 3D Studio (3D).
    Kurulumu kullanıcı claude.ai'deki kartla onaylar.
-5. **Otomatik derleme:** GitHub Actions ile her gönderimde Windows `.exe` ve
-   Android `.apk`; çıktılar indirilebilir.
+5. **Otomatik derleme:** GitHub Actions ile her gönderimde Windows `.exe`, Linux ve
+   Android `.apk`; çıktılar giriş gerektirmeyen sabit bir GitHub sürüm sayfasına
+   (`son-surum`) konur, telefondan da indirilebilir.
 6. **Başlangıç Godot projesi:** Boş ama çalışan bir proje (ana sahne, dışa
    aktarma ayarları), altyapının uçtan uca çalıştığını kanıtlamak için.
 7. **CLAUDE.md:** Repoda nasıl çalışılacağı (Godot yolu, test komutları,
@@ -72,6 +76,4 @@ uymuyor. Motor seçimi Claude'un kararı.
 
 ## Uygulayıcıya bırakılanlar
 
-- Kesin MCP sunucu seçimi ve sürümleri.
-- Ekransız ortamda ekran görüntüsü yöntemi (ör. Xvfb + yazılım renderer).
 - GitHub Actions iş akışının ayrıntıları, Android hata ayıklama imzası.
