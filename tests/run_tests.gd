@@ -47,7 +47,7 @@ func _initialize() -> void:
 	# Project-wide guard: every script must compile, even without its own test.
 	for path in _find_scripts("res://"):
 		var s := load(path) as GDScript
-		if s == null or not s.can_instantiate():
+		if s == null or not (s.can_instantiate() or s.is_abstract()):
 			print("FAIL %s::<compile>" % path)
 			failed += 1
 
