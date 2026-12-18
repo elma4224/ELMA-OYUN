@@ -44,5 +44,30 @@ func _initialize() -> void:
 				print("FAIL %s::%s" % [f, m])
 				failed += 1
 
+	# Project-wide guard: every script must compile, even without its own test.
+	for path in _find_scripts("res://"):
+		var s := load(path) as GDScript
+		if s == null or not s.can_instantiate():
+			print("FAIL %s::<compile>" % path)
+			failed += 1
+
+	if passed + failed == 0:
+		print("FAIL no tests found in %s" % dir_path)
+		failed += 1
+
 	print("%d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
+
+
+func _find_scripts(path: String) -> Array[String]:
+	var out: Array[String] = []
+	var d := DirAccess.open(path)
+	if d == null:
+		return out
+	for sub in d.get_directories():
+		if not sub.begins_with("."):
+			out.append_array(_find_scripts(path.path_join(sub)))
+	for f in d.get_files():
+		if f.ends_with(".gd"):
+			out.append(path.path_join(f))
+	return out
