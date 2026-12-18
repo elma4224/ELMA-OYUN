@@ -148,6 +148,8 @@ jobs:
             echo
             echo "Commit: [\`$short\`](https://github.com/$repo/commit/$GITHUB_SHA) — $subject"
             echo
+            echo "Derlenme zamanı: $(TZ=Europe/Istanbul date '+%d.%m.%Y %H:%M') (Türkiye saati)"
+            echo
             echo "## Windows"
             echo "1. \`ElmaOyun-windows.zip\` dosyasını indir."
             echo "2. Zip dosyasına sağ tıkla → \"Tümünü ayıkla\"."
