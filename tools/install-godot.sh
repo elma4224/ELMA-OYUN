@@ -45,8 +45,11 @@ ensure_apt_packages() {
 
 installed_ok() {
   [ -x "${GODOT_INSTALL_DIR}/godot" ] || return 1
-  [ -f "${TEMPLATE_DIR}/version.txt" ] || return 1
-  local ver tver
+  local f ver tver
+  # Tum sablon dosyalari var ve bos degil mi (yalnizca version.txt yetmez).
+  for f in "${TEMPLATE_FILES[@]}"; do
+    [ -s "${TEMPLATE_DIR}/${f}" ] || return 1
+  done
   ver="$("${GODOT_INSTALL_DIR}/godot" --version 2>/dev/null || true)"
   tver="$(tr -d '[:space:]' < "${TEMPLATE_DIR}/version.txt")"
   case "$ver" in "${GODOT_VERSION}.stable"*) ;; *) return 1 ;; esac
