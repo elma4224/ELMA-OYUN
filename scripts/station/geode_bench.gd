@@ -572,7 +572,7 @@ func _ray_geode(from_world: Vector3, dir_world: Vector3) -> Variant:
 	var g := active
 	var from := _from_world(from_world) - g.position
 	var dir := (global_transform.basis.inverse() * dir_world) if is_inside_tree() else dir_world
-	var hit := MeshKit.ray_tris(g.get_meta("outer"), from, dir)
+	var hit := GeodeModels.shell_ray(g.get_meta("outer"), from, dir)
 	if hit.is_empty():
 		return null
 	return _world(g.position + (hit["point"] as Vector3))

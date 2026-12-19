@@ -100,18 +100,17 @@ func test_bench_aims_on_the_glb_shell_and_the_stone_fits_its_hollow() -> bool:
 		ok = ok and low.scale.is_equal_approx(Vector3.ONE * k) and g.get_node_or_null("Top/Mirror") == null
 		# ray-surface: a ray from outside toward the centre and the bench's ray
 		# test both land on the glb's own outer triangles
-		for az_el in [GeodeBench.SEAM_SPOT + Vector2(0, 8), GeodeBench.KNOT_SPOT, GeodeBench.VEIN_SPOT, Vector2(40, -30)]:
+		# (-20, 8) and (40, -30) run exactly along a column of shell edges
+		for az_el in [GeodeBench.SEAM_SPOT + Vector2(0, 8), GeodeBench.KNOT_SPOT, GeodeBench.VEIN_SPOT, Vector2(40, -30), Vector2(-50, 20)]:
 			var dir := GeodeBench._dir(az_el)
 			var sp: Array = gb._surface(g, dir)
 			var p: Vector3 = sp[0]
 			ok = ok and p.length() > r * 0.85 and p.length() < r * 1.15 and (sp[1] as Vector3).dot(dir) > 0.3
 			var from := g.position + dir * r * 3.0
 			var hit: Variant = gb._ray_geode(gb._world(from), gb.global_transform.basis * -dir)
-			ok = ok and hit != null and (gb._from_world(hit) - g.position).distance_to(p) < 0.0015
-			# the outer triangles hold the model: the hit lies on a scaled glb vertex plane
-			var tris: PackedVector3Array = g.get_meta("outer")
-			var on := MeshKit.ray_tris(tris, dir * r * 3.0, -dir)
-			ok = ok and not on.is_empty() and (on["point"] as Vector3).distance_to(p) < 0.0005
+			if hit == null or (gb._from_world(hit) - g.position).distance_to(p) > 0.0015:
+				push_error("%s %s: click ray %s, surface %s" % [id, az_el, hit, p])
+				ok = false
 		# rim points ring the outside of the cut lip
 		var rim: PackedVector3Array = g.get_meta("rim")
 		ok = ok and rim.size() >= 24

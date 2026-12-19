@@ -118,7 +118,7 @@ Yeni yardımcı `scripts/station/geode_models.gd` (`GeodeModels`). Görevleri:
   - dış üçgenler: nişan, `_surface`, `_ray_geode`, çatlak çizgisi, `SCUFF` izi;
   - iç oyuk üçgenleri: taşın oturması;
   - dudak çevresi: çatlak bandı, dudak açılması ve iç parıltı.
-- Paylaşılan kenara denk gelen ışın arada kaçmasın diye `_surface` gerekirse ışını çok az kaydırıp yeniden deniyor.
+- Bir ışın iki üçgenin tam ortak kenarına denk gelirse arada kaçıp kabuğun arka yüzüne çarpabiliyordu. Bunu önlemek için `_surface` ve tıklama ışını (`GeodeModels.shell_ray`) ışını 0.02 mm kaydırarak birkaç kez atıyor ve en yakın isabeti alıyor. Bu durum ilk CI çalışmasında rastgele jeot boyutuyla ortaya çıktı ve düzeltildi.
 - Tıklama küresi (0.13 m) değişmedi.
 
 Çalışma zamanı efektleri yalnızca kopyalanmış malzemede uygulanıyor, dokular korunuyor:
