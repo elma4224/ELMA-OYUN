@@ -41,8 +41,6 @@ const ROCK_RIM := Color("a4a6ab")
 # Rough, low-specular values so the lamp leaves a soft warm sheen on them, never
 # a plastic-like highlight. Crystal faces (Minerals) keep their own glossy values.
 const POLYMER_ROUGH := 0.82        # tabletop, crates, cabinet, white bodies
-const WALL_ROUGH := 0.86           # wall panels, floor, ceiling
-const MAT_ROUGH := 0.9             # rubber work mat (body and grid)
 const SHELL_ROUGH := 0.88          # geode shells and the chips that fly off them
 const MATTE_SPECULAR := 0.26       # metallic_specular of every surface above (Godot default 0.5)
 
@@ -61,17 +59,6 @@ static func polymer() -> Material:
 		var m := StandardMaterial3D.new()
 		m.vertex_color_use_as_albedo = true
 		m.roughness = POLYMER_ROUGH
-		m.metallic = 0.0
-		m.metallic_specular = MATTE_SPECULAR
-		return m)
-
-
-## Vertex-coloured matte wall polymer.
-static func wall() -> Material:
-	return _cached("wall", func():
-		var m := StandardMaterial3D.new()
-		m.vertex_color_use_as_albedo = true
-		m.roughness = WALL_ROUGH
 		m.metallic = 0.0
 		m.metallic_specular = MATTE_SPECULAR
 		return m)
@@ -107,17 +94,6 @@ static func stone() -> Material:
 		return m)
 
 
-## Vertex-coloured rubber of the work mat.
-static func mat_rubber() -> Material:
-	return _cached("mat_rubber", func():
-		var m := StandardMaterial3D.new()
-		m.vertex_color_use_as_albedo = true
-		m.roughness = MAT_ROUGH
-		m.metallic = 0.0
-		m.metallic_specular = MATTE_SPECULAR
-		return m)
-
-
 ## Plain single-colour material for primitive meshes (cylinders, spheres...).
 static func solid(col: Color, rough := 0.7, metallic := 0.0) -> Material:
 	return _cached("solid_%s_%.2f_%.2f" % [col.to_html(false), rough, metallic], func():
@@ -126,56 +102,3 @@ static func solid(col: Color, rough := 0.7, metallic := 0.0) -> Material:
 		m.roughness = rough
 		m.metallic = metallic
 		return m)
-
-
-## Glowing material (LEDs, lamp bulb, stars).
-static func emissive(col: Color, energy := 2.0) -> Material:
-	return _cached("emit_%s_%.2f" % [col.to_html(false), energy], func():
-		var m := StandardMaterial3D.new()
-		m.albedo_color = col
-		m.emission_enabled = true
-		m.emission = col
-		m.emission_energy_multiplier = energy
-		m.roughness = 0.4
-		return m)
-
-
-static func glass() -> Material:
-	return _cached("glass", func():
-		var m := StandardMaterial3D.new()
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = Color(0.8, 0.9, 1.0, 0.08)
-		m.roughness = 0.05
-		m.metallic = 0.0
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		return m)
-
-
-## Yellow / black diagonal hazard stripes (hammer collar).
-static func hazard() -> Material:
-	return _cached("hazard", func():
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = stripe_texture(Color("e3bb4a"), CHARCOAL, 64, 16)
-		m.roughness = 0.6
-		m.uv1_scale = Vector3(4, 1, 1)
-		return m)
-
-
-## Thin orange warning stripes on transparent ground (wall decals).
-static func warning_decal() -> Material:
-	return _cached("warning", func():
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = stripe_texture(ORANGE, Color(0, 0, 0, 0), 64, 32)
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		m.alpha_scissor_threshold = 0.5
-		m.roughness = 0.7
-		return m)
-
-
-static func stripe_texture(a: Color, b: Color, size: int, period: int) -> ImageTexture:
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	for y in size:
-		for x in size:
-			img.set_pixel(x, y, a if ((x + y) % period) < period / 2 else b)
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)

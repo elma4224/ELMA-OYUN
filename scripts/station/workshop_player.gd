@@ -5,7 +5,8 @@ extends CharacterBody3D
 ##
 ## WALK: WASD or the arrow keys walk, Shift walks a little faster, the mouse
 ## looks around. E uses what the centre dot points at: the bench (sits down at
-## it), the ore bin or the supply crates (hooks for later, they only signal).
+## it), the ore bin, the supply crates or the locked airlock door (hooks for
+## later, they only signal).
 ## Esc frees the mouse, a click captures it again.
 ## BENCH: the camera rests over the mat and the mouse is free for the geode.
 ## Q stands up again.
@@ -27,6 +28,7 @@ const HINTS := {
 	"workbench": "Tezgâh [E]",
 	"geode_crate": "Cevher Kutusu [E]",
 	"storage_crates": "Malzeme Kasası [E]",
+	"airlock_door": "Hava Kilidi (Kilitli)",
 }
 ## Key bindings, added to the input map when missing (physical keys, so they
 ## sit in the same place on any keyboard layout).
@@ -41,8 +43,8 @@ const KEYS := {
 }
 
 @export_group("Walk")
-@export var walk_speed := 2.6        ## m/s
-@export var sprint_speed := 3.8      ## m/s with Shift
+@export var walk_speed := 3.0        ## m/s (the hangar is 14.4 m wide)
+@export var sprint_speed := 4.4      ## m/s with Shift
 @export var accel := 9.0             ## m/s² when speeding up: a soft start, no lurch
 @export var decel := 11.0            ## m/s² when slowing down: stops soon, never slides like ice
 @export var gravity := 9.8

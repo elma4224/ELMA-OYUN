@@ -1,7 +1,8 @@
 extends RefCounted
 ## Walking the workshop (WALK) and sitting at the bench (BENCH): the camera
-## glide and its spam safety, hand input only at the bench, a closed room
-## that holds the player in, the E hooks, and the fourth wall with its door.
+## glide and its spam safety, hand input only at the bench, a closed hangar
+## that holds the player in (alcoves included), the E hooks, and the airlock
+## wall with its door and alcoves.
 ## These tests run in the live tree and wait for physics frames.
 
 const STEP := 1.0 / 60.0
@@ -166,50 +167,50 @@ func test_room_is_closed_and_holds_the_player() -> bool:
 	var room: WorkshopRoom = await _room()
 	var p := room.player
 	var ok := true
-	for n in ["RoomBounds/Floor", "RoomBounds/Ceiling", "RoomBounds/BackWall", "RoomBounds/FrontWall", "RoomBounds/SideWallL", "RoomBounds/SideWallR", "RoomBounds/Shelf", "WorkbenchBody/Box0", "StorageCratesBody/Box0", "StorageCratesBody/Box1", "OreBinBody/Box0", "SideCrateBody/Box0"]:
+	var names := ["RoomBounds/Floor", "RoomBounds/Ceiling", "RoomBounds/WindowWall", "RoomBounds/SideWallL", "RoomBounds/SideWallR", "RoomBounds/VaultL", "RoomBounds/VaultR", "RoomBounds/AirlockWall0", "RoomBounds/AirlockWall1", "RoomBounds/AirlockWall2", "WorkbenchBody/Box0", "StorageCratesBody/Box0", "StorageCratesBody/Box1", "OreBinBody/Box0", "SideCrateBody/Box0", "AirlockDoorBody/Box0"]
+	for s in ["L", "R"]:
+		for part in ["SideA", "SideB", "Back", "Top"]:
+			names.append("RoomBounds/Alcove%s%s" % [s, part])
+	for n in names:
 		var cs := room.get_node_or_null(n) as CollisionShape3D
 		if cs == null or not (cs.shape is BoxShape3D):
 			push_error("missing collision: %s" % n)
 			ok = false
 	ok = ok and (room.get_node("RoomBounds") as StaticBody3D).collision_layer == WorkshopPlayer.LAYER_WORLD
-	for b in ["WorkbenchBody", "StorageCratesBody", "OreBinBody", "SideCrateBody"]:
+	for b in ["WorkbenchBody", "StorageCratesBody", "OreBinBody", "SideCrateBody", "AirlockDoorBody"]:
 		ok = ok and (room.get_node(b) as StaticBody3D).collision_layer == WorkshopPlayer.LAYER_PROPS
 	ok = ok and p.collision_mask == WorkshopPlayer.LAYER_WORLD | WorkshopPlayer.LAYER_PROPS
 	var r := p.body_radius
 	ok = ok and absf(p.eye_height - 1.6) < 0.03 and absf(p.body_height - 1.72) < 0.01 and absf(r - 0.3) < 0.01
-	# the spawn point touches nothing
-	var space := room.get_world_3d().direct_space_state
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = (p.get_node("Body") as CollisionShape3D).shape
-	q.transform = Transform3D(Basis.IDENTITY, WorkshopRoom.SPAWN + Vector3(0, p.body_height / 2.0 + 0.01, 0))
-	q.collision_mask = WorkshopPlayer.LAYER_WORLD | WorkshopPlayer.LAYER_PROPS
-	ok = ok and space.intersect_shape(q).is_empty()
-	# rays from the middle of the room hit a wall, floor or ceiling in every direction
-	var centre := Vector3(0, 1.4, WorkshopRoom.WALL_Z + WorkshopRoom.SIDE_LEN / 2.0)
-	for i in 48:
-		for el in [-70.0, -30.0, 0.0, 30.0, 70.0]:
-			var d := Vector3(sin(TAU * i / 48.0), 0, cos(TAU * i / 48.0)).rotated(Vector3(cos(TAU * i / 48.0), 0, -sin(TAU * i / 48.0)), deg_to_rad(el))
-			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(centre, centre + d * 8.0, WorkshopPlayer.LAYER_WORLD))
-			if hit.is_empty() or (hit.position as Vector3).distance_to(centre) > 4.0:
-				push_error("open towards %s" % d)
-				ok = false
-	# walk into every wall, the bench and the floor props: always stopped in time
-	var x_max := WorkshopRoom.ROOM_W / 2.0 - WorkshopRoom.SIDE_CLEAR - r
-	var z_min := WorkshopRoom.WALL_Z + WorkshopRoom.BACK_CLEAR + r
-	var z_max := WorkshopRoom.FRONT_Z - WorkshopRoom.FRONT_CLEAR - r
+	# where the body may stand: the hall inside its collision faces, and the two alcoves
+	var x_max := Hangar.HALF_W - Hangar.SIDE_CLEAR - r
+	var z_min := Hangar.WIN_Z + Hangar.WIN_CLEAR + r
+	var z_max := Hangar.DOOR_Z - Hangar.DOOR_CLEAR - r
+	var alcove_end := Hangar.DOOR_Z + Hangar.ALCOVE_D - Hangar.ALCOVE_CLEAR - r
+	var cp := WorkshopRoom.CRATES_POS
+	var ob := WorkshopRoom.ORE_BIN_POS
+	# walk into every wall, corner, alcove, the bench and the floor props: always stopped in time
 	var runs := [
 		[WorkshopRoom.SPAWN, Vector2(0, -1), "bench"],
-		[WorkshopRoom.SPAWN, Vector2(0, 1), "front"],
-		[Vector3(0, 0, 2.0), Vector2(-1, 0), "left"],
-		[Vector3(0, 0, 2.0), Vector2(1, 0), "right"],
-		[Vector3(-2.3, 0, 1.4), Vector2(0, -1), "crate stack"],
-		[Vector3(-1.65, 0, 1.4), Vector2(0, -1), "single crate"],
-		[Vector3(2.05, 0, 1.4), Vector2(0, -1), "ore bin"],
-		[Vector3(2.75, 0, 1.4), Vector2(0, -1), "side crate"],
+		[WorkshopRoom.SPAWN, Vector2(0, 1), "airlock door"],
+		[Vector3(0, 0, 2.5), Vector2(-1, 0), "left wall"],
+		[Vector3(0, 0, 2.5), Vector2(1, 0), "right wall"],
+		[Vector3(-3.0, 0, -2.0), Vector2(0, -1), "window wall"],
+		[Vector3(-3.0, 0, -3.0), Vector2(-1, -1), "window left corner"],
+		[Vector3(3.0, 0, -3.0), Vector2(1, -1), "window right corner"],
+		[Vector3(-3.0, 0, 4.5), Vector2(-1, 1), "airlock left corner"],
+		[Vector3(3.0, 0, 4.5), Vector2(1, 1), "airlock right corner"],
+		[Vector3(-5.04, 0, 4.5), Vector2(0, 1), "into the left alcove"],
+		[Vector3(5.04, 0, 4.5), Vector2(0, 1), "into the right alcove"],
+		[Vector3(-5.04, 0, 7.0), Vector2(-1, 0), "left alcove side"],
+		[Vector3(-5.04, 0, 7.0), Vector2(1, 1), "left alcove corner"],
+		[Vector3(5.04, 0, 7.0), Vector2(1, 1), "right alcove corner"],
+		[Vector3(-4.6, 0, 7.0), Vector2(1, 0), "out of the alcove sideways"],
+		[Vector3(cp.x - 0.05, 0, cp.z + 1.9), Vector2(0, -1), "crate stack"],
+		[Vector3(cp.x + 0.65, 0, cp.z + 1.9), Vector2(0, -1), "single crate"],
+		[Vector3(ob.x, 0, ob.z + 1.9), Vector2(0, -1), "ore bin"],
+		[Vector3(ob.x + 0.7, 0, ob.z + 1.9), Vector2(0, -1), "side crate"],
 		[Vector3(1.25, 0, 1.4), Vector2(0, -1), "beside the bench"],
-		[Vector3(0, 0, 2.0), Vector2(-1, 1), "front left corner"],
-		[Vector3(0, 0, 2.0), Vector2(1, 1), "front right corner"],
-		[Vector3(0.5, 0, 1.6), Vector2(1, -1), "between bench and ore bin"],
 	]
 	for run in runs:
 		p.position = run[0]
@@ -221,7 +222,12 @@ func test_room_is_closed_and_holds_the_player() -> bool:
 			p.move_step(STEP, run[1], s % 2 == 0)
 			moved += before.distance_to(p.position)
 			var pos := p.position
-			var inside := absf(pos.x) <= x_max + 0.01 and pos.z >= z_min - 0.01 and pos.z <= z_max + 0.01 and pos.y > -0.02 and pos.y < 0.05
+			var hall := absf(pos.x) <= x_max + 0.01 and pos.z >= z_min - 0.01 and pos.z <= z_max + 0.01
+			var nook := false
+			for a in Hangar.ALCOVES:
+				if pos.x >= a.x + Hangar.ALCOVE_CLEAR + r - 0.01 and pos.x <= a.y - Hangar.ALCOVE_CLEAR - r + 0.01 and pos.z <= alcove_end + 0.01:
+					nook = true
+			var inside := (hall or nook) and pos.y > -0.02 and pos.y < 0.05
 			for b in room.blockers:
 				var box: AABB = room.blockers[b]
 				var dx := maxf(maxf(box.position.x - pos.x, pos.x - box.end.x), 0.0)
@@ -235,12 +241,18 @@ func test_room_is_closed_and_holds_the_player() -> bool:
 		if moved < 0.3:
 			push_error("%s: the player did not walk" % run[2])
 			ok = false
-	# head-on runs end right at the wall faces (stopped, not stuck far away)
+	# head-on runs end right at the faces (stopped, not stuck far away)
 	p.position = WorkshopRoom.SPAWN
 	p.velocity = Vector3.ZERO
 	for s in 200:
 		p.move_step(STEP, Vector2(0, 1))
-	ok = ok and absf(p.position.z - z_max) < 0.03
+	var door_face := Hangar.DOOR_Z - Hangar.DOOR_CLEAR - 0.04
+	ok = ok and absf(p.position.z - (door_face - r)) < 0.03
+	p.position = Vector3(-5.04, 0, 4.5)
+	p.velocity = Vector3.ZERO
+	for s in 200:
+		p.move_step(STEP, Vector2(0, 1))
+	ok = ok and absf(p.position.z - alcove_end) < 0.03
 	room.free()
 	return ok
 
@@ -307,13 +319,17 @@ func test_e_hooks_report_what_the_player_uses() -> bool:
 	var used: Array = []
 	p.player_interacted.connect(func(id: String) -> void: used.append(id))
 	var ok := true
+	var cp := WorkshopRoom.CRATES_POS
+	var ob := WorkshopRoom.ORE_BIN_POS
 	var spots := [
 		[Vector3(0.1, 0, 1.15), Vector3(0.0, Workbench.TOP_Y, 0.05), "workbench"],
-		[Vector3(-2.0, 0, 1.0), (room.get_node("StorageCratesBody/Box0") as Node3D).position, "storage_crates"],
-		[Vector3(-1.65, 0, 0.9), (room.get_node("StorageCratesBody/Box1") as Node3D).position, "storage_crates"],
-		[Vector3(2.05, 0, 1.0), (room.get_node("OreBinBody/Box0") as Node3D).position, "geode_crate"],
-		[Vector3(2.75, 0, 1.0), (room.get_node("SideCrateBody/Box0") as Node3D).position, ""],
-		[Vector3(0, 0, 2.0), Vector3(-3.0, 1.2, 2.0), ""],
+		[Vector3(cp.x + 0.2, 0, cp.z + 1.2), (room.get_node("StorageCratesBody/Box0") as Node3D).position, "storage_crates"],
+		[Vector3(cp.x + 0.65, 0, cp.z + 1.1), (room.get_node("StorageCratesBody/Box1") as Node3D).position, "storage_crates"],
+		[Vector3(ob.x, 0, ob.z + 1.2), (room.get_node("OreBinBody/Box0") as Node3D).position, "geode_crate"],
+		[Vector3(ob.x + 0.7, 0, ob.z + 1.2), (room.get_node("SideCrateBody/Box0") as Node3D).position, ""],
+		[Vector3(0.4, 0, 5.0), Vector3(0.4, 1.4, Hangar.DOOR_Z), "airlock_door"],
+		[Vector3(-5.04, 0, 6.6), Vector3(-5.04, 1.2, Hangar.DOOR_Z + Hangar.ALCOVE_D), ""],
+		[Vector3(-4.5, 0, 2.0), Vector3(-7.0, 1.2, 2.0), ""],
 		[WorkshopRoom.SPAWN, Vector3(0.0, Workbench.TOP_Y, 0.0), ""],
 	]
 	for s in spots:
@@ -329,7 +345,8 @@ func test_e_hooks_report_what_the_player_uses() -> bool:
 		if seen != id or did != (id != "") or used != ([id] if id != "" else []) or not hint_ok:
 			push_error("looking at %s from %s: got '%s', used %s, hint '%s'" % [s[1], s[0], seen, used, p.hud.hint.text])
 			ok = false
-		# only the bench starts the glide; the crates and the ore bin just report
+		# only the bench starts the glide; the crates, the ore bin and the
+		# locked airlock just report
 		ok = ok and p.is_transitioning() == (id == "workbench")
 		_finish_glide(p)
 	# at the bench, E uses nothing
@@ -340,65 +357,39 @@ func test_e_hooks_report_what_the_player_uses() -> bool:
 	return ok
 
 
-func test_fourth_wall_and_airlock_close_the_room() -> bool:
+func test_airlock_wall_door_and_alcoves() -> bool:
 	var room := WorkshopRoom.new()
 	_tree().root.add_child(room)
 	var ok := true
-	var front := room.get_node_or_null("FrontWall") as Node3D
-	var door := room.get_node_or_null("FrontWall/AirlockDoor") as Node3D
-	if front == null or door == null:
+	var wall := room.get_node_or_null("Hangar/AirlockWall") as Node3D
+	var door := room.get_node_or_null("Hangar/AirlockWall/AirlockDoor") as MeshInstance3D
+	if wall == null or door == null:
 		room.free()
 		return false
-	ok = ok and is_equal_approx(front.position.z, WorkshopRoom.FRONT_Z) and is_equal_approx(absf(front.rotation_degrees.y), 180.0)
-	var counts := {}
-	for ch in door.get_children():
-		var base := String(ch.name).replace("@", "").rstrip("0123456789")
-		counts[base] = counts.get(base, 0) + 1
-	for part in ["Frame", "Seal", "Leaf", "HandlePanel", "Handle", "Sill", "StatusLight", "StatusLightHousing", "Lintel", "Surround"]:
-		if not counts.has(part):
-			push_error("airlock door has no %s" % part)
-			ok = false
-	# the wall spans the whole room, floor to ceiling; the door stands inside the
-	# collision face, so nothing pokes through it
-	var pts := MeshKit.points(front)
-	var box := AABB(pts[0], Vector3.ZERO)
-	for v in pts:
-		box = box.expand(v)
-	ok = ok and box.position.x <= -WorkshopRoom.ROOM_W / 2.0 + 0.01 and box.end.x >= WorkshopRoom.ROOM_W / 2.0 - 0.01
-	ok = ok and box.position.y <= 0.001 and box.end.y >= WorkshopRoom.ROOM_H - 0.1
-	ok = ok and box.position.z >= WorkshopRoom.FRONT_Z - WorkshopRoom.FRONT_CLEAR and box.end.z <= WorkshopRoom.FRONT_Z + 0.06
-	# floor and ceiling reach it, four corner posts close the corners
-	for n in ["Floor", "Ceiling"]:
-		var far := -INF
-		for v in MeshKit.points(room.get_node(n)):
-			far = maxf(far, v.z)
-		ok = ok and far >= WorkshopRoom.FRONT_Z
-	for n in ["CornerPostBackL", "CornerPostBackR", "CornerPostFrontL", "CornerPostFrontR"]:
-		ok = ok and room.get_node_or_null(n) is MeshInstance3D
-	# palette: cream frame, terracotta seal, slate handle panel, dim cyan light;
-	# never pure white or pure black anywhere on the wall
-	ok = ok and _has_colour(door.get_node("Frame"), StationMats.WHITE) and _has_colour(door.get_node("Seal"), StationMats.ORANGE)
-	ok = ok and _has_colour(door.get_node("HandlePanel"), StationMats.ANTHRACITE)
-	var lens := (door.get_node("StatusLight") as MeshInstance3D).material_override as StandardMaterial3D
-	ok = ok and lens.emission.is_equal_approx(StationMats.LED_CYAN) and lens.emission_energy_multiplier <= 1.0
-	for mi in front.find_children("*", "MeshInstance3D", true, false):
-		var mesh := (mi as MeshInstance3D).mesh
-		for s in mesh.get_surface_count():
-			var arr := mesh.surface_get_arrays(s)
-			if arr[Mesh.ARRAY_COLOR] == null:
-				continue
-			for c in arr[Mesh.ARRAY_COLOR]:
-				if (c.r > 0.98 and c.g > 0.98 and c.b > 0.98) or (c.r < 0.02 and c.g < 0.02 and c.b < 0.02):
-					push_error("%s uses pure white or black" % mi.name)
-					ok = false
-					break
+	ok = ok and is_equal_approx(wall.position.z, Hangar.DOOR_Z) and is_equal_approx(absf(wall.rotation_degrees.y), 180.0)
+	# the door module: a 4.32 m wide double door up to the wall top, nothing of it
+	# reaches past the collision face into the walking space
+	var box := AABB()
+	var first := true
+	for v in door.mesh.get_faces():
+		var w := door.global_transform * v
+		box = AABB(w, Vector3.ZERO) if first else box.expand(w)
+		first = false
+	ok = ok and box.size.x >= 4.3 and box.end.y >= Hangar.WALL_H - 0.01 and box.position.y <= 0.001
+	ok = ok and box.position.z >= Hangar.DOOR_Z - Hangar.DOOR_CLEAR and box.end.z <= Hangar.DOOR_Z + 0.2
+	# baked material straight from the .glb; the status light glows only softly
+	ok = ok and door.material_override == null
+	var m := door.mesh.surface_get_material(0) as StandardMaterial3D
+	ok = ok and m != null and m.albedo_texture != null and m.normal_texture != null
+	ok = ok and m.emission_enabled and m.emission_texture != null and m.emission_energy_multiplier <= 1.0
+	# both alcoves: framed opening, walls, the hatch in the right one, collision
+	for s in ["L", "R"]:
+		ok = ok and room.get_node_or_null("Hangar/AirlockWall/Alcove%s" % s) is MeshInstance3D
+		ok = ok and room.get_node_or_null("Hangar/AlcoveWalls%s" % s) != null
+		ok = ok and room.get_node_or_null("RoomBounds/Alcove%sBack" % s) is CollisionShape3D
+	ok = ok and room.get_node_or_null("Hangar/AlcoveWallsR/MaintenanceHatch") is MeshInstance3D
+	var body := room.get_node_or_null("AirlockDoorBody") as StaticBody3D
+	ok = ok and body != null and body.get_meta("interact_id", "") == "airlock_door"
+	ok = ok and WorkshopPlayer.HINTS.get("airlock_door", "") == "Hava Kilidi (Kilitli)"
 	room.free()
 	return ok
-
-
-func _has_colour(n: Node, col: Color) -> bool:
-	var mi := n as MeshInstance3D
-	for c in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
-		if Vector3(c.r - col.r, c.g - col.g, c.b - col.b).length() < 0.06:
-			return true
-	return false

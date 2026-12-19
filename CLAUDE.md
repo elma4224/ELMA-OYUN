@@ -78,7 +78,7 @@ Eski kodla üretilen görseller (`mesh_kit.gd`, `room_parts.gd`, `workshop_room.
   - Modeller `assets/models/{geodes,minerals,chips}/`. Godot tarafı `scripts/station/geode_models.gd` (`GeodeModels`): yükler, `jk_specular`'ı ve anizotropik süzgeci uygular, kabuk üçgenlerini (nişan, iz, oturma) okur.
   - Kabuk `R0 = 0.063` m'de modellenir, Godot yarıçapa göre ölçekler; mineral `R0 = 0.04` m, kırıntı `0.01` m.
   - Yeniden üretmek: `bash tools/blender/blender.sh tools/blender/build_geodes.py` ve `... build_minerals.py` (`-- --only <id>`, `-- --preview <klasör>`), sonra `godot --headless --path . --import`.
-  - İçe aktarma: dokular `.glb`'den çıkarılır (`*_albedo/_roughness/_normal.png`), kayıpsız + mipmap (`compress/mode=0`, `detect_3d/compress_to=0`); `.glb.import`'ta `meshes/generate_lods=false`. Yeni bir `.glb` eklenince bu iki ayarı onun `.import` dosyalarında da yap.
+  - İçe aktarma: dokular `.glb`'den çıkarılır (`*_albedo/_roughness/_normal.png`), mipmap açık, `detect_3d/compress_to=0`; `.glb.import`'ta `meshes/generate_lods=false`. Paket 3'ten beri VRAM sıkıştırmalı (aşağıda). Yeni bir `.glb` eklenince `fix-imports.sh` bu ayarları onun `.import` dosyalarına yazar.
 - Paket 2: tezgâh (1.6 × 0.8 m) ve üstündekiler, ayrı ayıklama tepsisi ve çatlak hileleri posteri (bitti, rapor-08).
   - Modeller `assets/models/bench/` (`workbench`, `work_mat`, `desk_lamp`, `hammer`, `chisel`) ve `assets/models/props/` (`sorting_tray`, `crack_guide_poster`); betik `tools/blender/build_workbench.py` (`-- --only <ad>`).
   - Godot tarafı `scripts/station/glb_models.gd` (`GlbModels`): her `.glb`'yi bir kez yükler, `jk_specular`'ı ve anizotropik süzgeci uygular. `GeodeModels` de bunu kullanır.
@@ -86,7 +86,12 @@ Eski kodla üretilen görseller (`mesh_kit.gd`, `room_parts.gd`, `workshop_room.
   - Tepsi tezgâhtan ayrı düğümdür (ileride satın alınacak); poster `Workbench` düğümünün çocuğudur, tezgâhla birlikte taşınır.
   - Kabuklar Paket 2'de fasetli/çukurlu kayaya çevrildi (`build_geodes.py` `SHAPES`: `facets`, `cut`, `ridge`, `dimple`). Keski, çukurda bıçağı taşa girmesin diye vuruşta normal yönünde kaldırılır (`GeodeBench.CHISEL_PROBE`).
   - Yeni `.glb`'den sonra: `godot --headless --path . --import`, `bash tools/blender/fix-imports.sh`, tekrar `--import`.
-- Paket 3: yeni hangar mimarisi (14.40 × 11.52 × 4.80 m). Eski küçük oda ancak bu paket oturup testler geçince kalkar.
+- Paket 3: yeni hangar mimarisi (14.40 × 11.52 × 4.80 m) ve VRAM sıkıştırması (bitti, rapor-09).
+  - Modeller `assets/models/hangar/` (11 `.glb`: duvar, zemin, tavan, kaburga, metal, açıklık kitleri; `airlock_door`, `hangar_glass`, `floor_lines`, `space_backdrop`, `moon`). Bir kit birçok modülü tek atlas dokusunda tutar; betik `tools/blender/build_hangar.py` (`-- --only <ad,ad>`, `-- --preview <klasör>`), parçaları `build_workbench.py`'den alır.
+  - Godot tarafı `scripts/station/hangar.gd` (`Hangar`): modülleri `0.72` m ızgarasına dizer, ölçü ve yerleşim sabitleri burada (`HALL_*`, `WINDOWS`, `PORTHOLE`, `DOOR_*`, `ALCOVES`, `*_CLEAR`). Hangar modülleri gölge atmaz. Çarpışmalar, ışıklar, geçici kasalar ve `SPAWN` `workshop_room.gd`'de.
+  - Eski oda (`_build_shell`, `_build_wall_props`, `RoomParts` duvar/lumboz/boru/raf/kapı, `StationMats` duvar/cam/uyarı malzemeleri) silindi; duvar rafı ve kavanozlar Paket 4'e kadar sahnede yok.
+  - Doku sıkıştırması `tools/blender/fix-imports.sh`'de: albedo/roughness/emission `compress/mode=2` + `high_quality=true` (masaüstü BC7, mobil ASTC 4×4), normal haritaları `mode=2` + `normal_map=1` (masaüstü BC5/RGTC, mobil ETC2 RG11). Blok izi çıkan bir doku olursa yolunu `tools/blender/lossless-textures.txt`'ye yaz, kayıpsız kalır (şimdilik boş).
+  - Konteynerde BC7 dokular CPU'da açıldığı için ekranlı çekimler yavaştır (4 kare ~8 dk); headless testler etkilenmez.
 - Paket 4: hangar eşyaları ve ileriki varlıklar.
 
 **Komutlar**
@@ -104,8 +109,8 @@ Eski kodla üretilen görseller (`mesh_kit.gd`, `room_parts.gd`, `workshop_room.
 - `project.godot`, `export_presets.cfg` - proje ve dışa aktarma ayarları (Windows Desktop, Linux, Android).
 - `scenes/`, `scripts/` - oyun sahneleri ve GDScript.
 - `tests/` - testler. `tests/run_tests.gd` çalıştırıcıdır; `tests/fixtures/failing/` çalıştırıcının hata yakalamasını denemek için kasıtlı başarısız testtir (normal taramaya girmez).
-- `tools/` - betikler (aşağıda). `tools/blender/` - Blender varlık betikleri ve ortak modül `common.py` (`build_geodes.py`, `build_minerals.py`, `build_workbench.py`, içe aktarma ayarları için `fix-imports.sh`).
-- `assets/models/` - Blender'dan gelen `.glb` modeller ve çıkarılmış dokuları (`geodes/`, `minerals/`, `chips/`, `bench/`, `props/`).
+- `tools/` - betikler (aşağıda). `tools/blender/` - Blender varlık betikleri ve ortak modül `common.py` (`build_geodes.py`, `build_minerals.py`, `build_workbench.py`, `build_hangar.py`, içe aktarma ve sıkıştırma ayarları için `fix-imports.sh` ile `lossless-textures.txt`).
+- `assets/models/` - Blender'dan gelen `.glb` modeller ve çıkarılmış dokuları (`geodes/`, `minerals/`, `chips/`, `bench/`, `props/`, `hangar/`).
 - `.mcp.json`, `.claude/settings.json` - `godot` MCP sunucusu tanımı ve onayı.
 - `.github/workflows/build.yml` - CI.
 - `docs/superpowers/{specs,plans}/` - altyapı tasarımı ve planı.

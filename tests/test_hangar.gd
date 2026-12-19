@@ -1,0 +1,200 @@
+extends RefCounted
+## The hangar of Paket 3: its size, a closed shell (hall, vault, alcoves), an
+## open spawn point and a free walkway around the bench island, modules that
+## come only from the Blender kits with their baked materials, and the texture
+## compression settings.
+
+const MODELS := "res://assets/models"
+const LOSSLESS_LIST := "res://tools/blender/lossless-textures.txt"
+
+
+func _tree() -> SceneTree:
+	return Engine.get_main_loop() as SceneTree
+
+
+func _check(cond: bool, msg: String) -> bool:
+	if not cond:
+		push_error(msg)
+	return cond
+
+
+func _room() -> WorkshopRoom:
+	var room := WorkshopRoom.new()
+	_tree().root.add_child(room)
+	for i in 3:
+		await _tree().physics_frame
+	room.player.set_physics_process(false)
+	room.player.set_process(false)
+	return room
+
+
+## Box around the world-space vertices of every mesh under `n`.
+func _mesh_bounds(n: Node) -> AABB:
+	var box := AABB()
+	var first := true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		var a := m.get_aabb()
+		for k in 8:
+			var p := m.global_transform * a.get_endpoint(k)
+			box = AABB(p, Vector3.ZERO) if first else box.expand(p)
+			first = false
+	return box
+
+
+func test_hangar_size_and_a_sealed_shell() -> bool:
+	var room: WorkshopRoom = await _room()
+	var ok := true
+	# inner size: 14.40 x 11.52 x 4.80 m on the 0.72 m grid
+	ok = _check(Hangar.HALL_W >= 14.0 and Hangar.HALL_D >= 11.0 and Hangar.HALL_H >= 4.5, "hangar too small") and ok
+	for v in [Hangar.HALL_W, Hangar.HALL_D, Hangar.WIN_Z, Hangar.DOOR_Z, Hangar.HALF_W]:
+		ok = _check(absf(v / Hangar.GRID - roundf(v / Hangar.GRID)) < 0.001, "%s is off the 0.72 m grid" % v) and ok
+	# the built shell really spans it: floor, walls and vault meshes
+	var shell := _mesh_bounds(room.get_node("Hangar/Floor"))
+	ok = _check(shell.size.x >= Hangar.HALL_W - 0.01 and shell.position.z <= Hangar.WIN_Z + 0.01 and shell.end.z >= Hangar.DOOR_Z - 0.01, "floor does not cover the hall: %s" % shell) and ok
+	var ceiling := _mesh_bounds(room.get_node("Hangar/Ceiling"))
+	ok = _check(ceiling.end.y >= Hangar.HALL_H - 0.01 and ceiling.size.x >= Hangar.HALL_W - 0.05, "vault too low or narrow: %s" % ceiling) and ok
+	for w in ["Hangar/WindowWall", "Hangar/AirlockWall", "Hangar/SideWallL", "Hangar/SideWallR"]:
+		var b := _mesh_bounds(room.get_node(w))
+		ok = _check(b.position.y <= 0.001 and b.end.y >= Hangar.WALL_H - 0.01, "%s does not reach floor to wall top" % w) and ok
+	# rays from several points (hall middle, near the corners, inside each
+	# alcove) hit the shell in every direction, never farther than its outside
+	var space := room.get_world_3d().direct_space_state
+	var outer := AABB(Vector3(-Hangar.HALF_W - 0.05, -0.05, Hangar.WIN_Z - 0.05), Vector3(Hangar.HALL_W + 0.1, Hangar.HALL_H + 0.1, Hangar.HALL_D + Hangar.ALCOVE_D + 0.1))
+	var origins := [Vector3(0, 1.4, Hangar.MID_Z), Vector3(-6.0, 2.0, -4.2), Vector3(6.0, 2.0, 5.6), Vector3(0, 4.2, 1.0)]
+	for a in Hangar.ALCOVES:
+		origins.append(Vector3((a.x + a.y) / 2.0, 1.3, Hangar.DOOR_Z + 0.7))
+	for o in origins:
+		for i in 36:
+			for el in [-80.0, -45.0, -10.0, 0.0, 10.0, 45.0, 80.0]:
+				var yaw := TAU * i / 36.0
+				var d := Vector3(sin(yaw), 0, cos(yaw)).rotated(Vector3(cos(yaw), 0, -sin(yaw)), deg_to_rad(el))
+				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + d * 30.0, WorkshopPlayer.LAYER_WORLD))
+				if hit.is_empty() or not outer.has_point(hit.position):
+					ok = _check(false, "shell open from %s towards %s" % [o, d]) and ok
+	room.free()
+	return ok
+
+
+func test_spawn_is_open_and_the_bench_island_has_room_all_round() -> bool:
+	var room: WorkshopRoom = await _room()
+	var p := room.player
+	var ok := true
+	var space := room.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = (p.get_node("Body") as CollisionShape3D).shape
+	q.transform = Transform3D(Basis.IDENTITY, WorkshopRoom.SPAWN + Vector3(0, p.body_height / 2.0 + 0.01, 0))
+	q.collision_mask = WorkshopPlayer.LAYER_WORLD | WorkshopPlayer.LAYER_PROPS
+	ok = _check(space.intersect_shape(q).is_empty(), "the spawn point touches something") and ok
+	# the spawn lies between the airlock and the bench, and looks at the bench
+	ok = _check(WorkshopRoom.SPAWN.z > 0.4 and WorkshopRoom.SPAWN.z < Hangar.DOOR_Z - 1.0, "spawn is not between the bench and the airlock") and ok
+	var eye := p.eye_transform()
+	var to_bench := (Vector3(0, Workbench.TOP_Y, 0) - eye.origin).normalized()
+	ok = _check((-eye.basis.z).dot(to_bench) > 0.95, "the first view does not face the bench") and ok
+	# at least 2.5 m of free floor on all four sides of the bench
+	var bench: AABB = room.blockers["WorkbenchBody/Box0"]
+	var free := AABB(bench.position - Vector3(2.5, 0, 2.5), bench.size + Vector3(5.0, 0, 5.0))
+	ok = _check(free.position.x >= -Hangar.HALF_W + Hangar.SIDE_CLEAR and free.end.x <= Hangar.HALF_W - Hangar.SIDE_CLEAR, "the island is too close to a long wall") and ok
+	ok = _check(free.position.z >= Hangar.WIN_Z + Hangar.WIN_CLEAR and free.end.z <= Hangar.DOOR_Z - Hangar.DOOR_CLEAR - 0.04, "the island is too close to an end wall") and ok
+	for b in room.blockers:
+		if String(b).begins_with("WorkbenchBody"):
+			continue
+		var box: AABB = room.blockers[b]
+		var flat := AABB(Vector3(box.position.x, free.position.y, box.position.z), Vector3(box.size.x, free.size.y, box.size.z))
+		ok = _check(not free.intersects(flat), "%s stands within 2.5 m of the bench" % b) and ok
+	room.free()
+	return ok
+
+
+func test_modules_are_blender_kits_with_baked_materials() -> bool:
+	var room: WorkshopRoom = await _room()
+	var ok := true
+	var known := {}
+	for path in [Hangar.WALLS, Hangar.FLOOR, Hangar.CEILING, Hangar.RIBS, Hangar.METAL, Hangar.OPENINGS, Hangar.DOOR, Hangar.GLASS, Hangar.LINES, Hangar.BACKDROP, Hangar.MOON]:
+		for m in GlbModels.meshes(path).values():
+			known[m] = path
+	var count := 0
+	var mats := {}
+	for n in room.get_node("Hangar").find_children("*", "GeometryInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		ok = _check(mi != null and known.has(mi.mesh), "%s is not a Blender kit mesh" % n.name) and ok
+		if mi == null:
+			continue
+		count += 1
+		ok = _check(mi.material_override == null, "%s has a material override" % mi.name) and ok
+		ok = _check(mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s casts shadows" % mi.name) and ok
+		for s in mi.mesh.get_surface_count():
+			mats[mi.mesh.surface_get_material(s)] = mi.name
+	ok = _check(count > 200, "only %d modules" % count) and ok
+	for m in mats:
+		var sm := m as StandardMaterial3D
+		var who: String = mats[m]
+		ok = _check(sm != null and sm.albedo_texture != null and sm.normal_texture != null, "%s: no baked PBR set" % who) and ok
+		if sm == null:
+			continue
+		ok = _check(sm.has_meta("jk_ready") and absf(sm.metallic_specular - float(sm.get_meta("extras", {}).get("jk_specular", -1.0))) < 0.001, "%s: approved specular not applied" % who) and ok
+		ok = _check(not sm.emission_enabled or sm.emission_energy_multiplier <= 1.0, "%s: emission too strong" % who) and ok
+		# palette: no pure white or black texel in the baked colour
+		var img := sm.albedo_texture.get_image()
+		if img.is_compressed():
+			img.decompress()
+		img.resize(128, 128, Image.INTERPOLATE_NEAREST)
+		var lo := 1.0
+		var hi := 0.0
+		for y in 128:
+			for x in 128:
+				var c := img.get_pixel(x, y)
+				if c.a < 0.5:
+					continue
+				lo = minf(lo, maxf(c.r, maxf(c.g, c.b)))
+				hi = maxf(hi, minf(c.r, minf(c.g, c.b)))
+		ok = _check(lo > 0.02 and hi < 0.98, "%s: pure black or white in the albedo (%.3f .. %.3f)" % [who, lo, hi]) and ok
+	# the old code-built room shell is gone
+	for old in ["BackWall", "FrontWall", "WallShelf", "Floor", "Ceiling", "SideWallL", "SideWallR", "CornerPostBackL"]:
+		ok = _check(room.get_node_or_null(old) == null, "old shell part still built: %s" % old) and ok
+	var src := (load("res://scripts/station/room_parts.gd") as Script).source_code
+	for f in ["panel_wall", "porthole", "conduit", "vent", "airlock_door", "corner_post", "starfield_texture", "shelf"]:
+		ok = _check(not src.contains("func %s(" % f), "RoomParts.%s still exists" % f) and ok
+	room.free()
+	return ok
+
+
+## Every baked texture of the Blender models: VRAM compressed (normal maps as
+## normal maps), except the files listed as lossless.
+func test_texture_compression_settings() -> bool:
+	var ok := true
+	var keep := {}
+	var f := FileAccess.open(LOSSLESS_LIST, FileAccess.READ)
+	ok = _check(f != null, "missing %s" % LOSSLESS_LIST) and ok
+	if f != null:
+		while not f.eof_reached():
+			var line := f.get_line().strip_edges()
+			if line != "" and not line.begins_with("#"):
+				keep["res://" + line] = true
+	var n := 0
+	var normals := 0
+	var dirs := [MODELS]
+	while not dirs.is_empty():
+		var d: String = dirs.pop_back()
+		for sub in DirAccess.get_directories_at(d):
+			dirs.append(d + "/" + sub)
+		for file in DirAccess.get_files_at(d):
+			if not file.ends_with(".png.import"):
+				continue
+			var cfg := ConfigFile.new()
+			cfg.load(d + "/" + file)
+			var png := d + "/" + file.trim_suffix(".import")
+			var mode: int = cfg.get_value("params", "compress/mode", -1)
+			var nm: int = cfg.get_value("params", "compress/normal_map", -1)
+			var mips: bool = cfg.get_value("params", "mipmaps/generate", false)
+			n += 1
+			ok = _check(mips and cfg.get_value("params", "detect_3d/compress_to", -1) == 0, "%s: mipmaps / auto switch" % png) and ok
+			if keep.has(png):
+				ok = _check(mode == 0, "%s should stay lossless" % png) and ok
+			elif png.ends_with("_normal.png"):
+				normals += 1
+				ok = _check(mode == 2 and nm == 1, "%s: not compressed as a normal map" % png) and ok
+			else:
+				ok = _check(mode == 2 and cfg.get_value("params", "compress/high_quality", false) and nm != 1, "%s: not high-quality VRAM compressed" % png) and ok
+	ok = _check(n > 40 and normals > 10, "only %d textures (%d normal maps) found" % [n, normals]) and ok
+	return ok
