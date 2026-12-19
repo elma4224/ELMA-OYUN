@@ -20,6 +20,7 @@ const VENT := Vector2(1.44, 0.48)
 const SHELF := Vector3(0.66, 1.56, 0.0)   # shelf top centre (z set from WALL_Z)
 const LAMP_POS := Vector2(0.6, -0.26)     # lamp base on the tabletop (x, z)
 const MAT_POS := Vector2(-0.02, 0.06)
+const POSTER_POS := Vector2(-0.765, -0.2)  # crack guide clamp on the left bench edge (x, z)
 const SPECIMEN_SIZE := 0.036
 const ACTIVE_SLOT := Vector3(-0.04, 0.0, 0.03)  # the geode being cracked, on the mat
 const QUEUE_SLOTS := [Vector3(0.1, 0.0, -0.3), Vector3(0.24, 0.0, -0.3), Vector3(0.38, 0.0, -0.3)]
@@ -49,6 +50,7 @@ var supports := {}
 ## Solid floor props: "Body/BoxN" -> collision box in room space (tests, tools).
 var blockers := {}
 var bench: Workbench
+var poster: Node3D
 var geode_bench: GeodeBench
 var camera: Camera3D
 var player: WorkshopPlayer
@@ -263,6 +265,11 @@ func _build_desk_props() -> void:
 	var lamp_dir := (MAT_POS + Vector2(0.03, -0.07)) - LAMP_POS
 	var yaw := rad_to_deg(atan2(lamp_dir.y, -lamp_dir.x))
 	place(RoomParts.desk_lamp(), Vector3(LAMP_POS.x, top, LAMP_POS.y), top, yaw)
+	# crack guide: clamped to the left bench edge, part of the bench node (it
+	# moves with the bench); the clamp's top jaw rests on the tabletop
+	poster = BenchProps.crack_guide_poster()
+	bench.add_child(poster)
+	poster.position = Vector3(POSTER_POS.x, top, POSTER_POS.y)
 
 
 func _build_lights() -> void:

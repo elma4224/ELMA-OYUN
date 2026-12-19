@@ -22,7 +22,6 @@ const LAMP_RANGE := 1.5             # spot_range (m)
 const LAMP_ANGLE := 80.0            # spot_angle (deg, half-angle of the cone)
 const LAMP_ANGLE_ATTEN := 1.8       # spot_angle_attenuation: soft fade toward the cone edge
 const LAMP_ATTEN := 0.25            # spot_attenuation: distance falloff exponent
-const LAMP_BULB_GLOW := 1.4         # emission of the visible bulb
 
 
 # --- small mesh helpers -------------------------------------------------------
@@ -311,63 +310,30 @@ static func jar(powder: Color, glow := 0.0, fill := 0.6) -> Node3D:
 
 # --- lamp -------------------------------------------------------------------
 
-## Articulated desk lamp. Local -X is the reach direction; origin at the base
-## bottom. Bolted orange base, twin aluminium arms, orange joint hubs, bell
-## shade with an amber bulb and a warm spot light.
-static func desk_lamp(reach := 0.52, height := 0.44) -> Node3D:
+## Articulated desk lamp (assets/models/bench/desk_lamp.glb). Local -X is the
+## reach direction; origin at the base bottom. Meshes "LampBody" (bolted orange
+## base, steel joints, aluminium arms) and "LampHead" (tile-orange shade, warm
+## low-glow bulb inside). Only the model comes from Blender: the warm SpotLight3D
+## and the LAMP_* values live here, the light placed inside the shade just
+## under the bulb.
+const LAMP_MODEL := "res://assets/models/bench/desk_lamp.glb"
+const LAMP_HEAD := Vector3(-0.52, 0.41, 0.0)    # head pivot (build_workbench.py LAMP_REACH, LAMP_HEIGHT - 0.03)
+const LAMP_TILT := -12.0                        # head tipped toward the user (deg about z)
+const LAMP_BULB := Vector3(0.0, -0.13, 0.0)     # bulb centre in head space
+const LAMP_SHADE := Vector2(-0.075, -0.175)     # shade from its cap down to the mouth (head-space y)
+const LAMP_LIGHT_Y := -0.16                     # the light: inside the shade, just below the bulb
+
+
+static func desk_lamp() -> Node3D:
 	var root := Node3D.new()
 	root.name = "DeskLamp"
-	var bolts := []
-	var orange := StationMats.plastic()
-	var hub_mat := StationMats.solid(StationMats.ORANGE, 0.6)
-	MeshKit.add_box(root, Vector3(0.15, 0.03, 0.15), Vector3(0, 0.015, 0), StationMats.ORANGE, orange, 0.01, "LampBase")
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			bolts.append([Vector3(sx * 0.055, 0.03, sz * 0.055), Vector3.UP])
-	MeshKit.add_mesh(root, MeshKit.cylinder(0.034, 0.04, 0.04, 16), StationMats.solid(StationMats.CHARCOAL, 0.45, 0.7), Vector3(0, 0.05, 0), "Turret")
-	var p0 := Vector3(0, 0.095, 0)
-	var p1 := Vector3(-0.07, height, 0)
-	var p2 := Vector3(-reach, height - 0.03, 0)
-	for z in [-0.016, 0.016]:
-		MeshKit.add_bar(root, p0 + Vector3(0, 0, z), p1 + Vector3(0, 0, z), 0.016, 0.008, StationMats.ALU, StationMats.metal())
-		MeshKit.add_bar(root, p1 + Vector3(0, 0, z), p2 + Vector3(0, 0, z), 0.014, 0.008, StationMats.ALU, StationMats.metal())
-	# spring between the lower arms
-	MeshKit.add_bar(root, p0.lerp(p1, 0.15) + Vector3(0.02, 0, 0), p0.lerp(p1, 0.7) + Vector3(0.02, 0, 0), 0.008, 0.008, StationMats.STEEL_DARK, StationMats.metal())
-	for p in [p0, p1, p2]:
-		var hub := MeshKit.add_mesh(root, MeshKit.cylinder(0.024, 0.024, 0.056, 14), hub_mat, p, "Joint")
-		hub.rotation_degrees = Vector3(90, 0, 0)
-		var cap := MeshKit.add_mesh(root, MeshKit.cylinder(0.01, 0.01, 0.062, 6), StationMats.solid(StationMats.CHARCOAL, 0.4, 0.8), p)
-		cap.rotation_degrees = Vector3(90, 0, 0)
-	# head: short neck then bell shade, tipped slightly toward the user
+	GlbModels.add_all(root, LAMP_MODEL)
+	(root.get_node("LampHead") as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var head := Node3D.new()
 	head.name = "Head"
-	head.position = p2
-	head.rotation_degrees = Vector3(0, 0, -12)
+	head.position = LAMP_HEAD
+	head.rotation_degrees = Vector3(0, 0, LAMP_TILT)
 	root.add_child(head)
-	MeshKit.add_mesh(head, MeshKit.cylinder(0.014, 0.014, 0.05, 8), StationMats.solid(StationMats.CHARCOAL, 0.4, 0.8), Vector3(0, -0.03, 0))
-	MeshKit.add_mesh(head, MeshKit.cylinder(0.04, 0.042, 0.03, 16), StationMats.solid(StationMats.ORANGE_DARK, 0.6), Vector3(0, -0.06, 0), "ShadeCap")
-	var bell := MeshKit.cylinder(0.042, 0.1, 0.1, 20)
-	bell.cap_bottom = false
-	var shade_mat := StandardMaterial3D.new()
-	shade_mat.albedo_color = StationMats.ORANGE
-	shade_mat.roughness = 0.6
-	shade_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var shade := MeshKit.add_mesh(head, bell, shade_mat, Vector3(0, -0.125, 0), "Shade")
-	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var rim := TorusMesh.new()
-	rim.inner_radius = 0.096
-	rim.outer_radius = 0.106
-	rim.rings = 24
-	rim.ring_segments = 6
-	var rim_mi := MeshKit.add_mesh(head, rim, StationMats.solid(StationMats.ORANGE_DARK, 0.6), Vector3(0, -0.175, 0), "ShadeRim")
-	rim_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var bulb := SphereMesh.new()
-	bulb.radius = 0.032
-	bulb.height = 0.05
-	bulb.radial_segments = 12
-	bulb.rings = 6
-	var bulb_mi := MeshKit.add_mesh(head, bulb, StationMats.emissive(StationMats.LAMP_AMBER, LAMP_BULB_GLOW), Vector3(0, -0.13, 0), "Bulb")
-	bulb_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var spot := SpotLight3D.new()
 	spot.name = "LampLight"
 	spot.light_color = StationMats.LAMP_AMBER
@@ -380,10 +346,9 @@ static func desk_lamp(reach := 0.52, height := 0.44) -> Node3D:
 	spot.shadow_enabled = true
 	spot.shadow_blur = 2.5
 	spot.shadow_opacity = 0.55
-	spot.position = Vector3(0, -0.18, 0)
+	spot.position = Vector3(0, LAMP_LIGHT_Y, 0)
 	spot.rotation_degrees = Vector3(-90, 0, 0)
 	head.add_child(spot)
-	MeshKit.add_bolts(root, bolts, 0.007, 0.004)
 	return root
 
 

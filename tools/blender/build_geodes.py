@@ -6,7 +6,7 @@ Godot y = 0). Outer radius about R0; Godot scales a shell by radius / R0.
 
     bash tools/blender/blender.sh tools/blender/build_geodes.py -- [--out DIR] [--only ID] [--preview DIR]
 
-Look (per shell): dimpled, softly faceted stylized rock, a pronounced bevelled
+Look (per shell): pitted, flat-faceted rock with softly chamfered facet edges, a pronounced bevelled
 cut lip, a plain matte hollow. Patterns are computed per texel from the true
 surface position (so they line up with the sweet spots Godot uses) and baked
 with grain, light AO, roughness and an OpenGL tangent-space normal map into one
@@ -33,7 +33,7 @@ OUT_DIR = os.path.join(REPO, "assets", "models", "geodes")
 R0 = 0.063             # mean outer radius (m); Godot geodes are 0.058 - 0.068
 WALL = 0.20            # hollow radius = (1 - WALL) x the outer's low-frequency radius
 NP = 36                # segments around
-NT_OUT = 9             # outer rings from the lip down to the pole
+NT_OUT = 10            # outer rings from the lip down to the pole
 NT_IN = 5              # hollow rings
 LIP = 0.0034           # outer lip bevel (m)
 LIP_IN = 0.0016        # inner lip bevel (m)
@@ -45,13 +45,21 @@ SEAM_SPOT = (-20.0, 0.0)
 KNOT_SPOT = (15.0, 25.0)
 VEIN_SPOT = (-12.0, 14.0)
 
-# per shell: noise offset (its own silhouette), lump and dimple amounts, pattern
+# per shell: noise offset (its own silhouette), lump and dimple amounts, and the
+# rock facets: `facets` cutting planes (seeded), cut depth `cut` (planes sit at
+# cut x R0 from the centre), `facet` = how far the skin is pulled onto them and
+# `ridge` = how far a facet edge may stand above the lumpy skin (soft chamfer).
 SHAPES = {
-    "standart_gri": {"off": (3.1, -7.4, 1.9), "lump": 0.085, "dimple": 0.045, "squash": 0.94},
-    "kumtasi_kehribar": {"off": (-5.3, 2.2, 8.7), "lump": 0.075, "dimple": 0.035, "squash": 0.94},
-    "arduvaz_mavi": {"off": (9.4, 4.6, -2.8), "lump": 0.07, "dimple": 0.04, "squash": 0.9},
-    "demir_murdum": {"off": (-1.7, -9.9, -6.1), "lump": 0.095, "dimple": 0.05, "squash": 0.94},
+    "standart_gri": {"off": (3.1, -7.4, 1.9), "lump": 0.06, "dimple": 0.09, "squash": 0.94,
+                     "seed": 4101, "facets": 13, "cut": 0.93, "facet": 1.0, "ridge": 0.05},
+    "kumtasi_kehribar": {"off": (-5.3, 2.2, 8.7), "lump": 0.05, "dimple": 0.08, "squash": 0.94,
+                         "seed": 4202, "facets": 12, "cut": 0.935, "facet": 1.0, "ridge": 0.05},
+    "arduvaz_mavi": {"off": (9.4, 4.6, -2.8), "lump": 0.05, "dimple": 0.085, "squash": 0.9,
+                     "seed": 4303, "facets": 14, "cut": 0.93, "facet": 1.0, "ridge": 0.045},
+    "demir_murdum": {"off": (-1.7, -9.9, -6.1), "lump": 0.07, "dimple": 0.1, "squash": 0.94,
+                     "seed": 4404, "facets": 12, "cut": 0.925, "facet": 1.0, "ridge": 0.055},
 }
+MIN_WALL = 0.075       # outer radius factor never comes closer than this to the hollow
 
 ZONE_OUTER, ZONE_LIP, ZONE_RIM, ZONE_INNER = 0, 1, 2, 3
 
@@ -76,12 +84,45 @@ def _lump(d: Vector, sh) -> float:
     return sh["lump"] * noise.noise(d * 1.3 + o) + 0.35 * sh["lump"] * noise.noise(d * 2.9 + o * 1.7)
 
 
+def _planes(sh):
+    """Seeded facet planes: unit normals spread over the sphere (jittered
+    Fibonacci points) with a small per-plane depth variation."""
+    if "_planes" not in sh:
+        rng = random.Random(sh["seed"])
+        n = sh["facets"]
+        planes = []
+        for i in range(n):
+            z = 1.0 - 2.0 * (i + 0.5) / n
+            rr = math.sqrt(max(0.0, 1.0 - z * z))
+            ph = i * 2.399963 + rng.uniform(-0.4, 0.4)
+            v = Vector((rr * math.cos(ph), rr * math.sin(ph), z))
+            v += Vector((rng.uniform(-0.18, 0.18), rng.uniform(-0.18, 0.18), rng.uniform(-0.18, 0.18)))
+            planes.append((v.normalized(), sh["cut"] * rng.uniform(0.975, 1.02)))
+        sh["_planes"] = planes
+    return sh["_planes"]
+
+
+def facet_k(d: Vector, sh) -> float:
+    """Radius factor of the convex rock cut by the facet planes along d."""
+    best = 9.0
+    for c, h in _planes(sh):
+        dc = d.dot(c)
+        if dc > 0.25:
+            best = min(best, h / dc)
+    return best
+
+
 def outer_k(d: Vector, sh) -> float:
-    """Outer radius factor along unit direction d (Blender axes)."""
+    """Outer radius factor along unit direction d (Blender axes): the lumpy
+    skin pulled onto flat facets whose edges stay softly chamfered, with
+    pronounced round dimples, never thinner than MIN_WALL over the hollow."""
     o = Vector(sh["off"])
+    base = 1.0 + _lump(d, sh)
+    flat = min(facet_k(d, sh), base + sh["ridge"])
+    k = base + sh["facet"] * (flat - base)
     dist = noise.voronoi(d * 2.4 + o, distance_metric="DISTANCE")[0][0]
-    dimple = math.exp(-(dist / 0.34) ** 2)
-    return 1.0 + _lump(d, sh) - sh["dimple"] * dimple
+    k -= sh["dimple"] * math.exp(-(dist / 0.26) ** 2)
+    return max(k, inner_k(d, sh) + MIN_WALL)
 
 
 def inner_k(d: Vector, sh) -> float:
@@ -416,8 +457,8 @@ def shell_material(obj, shell_id: str, col_img, aux_img):
     L(dimp.outputs["Result"], dmask.inputs[0])
     L(sep.outputs[2], dmask.inputs[1])
     bump1 = N("ShaderNodeBump")
-    bump1.inputs["Strength"].default_value = 0.6
-    bump1.inputs["Distance"].default_value = 0.0007
+    bump1.inputs["Strength"].default_value = 0.85
+    bump1.inputs["Distance"].default_value = 0.0009
     L(dmask.outputs[0], bump1.inputs["Height"])
     bump2 = N("ShaderNodeBump")
     bump2.inputs["Strength"].default_value = 0.9

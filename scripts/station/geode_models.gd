@@ -2,10 +2,10 @@ class_name GeodeModels
 extends RefCounted
 ## The Blender-made models of the bench (Paket 1): the four geode shells (two
 ## halves each), the eight minerals and the flying rock chips. They come in as
-## .glb files with baked, embedded PBR textures (tools/blender/build_*.py);
-## this helper loads them once, keeps their imported materials untouched
-## (only the approved specular and anisotropic filtering are set on them) and
-## reads the shell geometry the bench uses for aiming, marks and resting.
+## .glb files with baked, embedded PBR textures (tools/blender/build_*.py),
+## loaded through GlbModels (approved specular and anisotropic filtering set,
+## textures untouched). This helper reads the shell geometry the bench uses for
+## aiming, marks and resting.
 
 const SHELL_PATH := "res://assets/models/geodes/%s.glb"
 const MINERAL_PATH := "res://assets/models/minerals/%s.glb"
@@ -16,44 +16,13 @@ const CHIP_R0 := 0.01            # chip size the chips are modelled at (build_mi
 const UPPER := "UpperHalf"
 const LOWER := "LowerHalf"
 
-static var _models := {}         # path -> {node name: Mesh}
 static var _shell_geo := {}      # shell id -> {"outer": tris, "inner": tris} at SHELL_R0
 static var _tinted := {}         # chip colour -> material
 
 
-## Meshes of a .glb by node name, loaded once.
+## Meshes of a .glb by node name, loaded and prepared once (GlbModels).
 static func meshes(path: String) -> Dictionary:
-	if _models.has(path):
-		return _models[path]
-	var out := {}
-	var scene := load(path) as PackedScene
-	if scene == null:
-		push_error("missing model %s" % path)
-		_models[path] = out
-		return out
-	var root := scene.instantiate()
-	for n in root.find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
-		_prepare(mi.mesh)
-		out[String(mi.name)] = mi.mesh
-	root.free()
-	_models[path] = out
-	return out
-
-
-## The imported material stays as baked; only what the glTF importer drops is
-## set: the approved specular (material extra "jk_specular") and anisotropic
-## mipmapped filtering for sharp veins at grazing angles.
-static func _prepare(mesh: Mesh) -> void:
-	for s in mesh.get_surface_count():
-		var m := mesh.surface_get_material(s) as BaseMaterial3D
-		if m == null or m.has_meta("jk_ready"):
-			continue
-		var extras: Dictionary = m.get_meta("extras", {})
-		if extras.has("jk_specular"):
-			m.metallic_specular = float(extras["jk_specular"])
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		m.set_meta("jk_ready", true)
+	return GlbModels.meshes(path)
 
 
 ## Mean of the baked roughness map of a material (0.88 for a shell, ~0.2 for a crystal).

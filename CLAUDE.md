@@ -79,7 +79,13 @@ Eski kodla üretilen görseller (`mesh_kit.gd`, `room_parts.gd`, `workshop_room.
   - Kabuk `R0 = 0.063` m'de modellenir, Godot yarıçapa göre ölçekler; mineral `R0 = 0.04` m, kırıntı `0.01` m.
   - Yeniden üretmek: `bash tools/blender/blender.sh tools/blender/build_geodes.py` ve `... build_minerals.py` (`-- --only <id>`, `-- --preview <klasör>`), sonra `godot --headless --path . --import`.
   - İçe aktarma: dokular `.glb`'den çıkarılır (`*_albedo/_roughness/_normal.png`), kayıpsız + mipmap (`compress/mode=0`, `detect_3d/compress_to=0`); `.glb.import`'ta `meshes/generate_lods=false`. Yeni bir `.glb` eklenince bu iki ayarı onun `.import` dosyalarında da yap.
-- Paket 2: tezgâh (1.6 × 0.8 m) ve üstündekiler (mat, mafsallı lamba, çekiç, keski, çekmeceler, alet askısı) ile kabuk çatlatma posteri.
+- Paket 2: tezgâh (1.6 × 0.8 m) ve üstündekiler, ayrı ayıklama tepsisi ve çatlak hileleri posteri (bitti, rapor-08).
+  - Modeller `assets/models/bench/` (`workbench`, `work_mat`, `desk_lamp`, `hammer`, `chisel`) ve `assets/models/props/` (`sorting_tray`, `crack_guide_poster`); betik `tools/blender/build_workbench.py` (`-- --only <ad>`).
+  - Godot tarafı `scripts/station/glb_models.gd` (`GlbModels`): her `.glb`'yi bir kez yükler, `jk_specular`'ı ve anizotropik süzgeci uygular. `GeodeModels` de bunu kullanır.
+  - Ölçüler ve orijinler eski kodla aynı: tezgâh üstü `0.92` m, mat `12` mm, çekiç ve keski `HAMMER_FACE/GRIP`, `CHISEL_TIP/BUTT`. Lamba ışığı (`SpotLight3D`, `LAMP_*`) kodda kalır, `Head` düğümünde abajurun içindedir.
+  - Tepsi tezgâhtan ayrı düğümdür (ileride satın alınacak); poster `Workbench` düğümünün çocuğudur, tezgâhla birlikte taşınır.
+  - Kabuklar Paket 2'de fasetli/çukurlu kayaya çevrildi (`build_geodes.py` `SHAPES`: `facets`, `cut`, `ridge`, `dimple`). Keski, çukurda bıçağı taşa girmesin diye vuruşta normal yönünde kaldırılır (`GeodeBench.CHISEL_PROBE`).
+  - Yeni `.glb`'den sonra: `godot --headless --path . --import`, `bash tools/blender/fix-imports.sh`, tekrar `--import`.
 - Paket 3: yeni hangar mimarisi (14.40 × 11.52 × 4.80 m). Eski küçük oda ancak bu paket oturup testler geçince kalkar.
 - Paket 4: hangar eşyaları ve ileriki varlıklar.
 
@@ -98,8 +104,8 @@ Eski kodla üretilen görseller (`mesh_kit.gd`, `room_parts.gd`, `workshop_room.
 - `project.godot`, `export_presets.cfg` - proje ve dışa aktarma ayarları (Windows Desktop, Linux, Android).
 - `scenes/`, `scripts/` - oyun sahneleri ve GDScript.
 - `tests/` - testler. `tests/run_tests.gd` çalıştırıcıdır; `tests/fixtures/failing/` çalıştırıcının hata yakalamasını denemek için kasıtlı başarısız testtir (normal taramaya girmez).
-- `tools/` - betikler (aşağıda). `tools/blender/` - Blender varlık betikleri ve ortak modül `common.py` (`build_geodes.py`, `build_minerals.py`).
-- `assets/models/` - Blender'dan gelen `.glb` modeller ve çıkarılmış dokuları (`geodes/`, `minerals/`, `chips/`).
+- `tools/` - betikler (aşağıda). `tools/blender/` - Blender varlık betikleri ve ortak modül `common.py` (`build_geodes.py`, `build_minerals.py`, `build_workbench.py`, içe aktarma ayarları için `fix-imports.sh`).
+- `assets/models/` - Blender'dan gelen `.glb` modeller ve çıkarılmış dokuları (`geodes/`, `minerals/`, `chips/`, `bench/`, `props/`).
 - `.mcp.json`, `.claude/settings.json` - `godot` MCP sunucusu tanımı ve onayı.
 - `.github/workflows/build.yml` - CI.
 - `docs/superpowers/{specs,plans}/` - altyapı tasarımı ve planı.

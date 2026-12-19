@@ -44,7 +44,7 @@ LOOK = {
     "rose_quartz": {"base": "c98a98", "tip": "e5b7c0", "rough": 0.30, "spec": 0.55},
     "turquoise": {"base": "3d9f99", "tip": "6cc2b8", "vein": "4e4a40", "rough": 0.50, "spec": 0.40},
     "malachite": {"base": "1d5a3c", "tip": "3f9e68", "rough": 0.42, "spec": 0.50},
-    "lapis": {"base": "21357f", "tip": "3553a0", "fleck": "c9a54e", "rough": 0.35, "spec": 0.50},
+    "lapis": {"base": "21357f", "tip": "3553a0", "fleck": "d4b25a", "rough": 0.35, "spec": 0.50},
     "ruby": {"base": "6b0f22", "tip": "b21f3a", "rough": 0.18, "spec": 0.70, "host": "4f5258"},
 }
 HOST_ROUGH = 0.86
@@ -145,6 +145,56 @@ def lump(bm, centre: Vector, size: Vector, seed: int, amt: float = 0.18, seg: in
     if grad is not None:
         for vv in [x for row in verts for x in row] + [bottom, top]:
             vv[grad] = 0.0
+
+
+def rock(bm, centre: Vector, size: Vector, seed: int, planes: int = 9, cut: float = 0.9, amt: float = 0.1,
+         seg: int = 26, rings: int = 14, freq: float = 1.4, facet: float = 1.0, ridge: float = 0.04) -> None:
+    """Raw broken rock: a noisy ellipsoid cut by `planes` seeded fracture planes
+    (flat faces `cut` from the centre). `facet` pulls the skin onto the planes;
+    `ridge` caps how far a fracture edge stands above the skin (soft chamfer)."""
+    rng = random.Random(seed)
+    off = Vector((rng.uniform(-9, 9), rng.uniform(-9, 9), rng.uniform(-9, 9)))
+    cuts = []
+    for i in range(planes):
+        z = 1.0 - 2.0 * (i + 0.5) / planes
+        rr = math.sqrt(max(0.0, 1.0 - z * z))
+        ph = i * 2.399963 + rng.uniform(-0.5, 0.5)
+        n = Vector((rr * math.cos(ph), rr * math.sin(ph), z * 0.8))
+        n += Vector((rng.uniform(-0.25, 0.25), rng.uniform(-0.25, 0.25), rng.uniform(-0.2, 0.2)))
+        cuts.append((n.normalized(), cut * rng.uniform(0.92, 1.04)))
+    grid = []
+    for i in range(1, rings):
+        th = math.pi * i / rings - math.pi / 2.0
+        row = []
+        for j in range(seg):
+            ph = math.tau * (j + 0.5 * (i % 2)) / seg
+            d = Vector((math.cos(th) * math.cos(ph), math.cos(th) * math.sin(ph), math.sin(th)))
+            base = 1.0 + amt * noise.noise(d * freq + off)
+            kf = 9.0
+            for n, h in cuts:
+                dd = d.dot(n)
+                if dd > 0.2:
+                    kf = min(kf, h / dd)
+            k = base + facet * (min(kf, base + ridge) - base)
+            row.append(centre + Vector((d.x * size.x, d.y * size.y, d.z * size.z)) * k)
+        grid.append(row)
+    verts = [[bm.verts.new(p) for p in row] for row in grid]
+
+    def pole(z):
+        d = Vector((0, 0, z))
+        base = 1.0 + amt * noise.noise(d * freq + off)
+        kf = min([h / d.dot(n) for n, h in cuts if d.dot(n) > 0.2] or [9.0])
+        k = base + facet * (min(kf, base + ridge) - base)
+        return bm.verts.new(centre + Vector((0, 0, z * size.z * k)))
+
+    bottom, top = pole(-1.0), pole(1.0)
+    for i in range(len(verts) - 1):
+        for j in range(seg):
+            j2 = (j + 1) % seg
+            bm.faces.new((verts[i][j], verts[i][j2], verts[i + 1][j2], verts[i + 1][j]))
+    for j in range(seg):
+        bm.faces.new((verts[0][(j + 1) % seg], verts[0][j], bottom))
+        bm.faces.new((verts[-1][j], verts[-1][(j + 1) % seg], top))
 
 
 def new_object(name: str, build) -> bpy.types.Object:
@@ -338,12 +388,12 @@ def nodule_material(obj, mid: str):
         height = t.math("ADD", t.math("MULTIPLY", fac, 0.5), t.math("MULTIPLY", height, 0.5))
     else:   # lapis: dark navy, mottled, a few fine gold pyrite flecks
         mott = t.ramp(t.noise(26.0, 6.0), [(0.35, lk["base"]), (0.7, lk["tip"])])
-        vor = t.n("ShaderNodeTexVoronoi", Scale=120.0, Vector=t.coord)
-        tiny = t.math("LESS_THAN", vor.outputs["Distance"], 0.16)       # a fine fleck per cell...
+        vor = t.n("ShaderNodeTexVoronoi", Scale=230.0, Vector=t.coord)
+        tiny = t.math("LESS_THAN", vor.outputs["Distance"], 0.19)       # a small fleck per cell...
         cell = t.n("ShaderNodeSeparateColor", Color=vor.outputs["Color"]).outputs[0]
-        fleck = t.math("MULTIPLY", t.math("LESS_THAN", cell, 0.16), tiny)   # ...in only a few cells
+        fleck = t.math("MULTIPLY", t.math("LESS_THAN", cell, 0.14), tiny)   # ...in a few of the cells
         col = t.mix(mott, lk["fleck"], fleck)
-        rough = t.math("SUBTRACT", rough_around(t, lk["rough"], 0.03), t.math("MULTIPLY", fleck, 0.08))
+        rough = t.math("SUBTRACT", rough_around(t, lk["rough"], 0.03), t.math("MULTIPLY", fleck, 0.15))
         height = t.math("ADD", height, t.math("MULTIPLY", fleck, 0.4))
     return t.finish(col, rough, height, 0.25, 0.0004)
 
@@ -391,17 +441,27 @@ def build_specimen(mid: str):
         parts = [cr, host]
     else:
         if mid == "rose_quartz":
-            st = new_object(f"{mid}_stone", lambda bm, grad, local: lump(
-                bm, Vector((0, 0, 0.018)), Vector((0.036, 0.03, 0.02)), 41, 0.16, 26, 14, facet=0.9, freq=1.3))
-            angle = 28.0
+            # massive rose quartz: a broken crystal mass, two fractured chunks grown
+            # together, flat conchoidal breaks with softly bevelled edges
+            def mass(bm, grad, local):
+                rock(bm, Vector((0.004, 0, 0.016)), Vector((0.034, 0.028, 0.02)), 41, planes=11, cut=0.8,
+                     amt=0.07, seg=22, rings=12, freq=1.2, ridge=0.02)
+                rock(bm, Vector((-0.012, 0.006, 0.026)), Vector((0.017, 0.015, 0.014)), 43, planes=7, cut=0.8,
+                     amt=0.05, seg=14, rings=8, freq=1.5, ridge=0.015)
+            st = new_object(f"{mid}_stone", mass)
+            angle = 26.0
         elif mid == "turquoise":
-            st = new_object(f"{mid}_stone", lambda bm, grad, local: lump(
-                bm, Vector((0, 0, 0.017)), Vector((0.036, 0.031, 0.019)), 58, 0.12, 26, 14, freq=1.8))
-            angle = 80.0
+            # raw turquoise nodule: lumpy, with a few broad worn fracture faces
+            st = new_object(f"{mid}_stone", lambda bm, grad, local: rock(
+                bm, Vector((0, 0, 0.017)), Vector((0.036, 0.031, 0.02)), 58, planes=11, cut=0.93,
+                amt=0.13, seg=26, rings=14, freq=1.9, facet=0.75, ridge=0.06))
+            angle = 50.0
         elif mid == "lapis":
-            st = new_object(f"{mid}_stone", lambda bm, grad, local: lump(
-                bm, Vector((0, 0, 0.017)), Vector((0.037, 0.03, 0.019)), 77, 0.14, 26, 13, facet=1.0, freq=1.1))
-            angle = 32.0
+            # angular cut raw lapis: a few big flat fractures, crisp but bevelled edges
+            st = new_object(f"{mid}_stone", lambda bm, grad, local: rock(
+                bm, Vector((0, 0, 0.017)), Vector((0.037, 0.03, 0.022)), 77, planes=9, cut=0.78,
+                amt=0.05, seg=26, rings=14, freq=1.1, facet=1.0, ridge=0.015))
+            angle = 24.0
         else:   # malachite: botryoidal, overlapping rounded bubbles on a small base
             def bubbles(bm, grad, local):
                 lump(bm, Vector((0, 0, 0.012)), Vector((0.033, 0.028, 0.013)), 5, 0.1, 14, 7, local=local)

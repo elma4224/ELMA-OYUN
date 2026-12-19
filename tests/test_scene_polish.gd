@@ -53,10 +53,14 @@ func test_matte_surfaces_and_the_lamp_stay_soft() -> bool:
 	_tree().root.add_child(room)
 	room.player.set_physics_process(false)
 	var ok := true
-	ok = _matte(room.get_node("Workbench/Tabletop"), Vector2(0.8, 0.85), "tabletop") and ok
-	ok = _matte(room.get_node("WorkMat/MatBody"), Vector2(0.88, 0.92), "work mat body") and ok
-	ok = _matte(room.get_node("WorkMat/MatGrid"), Vector2(0.88, 0.92), "work mat grid") and ok
-	ok = _check(_colours_ok(room.get_node("Workbench/Tabletop")), "tabletop has pure white or black") and ok
+	# the tabletop shares the bench's baked texture set: read its own texels
+	ok = _area_matte(room.get_node("Workbench/Tabletop"), Vector2(0.8, 0.85), "tabletop") and ok
+	ok = _baked_matte(room.get_node("WorkMat/MatBody"), Vector2(0.88, 0.92), "work mat") and ok
+	for n in ["Workbench/Tabletop", "Workbench/Body", "WorkMat/MatBody", "DeskLamp/LampHead", "SortingTray/Model", "CrackGuidePoster/PosterFace"]:
+		var node := room.get_node_or_null(n)
+		if node == null:
+			node = room.bench.get_node(n)
+		ok = _check(_texture_ok(node), "%s has pure white or black" % n) and ok
 	var gb := room.geode_bench
 	for id in GeodeBench.SHELLS:
 		var g := gb._new_geode(Vector3(2.0, 0.0, 0.0), 0.0, id)
@@ -86,8 +90,10 @@ func test_matte_surfaces_and_the_lamp_stay_soft() -> bool:
 	# Godot shapes the cone as 1 - rim^(1 / spot_angle_attenuation): above 1 it fades to the edge
 	ok = _check(lamp.spot_angle_attenuation >= 1.2, "lamp pool has a hard edge") and ok
 	ok = _check(lamp.spot_attenuation <= 0.5, "lamp distance falloff too steep") and ok
-	var bulb := room.find_child("Bulb", true, false) as MeshInstance3D
-	ok = _check((bulb.material_override as StandardMaterial3D).emission_energy_multiplier <= 1.6, "bulb glows too hard") and ok
+	var head := room.get_node("DeskLamp/LampHead") as MeshInstance3D
+	var hm := head.mesh.surface_get_material(0) as StandardMaterial3D
+	ok = _check(head.material_override == null and hm.emission_enabled and hm.emission_texture != null, "the bulb lost its baked glow") and ok
+	ok = _check(hm.emission_energy_multiplier <= 1.6, "bulb glows too hard") and ok
 	var env := (room.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
 	ok = _check(env.tonemap_white > 1.0, "bright surfaces clip to white") and ok
 	# palette: nothing pure white, pure black or neon
@@ -222,13 +228,6 @@ func _mark_ok(gb: GeodeBench, g: Node3D, mark: Node3D, id: String) -> bool:
 	return ok
 
 
-func _matte(node: Node, rough: Vector2, what: String) -> bool:
-	var m := (node as MeshInstance3D).material_override as StandardMaterial3D
-	var ok := _check(m.roughness >= rough.x and m.roughness <= rough.y, "%s roughness %.2f" % [what, m.roughness])
-	ok = _check(m.metallic_specular >= 0.2 and m.metallic_specular <= 0.35, "%s specular %.2f" % [what, m.metallic_specular]) and ok
-	return _check(m.metallic == 0.0 and not m.emission_enabled, "%s shines like metal or glows" % what) and ok
-
-
 ## A Blender model's own baked material: textured, mean roughness in `rough`,
 ## matte specular, not metal, no glow, nothing laid over it.
 func _baked_matte(node: Node, rough: Vector2, what: String) -> bool:
@@ -255,16 +254,48 @@ func _texture_ok(node: Node) -> bool:
 	return true
 
 
-func _colours_ok(node: Node) -> bool:
-	var mesh := (node as MeshInstance3D).mesh
-	for s in mesh.get_surface_count():
-		var cols = mesh.surface_get_arrays(s)[Mesh.ARRAY_COLOR]
-		if cols == null:
-			continue
-		for c in cols:
-			if not _soft(c):
-				return false
-	return true
+## Roughness, metallic and emission of the texels a mesh actually covers (its
+## triangles' UVs), for a mesh that shares a texture set with other parts.
+func _area_matte(node: Node, rough: Vector2, what: String) -> bool:
+	var mi := node as MeshInstance3D
+	var m := mi.mesh.surface_get_material(0) as StandardMaterial3D
+	var arr := mi.mesh.surface_get_arrays(0)
+	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var rimg := _img(m.roughness_texture)
+	var mimg := _img(m.metallic_texture) if m.metallic_texture else null
+	var eimg := _img(m.emission_texture) if m.emission_enabled and m.emission_texture else null
+	var r_sum := 0.0
+	var n := 0
+	var metal := 0.0
+	var glow := 0.0
+	for t in range(0, idx.size(), 3):
+		var c := (uv[idx[t]] + uv[idx[t + 1]] + uv[idx[t + 2]]) / 3.0
+		r_sum += _px(rimg, c)[m.roughness_texture_channel] * m.roughness
+		n += 1
+		if mimg:
+			metal = maxf(metal, _px(mimg, c)[m.metallic_texture_channel] * m.metallic)
+		if eimg:
+			var e := _px(eimg, c)
+			glow = maxf(glow, maxf(e.r, maxf(e.g, e.b)))
+	var r := r_sum / maxf(n, 1)
+	var ok := _check(mi.material_override == null and m.albedo_texture != null and m.normal_texture != null, "%s lost its baked textures" % what)
+	ok = _check(r >= rough.x and r <= rough.y, "%s roughness %.2f" % [what, r]) and ok
+	ok = _check(m.metallic_specular >= 0.2 and m.metallic_specular <= 0.35, "%s specular %.2f" % [what, m.metallic_specular]) and ok
+	return _check(metal < 0.05 and glow < 0.05, "%s shines like metal (%.2f) or glows (%.2f)" % [what, metal, glow]) and ok
+
+
+func _img(tex: Texture2D) -> Image:
+	var img := tex.get_image()
+	if img.is_compressed():
+		img.decompress()
+	return img
+
+
+func _px(img: Image, uv: Vector2) -> Color:
+	var x := clampi(int(uv.x * img.get_width()), 0, img.get_width() - 1)
+	var y := clampi(int(uv.y * img.get_height()), 0, img.get_height() - 1)
+	return img.get_pixel(x, y)
 
 
 func _colours_in(v: Variant) -> Array:

@@ -1,4 +1,4 @@
-# Blender devir tablosu (Adım 0, Paket 1 işlendi)
+# Blender devir tablosu (Adım 0, Paket 1 ve Paket 2 işlendi)
 
 Bu tablo, kodla üretilen her görselin hangi pakette Blender `.glb` ile değişeceğini gösterir. Kural ve sıra için `CLAUDE.md` içindeki "Görsel ve malzeme hattı" bölümüne bakın.
 
@@ -32,7 +32,7 @@ Durumlar:
 | `airlock_door` | hava kilidi kapısı (çerçeve, conta, kanatlar, durum ışığı) | **Paket 3** (çift kanatlı hangar kapısı); durum LED'i emission maskesiyle |
 | `_decal` | uyarı etiketleri | **Paket 3** (modül dokusuna bake) |
 | `shelf`, `jar` | duvar rafı ve kavanozlar | **Paket 4** (numune rafları ve kavanozlar) |
-| `desk_lamp` | mafsallı masa lambası modeli | **Paket 2** (model); `SpotLight3D` ve `LAMP_*` sabitleri **Kalır**, `.glb`'deki lamba başı düğümüne bağlanır |
+| `desk_lamp` | mafsallı masa lambası modeli | **Paket 2 — bitti**: kod modeli silindi, `assets/models/bench/desk_lamp.glb` (`LampBody`, `LampHead`) yüklenir; `SpotLight3D` ve `LAMP_*` **Kalır**, ışık `Head` düğümünde abajurun içinde (`LAMP_LIGHT_Y`) |
 | `crate`, `ore_bin` | malzeme kasaları, cevher kutusu | **Paket 4** |
 
 ## `station_mats.gd`
@@ -42,9 +42,9 @@ Durumlar:
 | Palet sabitleri (`WHITE`, `ORANGE`, `FLOOR`...) | ortak renkler | Blender'a taşındı (`common.py` `PALETTE`); Godot kopyası HUD ve efektler için **Kalır** |
 | `POLYMER_ROUGH`, `WALL_ROUGH`, `MAT_ROUGH`, `SHELL_ROUGH`, `MATTE_SPECULAR` | onaylı mat değerler | Blender'a taşındı (`common.py` `MATS`); Godot sabitleri son kullanıcıları ve testleri emekli olunca kalkar |
 | `stone()` | yüzlü kaya malzemesi | jeot kabuğu ve kırıntılar **Paket 1 — bitti** (artık kullanmıyor); kalan kullanıcılar (ay, kutu taşları, süs kaya) **Paket 3–4** |
-| `polymer()`, `plastic()`, `metal()`, `mat_rubber()`, `solid()` | tezgâh, turuncu parçalar, metal, mat, düz renkler | **Paket 2** (tezgâh ve eşyaları); kalan kullanıcılar Paket 3–4 |
+| `polymer()`, `plastic()`, `metal()`, `mat_rubber()`, `solid()` | tezgâh, turuncu parçalar, metal, mat, düz renkler | tezgâh ve eşyaları **Paket 2 — bitti** (artık kullanmıyor); kalan kullanıcılar Paket 3–4 |
 | `wall()`, `glass()` | duvar, zemin, tavan; lumboz camı | **Paket 3** |
-| `emissive()` | LED, ampul, durum ışığı | `.glb` emission maskesi (Paket 2–3); yalnızca çalışma zamanı parıltıları **Kalır** |
+| `emissive()` | LED, ampul, durum ışığı | tezgâh LED'leri ve lamba ampulü **Paket 2 — bitti** (`.glb` emission maskesi); kalanlar Paket 3; yalnızca çalışma zamanı parıltıları **Kalır** |
 | `hazard()`, `warning_decal()`, `stripe_texture()` | uyarı şeritleri ve etiketleri | **Paket 3** (modül dokularına bake) |
 | `_cached` | malzeme önbelleği | son kullanıcısıyla emekli |
 
@@ -52,9 +52,10 @@ Durumlar:
 
 | Fonksiyon | Ne yapıyor | Devir |
 |---|---|---|
-| `work_mat`, `_grid_texture` | çalışma matı ve ızgara dokusu | **Paket 2** |
-| `hammer`, `chisel` | çekiç ve keski | **Paket 2** (vuruş animasyonu için tutma ve uç düğümleri aynı yerde olmalı) |
-| `sorting_tray` | ayıklama tepsisi | **Paket 2** |
+| `work_mat`, `_grid_texture` | çalışma matı ve ızgara dokusu | **Paket 2 — bitti**: `_grid_texture` silindi, `assets/models/bench/work_mat.glb` (oluklar ve çerçeve bake) |
+| `hammer`, `chisel` | çekiç ve keski | **Paket 2 — bitti**: `hammer.glb`, `chisel.glb`; orijinler eski aletlerle aynı (`HAMMER_FACE/GRIP`, `CHISEL_TIP/BUTT` değişmedi) |
+| `sorting_tray` | ayıklama tepsisi | **Paket 2 — bitti**: ayrı `assets/models/props/sorting_tray.glb` (4 bölme, satın alınabilir eşya olarak tezgâhtan bağımsız düğüm) |
+| — | çatlak hileleri posteri | **Paket 2 — yeni**: `assets/models/props/crack_guide_poster.glb`, tezgâhın sol kenarına kıskaçlı eğik pano, `Workbench` düğümünün çocuğu |
 | `geode_half` | tezgâhta duran açık süs jeotları | **Paket 1 — bitti**: yeni kabuğun `LowerHalf`'ı ve mineral `.glb`'si |
 | `rock` | cevher kutusundaki taşlar | **Paket 4** |
 
@@ -65,7 +66,7 @@ Durumlar:
 | `_build_shell` | duvarlar, zemin, tavan, derzler, süpürgelik, köşe dikmeleri, ön duvar ve kapı | **Paket 3** (yeni hangar; eski oda bu paket oturunca kalkar) |
 | `_build_wall_props` | lumbozlar, borular, havalandırma, raf | **Paket 3** (raf **Paket 4**) |
 | `_build_floor_props` | kasalar, cevher kutusu, yan kasa | **Paket 4** |
-| `_build_desk_props` | tezgâh eşyalarının yerleşimi | yerleşim mantığı **Kalır**; modeller **Paket 2**'de değişir |
+| `_build_desk_props` | tezgâh eşyalarının yerleşimi | yerleşim mantığı **Kalır**; modeller **Paket 2 — bitti** (poster `POSTER_POS`) |
 | `_build_environment` | ortam, ton eşleme, SSAO | **Kalır** |
 | `_build_lights` | anahtar, dolgu, lumboz, kapı ışıkları | **Kalır** (Paket 3'te gömülü şerit ışık yuvaları gelince yeniden dağıtılır) |
 | `_build_collisions`, `_prop_body`, `_box`, `_bounds` | çarpışma kutuları | **Kalır** (Paket 3'te hangar ölçülerine göre yeniden yazılır) |
@@ -75,7 +76,7 @@ Durumlar:
 
 | Dosya / fonksiyon | Ne yapıyor | Devir |
 |---|---|---|
-| `workbench.gd`: `_build_top`, `_build_fascia`, `_build_cabinet`, `_build_tool_rack`, `_build_legs`, `_bolt` | tezgâh gövdesi | **Paket 2** |
+| `workbench.gd`: `_build_top`, `_build_fascia`, `_build_cabinet`, `_build_tool_rack`, `_build_legs`, `_bolt` | tezgâh gövdesi | **Paket 2 — bitti, silindi**: `assets/models/bench/workbench.glb` (`Tabletop`, `Body`); yalnızca durum ışığının `OmniLight3D` parıltısı kodda |
 | `minerals.gd`: `specimen`, `add_prism`, `_cluster`, `_chunk`, `_matrix`, `_dodecahedron`, `_nodule`, `_rock_surface` ve yardımcıları | 8 mineral taşı | **Paket 1 — bitti**: üreticiler silindi, `specimen` `assets/models/minerals/*.glb` yükler (`tools/blender/build_minerals.py`) |
 | `minerals.gd`: `crystal_material`, `rock_material`, `_pattern_material`, `_lapis_texture`, `_cloud_texture`, `_turquoise_texture`, `_malachite_bands`, `_noise_img` | mineral malzemeleri ve dokuları | **Paket 1 — bitti, silindi** (Blender'da bake) |
 | `minerals.gd`: `ids`, `info`, `roll`, `rarity`, `rarity_tier`, `hint_color` | veri ve zar atma | **Kalır** |

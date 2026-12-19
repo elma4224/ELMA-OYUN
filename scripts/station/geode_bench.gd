@@ -161,10 +161,19 @@ const SCUFF_LINE_COL_LIGHT := Color("e2d9c9")   # pale fresh chisel line
 ## Finish every step at once without animation (tests, fast-forward).
 var instant := false
 
-# Tool geometry, in each tool's own space (see BenchProps.hammer / chisel).
+# Tool geometry, in each tool's own space (BenchProps.hammer / chisel, the
+# Blender models keep these origins: tools/blender/build_workbench.py).
 const CHISEL_TIP := Vector3(-0.125, 0.018, 0.0)
 const CHISEL_BUTT := Vector3(0.08, 0.018, 0.0)
 const HAMMER_FACE := Vector3(-0.17, 0.035, 0.099)
+## Blade and shaft-end corners of the chisel (chisel space): the points that can
+## touch the shell when it is set on a pit or beside a facet ridge.
+const CHISEL_PROBE := [
+	Vector3(-0.125, 0.0188, 0.0112), Vector3(-0.125, 0.0172, -0.0112), Vector3(-0.125, 0.0172, 0.0112), Vector3(-0.125, 0.0188, -0.0112),
+	Vector3(-0.1075, 0.0205, 0.0112), Vector3(-0.1075, 0.0155, 0.0112), Vector3(-0.1075, 0.0205, -0.0112), Vector3(-0.1075, 0.0155, -0.0112),
+	Vector3(-0.09, 0.0222, 0.0112), Vector3(-0.09, 0.0138, 0.0112), Vector3(-0.09, 0.0222, -0.0112), Vector3(-0.09, 0.0138, -0.0112),
+	Vector3(-0.088, 0.024, 0.0), Vector3(-0.088, 0.012, 0.0), Vector3(-0.088, 0.018, 0.006), Vector3(-0.088, 0.018, -0.006),
+]
 const HAMMER_GRIP := Vector3(0.18, 0.034, 0.0)
 ## Straight at the viewer from the geode: in front and above (the camera).
 const FRONT := Vector3(0.0, 0.5, 0.8660254)
@@ -803,6 +812,14 @@ func _plan(g: Node3D, blow: Dictionary) -> Dictionary:
 	var cy := (Vector3.UP - cx * Vector3.UP.dot(cx)).normalized()
 	var cb := Basis(cx, cy, cx.cross(cy))
 	var hold := Transform3D(cb, tip_at - cb * CHISEL_TIP)
+	# a pit or a facet ridge can be narrower than the blade: lift the chisel
+	# along the normal until its blade rests on the rim instead of in the stone
+	var near := _tris_near(g, tip_at - g.position, 0.035)
+	for i in 3:
+		var pen := _chisel_depth(g, hold, near)
+		if pen <= 0.0002:
+			break
+		hold.origin += n * (pen + 0.0006)
 	var butt := hold * CHISEL_BUTT
 	var hz := tdir
 	var hint := Vector3(0.8, 0.25, 0.6)   # handle toward the right hand of the viewer
@@ -819,6 +836,30 @@ func _plan(g: Node3D, blow: Dictionary) -> Dictionary:
 		"contact": tip_at,
 		"side": Vector3(n.x, 0.0, n.z).normalized() if Vector2(n.x, n.z).length() > 0.05 else Vector3.BACK,
 	}
+
+
+## Outer shell triangles within `reach` of geode-space point `p`.
+func _tris_near(g: Node3D, p: Vector3, reach: float) -> PackedVector3Array:
+	var tris: PackedVector3Array = g.get_meta("outer")
+	var out := PackedVector3Array()
+	for t in range(0, tris.size(), 3):
+		if tris[t].distance_to(p) < reach or tris[t + 1].distance_to(p) < reach or tris[t + 2].distance_to(p) < reach:
+			out.append(tris[t])
+			out.append(tris[t + 1])
+			out.append(tris[t + 2])
+	return out
+
+
+## How deep the chisel blade (CHISEL_PROBE) held at `hold` sits inside the shell.
+func _chisel_depth(g: Node3D, hold: Transform3D, tris: PackedVector3Array) -> float:
+	var pen := 0.0
+	for v in CHISEL_PROBE:
+		var q: Vector3 = hold * v - g.position
+		var d := q.length()
+		var hit := MeshKit.ray_tris(tris, Vector3.ZERO, q / d)
+		if not hit.is_empty():
+			pen = maxf(pen, float(hit["distance"]) - d)
+	return pen
 
 
 static func _about(t: Transform3D, pivot: Vector3, axis: Vector3, ang: float) -> Transform3D:
@@ -1165,8 +1206,8 @@ func _collect() -> void:
 	sp.get_parent().remove_child(sp)
 	add_child(sp)
 	sp.transform = xf
-	var k := _rng.randi_range(0, 5)
-	var target := tray.transform * Vector3((k % 3 - 1) * 0.32 / 3.0, 0.045, (0.5 if k >= 3 else -0.5) * 0.105)
+	var k := _rng.randi_range(0, 3)
+	var target := tray.transform * (BenchProps.tray_slot(k) + Vector3(0, 0.027, 0))
 	var sp_start := sp.position
 	var arc := func(t: float) -> void:
 		var e := ease(t, -1.6)

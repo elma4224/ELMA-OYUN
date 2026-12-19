@@ -14,7 +14,7 @@ func _room() -> WorkshopRoom:
 
 func test_room_has_main_parts() -> bool:
 	var room := _room()
-	var names := ["Workbench", "BackWall", "BackWall/Porthole", "BackWall/Vent", "WallShelf", "DeskLamp", "WorkMat", "Hammer", "Chisel", "SortingTray", "Camera", "Workbench/ToolRack", "Workbench/StatusLight", "Workbench/PowerSegment5", "BackWall/Porthole1", "OreBin", "GeodeAmethyst", "GeodeQuartz", "SortingTray/Specimen_lapis", "GeodeBench", "GeodeBench/ClickArea", "GeodeBench/Sfx"]
+	var names := ["Workbench", "BackWall", "BackWall/Porthole", "BackWall/Vent", "WallShelf", "DeskLamp", "WorkMat", "Hammer", "Chisel", "SortingTray", "Camera", "Workbench/Tabletop", "Workbench/Body", "Workbench/StatusGlow", "Workbench/CrackGuidePoster", "DeskLamp/LampBody", "DeskLamp/LampHead", "DeskLamp/Head/LampLight", "WorkMat/MatBody", "Hammer/Model", "Chisel/Model", "SortingTray/Model", "BackWall/Porthole1", "OreBin", "GeodeAmethyst", "GeodeQuartz", "SortingTray/Specimen_lapis", "GeodeBench", "GeodeBench/ClickArea", "GeodeBench/Sfx"]
 	var ok := true
 	for n in names:
 		if room.get_node_or_null(n) == null:
