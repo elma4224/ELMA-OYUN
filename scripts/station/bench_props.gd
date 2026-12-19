@@ -12,12 +12,13 @@ static func work_mat(size := Vector2(0.72, 0.44)) -> Node3D:
 	var root := Node3D.new()
 	root.name = "WorkMat"
 	var thick := MAT_THICK
-	MeshKit.add_box(root, Vector3(size.x, thick, size.y), Vector3(0, thick / 2.0, 0), StationMats.MAT_SLATE, StationMats.polymer(), 0.006, "MatBody")
+	MeshKit.add_box(root, Vector3(size.x, thick, size.y), Vector3(0, thick / 2.0, 0), StationMats.MAT_SLATE, StationMats.mat_rubber(), 0.006, "MatBody")
 	var plane := PlaneMesh.new()
 	plane.size = size - Vector2(0.014, 0.014)
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = _grid_texture(size)
-	m.roughness = 0.85
+	m.roughness = StationMats.MAT_ROUGH
+	m.metallic_specular = StationMats.MATTE_SPECULAR
 	MeshKit.add_mesh(root, plane, m, Vector3(0, thick + 0.0006, 0), "MatGrid")
 	return root
 

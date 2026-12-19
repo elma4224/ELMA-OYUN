@@ -11,6 +11,19 @@ const PANEL_T := 0.04
 const PANEL_GAP := 0.004   # thin, shallow seams
 const BASEBOARD_H := 0.12
 
+# --- desk lamp light: a soft warm pool on the mat, no glare -------------------
+# The lamp head hangs only ~22 cm above the mat, so the distance falloff is kept
+# calm (low LAMP_ATTEN) and the energy low. Godot shapes the cone as
+# 1 - rim^(1 / spot_angle_attenuation): values above 1 fade the pool gently all
+# the way to the cone edge (no bright ring); values below 1 cut it off sharply.
+const LAMP_ENERGY := 0.58           # light_energy
+const LAMP_SPECULAR := 0.55         # light_specular: highlight strength on glossy facets
+const LAMP_RANGE := 1.5             # spot_range (m)
+const LAMP_ANGLE := 80.0            # spot_angle (deg, half-angle of the cone)
+const LAMP_ANGLE_ATTEN := 1.8       # spot_angle_attenuation: soft fade toward the cone edge
+const LAMP_ATTEN := 0.25            # spot_attenuation: distance falloff exponent
+const LAMP_BULB_GLOW := 1.4         # emission of the visible bulb
+
 
 # --- small mesh helpers -------------------------------------------------------
 
@@ -353,16 +366,17 @@ static func desk_lamp(reach := 0.52, height := 0.44) -> Node3D:
 	bulb.height = 0.05
 	bulb.radial_segments = 12
 	bulb.rings = 6
-	var bulb_mi := MeshKit.add_mesh(head, bulb, StationMats.emissive(StationMats.LAMP_AMBER, 2.2), Vector3(0, -0.13, 0), "Bulb")
+	var bulb_mi := MeshKit.add_mesh(head, bulb, StationMats.emissive(StationMats.LAMP_AMBER, LAMP_BULB_GLOW), Vector3(0, -0.13, 0), "Bulb")
 	bulb_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var spot := SpotLight3D.new()
 	spot.name = "LampLight"
 	spot.light_color = StationMats.LAMP_AMBER
-	spot.light_energy = 1.6
-	spot.spot_range = 1.6
-	spot.spot_angle = 68.0
-	spot.spot_angle_attenuation = 0.35   # <1 = very soft, wide falloff toward the cone edge
-	spot.spot_attenuation = 0.9
+	spot.light_energy = LAMP_ENERGY
+	spot.light_specular = LAMP_SPECULAR
+	spot.spot_range = LAMP_RANGE
+	spot.spot_angle = LAMP_ANGLE
+	spot.spot_angle_attenuation = LAMP_ANGLE_ATTEN
+	spot.spot_attenuation = LAMP_ATTEN
 	spot.shadow_enabled = true
 	spot.shadow_blur = 2.5
 	spot.shadow_opacity = 0.55

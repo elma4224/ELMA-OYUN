@@ -3,8 +3,8 @@ config_version=5
 
 [application]
 
-config/name="Elma Oyun"
-run/main_scene="res://scenes/main.tscn"
+config/name="Jeot Kırıcı"
+run/main_scene="res://scenes/workshop_room.tscn"
 
 [display]
 

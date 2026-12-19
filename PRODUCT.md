@@ -18,7 +18,7 @@ The game starts calm and hands-on, and the automation/efficiency layer deepens a
 
 ## Product Purpose
 
-Working title: **Jeot Kırıcı** (repo/project name "Elma Oyun" is a placeholder).
+Title: **Jeot Kırıcı** (game and window name; the repo and the build file names keep the old "Elma Oyun" / `ElmaOyun`).
 
 The player is an explorer stranded in space whose small ship grows into a station. They catch drifting rocks, crack geodes open by hand at a workbench, and sell crystals to alien traders who also sell parts and place orders. Crystals carry fragments of memories from a lost civilization; collecting them and doing research together with the aliens drives the story. The story first gives reasons to stay; when the last obstacle is gone, the player can go home, so the game has a real ending (with a final choice: stay or leave).
 

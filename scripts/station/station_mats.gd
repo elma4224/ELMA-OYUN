@@ -37,6 +37,15 @@ const ROCK := Color("74767c")
 const ROCK_INNER := Color("55585e")  # geode hollow: plain dark grey matte stone
 const ROCK_RIM := Color("a4a6ab")
 
+# --- glare tuning: the large matte surfaces under the warm desk lamp ---------
+# Rough, low-specular values so the lamp leaves a soft warm sheen on them, never
+# a plastic-like highlight. Crystal faces (Minerals) keep their own glossy values.
+const POLYMER_ROUGH := 0.82        # tabletop, crates, cabinet, white bodies
+const WALL_ROUGH := 0.86           # wall panels, floor, ceiling
+const MAT_ROUGH := 0.9             # rubber work mat (body and grid)
+const SHELL_ROUGH := 0.88          # geode shells and the chips that fly off them
+const MATTE_SPECULAR := 0.26       # metallic_specular of every surface above (Godot default 0.5)
+
 static var _cache := {}
 
 
@@ -51,8 +60,9 @@ static func polymer() -> Material:
 	return _cached("polymer", func():
 		var m := StandardMaterial3D.new()
 		m.vertex_color_use_as_albedo = true
-		m.roughness = 0.78
+		m.roughness = POLYMER_ROUGH
 		m.metallic = 0.0
+		m.metallic_specular = MATTE_SPECULAR
 		return m)
 
 
@@ -61,8 +71,9 @@ static func wall() -> Material:
 	return _cached("wall", func():
 		var m := StandardMaterial3D.new()
 		m.vertex_color_use_as_albedo = true
-		m.roughness = 0.85
+		m.roughness = WALL_ROUGH
 		m.metallic = 0.0
+		m.metallic_specular = MATTE_SPECULAR
 		return m)
 
 
@@ -86,12 +97,24 @@ static func metal() -> Material:
 		return m)
 
 
-## Vertex-coloured faceted stone.
+## Vertex-coloured faceted stone (geode shells, chips).
 static func stone() -> Material:
 	return _cached("stone", func():
 		var m := StandardMaterial3D.new()
 		m.vertex_color_use_as_albedo = true
-		m.roughness = 0.85
+		m.roughness = SHELL_ROUGH
+		m.metallic_specular = MATTE_SPECULAR
+		return m)
+
+
+## Vertex-coloured rubber of the work mat.
+static func mat_rubber() -> Material:
+	return _cached("mat_rubber", func():
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.roughness = MAT_ROUGH
+		m.metallic = 0.0
+		m.metallic_specular = MATTE_SPECULAR
 		return m)
 
 

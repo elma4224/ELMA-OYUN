@@ -24,6 +24,11 @@ const SPECIMEN_SIZE := 0.036
 const ACTIVE_SLOT := Vector3(-0.04, 0.0, 0.03)  # the geode being cracked, on the mat
 const QUEUE_SLOTS := [Vector3(0.1, 0.0, -0.3), Vector3(0.24, 0.0, -0.3), Vector3(0.38, 0.0, -0.3)]
 const AMBIENT := 0.5                     # strength of the warm/cool hemisphere fill
+## Filmic tone mapping: TONEMAP_WHITE above 1 rolls bright cream surfaces off
+## softly instead of clipping them to white under the lamp; EXPOSURE is raised
+## a touch so mid-tones (walls, cabinet) stay where they were.
+const TONEMAP_WHITE := 1.5
+const EXPOSURE := 1.02
 
 ## BENCH camera: position, the point it looks at, vertical field of view.
 const BENCH_VIEW := [Vector3(0.05, 1.5, 0.98), Vector3(0.0, 0.93, -0.06), 52.0]
@@ -118,7 +123,8 @@ func _build_environment() -> void:
 	env.ambient_light_energy = 1.0
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.88
+	env.tonemap_exposure = EXPOSURE
+	env.tonemap_white = TONEMAP_WHITE
 	env.glow_enabled = true
 	env.glow_intensity = 0.3
 	env.glow_bloom = 0.0

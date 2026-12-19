@@ -1,6 +1,6 @@
 # ELMA-OYUN
 
-Godot 4.8 ile yapılan oyun projesi. Oyunun türü ve hikayesi henüz belli değil; şu an ekranda yalnızca "Elma Oyun" yazan bir yer tutucu sahne var.
+Godot 4.8 ile yapılan **Jeot Kırıcı** oyunu: uzay istasyonundaki atölyede, tezgâhta jeot kırıp içinden taş çıkarıyorsun. Oyun açılınca doğrudan atölyede yürürsün; tezgâha `E` ile oturur, `Q` ile kalkarsın. (Repo ve indirme dosyalarının adı eski "Elma Oyun" adıyla kalıyor.)
 
 ## Oyunu indir
 

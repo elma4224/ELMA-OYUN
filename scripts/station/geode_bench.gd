@@ -68,6 +68,29 @@ const SEAM_SPOT := Vector2(-20.0, 0.0)
 const KNOT_SPOT := Vector2(15.0, 25.0)
 const VEIN_SPOT := Vector2(-12.0, 14.0)
 
+# --- miss mark (HIT_MISS): a small matte two-layer chisel scuff ------------------
+# It lies on the shell along the hit normal: an outer dusty ring and an inner
+# dark chisel notch. Dark shells get a pale dust ring; the light sandstone gets a
+# darker dusty edge, a dark notch and a pale fresh chisel line. Matte, low
+# specular and never glowing, so it reads under the lamp without shining.
+const SCUFF_RING_RADIUS := 0.0105       # outer edge of the dust ring (m), ragged by +-20 %
+const SCUFF_RING_INNER := 0.0041        # inner edge of the dust ring (m)
+const SCUFF_NOTCH_RADIUS := 0.0039      # chisel notch half-width (m)
+const SCUFF_NOTCH_STRETCH := 1.55       # notch length / width: a short level bite
+const SCUFF_LINE_WIDTH := 0.0019        # pale chisel line on light shells (m)
+const SCUFF_LINE_REACH := 0.85          # line half-length, as a share of SCUFF_RING_RADIUS
+const SCUFF_LIFT := 0.0011              # ring offset out along the hit normal (m)
+const SCUFF_NOTCH_LIFT := 0.0013        # notch sits just above the ring
+const SCUFF_LINE_LIFT := 0.0015         # pale line sits on top of the notch
+const SCUFF_ROUGH := 0.95
+const SCUFF_SPECULAR := 0.1
+const SCUFF_RING_COL := Color("c4beb3")         # pale dust (standart_gri, arduvaz_mavi, demir_murdum)
+const SCUFF_NOTCH_COL := Color("383e46")
+const SCUFF_LIGHT_SHELLS := ["kumtasi_kehribar"]
+const SCUFF_RING_COL_LIGHT := Color("665849")   # darker dusty edge on the light sandstone
+const SCUFF_NOTCH_COL_LIGHT := Color("594d3f")
+const SCUFF_LINE_COL_LIGHT := Color("e2d9c9")   # pale fresh chisel line
+
 # --- tuning: every tolerance, weight, duration and strength lives here ----------
 @export_group("Sweet spot")
 @export var sweet_spot_angle_deg := 38.0   ## how close to the sweet spot a blow must land (x shell sweet_mult)
@@ -194,6 +217,7 @@ var _last_probe := -1000.0
 ## Off while the player walks the room (or the camera is moving): clicks, Space,
 ## probing and presses are then ignored. On by default (tests, tools).
 var input_enabled := true
+var _scuff_mat: StandardMaterial3D
 
 
 func setup(p_hammer: Node3D, p_chisel: Node3D, p_tray: Node3D, p_surface_y: float, p_bench_y: float, p_slot: Vector3, p_queue: Array, seed_value := 1) -> void:
@@ -658,11 +682,12 @@ static func _band(rim: PackedVector3Array, y0: float, y1: float, grow: float, co
 	return st.commit()
 
 
-func _matte(col: Color, rough := 0.92) -> StandardMaterial3D:
+func _matte(col: Color, rough := 0.92, specular := StationMats.MATTE_SPECULAR) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	m.albedo_color = col
 	m.roughness = rough
+	m.metallic_specular = specular
 	return m
 
 
@@ -976,11 +1001,83 @@ func _branch(g: Node3D, dir: Vector3) -> void:
 	MeshKit.add_mesh(half, st.commit(), _matte(Color.WHITE), Vector3.ZERO, "Branch")
 
 
-## A miss leaves a small dull scuff on the shell.
+## A miss leaves a small matte two-layer chisel mark on the struck half (see
+## SCUFF_*). Its layers hug the shell facets and stand off along the hit normal;
+## the mark goes away with the shell when it is collected or replaced.
 func _scuff(g: Node3D, blow: Dictionary) -> void:
+	var p: Vector3 = blow["p"]
+	var n: Vector3 = (blow["n"] as Vector3).normalized()
+	var half := _half_for(g, blow["dir"])
+	var light := SCUFF_LIGHT_SHELLS.has(shell)
+	var earlier := 0
+	for c in half.get_children():
+		if c.has_meta("miss_mark"):
+			earlier += 1
+	var stack := 0.00004 * mini(earlier, 10)    # later marks sit a hair higher: no flicker where they overlap
+	var u := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()   # level, across the shell
+	var v := n.cross(u).normalized()
+	var seed_value := posmod(hash(Vector3i(p * 100000.0)), 100000)
+	var mark := Node3D.new()
+	mark.name = "Scuff"
+	mark.set_meta("miss_mark", true)
+	half.add_child(mark, true)
+	# outer layer: a ragged dust ring
+	var sides := 14
+	var inner := []
+	var outer := []
+	for i in sides:
+		var a := TAU * i / sides
+		var w := u * cos(a) + v * sin(a)
+		var jag := 0.8 + 0.4 * float(posmod(hash(seed_value * 31 + i), 1000)) / 999.0
+		inner.append(_on_shell(g, p, n, p + w * SCUFF_RING_INNER, SCUFF_LIFT + stack))
+		outer.append(_on_shell(g, p, n, p + w * SCUFF_RING_RADIUS * jag, SCUFF_LIFT + stack))
 	var st := _surface_tool()
-	_patch(st, blow["p"], blow["n"], 0.003, 6, (SHELLS[shell]["outer"] as Color).darkened(0.3), 0.0009)
-	MeshKit.add_mesh(_half_for(g, blow["dir"]), st.commit(), _matte(Color.WHITE), Vector3.ZERO, "Scuff")
+	for i in sides:
+		var j := (i + 1) % sides
+		MeshKit._poly(st, [inner[i], outer[i], outer[j], inner[j]], SCUFF_RING_COL_LIGHT if light else SCUFF_RING_COL, n)
+	MeshKit.add_mesh(mark, st.commit(), _scuff_material(), Vector3.ZERO, "Ring")
+	# inner layer: the dark chisel notch, a short level bite
+	var notch := []
+	for i in 12:
+		var a := TAU * i / 12
+		var q := p + u * cos(a) * SCUFF_NOTCH_RADIUS * SCUFF_NOTCH_STRETCH + v * sin(a) * SCUFF_NOTCH_RADIUS
+		notch.append(_on_shell(g, p, n, q, SCUFF_NOTCH_LIFT + stack))
+	st = _surface_tool()
+	MeshKit._poly(st, notch, SCUFF_NOTCH_COL_LIGHT if light else SCUFF_NOTCH_COL, n)
+	MeshKit.add_mesh(mark, st.commit(), _scuff_material(), Vector3.ZERO, "Notch")
+	if not light:
+		return
+	# the light sandstone also shows a pale fresh chisel line across the mark
+	var half_len := SCUFF_RING_RADIUS * SCUFF_LINE_REACH
+	var lo := []
+	var hi := []
+	for k in 5:
+		var t := lerpf(-half_len, half_len, k / 4.0)
+		lo.append(_on_shell(g, p, n, p + u * t - v * SCUFF_LINE_WIDTH * 0.5, SCUFF_LINE_LIFT + stack))
+		hi.append(_on_shell(g, p, n, p + u * t + v * SCUFF_LINE_WIDTH * 0.5, SCUFF_LINE_LIFT + stack))
+	st = _surface_tool()
+	for k in 4:
+		MeshKit._poly(st, [lo[k], lo[k + 1], hi[k + 1], hi[k]], SCUFF_LINE_COL_LIGHT, n)
+	MeshKit.add_mesh(mark, st.commit(), _scuff_material(), Vector3.ZERO, "Line")
+
+
+## Point `q` (near the hit point `p`, geode space) dropped onto the shell
+## straight toward the geode centre, then lifted `lift` out along the hit
+## normal. It stays on the struck half, off the seam.
+func _on_shell(g: Node3D, p: Vector3, n: Vector3, q: Vector3, lift: float) -> Vector3:
+	var d := q.normalized()
+	if p.y > 0.0:
+		d.y = maxf(d.y, 0.004)
+	else:
+		d.y = minf(d.y, -0.004)
+	var sp := _surface(g, d.normalized())
+	return (sp[0] as Vector3) + n * lift
+
+
+func _scuff_material() -> StandardMaterial3D:
+	if _scuff_mat == null:
+		_scuff_mat = _matte(Color.WHITE, SCUFF_ROUGH, SCUFF_SPECULAR)
+	return _scuff_mat
 
 
 # --- opening ------------------------------------------------------------------
