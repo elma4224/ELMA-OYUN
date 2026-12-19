@@ -178,8 +178,7 @@ const CLICK_LAYER := 1 << 4
 const CRACK_COL := StationMats.CHARCOAL
 const SPARK_COL := StationMats.LED_YELLOW
 const MISS_DUST := Color("6b6e74")
-const DECOR_LIFT := 0.0008             # patterns sit this far off the shell
-const CAP_Y := -0.72                   # no pattern on the bottom cap the geode stands on
+const DECOR_LIFT := 0.0008             # crack lines sit this far off the shell
 
 var state := State.IDLE
 var active: Node3D                      # closed geode on the mat
@@ -414,8 +413,8 @@ static func roll_pool(pool: Dictionary, rng: RandomNumberGenerator) -> StringNam
 	return pool.keys()[0]
 
 
-## A closed geode: two shell halves meeting at the seam plane (the node origin),
-## coloured and patterned after its shell.
+## A closed geode: the two halves of its Blender shell meeting at the seam
+## plane (the node origin). Colour and pattern are baked into the model.
 func _new_geode(pos: Vector3, rest_y: float, shell_id := "") -> Node3D:
 	_seed += 1
 	if shell_id == "":
@@ -427,26 +426,25 @@ func _new_geode(pos: Vector3, rest_y: float, shell_id := "") -> Node3D:
 	g.set_meta("radius", radius)
 	g.set_meta("seed", _seed)
 	g.set_meta("shell", shell_id)
-	var tris := MeshKit.geode_outer_tris(radius, _seed)
+	# the Blender shell (assets/models/geodes): both halves, scaled to this radius;
+	# aiming, marks and the stone's seat read the same triangles
+	var geo := GeodeModels.shell_geometry(shell_id, radius)
+	var tris: PackedVector3Array = geo["outer"]
 	var cen := PackedVector3Array()
 	for t in range(0, tris.size(), 3):
 		cen.append(((tris[t] + tris[t + 1] + tris[t + 2]) / 3.0).normalized())
 	g.set_meta("outer", tris)
 	g.set_meta("centres", cen)
-	var mesh := MeshKit.geode_half(radius, _seed, 0.18, d["outer"], d["inner"], d["rim"])
+	g.set_meta("inner", geo["inner"])
+	g.set_meta("rim", GeodeModels.rim_points(tris, radius))
 	var bottom := Node3D.new()
 	bottom.name = "Bottom"
 	g.add_child(bottom)
-	MeshKit.add_mesh(bottom, mesh, StationMats.stone(), Vector3.ZERO, "Shell")
+	bottom.add_child(GeodeModels.shell_half(shell_id, GeodeModels.LOWER, radius))
 	var top := Node3D.new()
 	top.name = "Top"
 	g.add_child(top)
-	var mirror := Node3D.new()
-	mirror.name = "Mirror"
-	mirror.scale = Vector3(1, -1, 1)     # the same shell mirrored: the seams match exactly
-	top.add_child(mirror)
-	MeshKit.add_mesh(mirror, mesh, StationMats.stone(), Vector3.ZERO, "Shell")
-	_decorate(g)
+	top.add_child(GeodeModels.shell_half(shell_id, GeodeModels.UPPER, radius))
 	add_child(g)
 	g.position = pos
 	MeshKit.rest_on(g, rest_y)
@@ -529,16 +527,27 @@ func _miss_dir() -> Vector3:
 
 ## The shell's outside straight out along `dir` (geode space): [point, normal].
 func _surface(g: Node3D, dir: Vector3) -> Array:
+	var r: float = g.get_meta("radius")
+	var dm := dir.normalized()
+	if absf(dm.y) < 0.004:              # keep off the exact seam plane, on the half `dir` points at
+		dm = Vector3(dm.x, 0.004 if dir.y > 0.0 else -0.004, dm.z).normalized()
+	# a ray straight through a shared edge or vertex can slip between the two
+	# triangles: then nudge it a hair (a few hundredths of a millimetre)
+	var side := dm.cross(Vector3.UP if absf(dm.y) < 0.9 else Vector3.RIGHT).normalized()
+	for nudge in [Vector3.ZERO, side * 0.0004, side.cross(dm) * 0.0004, -side * 0.0004]:
+		var hit := _surface_hit(g, (dm + nudge).normalized(), r)
+		if not hit.is_empty():
+			return hit
+	return [dir.normalized() * r, dir.normalized()]
+
+
+## Outermost shell point straight in along `dm` from outside: [point, normal] or [].
+func _surface_hit(g: Node3D, dm: Vector3, r: float) -> Array:
 	var tris: PackedVector3Array = g.get_meta("outer")
 	var cen: PackedVector3Array = g.get_meta("centres")
-	var r: float = g.get_meta("radius")
-	var m := Vector3(1, -1, 1) if dir.y > 0.0 else Vector3.ONE
-	var dm := dir.normalized() * m
-	if dm.y > -0.004:                   # keep off the exact seam plane
-		dm = Vector3(dm.x, -0.004, dm.z).normalized()
 	var from := dm * r * 2.0
 	var best_d := INF
-	var out := [dir.normalized() * r, dir.normalized()]
+	var out := []
 	for k in cen.size():
 		if cen[k].dot(dm) < 0.7:
 			continue
@@ -554,7 +563,7 @@ func _surface(g: Node3D, dir: Vector3) -> Array:
 			if n.dot(dm) < 0.0:
 				n = -n
 			best_d = dist
-			out = [(hit as Vector3) * m, n * m]
+			out = [hit as Vector3, n]
 	return out
 
 
@@ -563,80 +572,18 @@ func _ray_geode(from_world: Vector3, dir_world: Vector3) -> Variant:
 	var g := active
 	var from := _from_world(from_world) - g.position
 	var dir := (global_transform.basis.inverse() * dir_world) if is_inside_tree() else dir_world
-	var tris: PackedVector3Array = g.get_meta("outer")
-	var best: Variant = null
-	var best_d := INF
-	for m in [Vector3.ONE, Vector3(1, -1, 1)]:
-		var hit := MeshKit.ray_tris(tris, from * m, dir * m)
-		if hit.is_empty() or hit["distance"] >= best_d:
-			continue
-		best_d = hit["distance"]
-		best = (hit["point"] as Vector3) * m
-	if best == null:
+	var hit := MeshKit.ray_tris(g.get_meta("outer"), from, dir)
+	if hit.is_empty():
 		return null
-	return _world(g.position + best)
+	return _world(g.position + (hit["point"] as Vector3))
 
 
-# --- patterns -----------------------------------------------------------------
-
-## Shell pattern: seam line, crossing amber veins, pale specks or a thin red vein.
-func _decorate(g: Node3D) -> void:
-	var d: Dictionary = SHELLS[g.get_meta("shell")]
-	var col: Color = d["pattern_col"]
-	var r: float = g.get_meta("radius")
-	var parts := {"Bottom": _surface_tool(), "Top": _surface_tool()}
-	match d["pattern"]:
-		"seam":
-			var rim := MeshKit.geode_rim(r, g.get_meta("seed"))
-			MeshKit.add_mesh(g, _band(rim, -0.0011, 0.0011, 1.006, col), _matte(Color.WHITE), Vector3.ZERO, "Seam")
-		"cross_veins":
-			var knot := _dir(KNOT_SPOT)
-			_vein(g, parts, knot, 42.0, 0.0032, col, 0.05)
-			_vein(g, parts, knot, -42.0, 0.0032, col.darkened(0.06), 0.05)
-		"specks":
-			var rng := RandomNumberGenerator.new()
-			rng.seed = int(g.get_meta("seed")) * 7
-			for i in 26:
-				var y := rng.randf_range(CAP_Y + 0.05, 0.97)
-				var ph := rng.randf_range(0.0, TAU)
-				var dir := Vector3(sqrt(1.0 - y * y) * cos(ph), y, sqrt(1.0 - y * y) * sin(ph))
-				var sp := _surface(g, dir)
-				_patch(parts["Top" if dir.y > 0.0 else "Bottom"], sp[0], sp[1], rng.randf_range(0.0024, 0.0042), 6, col.lerp(d["outer"], rng.randf_range(0.0, 0.3)), DECOR_LIFT)
-		"thin_vein":
-			_vein(g, parts, _dir(VEIN_SPOT), 72.0, 0.0021, col, 0.09)
-	for half in parts:
-		var mesh: ArrayMesh = (parts[half] as SurfaceTool).commit()
-		if mesh.get_surface_count() > 0:
-			MeshKit.add_mesh(_half(g, half), mesh, _matte(Color.WHITE, 0.9), Vector3.ZERO, "Pattern")
-
+# --- marks on the shell ----------------------------------------------------------
 
 func _surface_tool() -> SurfaceTool:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	return st
-
-
-## A wavy vein on a great circle through `through`, at `beta_deg` from level.
-func _vein(g: Node3D, parts: Dictionary, through: Vector3, beta_deg: float, width: float, col: Color, wiggle: float) -> void:
-	var east := Vector3.UP.cross(through).normalized()
-	var north := through.cross(east).normalized()
-	var b := deg_to_rad(beta_deg)
-	var t := east * cos(b) + north * sin(b)
-	var axis := through.cross(t).normalized()
-	var n := 96
-	var run: Array = []
-	var run_half := ""
-	for i in n + 1:
-		var ang := TAU * float(i) / n
-		var dir := (through * cos(ang) + t * sin(ang) + axis * wiggle * sin(3.0 * ang)).normalized()
-		var half := "Top" if dir.y > 0.0 else "Bottom"
-		if dir.y < CAP_Y or half != run_half:
-			_strip(parts.get(run_half, null), run, width, col, false)
-			run = []
-			run_half = half
-		if dir.y >= CAP_Y:
-			run.append(_surface(g, dir))
-	_strip(parts.get(run_half, null), run, width, col, false)
 
 
 ## A ribbon along shell points [[point, normal], ...], lifted off the shell.
@@ -691,15 +638,16 @@ func _matte(col: Color, rough := 0.92, specular := StationMats.MATTE_SPECULAR) -
 	return m
 
 
-## Visible mark of the sweet spot: a pale notch on the seam with a faint warm
-## glow (standart_gri), a small dark knot where the veins cross
-## (kumtasi_kehribar) or a soft warm glint (arduvaz_mavi). The thin red
-## vein of demir_murdum has none: the cursor has to feel for it.
+## Visible mark of the sweet spot: a pale notch across the seam groove with a
+## faint warm glow (standart_gri) or a soft warm glint (arduvaz_mavi). The
+## knot where the amber veins cross (kumtasi_kehribar) is carved into the
+## Blender shell itself, and the thin red vein of demir_murdum has none: the
+## cursor has to feel for it.
 func _place_marker(g: Node3D, dir: Vector3, fade_in: bool) -> void:
 	var d: Dictionary = SHELLS[g.get_meta("shell")]
-	if d["sweet"] == "on_vein":
+	if d["sweet"] == "on_vein" or d["sweet"] == "vein_knot":
 		return
-	var sp := _surface(g, dir)
+	var sp := _seam_point(g, dir) if d["sweet"] == "seam" else _surface(g, dir)
 	var p: Vector3 = sp[0]
 	var n: Vector3 = sp[1]
 	var st := _surface_tool()
@@ -710,9 +658,6 @@ func _place_marker(g: Node3D, dir: Vector3, fade_in: bool) -> void:
 			mat.emission_enabled = true
 			mat.emission = SPARK_COL
 			mat.emission_energy_multiplier = sweet_glow
-		"vein_knot":
-			_patch(st, p, n, 0.0046, 7, (d["pattern_col"] as Color).darkened(0.22), 0.0012, Vector3.ZERO, 1.0, p)
-			_patch(st, p, n, 0.002, 6, (d["outer"] as Color).darkened(0.45), 0.0016, Vector3.ZERO, 1.0, p)
 		"wandering":
 			# warm, so it never reads as one of the cool pale specks
 			_patch(st, p, n, 0.0058, 8, (d["pattern_col"] as Color).lerp(SPARK_COL, 0.6), 0.0012, Vector3.ZERO, 1.0, p)
@@ -728,6 +673,17 @@ func _place_marker(g: Node3D, dir: Vector3, fade_in: bool) -> void:
 		var tw := create_tween()
 		tw.tween_property(mi, "scale", Vector3.ONE, spot_fade_in).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		tw.parallel().tween_property(mat, "albedo_color:a", 1.0, spot_fade_in)
+
+
+## Point on the seam (y = 0) in the flat direction of `dir`, standing just in
+## front of the cut lip so a marker bridges the groove: [point, normal].
+func _seam_point(g: Node3D, dir: Vector3) -> Array:
+	var flat := Vector3(dir.x, 0.0, dir.z).normalized()
+	var reach := 0.0
+	for el in [-0.06, -0.03, 0.03, 0.06]:
+		var p: Vector3 = _surface(g, (flat * cos(el) + Vector3.UP * sin(el)).normalized())[0]
+		reach = maxf(reach, Vector2(p.x, p.z).length())
+	return [flat * reach, flat]
 
 
 func _remove_marker(g: Node3D, fade: bool) -> void:
@@ -778,13 +734,12 @@ func _start_cracking() -> void:
 	var bottom := _half(g, "Bottom")
 	bottom.add_child(specimen)
 	specimen.rotation.y = _rng.randf_range(0.0, TAU)
-	_rest_in_shell(specimen, r, g.get_meta("seed"))   # hidden until the shell opens
+	_rest_in_shell(specimen, g.get_meta("inner"))   # hidden until the shell opens
 
 
 ## Sets `sp` (centred in the bottom shell) down onto the shell's hollow: the
 ## lowest height at which no vertex dips below the inside surface.
-func _rest_in_shell(sp: Node3D, r: float, seed_value: int) -> void:
-	var tris := MeshKit.geode_inner_tris(r, seed_value)
+func _rest_in_shell(sp: Node3D, tris: PackedVector3Array) -> void:
 	sp.position = Vector3.ZERO
 	var need := -INF
 	for v in MeshKit.points(sp):
@@ -951,7 +906,7 @@ func _impact(blow: Dictionary, plan: Dictionary) -> void:
 ## colour glows faintly through it.
 func _crack_progress(g: Node3D) -> void:
 	var r: float = g.get_meta("radius")
-	var rim := MeshKit.geode_rim(r, g.get_meta("seed"))
+	var rim: PackedVector3Array = g.get_meta("rim")
 	var f := float(hit_index) / max_hits
 	for n in ["CrackBand", "Hint", "Bottom/LipLow", "Top/LipHigh"]:
 		_remove(g, n)
@@ -1165,18 +1120,25 @@ func _set_quality() -> void:
 	value_multiplier = q[1]
 
 
-## A "catlak" stone is still one whole stone, just a little rougher and duller.
+## A "catlak" stone is still one whole stone, just a little rougher and duller:
+## a duplicate of its baked material, the textures kept. The roughness map is
+## multiplied by the material's roughness, so the multiplier is raised until
+## the map's mean lands cracked_rough_add higher.
 func _apply_quality_look(sp: Node3D) -> void:
 	sp.set_meta("quality", quality)
 	if quality != "catlak":
 		return
 	var mi := sp.get_node("Stone") as MeshInstance3D
+	var looks: Array[Material] = []
+	sp.set_meta("cracked_materials", looks)    # outlive the stone's mesh instance when it is freed
 	for i in mi.mesh.get_surface_count():
 		var m := mi.mesh.surface_get_material(i) as BaseMaterial3D
 		if m == null:
 			continue
 		var c := m.duplicate() as BaseMaterial3D
-		c.roughness = minf(1.0, m.roughness + cracked_rough_add)
+		looks.append(c)
+		var mean := GeodeModels.rough_mean(m) * m.roughness
+		c.roughness = m.roughness * minf(1.0, mean + cracked_rough_add) / maxf(mean, 0.01)
 		c.albedo_color = m.albedo_color.darkened(0.08)
 		if c.emission_enabled:
 			c.emission_energy_multiplier = m.emission_energy_multiplier * 0.5
@@ -1302,7 +1264,9 @@ func _chips(at: Vector3, side: Vector3, n: int, size_min: float, size_max: float
 
 
 func _crumb(from: Vector3, land: Vector3, cr: float, col: Color) -> void:
-	var chip := MeshKit.add_mesh(self, MeshKit.faceted_rock(cr, _rng.randi(), col, 0.8, 2, 4, 0.25), StationMats.stone(), from, "Chip")
+	var chip := GeodeModels.chip(_rng.randi(), cr, col)
+	add_child(chip)
+	chip.position = from
 	var spin := Vector3(_rng.randf_range(-8, 8), _rng.randf_range(-8, 8), 0)
 	var hop := func(t: float) -> void:
 		chip.position = from.lerp(land, t) + Vector3(0, sin(PI * t) * 0.025, 0)
@@ -1310,7 +1274,7 @@ func _crumb(from: Vector3, land: Vector3, cr: float, col: Color) -> void:
 	var life := _rng.randf_range(chip_life_min, chip_life_max)
 	var tw := create_tween()
 	tw.tween_method(hop, 0.0, 1.0, 0.26)
-	tw.tween_property(chip, "scale", Vector3.ONE * 0.01, life - 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_property(chip, "scale", chip.scale * 0.01, life - 0.26).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	tw.tween_callback(chip.queue_free)
 
 

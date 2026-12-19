@@ -429,7 +429,7 @@ def _bake(obj, mat, img, bake_type: str, margin: int, **kw) -> None:
 
 def bake_pbr(obj, size: int = TEX_HERO, out_dir: str | None = None, margin: int = BAKE_MARGIN_PX,
              ao_strength: float = 0.55, ao_samples: int = 32, metallic_map: bool | None = None,
-             emission_map: bool | None = None):
+             emission_map: bool | None = None, ao_distance: float | None = None):
     """Bakes the procedural material of `obj` to textures and rebuilds it as a
     plain image-texture Principled BSDF that the glTF exporter embeds:
       Albedo (sRGB, cavity/AO multiplied in), Roughness (Non-Color),
@@ -449,6 +449,8 @@ def bake_pbr(obj, size: int = TEX_HERO, out_dir: str | None = None, margin: int 
     # 1) ambient occlusion, then multiplied into the albedo source
     if ao_strength > 0.0:
         scene.cycles.samples = ao_samples
+        if ao_distance is not None and scene.world is not None:
+            scene.world.light_settings.distance = ao_distance   # reach of the AO rays (m)
         ao = _bake_image(f"{tag}_ao", size, non_color=True)
         _bake(obj, mat, ao, "AO", margin)
         scene.cycles.samples = 8
@@ -555,6 +557,43 @@ def _rebuild_textured(mat, imgs, s) -> None:
     for key in list(mat.keys()):
         del mat[key]
     mat["jk_specular"] = float(s.get("specular", MATTE_SPECULAR))
+    # mean of the baked roughness map: Godot's runtime "catlak" look adds a fixed
+    # amount on top of the texture by scaling its roughness multiplier
+    mat["jk_rough_mean"] = round(image_mean(imgs["roughness"]), 4)
+
+
+def image_mean(img) -> float:
+    """Mean of the first channel over the texels a bake wrote (UV islands and
+    their margins; empty texels stay 0)."""
+    import numpy as np
+    px = np.empty(len(img.pixels), dtype=np.float32)
+    img.pixels.foreach_get(px)
+    ch = px.reshape(-1, 4)[:, 0]
+    ch = ch[ch > 0.004]
+    return float(ch.mean()) if ch.size else 0.0
+
+
+def image_array(img):
+    """Pixels of `img` as a float32 numpy array (height, width, 4)."""
+    import numpy as np
+    px = np.empty(len(img.pixels), dtype=np.float32)
+    img.pixels.foreach_get(px)
+    return px.reshape(img.size[1], img.size[0], 4)
+
+
+def array_image(name: str, arr):
+    """A float, Non-Color image holding `arr` (height, width, 3 or 4), for use as a
+    bake source (pattern colour / roughness / height maps)."""
+    import numpy as np
+    h, w = arr.shape[:2]
+    img = bpy.data.images.new(name, width=w, height=h, alpha=True, float_buffer=True)
+    img.colorspace_settings.name = "Non-Color"
+    out = np.ones((h, w, 4), dtype=np.float32)
+    out[:, :, :arr.shape[2]] = arr[:, :, :min(arr.shape[2], 4)]
+    img.pixels.foreach_set(out.ravel())
+    img.update()
+    img.pack()
+    return img
 
 
 # --- export ---------------------------------------------------------------------
@@ -646,6 +685,7 @@ def render_preview(path: str, objs=None, size: int = 384, samples: int = 16,
         temp.append(lo_)
     cam_data = bpy.data.cameras.new("PrevCam")
     cam_data.lens = 50
+    cam_data.clip_start = max(radius * 0.02, 0.0005)    # small assets (chips) sit closer than 0.1 m
     cam = bpy.data.objects.new("PrevCam", cam_data)
     scene.collection.objects.link(cam)
     temp.append(cam)

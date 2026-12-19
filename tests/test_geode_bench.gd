@@ -374,7 +374,7 @@ func test_opened_halves_stay_on_the_mat_and_the_stone_rests_in_the_shell() -> bo
 			# never dips through it and stays inside the rim
 			var sp := gb.specimen
 			ok = ok and sp.get_parent() == bowl and sp.scale.is_equal_approx(Vector3.ONE)
-			var tris := MeshKit.geode_inner_tris(gb.active.get_meta("radius"), gb.active.get_meta("seed"))
+			var tris: PackedVector3Array = gb.active.get_meta("inner")     # the Blender shell's hollow
 			var gap := INF
 			for p in MeshKit.points(sp):          # in the bowl's own space
 				var hgt := MeshKit.height_on(tris, p.x, p.z)
@@ -418,15 +418,18 @@ func test_shells_are_told_apart_by_colour_and_pattern() -> bool:
 		outers.append(d["outer"])
 		var gb := _bench(12, shell_id)
 		var g := gb.active
-		ok = ok and _has_colour(g.get_node("Bottom/Shell"), d["outer"]) and _has_colour(g.get_node("Bottom/Shell"), d["inner"])
-		var pattern := g.get_node_or_null("Seam") if d["pattern"] == "seam" else g.get_node_or_null("Top/Pattern")
-		if pattern == null or not _has_colour(pattern, d["pattern_col"], 0.32):
+		# both halves are the shell's own Blender model, its look baked in
+		ok = ok and _is_shell(g, shell_id)
+		var albedo := _albedo(g.get_node("Bottom/Shell"))
+		ok = ok and _has_texel(albedo, d["outer"], 0.09) and _has_texel(albedo, d["inner"], 0.09)
+		# the pattern (seam lip, amber veins, pale specks, red vein) is in the texture
+		var pattern: Color = d["rim"] if d["pattern"] == "seam" else d["pattern_col"]
+		if not _has_texel(albedo, pattern, 0.1):
 			push_error("%s: pattern missing" % shell_id)
 			ok = false
 		# geodes waiting in the queue already show their own shell
 		for q in gb.queue:
-			var qd: Dictionary = GeodeBench.SHELLS[q.get_meta("shell")]
-			ok = ok and _has_colour(q.get_node("Bottom/Shell"), qd["outer"])
+			ok = ok and _is_shell(q, q.get_meta("shell"))
 		_done(gb)
 	for i in outers.size():
 		for j in range(i + 1, outers.size()):
@@ -436,12 +439,31 @@ func test_shells_are_told_apart_by_colour_and_pattern() -> bool:
 	return ok
 
 
-func _has_colour(n: Node, col: Color, tol := 0.09) -> bool:
-	var mi := n as MeshInstance3D
-	if mi == null:
-		return false
-	for s in mi.mesh.get_surface_count():
-		for c in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_COLOR]:
+func _is_shell(g: Node3D, shell_id: String) -> bool:
+	var low := g.get_node_or_null("Bottom/Shell") as MeshInstance3D
+	var up := g.get_node_or_null("Top/Shell") as MeshInstance3D
+	var ok := low != null and up != null
+	ok = ok and low.mesh == GeodeModels.shell_mesh(shell_id, GeodeModels.LOWER)
+	ok = ok and up.mesh == GeodeModels.shell_mesh(shell_id, GeodeModels.UPPER)
+	ok = ok and low.material_override == null and up.material_override == null
+	if not ok:
+		push_error("%s: not its Blender shell" % shell_id)
+	return ok
+
+
+func _albedo(n: Node) -> Image:
+	var m := (n as MeshInstance3D).mesh.surface_get_material(0) as BaseMaterial3D
+	var img := m.albedo_texture.get_image()
+	if img.is_compressed():
+		img.decompress()
+	return img
+
+
+## Any texel of `img` (sampled on a grid) within `tol` of `col`.
+func _has_texel(img: Image, col: Color, tol: float) -> bool:
+	for y in range(0, img.get_height(), 4):
+		for x in range(0, img.get_width(), 4):
+			var c := img.get_pixel(x, y)
 			if Vector3(c.r - col.r, c.g - col.g, c.b - col.b).length() < tol:
 				return true
 	return false
@@ -483,7 +505,10 @@ func test_cracked_stone_is_whole_but_rougher() -> bool:
 		var look := mi.get_surface_override_material(s) as BaseMaterial3D
 		if base == null:
 			continue
-		ok = ok and look != null and is_equal_approx(look.roughness, minf(1.0, base.roughness + gb.cracked_rough_add))
+		# the baked maps stay; the mean roughness rises by cracked_rough_add
+		var mean := GeodeModels.rough_mean(base)
+		ok = ok and look != null and look.albedo_texture == base.albedo_texture and look.roughness_texture == base.roughness_texture and look.normal_texture == base.normal_texture
+		ok = ok and absf(look.roughness * mean - minf(1.0, base.roughness * mean + gb.cracked_rough_add)) < 0.001
 	_done(gb)
 	# a flawless stone keeps its own look
 	var gb2 := _bench(9, "standart_gri")

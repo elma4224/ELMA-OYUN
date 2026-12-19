@@ -136,33 +136,27 @@ static func sorting_tray(seed_value := 4) -> Node3D:
 	return root
 
 
-## Half of a cracked geode, cut face y = 0, its plain dark-grey hollow filled
-## with a dense prism cluster of `mineral` growing inward from the walls.
+## Half of a cracked geode for decoration, cut face y = 0: the lower half of
+## a Blender shell (picked by `seed_value`) with the whole `mineral` stone
+## resting in its hollow, the same models the bench cracks open.
 static func geode_half(radius: float, seed_value: int, mineral: StringName) -> Node3D:
 	var root := Node3D.new()
 	root.name = "GeodeHalf"
 	root.set_meta("mineral", mineral)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value
-	MeshKit.add_mesh(root, MeshKit.geode_half(radius, seed_value), StationMats.stone(), Vector3.ZERO, "Shell")
-	var d := Minerals.info(mineral)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var inner := radius * 0.8
-	var target := Vector3(0, radius * 0.35, 0)
-	for n in 16:
-		var th := rng.randf_range(0.25, 1.2)
-		var ph := TAU * n / 16.0 + rng.randf_range(-0.2, 0.2)
-		var foot := Vector3(cos(th) * cos(ph), -sin(th), cos(th) * sin(ph)) * inner * 0.97
-		var axis := (target - foot).normalized().lerp(Vector3.UP, 0.25)
-		var length := radius * rng.randf_range(0.4, 0.62)
-		Minerals.add_prism(st, foot, axis, length, length * float(d["slender"]) * 0.5, d["base"], d["tip"], rng)
-	for n in 4:
-		var foot := Vector3(rng.randf_range(-0.25, 0.25), -0.85, rng.randf_range(-0.25, 0.25)) * inner
-		var axis := Vector3(foot.x * 3.0, 1.0, foot.z * 3.0)
-		var length := radius * rng.randf_range(0.85, 1.15)
-		Minerals.add_prism(st, foot, axis, length, length * float(d["slender"]) * 0.45, d["base"], d["tip"], rng)
-	MeshKit.add_mesh(root, st.commit(), Minerals.crystal_material(mineral), Vector3.ZERO, "Crystals")
+	var shells: Array = GeodeBench.SHELLS.keys()
+	var shell_id: String = shells[posmod(seed_value, shells.size())]
+	root.set_meta("shell", shell_id)
+	root.add_child(GeodeModels.shell_half(shell_id, GeodeModels.LOWER, radius))
+	var stone := Minerals.specimen(mineral, radius * 0.62, seed_value)
+	root.add_child(stone)
+	stone.rotation.y = float(posmod(seed_value * 37, 360))
+	var tris: PackedVector3Array = GeodeModels.shell_geometry(shell_id, radius)["inner"]
+	var need := -INF
+	for v in MeshKit.points(stone):
+		var h := MeshKit.height_on(tris, v.x, v.z)
+		if is_finite(h):
+			need = maxf(need, h - v.y)
+	stone.position.y = need if is_finite(need) else 0.0
 	return root
 
 

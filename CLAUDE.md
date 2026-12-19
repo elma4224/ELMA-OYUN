@@ -74,7 +74,11 @@ Eski kodla üretilen görseller (`mesh_kit.gd`, `room_parts.gd`, `workshop_room.
 
 **Geçiş sırası**
 - Adım 0: kural, Blender, `common.py`, devir tablosu (bitti).
-- Paket 1: 4 jeot kabuğu (ayrı `UpperHalf`/`LowerHalf`; `SEAM_SPOT`/`KNOT_SPOT`/`VEIN_SPOT` hizalı; tıklama küresi ve oyuk ölçüsü aynı) ve 8 tek parça mineral.
+- Paket 1: 4 jeot kabuğu (ayrı `UpperHalf`/`LowerHalf`; `SEAM_SPOT`/`KNOT_SPOT`/`VEIN_SPOT` hizalı; tıklama küresi ve oyuk ölçüsü aynı), 8 tek parça mineral ve uçan kırıntılar (bitti, rapor-07).
+  - Modeller `assets/models/{geodes,minerals,chips}/`. Godot tarafı `scripts/station/geode_models.gd` (`GeodeModels`): yükler, `jk_specular`'ı ve anizotropik süzgeci uygular, kabuk üçgenlerini (nişan, iz, oturma) okur.
+  - Kabuk `R0 = 0.063` m'de modellenir, Godot yarıçapa göre ölçekler; mineral `R0 = 0.04` m, kırıntı `0.01` m.
+  - Yeniden üretmek: `bash tools/blender/blender.sh tools/blender/build_geodes.py` ve `... build_minerals.py` (`-- --only <id>`, `-- --preview <klasör>`), sonra `godot --headless --path . --import`.
+  - İçe aktarma: dokular `.glb`'den çıkarılır (`*_albedo/_roughness/_normal.png`), kayıpsız + mipmap (`compress/mode=0`, `detect_3d/compress_to=0`); `.glb.import`'ta `meshes/generate_lods=false`. Yeni bir `.glb` eklenince bu iki ayarı onun `.import` dosyalarında da yap.
 - Paket 2: tezgâh (1.6 × 0.8 m) ve üstündekiler (mat, mafsallı lamba, çekiç, keski, çekmeceler, alet askısı) ile kabuk çatlatma posteri.
 - Paket 3: yeni hangar mimarisi (14.40 × 11.52 × 4.80 m). Eski küçük oda ancak bu paket oturup testler geçince kalkar.
 - Paket 4: hangar eşyaları ve ileriki varlıklar.
@@ -94,7 +98,8 @@ Eski kodla üretilen görseller (`mesh_kit.gd`, `room_parts.gd`, `workshop_room.
 - `project.godot`, `export_presets.cfg` - proje ve dışa aktarma ayarları (Windows Desktop, Linux, Android).
 - `scenes/`, `scripts/` - oyun sahneleri ve GDScript.
 - `tests/` - testler. `tests/run_tests.gd` çalıştırıcıdır; `tests/fixtures/failing/` çalıştırıcının hata yakalamasını denemek için kasıtlı başarısız testtir (normal taramaya girmez).
-- `tools/` - betikler (aşağıda). `tools/blender/` - Blender varlık betikleri ve ortak modül `common.py`.
+- `tools/` - betikler (aşağıda). `tools/blender/` - Blender varlık betikleri ve ortak modül `common.py` (`build_geodes.py`, `build_minerals.py`).
+- `assets/models/` - Blender'dan gelen `.glb` modeller ve çıkarılmış dokuları (`geodes/`, `minerals/`, `chips/`).
 - `.mcp.json`, `.claude/settings.json` - `godot` MCP sunucusu tanımı ve onayı.
 - `.github/workflows/build.yml` - CI.
 - `docs/superpowers/{specs,plans}/` - altyapı tasarımı ve planı.

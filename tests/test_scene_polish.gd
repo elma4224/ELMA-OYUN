@@ -63,14 +63,20 @@ func test_matte_surfaces_and_the_lamp_stay_soft() -> bool:
 		var shells := g.find_children("Shell", "MeshInstance3D", true, false)
 		ok = _check(shells.size() == 2, "%s: two shell halves" % id) and ok
 		for mi in shells:
-			ok = _matte(mi, Vector2(0.85, 0.92), "%s shell" % id) and ok
-			ok = _check(_colours_ok(mi), "%s shell has pure white or black" % id) and ok
+			ok = _baked_matte(mi, Vector2(0.85, 0.92), "%s shell" % id) and ok
+			ok = _check(_texture_ok(mi), "%s shell has pure white or black" % id) and ok
 		gb.remove_child(g)
 		g.free()
 	# crystal faces stay clearly glossier than every matte surface
 	for id in [&"amethyst", &"quartz", &"citrine", &"ruby"]:
-		var cm := Minerals.crystal_material(id)
-		ok = _check(cm.roughness <= 0.3 and cm.metallic_specular >= 0.6, "%s facets lost their shine" % id) and ok
+		var stone := GeodeModels.mineral_stone(id, 0.04)
+		var shiny := false
+		for s in stone.mesh.get_surface_count():
+			var cm := stone.mesh.surface_get_material(s) as BaseMaterial3D
+			if String(cm.resource_name).ends_with("_crystal"):
+				shiny = cm.roughness * GeodeModels.rough_mean(cm) <= 0.3 and cm.metallic_specular >= 0.6
+		ok = _check(shiny, "%s facets lost their shine" % id) and ok
+		stone.free()
 	# the lamp: warm amber, low energy, wide cone that fades softly, calm falloff
 	var lamp := room.find_child("LampLight", true, false) as SpotLight3D
 	ok = _check(lamp.light_color.is_equal_approx(Color("ffd6a3")), "lamp is not warm amber") and ok
@@ -221,6 +227,32 @@ func _matte(node: Node, rough: Vector2, what: String) -> bool:
 	var ok := _check(m.roughness >= rough.x and m.roughness <= rough.y, "%s roughness %.2f" % [what, m.roughness])
 	ok = _check(m.metallic_specular >= 0.2 and m.metallic_specular <= 0.35, "%s specular %.2f" % [what, m.metallic_specular]) and ok
 	return _check(m.metallic == 0.0 and not m.emission_enabled, "%s shines like metal or glows" % what) and ok
+
+
+## A Blender model's own baked material: textured, mean roughness in `rough`,
+## matte specular, not metal, no glow, nothing laid over it.
+func _baked_matte(node: Node, rough: Vector2, what: String) -> bool:
+	var mi := node as MeshInstance3D
+	var m := mi.mesh.surface_get_material(0) as StandardMaterial3D
+	var r := m.roughness * GeodeModels.rough_mean(m)
+	var ok := _check(mi.material_override == null and m.albedo_texture != null and m.roughness_texture != null and m.normal_texture != null, "%s lost its baked textures" % what)
+	ok = _check(r >= rough.x and r <= rough.y, "%s roughness %.2f" % [what, r]) and ok
+	ok = _check(m.metallic_specular >= 0.2 and m.metallic_specular <= 0.35, "%s specular %.2f" % [what, m.metallic_specular]) and ok
+	return _check(m.metallic == 0.0 and not m.emission_enabled, "%s shines like metal or glows" % what) and ok
+
+
+## The baked albedo of a model stays inside the palette (no pure white or black).
+func _texture_ok(node: Node) -> bool:
+	var m := (node as MeshInstance3D).mesh.surface_get_material(0) as BaseMaterial3D
+	var img := m.albedo_texture.get_image()
+	if img.is_compressed():
+		img.decompress()
+	for y in range(0, img.get_height(), 3):
+		for x in range(0, img.get_width(), 3):
+			var c := img.get_pixel(x, y)
+			if maxf(c.r, maxf(c.g, c.b)) > 0.97 or (c.r < 0.02 and c.g < 0.02 and c.b < 0.02):
+				return false
+	return true
 
 
 func _colours_ok(node: Node) -> bool:
