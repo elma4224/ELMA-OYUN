@@ -1,3 +1,4 @@
 .godot/
 build/
 .mcp/
+__pycache__/

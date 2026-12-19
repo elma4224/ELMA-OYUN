@@ -9,12 +9,92 @@ Bu dosya bu repoda çalışan her Claude Code oturumu için talimattır. Sahibi 
 - Oyun/pencere adı `Jeot Kırıcı` (`application/config/name`, dışa aktarmadaki görünen adlar). Repo adı, Android paket adı `com.elma4224.elmaoyun` ve çıktı dosya adı `ElmaOyun` eski adla kalır. Paket adını değiştirme: telefondaki kurulu oyun güncellenemez olur.
 - Pencere 1280x720, `stretch/mode=canvas_items`, `aspect=expand`; renderer `mobile`.
 
+## Görsel ve malzeme hattı: yalnızca Blender → .glb → Godot (kalıcı kural)
+
+Görev 4/4 (commit `9049323`, rapor-06) referans sürümdür. O sürümden sonra eklenen ya da yenilenen her 3D görsel varlık ve her yüzey malzemesi **yalnızca Blender'da (4.x `bpy`)** üretilir ve Godot'ya gömülü PBR dokulu `.glb` olarak girer. Bu kural mimariyi de kapsar (B seçeneği): duvar panelleri, süpürgelik, köşe dikmeleri, tonozlu tavan kaburgaları, zemin karoları, tavan panelleri, gömülü ışık yuvaları, borular, gezer vinç rayı, lumboz ve gözlem penceresi çerçeveleri, hava kilidi kapısı.
+
+**Yasak (yeni iş için):**
+- GDScript'te ilkel şekillerle (`BoxMesh`, `CylinderMesh`, `SphereMesh`, `SurfaceTool` kutuları, `MeshKit.chamfer_box` vb.) eşya, mobilya ya da oda yapmak.
+- Kodla düz `StandardMaterial3D` yazmak (`albedo_color`, sabit `roughness`).
+- `.glb` modelin üstüne `material_override` ile dokuyu ezen düz malzeme koymak.
+
+Eski kodla üretilen görseller (`mesh_kit.gd`, `room_parts.gd`, `workshop_room.gd`, `station_mats.gd`, `bench_props.gd`, `workbench.gd`, `minerals.gd`, `geode_bench.gd` kabuk ve desenleri) yerlerine onaylı `.glb` gelip testler geçtikçe paket paket emekli edilir. Sıra ve eşleştirme: `docs/blender-devir-tablosu.md`. Bir paket onaylanmadan eski kodu silme.
+
+**A) Geometri**
+- Keskin ilkel kutu ve silindir yasak. `Bevel` (2–3 segment) ile `Weighted Normal` kullan; yuvarlak ve organik formlarda `Subdivision Surface` ile `Shade Smooth`.
+- Gerçek metre ölçeği, glTF `Y-up`, uygulanmış ölçek ve dönüş, temiz ASCII mesh ve düğüm adları (`.001` yok).
+- Pivot:
+  - zemine ya da masaya oturan eşya ve mimari modülde taban-orta (Blender `z = 0` → Godot `y = 0`);
+  - ikiye bölünen jeotlarda dış kürenin ekvator merkezi.
+- Mimari modüller `0.72 m` ızgaraya tam oturur; boşluk ve Z-fighting olmaz.
+- Uzaylı tüccarlar `bpy` ile çizilmez. Dışarıdan gelen `.glb` Blender'da ölçek, pivot ve renk açısından temizlenip alınır.
+
+**B) Malzeme ve bake**
+- Renk, mikro doku, pürüzlülük değişimi, fırçalanmış metal yönü, cavity/AO, damar, benek ve derzler Blender'da `Principled BSDF` ile hazırlanır, PNG'ye bake edilip `.glb` içine gömülür (`export_format='GLB'`, `export_materials='EXPORT'`).
+- Kanallar:
+  - Albedo: sRGB, AO içine çarpılmış;
+  - Roughness: Non-Color;
+  - Normal: OpenGL tangent space, Non-Color;
+  - gerekirse Metallic ve düşük enerjili Emission maskesi (LED, durum ışığı).
+- UV'ler çakışmaz; bake margin'i 8–16 px.
+- Doku boyutu:
+  - jeot ve kahraman eşyalar 1024², keskin damar ya da yazıt varsa 2048²;
+  - mimari modüller tutarlı texel yoğunluğuyla 1024² ya da 2048².
+- Palet: saf `#FFFFFF`, saf `#000000` ve neon yok (`docs/gemini-tasarim-ozeti.md`). Albedo 0.03–0.96 aralığına kırpılır.
+- Başlangıç değerleri (Görev 4/4'te ölçülüp onaylandı; `tools/blender/common.py` `MATS`):
+
+| Yüzey | Roughness (mikro aralık) | Diğer |
+|---|---|---|
+| polimer, tezgâh, kasalar | ~0.82 (0.78–0.86) | specular 0.26 |
+| çalışma matı kauçuğu | ~0.90 (0.88–0.92) | specular 0.26 |
+| jeot kabukları | ~0.88 (0.85–0.92); damar ve kenar 0.78–0.85 | specular 0.26 |
+| duvar, zemin, tavan | ~0.86 (0.82–0.90) | specular 0.26 |
+| kristal yüzler | ametist ve sitrin ~0.22, kuvars ~0.20, yakut ~0.18 | specular 0.70 |
+| fırçalanmış metal | 0.32–0.48 | metallic ~0.80 |
+
+- Specular notu: Godot glTF içindeki `KHR_materials_specular`'ı okumuyor, `metallic_specular` 0.5 kalıyor. Bu yüzden `common.py` onaylı değeri malzeme "extra"sı olarak da yazar (`jk_specular`). Godot bunu malzemenin `extras` metadata'sında tutar. Paket 1'de içe aktarılan malzemeye yalnızca bu değeri uygulayan küçük bir yardımcı eklenecek; dokuya dokunmaz.
+
+**C) Godot içe aktarma ve netlik**
+- Godot `.glb` içindeki gömülü PBR malzemeyi doğrudan kullanır.
+- Doku içe aktarma: mipmap açık, `Linear Mipmap Anisotropic` filtre, ince damar ve yazıtta blok izi bırakmayan yüksek kaliteli sıkıştırma; Roughness ve Normal kanalları Linear/Non-Color.
+- Masaüstü netliği (Paket 1'de, headless testleri bozmadan): `msaa_3d = 2` (4x), `scaling_3d/scale = 1.0`, yüksek anizotropi.
+
+**Godot'da kalanlar (motor ve oyun katmanı)**
+- Oyun mantığı ve durum makineleri: `geode_bench.gd`, `workshop_player.gd`, `workshop_hud.gd`, ileride ekonomi, envanter ve tüccar.
+- Fizik ve çarpışma kutuları, tıklama küreleri.
+- Yalnızca çalışma zamanı efektleri:
+  - `catlak` kalitesi: `duplicate()` edilmiş malzemede dokuyu ezmeden roughness +0.18 ve hafif koyulaşma;
+  - açılmadan bir önceki vuruştaki iç parıltı;
+  - tatlı nokta işaretçisi;
+  - çatlak bandı;
+  - iki katmanlı `SCUFF_*` ıska izi;
+  - kırıntı, kıvılcım ve toz.
+- Sahne ışıkları ve ton eşleme (`LAMP_*`, `TONEMAP_WHITE = 1.5`, `EXPOSURE = 1.02`), uzay arka planı, sesler (`geode_sfx.gd`).
+- `project.godot`: ana sahne `res://scenes/workshop_room.tscn`, başlık `Jeot Kırıcı`; tüm otomatik testler.
+
+**Geçiş sırası**
+- Adım 0: kural, Blender, `common.py`, devir tablosu (bitti).
+- Paket 1: 4 jeot kabuğu (ayrı `UpperHalf`/`LowerHalf`; `SEAM_SPOT`/`KNOT_SPOT`/`VEIN_SPOT` hizalı; tıklama küresi ve oyuk ölçüsü aynı) ve 8 tek parça mineral.
+- Paket 2: tezgâh (1.6 × 0.8 m) ve üstündekiler (mat, mafsallı lamba, çekiç, keski, çekmeceler, alet askısı) ile kabuk çatlatma posteri.
+- Paket 3: yeni hangar mimarisi (14.40 × 11.52 × 4.80 m). Eski küçük oda ancak bu paket oturup testler geçince kalkar.
+- Paket 4: hangar eşyaları ve ileriki varlıklar.
+
+**Komutlar**
+- `bash tools/install-blender.sh`: Blender'ı kurar (Ubuntu paketi, 4.0.x) ve glTF dışa aktarıcısının istediği `python3-numpy`'yi ekler. Tekrar çalıştırmak güvenlidir.
+  - Bulut konteyneri her oturumda sıfırdan gelir; Blender gerekiyorsa önce bunu çalıştır.
+- `bash tools/blender/blender.sh <betik.py> [-- argümanlar]`: betiği headless çalıştırır; betik hata verirse sıfırdan farklı kodla çıkar.
+  - Blender'ı önce `$BLENDER_BIN`'de, yoksa `PATH`'te arar; 4.x altını reddeder.
+  - Sahibin Windows'unda `BLENDER_BIN` Blender'ın tam yolu olabilir.
+- `bash tools/blender/blender.sh tools/blender/common.py -- --selftest`: duman testi. Geçici klasörde pahlı küp, bake, `.glb` ve önizleme yapıp denetler; repoya dosya bırakmaz. `--keep <klasör>` çıktıyı saklar. `-- --dry-run` yalnızca yükler.
+- Konteyner uyarısı (hata değil): Ubuntu Blender'ında OpenImageDenoise yok. `common.py` gürültü gidermeyi kapatır; açık kalırsa bake'ler boş çıkar.
+- Bilinen tuzak: Blender 4.0'ın `ROUGHNESS` bake geçişi girişteki değeri vermiyor (0.82 → 0.34). `common.py` roughness ve metallic'i Emission üzerinden bake eder; bunu değiştirme.
+
 ## Dizin düzeni
 
 - `project.godot`, `export_presets.cfg` - proje ve dışa aktarma ayarları (Windows Desktop, Linux, Android).
 - `scenes/`, `scripts/` - oyun sahneleri ve GDScript.
 - `tests/` - testler. `tests/run_tests.gd` çalıştırıcıdır; `tests/fixtures/failing/` çalıştırıcının hata yakalamasını denemek için kasıtlı başarısız testtir (normal taramaya girmez).
-- `tools/` - betikler (aşağıda).
+- `tools/` - betikler (aşağıda). `tools/blender/` - Blender varlık betikleri ve ortak modül `common.py`.
 - `.mcp.json`, `.claude/settings.json` - `godot` MCP sunucusu tanımı ve onayı.
 - `.github/workflows/build.yml` - CI.
 - `docs/superpowers/{specs,plans}/` - altyapı tasarımı ve planı.
