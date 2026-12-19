@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://shwh7qtwh66h"
-path="res://.godot/imported/quartz_quartz_host_albedo.png-198ed69d3f44c61f34f36ee9eb468e29.ctex"
+path.bptc="res://.godot/imported/quartz_quartz_host_albedo.png-198ed69d3f44c61f34f36ee9eb468e29.bptc.ctex"
+path.astc="res://.godot/imported/quartz_quartz_host_albedo.png-198ed69d3f44c61f34f36ee9eb468e29.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fad793a2dde877bb792d948c27f85267"
@@ -14,18 +16,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/quartz_quartz_host_albedo.png"
-dest_files=["res://.godot/imported/quartz_quartz_host_albedo.png-198ed69d3f44c61f34f36ee9eb468e29.ctex"]
+dest_files=["res://.godot/imported/quartz_quartz_host_albedo.png-198ed69d3f44c61f34f36ee9eb468e29.bptc.ctex", "res://.godot/imported/quartz_quartz_host_albedo.png-198ed69d3f44c61f34f36ee9eb468e29.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

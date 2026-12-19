@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b77qu3e3ak3va"
-path="res://.godot/imported/rock_chips_Chip_B_albedo.png-a0045c5703599947c3eba48858caa78d.ctex"
+path.bptc="res://.godot/imported/rock_chips_Chip_B_albedo.png-a0045c5703599947c3eba48858caa78d.bptc.ctex"
+path.astc="res://.godot/imported/rock_chips_Chip_B_albedo.png-a0045c5703599947c3eba48858caa78d.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "394e320dd2500f9467b15442d984fee9"
@@ -14,18 +16,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/chips/rock_chips_Chip_B_albedo.png"
-dest_files=["res://.godot/imported/rock_chips_Chip_B_albedo.png-a0045c5703599947c3eba48858caa78d.ctex"]
+dest_files=["res://.godot/imported/rock_chips_Chip_B_albedo.png-a0045c5703599947c3eba48858caa78d.bptc.ctex", "res://.godot/imported/rock_chips_Chip_B_albedo.png-a0045c5703599947c3eba48858caa78d.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

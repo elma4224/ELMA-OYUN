@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dgluy1um8ghdk"
-path="res://.godot/imported/turquoise_turquoise_stone_roughness.png-fe063915423c9012a7fa7ecf115805ee.ctex"
+path.bptc="res://.godot/imported/turquoise_turquoise_stone_roughness.png-fe063915423c9012a7fa7ecf115805ee.bptc.ctex"
+path.astc="res://.godot/imported/turquoise_turquoise_stone_roughness.png-fe063915423c9012a7fa7ecf115805ee.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "bc7b5fa0df49fc1e3064bcbd21f94fee"
@@ -14,18 +16,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/turquoise_turquoise_stone_roughness.png"
-dest_files=["res://.godot/imported/turquoise_turquoise_stone_roughness.png-fe063915423c9012a7fa7ecf115805ee.ctex"]
+dest_files=["res://.godot/imported/turquoise_turquoise_stone_roughness.png-fe063915423c9012a7fa7ecf115805ee.bptc.ctex", "res://.godot/imported/turquoise_turquoise_stone_roughness.png-fe063915423c9012a7fa7ecf115805ee.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

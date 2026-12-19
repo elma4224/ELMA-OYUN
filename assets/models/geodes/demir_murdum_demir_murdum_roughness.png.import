@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://7nqix8gfeq5r"
-path="res://.godot/imported/demir_murdum_demir_murdum_roughness.png-44103cb2097fb7ef9ccb723036422b34.ctex"
+path.bptc="res://.godot/imported/demir_murdum_demir_murdum_roughness.png-44103cb2097fb7ef9ccb723036422b34.bptc.ctex"
+path.astc="res://.godot/imported/demir_murdum_demir_murdum_roughness.png-44103cb2097fb7ef9ccb723036422b34.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "cf652e4f7d4a966ac5f18258e5318483"
@@ -14,18 +16,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/geodes/demir_murdum_demir_murdum_roughness.png"
-dest_files=["res://.godot/imported/demir_murdum_demir_murdum_roughness.png-44103cb2097fb7ef9ccb723036422b34.ctex"]
+dest_files=["res://.godot/imported/demir_murdum_demir_murdum_roughness.png-44103cb2097fb7ef9ccb723036422b34.bptc.ctex", "res://.godot/imported/demir_murdum_demir_murdum_roughness.png-44103cb2097fb7ef9ccb723036422b34.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

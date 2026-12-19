@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bf8phhpsg256n"
-path="res://.godot/imported/quartz_quartz_host_roughness.png-236ca51896ada53d765922eacee434ae.ctex"
+path.bptc="res://.godot/imported/quartz_quartz_host_roughness.png-236ca51896ada53d765922eacee434ae.bptc.ctex"
+path.astc="res://.godot/imported/quartz_quartz_host_roughness.png-236ca51896ada53d765922eacee434ae.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "beca5d265c919803020bfc3c1d6231ad"
@@ -14,18 +16,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/quartz_quartz_host_roughness.png"
-dest_files=["res://.godot/imported/quartz_quartz_host_roughness.png-236ca51896ada53d765922eacee434ae.ctex"]
+dest_files=["res://.godot/imported/quartz_quartz_host_roughness.png-236ca51896ada53d765922eacee434ae.bptc.ctex", "res://.godot/imported/quartz_quartz_host_roughness.png-236ca51896ada53d765922eacee434ae.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

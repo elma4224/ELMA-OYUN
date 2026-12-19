@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bit4tgh765l5x"
-path="res://.godot/imported/citrine_citrine_host_normal.png-3211fa8f321bb878da6aa82d1950b76f.ctex"
+path.s3tc="res://.godot/imported/citrine_citrine_host_normal.png-3211fa8f321bb878da6aa82d1950b76f.s3tc.ctex"
+path.etc2="res://.godot/imported/citrine_citrine_host_normal.png-3211fa8f321bb878da6aa82d1950b76f.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0997c033b1beb909f8c27268e4a7c7d3"
@@ -14,18 +16,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/citrine_citrine_host_normal.png"
-dest_files=["res://.godot/imported/citrine_citrine_host_normal.png-3211fa8f321bb878da6aa82d1950b76f.ctex"]
+dest_files=["res://.godot/imported/citrine_citrine_host_normal.png-3211fa8f321bb878da6aa82d1950b76f.s3tc.ctex", "res://.godot/imported/citrine_citrine_host_normal.png-3211fa8f321bb878da6aa82d1950b76f.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

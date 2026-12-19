@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bur02di2ctlkm"
-path="res://.godot/imported/sorting_tray_sorting_tray_normal.png-46b41e4794a20969a00b5eff473e0910.ctex"
+path.s3tc="res://.godot/imported/sorting_tray_sorting_tray_normal.png-46b41e4794a20969a00b5eff473e0910.s3tc.ctex"
+path.etc2="res://.godot/imported/sorting_tray_sorting_tray_normal.png-46b41e4794a20969a00b5eff473e0910.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "894e0cd4cd173065d59b8b7216a52505"
@@ -14,18 +16,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/sorting_tray_sorting_tray_normal.png"
-dest_files=["res://.godot/imported/sorting_tray_sorting_tray_normal.png-46b41e4794a20969a00b5eff473e0910.ctex"]
+dest_files=["res://.godot/imported/sorting_tray_sorting_tray_normal.png-46b41e4794a20969a00b5eff473e0910.s3tc.ctex", "res://.godot/imported/sorting_tray_sorting_tray_normal.png-46b41e4794a20969a00b5eff473e0910.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

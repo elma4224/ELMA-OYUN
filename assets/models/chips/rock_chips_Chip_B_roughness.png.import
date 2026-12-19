@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cee4isyrscsec"
-path="res://.godot/imported/rock_chips_Chip_B_roughness.png-7e2f336788651c7789914cb33b60c4da.ctex"
+path.bptc="res://.godot/imported/rock_chips_Chip_B_roughness.png-7e2f336788651c7789914cb33b60c4da.bptc.ctex"
+path.astc="res://.godot/imported/rock_chips_Chip_B_roughness.png-7e2f336788651c7789914cb33b60c4da.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "66db9a8fcddf929e0d966ec70be3f1ef"
@@ -14,18 +16,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/chips/rock_chips_Chip_B_roughness.png"
-dest_files=["res://.godot/imported/rock_chips_Chip_B_roughness.png-7e2f336788651c7789914cb33b60c4da.ctex"]
+dest_files=["res://.godot/imported/rock_chips_Chip_B_roughness.png-7e2f336788651c7789914cb33b60c4da.bptc.ctex", "res://.godot/imported/rock_chips_Chip_B_roughness.png-7e2f336788651c7789914cb33b60c4da.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

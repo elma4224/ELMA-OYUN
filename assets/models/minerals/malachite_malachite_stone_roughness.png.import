@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://pujym5bl6cya"
-path="res://.godot/imported/malachite_malachite_stone_roughness.png-5bf1a6b35af04b95ac2403c2120f0e66.ctex"
+path.bptc="res://.godot/imported/malachite_malachite_stone_roughness.png-5bf1a6b35af04b95ac2403c2120f0e66.bptc.ctex"
+path.astc="res://.godot/imported/malachite_malachite_stone_roughness.png-5bf1a6b35af04b95ac2403c2120f0e66.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5340fa2968d6be98fa7f2aaa3241f785"
@@ -14,18 +16,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/malachite_malachite_stone_roughness.png"
-dest_files=["res://.godot/imported/malachite_malachite_stone_roughness.png-5bf1a6b35af04b95ac2403c2120f0e66.ctex"]
+dest_files=["res://.godot/imported/malachite_malachite_stone_roughness.png-5bf1a6b35af04b95ac2403c2120f0e66.bptc.ctex", "res://.godot/imported/malachite_malachite_stone_roughness.png-5bf1a6b35af04b95ac2403c2120f0e66.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

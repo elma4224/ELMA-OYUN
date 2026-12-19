@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckww8xau2y6nj"
-path="res://.godot/imported/chisel_chisel_metallic-chisel_roughness.png-9abb03bc7ad94487eb24996edce614ca.ctex"
+path.bptc="res://.godot/imported/chisel_chisel_metallic-chisel_roughness.png-9abb03bc7ad94487eb24996edce614ca.bptc.ctex"
+path.astc="res://.godot/imported/chisel_chisel_metallic-chisel_roughness.png-9abb03bc7ad94487eb24996edce614ca.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f19d8f129a44bcfa9c65bddb773a413b"
@@ -14,18 +16,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/bench/chisel_chisel_metallic-chisel_roughness.png"
-dest_files=["res://.godot/imported/chisel_chisel_metallic-chisel_roughness.png-9abb03bc7ad94487eb24996edce614ca.ctex"]
+dest_files=["res://.godot/imported/chisel_chisel_metallic-chisel_roughness.png-9abb03bc7ad94487eb24996edce614ca.bptc.ctex", "res://.godot/imported/chisel_chisel_metallic-chisel_roughness.png-9abb03bc7ad94487eb24996edce614ca.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

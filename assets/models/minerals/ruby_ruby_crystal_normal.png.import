@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://beqyoyin0sgu3"
-path="res://.godot/imported/ruby_ruby_crystal_normal.png-4445422ac01943d5b46232ea3d072d99.ctex"
+path.s3tc="res://.godot/imported/ruby_ruby_crystal_normal.png-4445422ac01943d5b46232ea3d072d99.s3tc.ctex"
+path.etc2="res://.godot/imported/ruby_ruby_crystal_normal.png-4445422ac01943d5b46232ea3d072d99.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f99827c470780a1fb645b9d37f4eaa50"
@@ -14,18 +16,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/ruby_ruby_crystal_normal.png"
-dest_files=["res://.godot/imported/ruby_ruby_crystal_normal.png-4445422ac01943d5b46232ea3d072d99.ctex"]
+dest_files=["res://.godot/imported/ruby_ruby_crystal_normal.png-4445422ac01943d5b46232ea3d072d99.s3tc.ctex", "res://.godot/imported/ruby_ruby_crystal_normal.png-4445422ac01943d5b46232ea3d072d99.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

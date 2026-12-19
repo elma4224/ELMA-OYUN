@@ -1,15 +1,41 @@
 #!/usr/bin/env bash
-# Import settings for Blender models (run after `godot --headless --path . --import`
-# has created the .import files of a new .glb, then import again):
-#   textures: lossless with mipmaps, never auto-switched to VRAM compression
-#   (detect_3d/compress_to=0); models: no automatic LODs (silhouette and the
-#   triangles Godot reads for aiming stay exact at any distance).
+# Import settings for Blender models. Run it after `godot --headless --path . --import`
+# has created the .import files of a new .glb, then import again.
+#
+# Textures (Paket 3, VRAM compression):
+#   albedo, roughness, metallic-roughness (ORM) and emission:
+#     VRAM compressed, high quality: BPTC (BC7) on desktop, ASTC 4x4 on mobile.
+#   normal maps:
+#     VRAM compressed as normal maps: RGTC (BC5) on desktop, ETC2 RG11 on mobile.
+#   files listed in tools/blender/lossless-textures.txt stay lossless
+#     (compression left visible blocks in fine lines).
+#   Mipmaps on; never auto-switched by Godot (detect_3d/compress_to=0).
+# Models: no automatic LODs (silhouettes and the triangles Godot reads for
+#   aiming stay exact at any distance).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-find assets/models -name '*.png.import' -print0 | xargs -0 -r sed -i \
-  -e 's/^compress\/mode=.*/compress\/mode=0/' \
-  -e 's/^mipmaps\/generate=.*/mipmaps\/generate=true/' \
-  -e 's/^detect_3d\/compress_to=.*/detect_3d\/compress_to=0/'
+keep="tools/blender/lossless-textures.txt"
+
+is_lossless() {
+  [ -f "$keep" ] && grep -v '^#' "$keep" | grep -qxF "$1"
+}
+
+find assets/models -name '*.png.import' -print0 | while IFS= read -r -d '' f; do
+  png="${f%.import}"
+  if is_lossless "$png"; then
+    mode=0; hq=false; normal=2
+  elif [[ "$png" == *_normal.png ]]; then
+    mode=2; hq=false; normal=1
+  else
+    mode=2; hq=true; normal=2
+  fi
+  sed -i \
+    -e "s/^compress\/mode=.*/compress\/mode=$mode/" \
+    -e "s/^compress\/high_quality=.*/compress\/high_quality=$hq/" \
+    -e "s/^compress\/normal_map=.*/compress\/normal_map=$normal/" \
+    -e 's/^mipmaps\/generate=.*/mipmaps\/generate=true/' \
+    -e 's/^detect_3d\/compress_to=.*/detect_3d\/compress_to=0/' "$f"
+done
 find assets/models -name '*.glb.import' -print0 | xargs -0 -r sed -i \
   -e 's/^meshes\/generate_lods=.*/meshes\/generate_lods=false/'
 echo "import settings fixed"

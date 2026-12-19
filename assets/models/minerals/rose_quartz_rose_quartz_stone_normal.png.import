@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bbrryn1r4827u"
-path="res://.godot/imported/rose_quartz_rose_quartz_stone_normal.png-af248084dcba958055f62c82a7672919.ctex"
+path.s3tc="res://.godot/imported/rose_quartz_rose_quartz_stone_normal.png-af248084dcba958055f62c82a7672919.s3tc.ctex"
+path.etc2="res://.godot/imported/rose_quartz_rose_quartz_stone_normal.png-af248084dcba958055f62c82a7672919.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b7efbc57ef2b7279b72daea03a97cf66"
@@ -14,18 +16,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/rose_quartz_rose_quartz_stone_normal.png"
-dest_files=["res://.godot/imported/rose_quartz_rose_quartz_stone_normal.png-af248084dcba958055f62c82a7672919.ctex"]
+dest_files=["res://.godot/imported/rose_quartz_rose_quartz_stone_normal.png-af248084dcba958055f62c82a7672919.s3tc.ctex", "res://.godot/imported/rose_quartz_rose_quartz_stone_normal.png-af248084dcba958055f62c82a7672919.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

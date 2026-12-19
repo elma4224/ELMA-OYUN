@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bv0dpglxtkinm"
-path="res://.godot/imported/citrine_citrine_crystal_albedo.png-8a563fa501da76bdcff3d242488d1988.ctex"
+path.bptc="res://.godot/imported/citrine_citrine_crystal_albedo.png-8a563fa501da76bdcff3d242488d1988.bptc.ctex"
+path.astc="res://.godot/imported/citrine_citrine_crystal_albedo.png-8a563fa501da76bdcff3d242488d1988.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d0c46bbdf9bf32d31c45e2cfadc437ad"
@@ -14,18 +16,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/citrine_citrine_crystal_albedo.png"
-dest_files=["res://.godot/imported/citrine_citrine_crystal_albedo.png-8a563fa501da76bdcff3d242488d1988.ctex"]
+dest_files=["res://.godot/imported/citrine_citrine_crystal_albedo.png-8a563fa501da76bdcff3d242488d1988.bptc.ctex", "res://.godot/imported/citrine_citrine_crystal_albedo.png-8a563fa501da76bdcff3d242488d1988.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

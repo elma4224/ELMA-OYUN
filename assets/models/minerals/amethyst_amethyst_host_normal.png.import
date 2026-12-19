@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dvsasjyfxgjcg"
-path="res://.godot/imported/amethyst_amethyst_host_normal.png-04c9fd746403588725693e609b4a9a93.ctex"
+path.s3tc="res://.godot/imported/amethyst_amethyst_host_normal.png-04c9fd746403588725693e609b4a9a93.s3tc.ctex"
+path.etc2="res://.godot/imported/amethyst_amethyst_host_normal.png-04c9fd746403588725693e609b4a9a93.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7e28018770a1efdf49b538f768114929"
@@ -14,18 +16,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/amethyst_amethyst_host_normal.png"
-dest_files=["res://.godot/imported/amethyst_amethyst_host_normal.png-04c9fd746403588725693e609b4a9a93.ctex"]
+dest_files=["res://.godot/imported/amethyst_amethyst_host_normal.png-04c9fd746403588725693e609b4a9a93.s3tc.ctex", "res://.godot/imported/amethyst_amethyst_host_normal.png-04c9fd746403588725693e609b4a9a93.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

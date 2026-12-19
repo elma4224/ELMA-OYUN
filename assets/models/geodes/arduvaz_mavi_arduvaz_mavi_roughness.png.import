@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0n1q3fdqp3sm"
-path="res://.godot/imported/arduvaz_mavi_arduvaz_mavi_roughness.png-04277a71a97d87ce85dc8b2d805188da.ctex"
+path.bptc="res://.godot/imported/arduvaz_mavi_arduvaz_mavi_roughness.png-04277a71a97d87ce85dc8b2d805188da.bptc.ctex"
+path.astc="res://.godot/imported/arduvaz_mavi_arduvaz_mavi_roughness.png-04277a71a97d87ce85dc8b2d805188da.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5f8a0841f6aeaff491a40e59c2bb41ac"
@@ -14,18 +16,18 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/geodes/arduvaz_mavi_arduvaz_mavi_roughness.png"
-dest_files=["res://.godot/imported/arduvaz_mavi_arduvaz_mavi_roughness.png-04277a71a97d87ce85dc8b2d805188da.ctex"]
+dest_files=["res://.godot/imported/arduvaz_mavi_arduvaz_mavi_roughness.png-04277a71a97d87ce85dc8b2d805188da.bptc.ctex", "res://.godot/imported/arduvaz_mavi_arduvaz_mavi_roughness.png-04277a71a97d87ce85dc8b2d805188da.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
