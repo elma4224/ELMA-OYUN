@@ -138,6 +138,13 @@ def rivet(parts, x, y, z=0.0, r=0.0075):
                  bevel=0.0, name="rivet")
 
 
+def bolt(parts, p, r, h):
+    """Wall bolt: a six-sided head with one bevel row (W.hex_bolt has two, 164
+    tris; these sit 2-3 m from the eye)."""
+    return W.cyl(parts, "bolt", r, r * 0.92, h, (p[0], p[1], p[2] + h / 2), (0, 0, 1), segs=6, bevel=0.0008,
+                 bsegs=1, name="bolt")
+
+
 def prism(parts, kind, pts, z0, z1, bevel=0.01, segs=2, name="prism"):
     """Polygon `pts` (Godot x, y), extruded along Godot z from z0 to z1."""
     bm = bmesh.new()
@@ -185,13 +192,30 @@ def _hit(sdf, dx, dy):
     return lo
 
 
-def loops(shapes, n=96, corners=()):
+def arc_angles(w, h, r, k=5):
+    """Ray angles through k + 1 points on each rounded corner of a w x h
+    rectangle with radius r: a rounded outline needs its points on the arcs,
+    the straight sides need none (Paket 4A: rounded rings at ~40 % of the tris)."""
+    out = []
+    for sx, sy in ((1, 1), (-1, 1), (-1, -1), (1, -1)):
+        cx, cy = sx * (w / 2 - r), sy * (h / 2 - r)
+        for i in range(k + 1):
+            t = math.pi / 2 * i / k
+            out.append(math.atan2(cy + sy * r * math.sin(t), cx + sx * r * math.cos(t)))
+    return out
+
+
+def loops(shapes, n=96, corners=(), arcs=()):
     """Matching point loops (one per shape, CCW) on rays from the centre; the
-    rays also pass through the corners of rectangles listed in `corners` (w, h)."""
+    rays also pass through the corners of rectangles listed in `corners` (w, h)
+    and along the rounded corners listed in `arcs` (w, h, r[, k])."""
     angles = {round(math.tau * k / n, 9) for k in range(n)}
     for w, h in corners:
         for sx, sy in ((1, 1), (-1, 1), (-1, -1), (1, -1)):
             angles.add(round(math.atan2(sy * h / 2, sx * w / 2) % math.tau, 9))
+    for a in arcs:
+        for ang in arc_angles(*a):
+            angles.add(round(ang % math.tau, 9))
     angles = sorted(angles)
     out = []
     for sdf in shapes:
@@ -200,9 +224,9 @@ def loops(shapes, n=96, corners=()):
     return out
 
 
-def ring(parts, kind, inner, outer, cx, cy, z0, z1, bevel=0.01, corners=(), n=96, name="ring"):
+def ring(parts, kind, inner, outer, cx, cy, z0, z1, bevel=0.01, corners=(), n=96, name="ring", arcs=()):
     """Plate between two closed outlines (shape functions), z0..z1 thick."""
-    li, lo = loops([inner, outer], n, corners)
+    li, lo = loops([inner, outer], n, corners, arcs)
     bm = bmesh.new()
     fi = [bm.verts.new(W.gv(cx + x, cy + y, z1)) for x, y in li]
     fo = [bm.verts.new(W.gv(cx + x, cy + y, z1)) for x, y in lo]
@@ -221,9 +245,9 @@ def ring(parts, kind, inner, outer, cx, cy, z0, z1, bevel=0.01, corners=(), n=96
     return o
 
 
-def plate(parts, kind, shape, cx, cy, z0, z1, bevel=0.008, n=96, name="plate"):
+def plate(parts, kind, shape, cx, cy, z0, z1, bevel=0.008, n=96, name="plate", arcs=()):
     """Solid plate with the outline `shape`, z0..z1 thick."""
-    (pts,) = loops([shape], n)
+    (pts,) = loops([shape], n, (), arcs)
     return prism(parts, kind, [(cx + x, cy + y) for x, y in pts], z0, z1, bevel, 2, name)
 
 
@@ -482,18 +506,22 @@ def panorama_window(parts):
         panel_cell(parts, sx * fw / 2, sx * hw, fy0, fy1, rivets=False) if sx > 0 else \
             panel_cell(parts, -hw, -fw / 2, fy0, fy1, rivets=False)
     run(parts, -hw, hw)
-    corners = [(fw, fh)]
-    ring(parts, "cream", rrect(WIN_W, WIN_H, WIN_R), rect(fw, fh), 0, WIN_CY, -0.03, 0.07, 0.012, corners, name="Frame")
+    # rays: few along the straight sides, dense on the rounded corners (Paket 4A)
+    win = [(WIN_W, WIN_H, WIN_R, 6)]
+    ring(parts, "cream", rrect(WIN_W, WIN_H, WIN_R), rect(fw, fh), 0, WIN_CY, -0.03, 0.07, 0.012, [(fw, fh)], n=8,
+         name="Frame", arcs=win)
     ring(parts, "cream", rrect(WIN_W + 0.07, WIN_H + 0.07, WIN_R + 0.035), rrect(fw - 0.1, fh - 0.1, 0.05), 0, WIN_CY,
-         0.07, 0.1, 0.01, name="FrameStep")
+         0.07, 0.1, 0.01, n=8, name="FrameStep", arcs=[(WIN_W + 0.07, WIN_H + 0.07, WIN_R + 0.035, 5),
+                                                      (fw - 0.1, fh - 0.1, 0.05, 2)])
+    # the reveal and the glass stop sit deep in the opening: no bevel
     ring(parts, "rib", rrect(WIN_W, WIN_H, WIN_R), rrect(WIN_W + 0.08, WIN_H + 0.08, WIN_R + 0.04), 0, WIN_CY,
-         -0.34, -0.03, 0.006, name="Reveal")
+         -0.34, -0.03, 0.0, n=8, name="Reveal", arcs=win)
     ring(parts, "rib", rrect(WIN_W - 0.07, WIN_H - 0.07, WIN_R - 0.035), rrect(WIN_W + 0.01, WIN_H + 0.01, WIN_R + 0.005),
-         0, WIN_CY, -0.16, -0.11, 0.004, name="GlassStop")
+         0, WIN_CY, -0.16, -0.11, 0.0, n=8, name="GlassStop", arcs=win)
     for k in range(5):
         x = -1.0 + k * 0.5
         for y in (fy0 + 0.05, fy1 - 0.05):
-            W.hex_bolt(parts, (x, y, 0.07), (0, 0, 1), 0.009, 0.005)
+            bolt(parts, (x, y, 0.07), 0.009, 0.005)
 
 
 def porthole_wall(parts):
@@ -508,17 +536,20 @@ def porthole_wall(parts):
     panel_cell(parts, -hw, -side / 2, py0, py1, rivets=False)
     panel_cell(parts, side / 2, hw, py0, py1, rivets=False)
     run(parts, -hw, hw)
+    # 56 rays round the flange (was 96): the silhouette stays round at arm's length
     ring(parts, "wall", circle(PORT_R + 0.01), rect(side - GAP, side - GAP), 0, PORT_CY, -0.04, 0.0, 0.006,
-         [(side - GAP, side - GAP)], name="Plate")
+         [(side - GAP, side - GAP)], n=40, name="Plate")
     backing(parts, -side / 2, side / 2, py0, py0 + 0.3)
-    ring(parts, "cream", circle(PORT_R), circle(0.62), 0, PORT_CY, -0.02, 0.06, 0.01, name="Flange")
-    ring(parts, "cream", circle(0.47), circle(0.57), 0, PORT_CY, 0.06, 0.09, 0.008, name="FlangeStep")
-    W.torus(parts, "accent", PORT_R + 0.012, 0.016, (0, PORT_CY, 0.065), (0, 0, 1), 40, 8, "Gasket")
-    ring(parts, "rib", circle(PORT_R), circle(PORT_R + 0.03), 0, PORT_CY, -0.34, -0.02, 0.004, name="Tunnel")
-    ring(parts, "rib", circle(PORT_R - 0.03), circle(PORT_R + 0.005), 0, PORT_CY, -0.16, -0.11, 0.003, name="GlassStop")
+    ring(parts, "cream", circle(PORT_R), circle(0.62), 0, PORT_CY, -0.02, 0.06, 0.01, n=56, name="Flange")
+    ring(parts, "cream", circle(0.47), circle(0.57), 0, PORT_CY, 0.06, 0.09, 0.008, n=56, name="FlangeStep")
+    W.torus(parts, "accent", PORT_R + 0.012, 0.016, (0, PORT_CY, 0.065), (0, 0, 1), 48, 6, "Gasket")
+    # the tunnel and the glass stop sit deep in the opening: no bevel
+    ring(parts, "rib", circle(PORT_R), circle(PORT_R + 0.03), 0, PORT_CY, -0.34, -0.02, 0.0, n=48, name="Tunnel")
+    ring(parts, "rib", circle(PORT_R - 0.03), circle(PORT_R + 0.005), 0, PORT_CY, -0.16, -0.11, 0.0, n=48,
+         name="GlassStop")
     for k in range(12):
         a = math.tau * (k + 0.5) / 12
-        W.hex_bolt(parts, (0.595 * math.cos(a), PORT_CY + 0.595 * math.sin(a), 0.06), (0, 0, 1), 0.011, 0.006)
+        bolt(parts, (0.595 * math.cos(a), PORT_CY + 0.595 * math.sin(a), 0.06), 0.011, 0.006)
     for k in range(4):
         a = math.tau * k / 4 + math.pi / 4
         p0 = (0.5 * math.cos(a), PORT_CY + 0.5 * math.sin(a), 0.105)
@@ -553,11 +584,12 @@ def kiosk_frame(parts):
 
 def maintenance_hatch(parts):
     cy, w, h = 0.95, 0.9, 1.3
+    hatch = [(w, h, 0.1, 4)]
     ring(parts, "cream", rrect(w, h, 0.1), rect(w + 0.16, h + 0.16), 0, cy, -0.02, 0.05, 0.008,
-         [(w + 0.16, h + 0.16)], name="Frame")
-    plate(parts, "wall", rrect(w - 0.01, h - 0.01, 0.095), 0, cy, -0.03, 0.02, 0.006, name="Leaf")
+         [(w + 0.16, h + 0.16)], n=8, name="Frame", arcs=hatch)
+    plate(parts, "wall", rrect(w - 0.01, h - 0.01, 0.095), 0, cy, -0.03, 0.02, 0.006, n=8, name="Leaf", arcs=hatch)
     ring(parts, "accent", rrect(w + 0.005, h + 0.005, 0.1), rrect(w + 0.04, h + 0.04, 0.115), 0, cy, 0.0, 0.035, 0.004,
-         name="Seal")
+         n=8, name="Seal", arcs=hatch)
     box(parts, "rib", (0.05, 0.36, 0.04), (0.3, cy, 0.04), 0.008, 2, "Handle")
     for sy in (-1, 1):
         box(parts, "rib", (0.04, 0.04, 0.03), (0.3, cy + sy * 0.15, 0.02), 0.006, 2)
