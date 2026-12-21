@@ -164,6 +164,40 @@ static func height_on(tris: PackedVector3Array, x: float, z: float) -> float:
 	return best
 
 
+## A search tree over triangles, for surfaces that are asked many times (shell
+## hits, seating stones): ray_tree() and height_tree() give the same answers as
+## ray_tris() and height_on(), about 30 times faster. The tree is built in
+## millimetres: in metres the engine's ray test takes the shells' tiny
+## triangles for empty ones and skips them.
+const TREE_SCALE := 1000.0
+
+
+static func tree(tris: PackedVector3Array) -> TriangleMesh:
+	var t := TriangleMesh.new()
+	if not tris.is_empty():
+		t.create_from_faces(Transform3D(Basis.from_scale(Vector3.ONE * TREE_SCALE), Vector3.ZERO) * tris)
+	return t
+
+
+static func ray_tree(t: TriangleMesh, from: Vector3, dir: Vector3) -> Dictionary:
+	var hit := t.intersect_ray(from * TREE_SCALE, dir)
+	if hit.is_empty():
+		return {}
+	var p: Vector3 = hit["position"] / TREE_SCALE
+	var n: Vector3 = hit["normal"]
+	return {"point": p, "normal": -n if n.dot(dir) > 0.0 else n, "distance": p.distance_to(from)}
+
+
+## Height of the surface at (x, z), -INF beside it. A line exactly through a
+## shared edge can slip between two triangles, so it is tried a hair aside too.
+static func height_tree(t: TriangleMesh, x: float, z: float) -> float:
+	for off in [Vector2.ZERO, Vector2(0.00002, 0.00001), Vector2(-0.00002, -0.00001)]:
+		var hit := t.intersect_ray(Vector3(x + off.x, 1.0, z + off.y) * TREE_SCALE, Vector3.DOWN)
+		if not hit.is_empty():
+			return (hit["position"] as Vector3).y / TREE_SCALE
+	return -INF
+
+
 ## Basis whose Y axis points along `axis`.
 static func basis_y(axis: Vector3) -> Basis:
 	var y := axis.normalized()

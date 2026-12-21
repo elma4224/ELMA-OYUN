@@ -191,16 +191,19 @@ func _screen_rect(cam: Camera3D, node: Node) -> Rect2:
 ## `allow` metres counts as passing through it).
 func _clear_of_shell(gb: GeodeBench, node: Node3D, xf: Transform3D, allow: float, what: String) -> bool:
 	var g := gb.active
-	var tris: PackedVector3Array = g.get_meta("outer")
+	var tree: TriangleMesh = g.get_meta("outer_tree")
+	var reach := 0.0                       # a point farther out than the shell's farthest corner is outside
+	for v in g.get_meta("outer"):
+		reach = maxf(reach, (v as Vector3).length())
 	var saved := node.transform
 	node.transform = xf
 	var worst := 0.0
 	for p in _points(node, gb):
 		var q := p - g.position
 		var d := q.length()
-		if d < 0.0001:
+		if d < 0.0001 or d > reach:
 			continue
-		var hit := GeodeModels.shell_ray(tris, Vector3.ZERO, q / d)
+		var hit := GeodeModels.shell_ray(tree, Vector3.ZERO, q / d)
 		if hit.is_empty():
 			continue
 		worst = maxf(worst, float(hit["distance"]) - d)

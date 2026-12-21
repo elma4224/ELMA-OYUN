@@ -6,11 +6,16 @@ extends SceneTree
 ## test may be a coroutine: it can `await` frames before returning its result.
 ## A test that never finishes (or stops on a runtime error after an await)
 ## fails after TEST_TIMEOUT seconds; the whole run gives up after RUN_TIMEOUT.
-## Usage: godot --headless --path . --script res://tests/run_tests.gd -- [--dir=res://tests]
+## Usage: godot --headless --path . --script res://tests/run_tests.gd -- [--dir=res://tests] [--queue=<folder>]
+## --queue: several runners share the work (tools/run-tests.sh). Each test is
+## claimed by making a folder in the queue folder, which only one process can
+## do, so every test runs exactly once. "TOTAL n" is the number of tests found,
+## so the caller can check that none went missing.
 
 const TEST_TIMEOUT := 60.0
 const RUN_TIMEOUT := 900.0
 
+var _queue := ""
 
 func _initialize() -> void:
 	create_timer(RUN_TIMEOUT, true).timeout.connect(func() -> void:
@@ -22,9 +27,12 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--dir="):
 			dir_path = arg.trim_prefix("--dir=")
+		elif arg.begins_with("--queue="):
+			_queue = arg.trim_prefix("--queue=")
 
 	var passed := 0
 	var failed := 0
+	var total := 0
 	var files: Array[String] = []
 	var dir := DirAccess.open(dir_path)
 	if dir == null:
@@ -39,8 +47,10 @@ func _initialize() -> void:
 	for f in files:
 		var script := load(dir_path.path_join(f)) as GDScript
 		if script == null or not script.can_instantiate():
-			print("FAIL %s::<load>" % f)
-			failed += 1
+			total += 1
+			if _claim("%s::<load>" % f):
+				print("FAIL %s::<load>" % f)
+				failed += 1
 			continue
 		var instance = script.new()
 		var methods: Array[String] = []
@@ -49,27 +59,40 @@ func _initialize() -> void:
 				methods.append(m.name)
 		methods.sort()
 		for m in methods:
+			total += 1
+			if not _claim("%s::%s" % [f, m]):
+				continue
+			var t0 := Time.get_ticks_msec()
 			var result = await _run_test(instance, m)
+			var took := (Time.get_ticks_msec() - t0) / 1000.0
 			if result is bool and result == true:
-				print("PASS %s::%s" % [f, m])
+				print("PASS %s::%s (%.1f s)" % [f, m, took])
 				passed += 1
 			else:
-				print("FAIL %s::%s" % [f, m])
+				print("FAIL %s::%s (%.1f s)" % [f, m, took])
 				failed += 1
 
-	# Project-wide guard: every script must compile, even without its own test.
-	for path in _find_scripts("res://"):
-		var s := load(path) as GDScript
-		if s == null or not (s.can_instantiate() or s.is_abstract()):
-			print("FAIL %s::<compile>" % path)
-			failed += 1
-
-	if passed + failed == 0:
+	if total == 0:
 		print("FAIL no tests found in %s" % dir_path)
 		failed += 1
 
+	# Project-wide guard: every script must compile, even without its own test.
+	if _claim("<compile>"):
+		for path in _find_scripts("res://"):
+			var s := load(path) as GDScript
+			if s == null or not (s.can_instantiate() or s.is_abstract()):
+				print("FAIL %s::<compile>" % path)
+				failed += 1
+		print("COMPILE checked")
+
+	print("TOTAL %d" % total)
 	print("%d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
+
+
+## Takes one piece of work; false when another runner already has it.
+func _claim(key: String) -> bool:
+	return _queue == "" or DirAccess.make_dir_absolute(_queue.path_join(key.md5_text())) == OK
 
 
 ## Calls one test. A coroutine test is waited for, at most TEST_TIMEOUT seconds.

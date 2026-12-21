@@ -107,16 +107,16 @@ static func _scaled(tris: PackedVector3Array, k: float) -> PackedVector3Array:
 	return out
 
 
-## Nearest hit of a ray on shell triangles (MeshKit.ray_tris). A ray running
-## exactly along a shared edge can slip between the two triangles and meet the
-## far side instead, so the ray is cast a few times, nudged by 0.02 mm, and
-## the nearest hit wins.
-static func shell_ray(tris: PackedVector3Array, from: Vector3, dir: Vector3) -> Dictionary:
+## Nearest hit of a ray on a shell (MeshKit.tree of its triangles). A ray
+## running exactly along a shared edge can slip between the two triangles and
+## meet the far side instead, so the ray is cast a few times, nudged by
+## 0.02 mm, and the nearest hit wins.
+static func shell_ray(tree: TriangleMesh, from: Vector3, dir: Vector3) -> Dictionary:
 	var dn := dir.normalized()
 	var side := dn.cross(Vector3.UP if absf(dn.y) < 0.9 else Vector3.RIGHT).normalized()
 	var best := {}
 	for nudge in [Vector3.ZERO, side * 0.00002, side.cross(dn) * 0.00002, -side * 0.00002]:
-		var hit := MeshKit.ray_tris(tris, from + nudge, dir)
+		var hit := MeshKit.ray_tree(tree, from + nudge, dir)
 		if not hit.is_empty() and (best.is_empty() or hit["distance"] < best["distance"]):
 			best = hit
 	return best
@@ -125,7 +125,7 @@ static func shell_ray(tris: PackedVector3Array, from: Vector3, dir: Vector3) -> 
 ## Outer rim of the closed shell around the seam (geode space): per azimuth the
 ## widest point of the shell within a few millimetres of the equator, so seam
 ## bands and crack lips sit on the outside of the cut lip.
-static func rim_points(outer: PackedVector3Array, radius: float, count := 36) -> PackedVector3Array:
+static func rim_points(outer: TriangleMesh, radius: float, count := 36) -> PackedVector3Array:
 	var pts := PackedVector3Array()
 	for j in count:
 		var a := TAU * float(j) / count

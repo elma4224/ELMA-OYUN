@@ -188,6 +188,10 @@ const CRACK_COL := StationMats.CHARCOAL
 const SPARK_COL := StationMats.LED_YELLOW
 const MISS_DUST := Color("6b6e74")
 const DECOR_LIFT := 0.0008             # crack lines sit this far off the shell
+## The seam between the halves is a groove 2-3 mm deep and about 1.5 degrees
+## wide. Directions closer to it than this (as sin of the elevation) aim at its
+## outer edge: blows, marks and cracks sit on the shell, never down in the groove.
+const SEAM_EDGE := 0.0175
 
 var state := State.IDLE
 var active: Node3D                      # closed geode on the mat
@@ -438,14 +442,12 @@ func _new_geode(pos: Vector3, rest_y: float, shell_id := "") -> Node3D:
 	# the Blender shell (assets/models/geodes): both halves, scaled to this radius;
 	# aiming, marks and the stone's seat read the same triangles
 	var geo := GeodeModels.shell_geometry(shell_id, radius)
-	var tris: PackedVector3Array = geo["outer"]
-	var cen := PackedVector3Array()
-	for t in range(0, tris.size(), 3):
-		cen.append(((tris[t] + tris[t + 1] + tris[t + 2]) / 3.0).normalized())
-	g.set_meta("outer", tris)
-	g.set_meta("centres", cen)
+	var outer := MeshKit.tree(geo["outer"])
+	g.set_meta("outer", geo["outer"])
+	g.set_meta("outer_tree", outer)
 	g.set_meta("inner", geo["inner"])
-	g.set_meta("rim", GeodeModels.rim_points(tris, radius))
+	g.set_meta("inner_tree", MeshKit.tree(geo["inner"]))
+	g.set_meta("rim", GeodeModels.rim_points(outer, radius))
 	var bottom := Node3D.new()
 	bottom.name = "Bottom"
 	g.add_child(bottom)
@@ -538,8 +540,8 @@ func _miss_dir() -> Vector3:
 func _surface(g: Node3D, dir: Vector3) -> Array:
 	var r: float = g.get_meta("radius")
 	var dm := dir.normalized()
-	if absf(dm.y) < 0.004:              # keep off the exact seam plane, on the half `dir` points at
-		dm = Vector3(dm.x, 0.004 if dir.y > 0.0 else -0.004, dm.z).normalized()
+	if absf(dm.y) < SEAM_EDGE:          # beside the seam groove, on the half `dir` points at
+		dm = Vector3(dm.x, SEAM_EDGE if dir.y > 0.0 else -SEAM_EDGE, dm.z).normalized()
 	# a ray straight through a shared edge or vertex can slip between the two
 	# triangles: then nudge it a hair (a few hundredths of a millimetre)
 	var side := dm.cross(Vector3.UP if absf(dm.y) < 0.9 else Vector3.RIGHT).normalized()
@@ -552,28 +554,10 @@ func _surface(g: Node3D, dir: Vector3) -> Array:
 
 ## Outermost shell point straight in along `dm` from outside: [point, normal] or [].
 func _surface_hit(g: Node3D, dm: Vector3, r: float) -> Array:
-	var tris: PackedVector3Array = g.get_meta("outer")
-	var cen: PackedVector3Array = g.get_meta("centres")
-	var from := dm * r * 2.0
-	var best_d := INF
-	var out := []
-	for k in cen.size():
-		if cen[k].dot(dm) < 0.7:
-			continue
-		var a := tris[k * 3]
-		var b := tris[k * 3 + 1]
-		var c := tris[k * 3 + 2]
-		var hit: Variant = Geometry3D.ray_intersects_triangle(from, -dm, a, b, c)
-		if hit == null:
-			continue
-		var dist := (hit as Vector3).distance_to(from)
-		if dist < best_d:
-			var n := (b - a).cross(c - a).normalized()
-			if n.dot(dm) < 0.0:
-				n = -n
-			best_d = dist
-			out = [hit as Vector3, n]
-	return out
+	var hit := MeshKit.ray_tree(g.get_meta("outer_tree"), dm * r * 2.0, -dm)
+	if hit.is_empty() or (hit["point"] as Vector3).dot(dm) < 0.0:    # slipped through to the far side
+		return []
+	return [hit["point"], hit["normal"]]
 
 
 ## Nearest point where a world ray meets the active geode, or null.
@@ -581,7 +565,7 @@ func _ray_geode(from_world: Vector3, dir_world: Vector3) -> Variant:
 	var g := active
 	var from := _from_world(from_world) - g.position
 	var dir := (global_transform.basis.inverse() * dir_world) if is_inside_tree() else dir_world
-	var hit := GeodeModels.shell_ray(g.get_meta("outer"), from, dir)
+	var hit := GeodeModels.shell_ray(g.get_meta("outer_tree"), from, dir)
 	if hit.is_empty():
 		return null
 	return _world(g.position + (hit["point"] as Vector3))
@@ -743,16 +727,16 @@ func _start_cracking() -> void:
 	var bottom := _half(g, "Bottom")
 	bottom.add_child(specimen)
 	specimen.rotation.y = _rng.randf_range(0.0, TAU)
-	_rest_in_shell(specimen, g.get_meta("inner"))   # hidden until the shell opens
+	_rest_in_shell(specimen, g.get_meta("inner_tree"))   # hidden until the shell opens
 
 
 ## Sets `sp` (centred in the bottom shell) down onto the shell's hollow: the
 ## lowest height at which no vertex dips below the inside surface.
-func _rest_in_shell(sp: Node3D, tris: PackedVector3Array) -> void:
+func _rest_in_shell(sp: Node3D, hollow: TriangleMesh) -> void:
 	sp.position = Vector3.ZERO
 	var need := -INF
 	for v in MeshKit.points(sp):
-		var h := MeshKit.height_on(tris, v.x, v.z)
+		var h := MeshKit.height_tree(hollow, v.x, v.z)
 		if is_finite(h):
 			need = maxf(need, h - v.y)
 	sp.position.y = need
@@ -814,9 +798,8 @@ func _plan(g: Node3D, blow: Dictionary) -> Dictionary:
 	var hold := Transform3D(cb, tip_at - cb * CHISEL_TIP)
 	# a pit or a facet ridge can be narrower than the blade: lift the chisel
 	# along the normal until its blade rests on the rim instead of in the stone
-	var near := _tris_near(g, tip_at - g.position, 0.035)
 	for i in 3:
-		var pen := _chisel_depth(g, hold, near)
+		var pen := _chisel_depth(g, hold)
 		if pen <= 0.0002:
 			break
 		hold.origin += n * (pen + 0.0006)
@@ -838,25 +821,14 @@ func _plan(g: Node3D, blow: Dictionary) -> Dictionary:
 	}
 
 
-## Outer shell triangles within `reach` of geode-space point `p`.
-func _tris_near(g: Node3D, p: Vector3, reach: float) -> PackedVector3Array:
-	var tris: PackedVector3Array = g.get_meta("outer")
-	var out := PackedVector3Array()
-	for t in range(0, tris.size(), 3):
-		if tris[t].distance_to(p) < reach or tris[t + 1].distance_to(p) < reach or tris[t + 2].distance_to(p) < reach:
-			out.append(tris[t])
-			out.append(tris[t + 1])
-			out.append(tris[t + 2])
-	return out
-
-
 ## How deep the chisel blade (CHISEL_PROBE) held at `hold` sits inside the shell.
-func _chisel_depth(g: Node3D, hold: Transform3D, tris: PackedVector3Array) -> float:
+func _chisel_depth(g: Node3D, hold: Transform3D) -> float:
+	var outer: TriangleMesh = g.get_meta("outer_tree")
 	var pen := 0.0
 	for v in CHISEL_PROBE:
 		var q: Vector3 = hold * v - g.position
 		var d := q.length()
-		var hit := MeshKit.ray_tris(tris, Vector3.ZERO, q / d)
+		var hit := MeshKit.ray_tree(outer, Vector3.ZERO, q / d)
 		if not hit.is_empty():
 			pen = maxf(pen, float(hit["distance"]) - d)
 	return pen
@@ -982,7 +954,7 @@ func _branch(g: Node3D, dir: Vector3) -> void:
 		end = (flat * cos(0.3) + Vector3.UP * sin(0.3)).normalized()
 		start = flat
 	else:
-		var toward := (flat * 0.998 + Vector3(0, 0.02 * signf(start.y), 0)).normalized()
+		var toward := (flat * 0.998 + Vector3(0, SEAM_EDGE * 1.15 * signf(start.y), 0)).normalized()
 		end = start.slerp(toward, minf(1.0, deg_to_rad(30.0) / maxf(start.angle_to(toward), 0.001)))
 	var side := start.cross(end).normalized()
 	var pts: Array = []
@@ -1063,9 +1035,9 @@ func _scuff(g: Node3D, blow: Dictionary) -> void:
 func _on_shell(g: Node3D, p: Vector3, n: Vector3, q: Vector3, lift: float) -> Vector3:
 	var d := q.normalized()
 	if p.y > 0.0:
-		d.y = maxf(d.y, 0.004)
+		d.y = maxf(d.y, SEAM_EDGE)
 	else:
-		d.y = minf(d.y, -0.004)
+		d.y = minf(d.y, -SEAM_EDGE)
 	var sp := _surface(g, d.normalized())
 	return (sp[0] as Vector3) + n * lift
 

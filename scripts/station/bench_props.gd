@@ -90,10 +90,10 @@ static func geode_half(radius: float, seed_value: int, mineral: StringName) -> N
 	var stone := Minerals.specimen(mineral, radius * 0.62, seed_value)
 	root.add_child(stone)
 	stone.rotation.y = float(posmod(seed_value * 37, 360))
-	var tris: PackedVector3Array = GeodeModels.shell_geometry(shell_id, radius)["inner"]
+	var hollow := MeshKit.tree(GeodeModels.shell_geometry(shell_id, radius)["inner"])
 	var need := -INF
 	for v in MeshKit.points(stone):
-		var h := MeshKit.height_on(tris, v.x, v.z)
+		var h := MeshKit.height_tree(hollow, v.x, v.z)
 		if is_finite(h):
 			need = maxf(need, h - v.y)
 	stone.position.y = need if is_finite(need) else 0.0

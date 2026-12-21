@@ -1,29 +1,83 @@
 #!/usr/bin/env bash
 # Runs the headless test suite. Usage: tools/run-tests.sh [--dir=res://tests]
 # Fails (exit 1) if any test fails or Godot reports script/parse errors.
-# Also boots the game (main scene: the workshop) for 120 frames, so
+# Also boots the game (main scene) for 120 frames, so
 # _ready/_process/_physics_process really run, and fails if the boot prints a
 # script error.
+# The tests are shared by several Godot processes at once (one per CPU core, at
+# most 4; TEST_JOBS overrides it). Every test still runs exactly once, and the
+# run fails if a test has no result (for example when a process crashed).
 set -u
 cd "$(dirname "$0")/.."
 godot --headless --path . --import >/dev/null 2>&1 || true
-log=$(mktemp)
-trap 'rm -f "$log"' EXIT
-godot --headless --path . --script res://tests/run_tests.gd -- "$@" 2>&1 | tee "$log"
-code=${PIPESTATUS[0]}
-if grep -qE "SCRIPT ERROR|Parse Error|Failed to load script" "$log"; then
-	echo "FAIL: Godot reported script errors" >&2
-	[ "$code" -eq 0 ] && code=1
-fi
 
-# Boot test: run the game itself for 120 frames. Godot exits 0 even when
-# _ready() hits a SCRIPT ERROR, so the output is checked instead.
-echo "Boot test: main scene (workshop), 120 frames"
-godot --headless --path . --quit-after 120 2>&1 | tee "$log"
-boot=${PIPESTATUS[0]}
-if [ "$boot" -ne 0 ] || grep -qE "SCRIPT ERROR|Parse Error|Failed to load" "$log"; then
+jobs=${TEST_JOBS:-$(nproc 2>/dev/null || echo 2)}
+[ "$jobs" -gt 4 ] && jobs=4
+[ "$jobs" -lt 1 ] && jobs=1
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/queue"
+
+boot_test() {
+	godot --headless --path . --quit-after 120 >"$work/boot.log" 2>&1
+	echo $? >"$work/boot.code"
+}
+
+# One worker: worker 1 boots the game first, then helps with the tests.
+worker() {
+	[ "$1" -eq 1 ] && boot_test
+	godot --headless --path . --script res://tests/run_tests.gd -- --queue="$work/queue" "${@:2}" >"$work/tests-$1.log" 2>&1
+	echo $? >"$work/tests-$1.code"
+}
+
+for i in $(seq 1 "$jobs"); do
+	worker "$i" "$@" &
+done
+wait
+
+code=0
+passed=0
+failed=0
+total=-1
+for i in $(seq 1 "$jobs"); do
+	log="$work/tests-$i.log"
+	grep -E "^(PASS|FAIL|TIMEOUT) " "$log"
+	n=$(sed -nE 's/^([0-9]+) passed, [0-9]+ failed$/\1/p' "$log" | tail -1)
+	m=$(sed -nE 's/^[0-9]+ passed, ([0-9]+) failed$/\1/p' "$log" | tail -1)
+	t=$(sed -nE 's/^TOTAL ([0-9]+)$/\1/p' "$log" | tail -1)
+	passed=$((passed + ${n:-0}))
+	failed=$((failed + ${m:-0}))
+	[ -n "$t" ] && total=$t
+	bad=0
+	[ "$(cat "$work/tests-$i.code")" -ne 0 ] && bad=1
+	if grep -qE "SCRIPT ERROR|Parse Error|Failed to load script" "$log"; then
+		echo "FAIL: Godot reported script errors (worker $i)" >&2
+		bad=1
+	fi
+	if [ "$bad" -ne 0 ]; then
+		code=1
+		echo "--- log of test worker $i ---"
+		tail -n 200 "$log"
+	fi
+done
+if ! grep -qE "^COMPILE checked$" "$work"/tests-*.log; then
+	echo "FAIL: the compile check did not run" >&2
+	code=1
+fi
+if [ $((passed + failed)) -lt "$total" ] || [ "$total" -lt 0 ]; then
+	echo "FAIL: only $((passed + failed)) of $total tests have a result" >&2
+	code=1
+fi
+echo "$passed passed, $failed failed"
+
+# Boot test: the game itself ran for 120 frames. Godot exits 0 even when
+# _ready() hits a SCRIPT ERROR, so the output is checked too.
+echo "Boot test: main scene, 120 frames"
+boot=$(cat "$work/boot.code")
+if [ "$boot" -ne 0 ] || grep -qE "SCRIPT ERROR|Parse Error|Failed to load" "$work/boot.log"; then
+	cat "$work/boot.log"
 	echo "FAIL: boot test (exit $boot or script errors while running the game)" >&2
-	[ "$code" -eq 0 ] && code=1
+	code=1
 else
 	echo "PASS boot test"
 fi

@@ -120,7 +120,7 @@ func test_bench_aims_on_the_glb_shell_and_the_stone_fits_its_hollow() -> bool:
 		var stone := Minerals.specimen(&"amethyst", r * gb.stone_size, 3)
 		g.get_node("Bottom").add_child(stone)
 		var inner: PackedVector3Array = g.get_meta("inner")
-		gb._rest_in_shell(stone, inner)
+		gb._rest_in_shell(stone, g.get_meta("inner_tree"))
 		var gap := INF
 		for v in MeshKit.points(stone):
 			var h := MeshKit.height_on(inner, v.x, v.z)
@@ -132,6 +132,43 @@ func test_bench_aims_on_the_glb_shell_and_the_stone_fits_its_hollow() -> bool:
 		ok = ok and gap > -0.0005 and gap < 0.002
 		g.free()
 	root.free()
+	return ok
+
+
+## The search tree the bench uses gives the same answers as testing every
+## triangle one by one: nearest hits from outside and from the centre, and the
+## height of the hollow under a point. The one-by-one test runs in millimetres
+## too: in metres the engine skips some of the tiny triangles.
+func test_the_search_tree_matches_every_triangle() -> bool:
+	var ok := true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var mm := Transform3D(Basis.from_scale(Vector3.ONE * 1000.0), Vector3.ZERO)
+	for id in GeodeBench.SHELLS:
+		var geo := GeodeModels.shell_geometry(id, 0.063)
+		var outer: PackedVector3Array = mm * (geo["outer"] as PackedVector3Array)
+		var inner: PackedVector3Array = geo["inner"]
+		var tree := MeshKit.tree(geo["outer"])
+		var hollow := MeshKit.tree(inner)
+		var off := 0
+		for i in 150:
+			var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
+			var from := d * 0.2 + Vector3(rng.randf_range(-0.02, 0.02), rng.randf_range(-0.02, 0.02), rng.randf_range(-0.02, 0.02))
+			for ray in [[from, -d], [Vector3.ZERO, d]]:
+				var a := MeshKit.ray_tris(outer, ray[0] * 1000.0, ray[1])
+				var b := MeshKit.ray_tree(tree, ray[0], ray[1])
+				if a.is_empty() != b.is_empty() or (not a.is_empty() and (absf(float(a["distance"]) / 1000.0 - float(b["distance"])) > 0.00005 or (a["normal"] as Vector3).dot(b["normal"]) < 0.0)):
+					off += 1
+			var x := rng.randf_range(-0.05, 0.05)
+			var z := rng.randf_range(-0.05, 0.05)
+			var h0 := MeshKit.height_on(inner, x, z)
+			var h1 := MeshKit.height_tree(hollow, x, z)
+			if is_finite(h0) != is_finite(h1) or (is_finite(h0) and absf(h0 - h1) > 0.00005):
+				off += 1
+		# exactly on a shared edge or on the rim either method may slip; that stays rare
+		if off > 2:
+			push_error("%s: %d of 450 answers differ" % [id, off])
+			ok = false
 	return ok
 
 
