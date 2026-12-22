@@ -38,11 +38,11 @@ jobs:
       - name: Install Godot
         run: GODOT_INSTALL_DIR="$HOME/godot" tools/install-godot.sh
 
+      # On failure the tail of the output is also posted as an annotation, so it
+      # can be read on the run page without downloading the logs.
       - name: Run tests
-        run: tools/run-tests.sh
+        run: tools/ci-run-annotated.sh tools/run-tests.sh
 
-      # On failure the tail of the Godot output is also posted as an annotation,
-      # so it can be read on the run page without downloading the logs.
       - name: Export Windows
         run: tools/ci-run-annotated.sh tools/export.sh "Windows Desktop" release
 

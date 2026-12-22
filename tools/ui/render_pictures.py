@@ -25,6 +25,7 @@ M = os.path.join(REPO, "assets", "models")
 TOOLS = "tools/bench_tools.glb"
 DRONE = "drone/drone_parts.glb"
 STAND = "drone/drone_stand.glb"
+BODY = "drone/drone_body.glb"
 UP = (0.0, 90.0)
 FLAT = {"view": (0.0, 62.0), "roll": 32.0}      # hand tools: seen from above, lying across the picture
 
@@ -54,6 +55,14 @@ PICTURES.update({
     "drone_near_eye": {"parts": [(DRONE, "DroneSecondEye", (0, 0, 0))], "view": (205.0, 14.0)},
     "drone_kit": {"parts": [(STAND, "KitCrate", (0, 0, 0)), (DRONE, "DroneJet", (-0.36, 0.31, -0.16), (90, 0, 0)), (DRONE, "DroneJet", (-0.36, 0.31, 0.12), (90, 20, 0)), (DRONE, "DroneJet", (-0.13, 0.31, 0.14), (90, -30, 0)),
         (DRONE, "DroneEye", (-0.08, 0.27, -0.14), (0, 200, 0)), (DRONE, "EyeLens", (-0.08, 0.27, -0.14), (0, 200, 0)), ("drone/drone_body.glb", "DroneCell", (0.24, 0.30, 0.0), (-90, 0, 90))], "view": (28.0, 38.0)},
+    # the pages of the drone's hand book: what is wrong, pulled apart (places: DroneModel)
+    "fix_jet": {"parts": [(DRONE, "DroneJet", (0, 0, 0)), (DRONE, "JetDust", (0, 0, 0)), (DRONE, "JetGrill", (0, 0, 0.232))], "view": (-36.0, 16.0)},
+    "fix_cell": {"parts": [(BODY, "DroneBody", (0, 0, 0)), (BODY, "CellRust", (0, 0, 0.271)), (BODY, "DroneCell", (0, 0.004, 0.468)), (BODY, "DroneLatch", (0, 0.0815, 0.530), (-70, 0, 0))],
+        "view": (-52.0, 26.0), "focus": ((0, -0.005, 0.390), 0.50)},
+    "fix_cable": {"parts": [(BODY, "DroneBody", (0, 0, 0)), (BODY, "PlugOrange", (0.202, 0.118, 0.040), (-20, 80, 30)), (BODY, "PlugBlue", (0.205, 0.114, 0.0), (-24, 92, 38)), (BODY, "PlugAmber", (0.200, 0.120, -0.044), (-16, 104, 26))],
+        "view": (92.0, 46.0), "focus": ((0.200, 0.092, 0.0), 0.215)},
+    "fix_claw": {"parts": [(DRONE, "ArmR", (0, 0, 0)), (DRONE, "JawR", (0, 0, -0.150)), (DRONE, "JawPebble", (0.012, 0.020, -0.162))], "view": (128.0, 34.0)},
+    "fix_lens": {"parts": [(DRONE, "DroneEye", (0, 0, 0)), (DRONE, "EyeLens", (0, 0.036, -0.060)), (DRONE, "EyeGrime", (0, 0.036, -0.060))], "view": (206.0, 12.0)},
     "dtool_driver": {"parts": [(STAND, "DroneDriver", (0, 0, 0))], "view": (0.0, 0.0), "roll": 38.0},
     "dtool_brush": {"parts": [(STAND, "DroneBrush", (0, 0, 0))], "view": (0.0, 0.0), "roll": 38.0},
     "dtool_oil": {"parts": [(STAND, "DroneOil", (0, 0, 0))], "view": (90.0, 8.0), "roll": 0.0},
@@ -103,6 +112,10 @@ def shoot(name, spec, out, size):
     w = [p.dot(z) for p in pts]
     span = max(max(u) - min(u), max(v) - min(v))
     cu, cv = (max(u) + min(u)) / 2, (max(v) + min(v)) / 2
+    if "focus" in spec:                                     # a detail of something large: middle and width of the picture
+        (fx, fy, fz), span = spec["focus"]
+        mid = Vector((fx, -fz, fy))
+        cu, cv, span = mid.dot(x), mid.dot(y), span / 1.12
     cam = bpy.data.cameras.new("cam")
     cam.type = "ORTHO"
     cam.ortho_scale = span * 1.12

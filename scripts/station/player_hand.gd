@@ -21,6 +21,7 @@ const POSES := {
 	"fist": {"index": [0.0, 55.1, 25.3, 27.9], "middle": [0.0, 58.4, 25.5, 31.1], "ring": [0.0, 46.6, 28.9, 29.8], "pinky": [0.0, 20.8, 26.1, 23.4], "thumb": [-29.0, 2.1, 56.2, 4.8, -6.4, -2.1, 25.1, -27.9, -1.9]},
 	"grip": {"index": [0.0, 58.9, 38.1, 36.5], "middle": [0.0, 62.4, 38.2, 40.0], "ring": [0.0, 50.7, 41.5, 38.0], "pinky": [0.0, 22.2, 38.6, 29.9], "thumb": [-17.7, -16.2, 55.2, 12.7, -3.6, -0.1, 16.7, -14.5, -0.8]},
 	"pistol": {"index": [2.0, 34.0, 30.0, 22.0], "middle": [0.0, 58.8, 32.5, 35.7], "ring": [0.0, 49.7, 34.4, 33.9], "pinky": [0.0, 25.7, 32.5, 25.9], "thumb": [-2.9, -17.8, -36.5, -23.7, -4.0, 0.3, -27.5, -22.3, 1.9]},
+	"can": {"index": [0.0, 31.0, 16.0, 17.6], "middle": [0.0, 39.2, 14.4, 19.8], "ring": [0.0, 31.7, 14.8, 18.5], "pinky": [0.0, 24.0, 17.0, 20.0], "thumb": [-34.0, 13.0, 53.5, -0.4, 6.8, 2.0, 9.3, -26.3, -2.6]},
 	"pinch": {"index": [7.3, -36.0, 75.7, 42.1], "middle": [-6.3, -2.9, 69.0, 38.3], "ring": [0.0, 50.0, 48.0, 26.0], "pinky": [2.0, 56.0, 50.0, 28.0], "thumb": [-2.9, -16.8, 14.0, -4.0, 9.1, 0.4, 4.4, 0.4, -0.3]},
 	"cup": {"index": [2.0, 14.0, 16.0, 8.0], "middle": [0.0, 18.0, 18.0, 10.0], "ring": [-1.0, 20.0, 20.0, 12.0], "pinky": [-3.0, 20.0, 22.0, 12.0], "thumb": [-10.0, -12.0, 0.0, -6.0, 2.0, 0.0, -8.0, 4.0, 0.0]},
 }
@@ -30,8 +31,14 @@ const BARS := {
 	"fist": [Vector3(0.0, -0.0387, -0.074), Vector3(0.988, 0.0, -0.156)],
 	"grip": [Vector3(0.0, -0.0327, -0.0765), Vector3(0.990, 0.0, -0.139)],
 	"pistol": [Vector3(0.0, -0.0355, -0.076), Vector3(0.998, 0.0, -0.070)],
+	"can": [Vector3(0.0, -0.0515, -0.080), Vector3(0.999, 0.0, -0.035)],
 	"pinch": [Vector3(-0.032, -0.043, -0.130), Vector3(0.127, -0.527, -0.840)],
 }
+## The right hand's fingertip in "point" and the way that finger goes; the
+## middle of the palm.
+const TIP := Vector3(-0.0380, -0.0105, -0.1850)
+const TIP_WAY := Vector3(-0.085, -0.276, -0.957)
+const PALM := Vector3(0.0, -0.0180, -0.0780)
 const GREY := 0.80                       # the cloth is painted this light; colours are multiplied in
 const MAX_BEND := deg_to_rad(68.0)       # of the wrist
 const SLEEVE := 0.60                     # length of the sleeve (m); it is drawn out to reach the elbow
@@ -199,3 +206,30 @@ static func around(bar: String, is_left: bool, at: Vector3, along: Vector3, elbo
 	arm = arm.normalized()
 	var b := Basis(to, arm, to.cross(arm)) * Basis(d, z, d.cross(z)).transposed()
 	return Transform3D(b, at - b * c)
+
+
+## Where the wrist is when the palm lies on a place `at` that looks `out`; the
+## fingers point away from the elbow. World space.
+static func flat(is_left: bool, at: Vector3, out: Vector3, elbow: Vector3) -> Transform3D:
+	var y := out.normalized()
+	var z := elbow - at
+	z -= y * z.dot(y)
+	if z.length() < 0.001:
+		z = y.cross(Vector3.RIGHT)
+	z = z.normalized()
+	var b := Basis(y.cross(z), y, z)
+	return Transform3D(b, at - b * (Vector3(-PALM.x, PALM.y, PALM.z) if is_left else PALM))
+
+
+## Where the wrist is when the forefinger of "point" touches `at` along `way`,
+## the back of the hand toward `up`. World space.
+static func pointing(is_left: bool, at: Vector3, way: Vector3, up: Vector3) -> Transform3D:
+	var tip := TIP
+	var f := TIP_WAY.normalized()
+	if is_left:
+		tip.x = -tip.x
+		f.x = -f.x
+	var to := Basis.looking_at(way, up)
+	var own := Basis.looking_at(f, Vector3.UP)
+	var b := to * own.transposed()
+	return Transform3D(b, at - b * tip)

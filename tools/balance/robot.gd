@@ -47,6 +47,9 @@ class Errors extends Logger:
 		return places.values().any(func(n: int) -> bool: return n > 500)
 
 
+const RepairHand := preload("res://tools/balance/repair_hand.gd")
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -187,7 +190,7 @@ func _decide(how: String) -> void:
 ## Presses anything: the pages must stand it.
 func _monkey() -> void:
 	var hooks := ["station_plan", "research_desk", "trade_kiosk", "storage_crates", "geode_crate", "power_unit", "machine_stand", "laser", "air_filter", "stone_rack", "order_desk", "save_desk",
-		"tea_rack", "crystal_reader", "drone_dock", "drift_map", "airlock_door", "drone_desk", "drone_stand", "telescope", "notebook", "pause", "workbench"]
+		"tea_rack", "crystal_reader", "drone_stand_1", "drone_stand_2", "drift_map", "airlock_door", "drone_desk", "drone_stand", "telescope", "notebook", "pause", "workbench"]
 	while g.state.play_time < until and did.size() < 100000:
 		var h: String = hooks[rng.randi_range(0, hooks.size() - 1)]
 		if g.in_menu:
@@ -965,13 +968,67 @@ func _steer(f: DroneStation, dir: Vector3) -> float:
 func _tend(i: int) -> String:
 	var d := g.state.drones[i]
 	var before := JSON.stringify([d["fault"], d["missing"], d["parts"]])
-	if not await use("drone_stand" if i == 0 else "drone_dock"):
+	if not await use("drone_stand" if i == 0 else "drone_stand_%d" % i):
 		return ""
 	await frames(20)
+	if g.room.work.open:
+		await _mend(g.room.work)
 	if JSON.stringify([d["fault"], d["missing"], d["parts"]]) == before:
 		fail("nothing happens at the stand of drone %d (%s)" % [i, before])
 	say("drone %d: %s -> %s" % [i, before, JSON.stringify([d["fault"], d["missing"], d["parts"]])])
 	return "drone"
+
+
+## The hand book is open: finds the page that fits, does every step with the
+## pointer, then whatever else waits for this drone.
+func _mend(w: DroneWork) -> void:
+	var st := g.state
+	for job in 12:
+		var d := st.drones[w.index]
+		if not w.open or w.leaving:
+			break
+		if w.job == "":
+			var tab := "repair" if d["fault"] != "" else "parts"
+			var want: String = "kit" if not (d["missing"] as Array).is_empty() else (d["fault"] if tab == "repair" else (st.parts_for(w.index) + [""])[0])
+			if want == "":
+				break
+			if w.book.page != tab:
+				await push(w.book.root.find_child("Tab_" + tab, true, false), "the page " + tab)
+			await push(w.book.root.find_child("Page_" + want, true, false), "the page of " + want)
+			if w.job != want or w.healthy:
+				fail("the book shows '%s', not '%s'" % [w.job, want])
+				break
+		var hand := RepairHand.new()
+		var down := false
+		for n in 3600:
+			var a := hand.next(w, 1.0 / 30.0)
+			if w.over or not w.open:
+				break
+			if a.has("tool"):
+				await tap(KEY_1 + RepairData.TOOLS.find(a["tool"]))
+				continue
+			if a["at"] != w.mouse:
+				point(a["at"])
+			if a["down"] != down:
+				down = a["down"]
+				press(down)
+			await process_frame
+		if down:
+			press(false)
+		if not w.over:
+			fail("stuck at '%s' step %d: %s (pointer on '%s', tool '%s')" % [w.job, w.at_step, w.now(), w.aim, w.tool])
+			break
+		say("done by hand: %s" % w.job)
+		await frames(12)
+		await push(w.book.root.find_child("Done", true, false), "the button below the last step")
+		await frames(6)
+	if w.open and not w.leaving:
+		await tap(KEY_Q)
+	for n in 90:
+		if not w.open:
+			return
+		await process_frame
+	fail("the hand book does not close")
 
 
 func _buy_part(id: String) -> String:
@@ -1196,7 +1253,7 @@ func _pages() -> void:
 				await push(b, "the tab " + words(b))
 	await shut()
 	for hook: String in ["station_plan", "research_desk", "trade_kiosk", "storage_crates", "geode_crate", "power_unit", "machine_stand", "laser", "air_filter", "airlock_door",
-			"stone_rack", "stone_stack", "order_desk", "save_desk", "tea_rack", "crystal_reader", "drone_dock", "drone_stand", "drift_map", "telescope"]:
+			"stone_rack", "stone_stack", "order_desk", "save_desk", "tea_rack", "crystal_reader", "drone_stand", "drone_stand_1", "drone_stand_2", "drift_map", "telescope"]:
 		var there := false
 		for b: CollisionObject3D in g.room.find_children("*", "CollisionObject3D", true, false):
 			there = there or (b.has_meta("interact_id") and b.get_meta("interact_id") == hook and b.collision_layer != 0)
@@ -1212,6 +1269,13 @@ func _pages() -> void:
 				fail("Q does not leave the telescope")
 		if hook == "crystal_reader":
 			await frames(30 * 8)
+		if g.room.work.open:                                # every tab of the hand book, then Esc
+			for tab in ["Tab_parts", "Tab_computer", "Tab_repair"]:
+				await push(g.room.work.book.root.find_child(tab, true, false), tab)
+			await tap(KEY_ESCAPE)
+			await frames(40)
+			if g.room.work.open or not g.stack.is_empty():
+				fail("Esc does not close the hand book")
 		await shut()
 		say("used %s" % hook)
 

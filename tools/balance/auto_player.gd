@@ -218,6 +218,11 @@ func _wishes() -> Array:
 	if st.sells_kit():
 		rest.append(["kit", "", GameState.KIT_PRICE])
 	rest.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2])
+	# a drone that only its autopilot can fly waits for nothing but the card
+	for i in range(1, st.drones.size()):
+		if st.drone_whole(i) and not "pilot" in st.drones[i]["parts"] and st.sells_part("pilot"):
+			story.append(["part", "pilot", int(DroneData.info("pilot")["price"])])
+			break
 	var out := []
 	for w: Array in story + rest:
 		if not out.any(func(o: Array) -> bool: return o[0] == w[0] and o[1] == w[1]):

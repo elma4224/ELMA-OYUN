@@ -104,4 +104,14 @@ else
 	echo "PASS robot test"
 fi
 
+# The end of the output is all one can read of a run on GitHub without logging
+# in (tools/ci-run-annotated.sh): what went wrong stands there once more.
+if [ "$code" -ne 0 ]; then
+	echo "--- what went wrong ---"
+	grep -hE -B 9 "^(FAIL|TIMEOUT) " "$work"/tests-*.log | cut -c 1-220 | tail -n 26
+	grep -hE "SCRIPT ERROR|Parse Error|Failed to load|(leaked|still in use) at exit" "$work"/*.log | sort | uniq -c | head -n 6
+	grep -hE "^FAIL" "$work/robot.log" | head -n 4
+	echo "boot exit $boot"
+fi
+
 exit "$code"

@@ -128,6 +128,10 @@ func start(s: GameState) -> void:
 		hud.set_shown(true)
 		hud.show_mode()
 		_save_soon = true)
+	room.work.closed.connect(func() -> void:
+		hud.set_shown(true)
+		hud.show_mode()
+		_save_soon = true)
 	scope = TelescopeView.new()
 	room.add_child(scope)
 	scope.setup(room)
@@ -523,9 +527,12 @@ func _tea_text() -> String:
 	return "Rafta %d demlik çay var. Gelen misafire demlenir." % state.tea
 
 
-## The repair stand: whatever drone `i` needs next.
+## The repair stand of drone `i`: the hand book opens.
 func _stand_work(i: int) -> void:
 	if i >= state.drones.size():
+		return
+	if room.work.begin(i):
+		hud.set_shown(false)
 		return
 	var d := state.drones[i]
 	if d["fault"] != "":

@@ -32,7 +32,7 @@ const TOOLS := {
 	"vacuum": {"name": "El süpürgesi", "short": "Süpürge", "job": "Kırıntıyı toplar, kristal tozu biriktirir.",
 		"use": "machine", "shell": "", "price": 45, "mesh": "Vacuum"},
 	"laser": {"name": "Lazer platformu", "short": "Lazer", "job": "Taşı kendi kırar ama senin kadar temiz kıramaz.",
-		"use": "machine", "shell": "", "price": 1200, "mesh": ""},
+		"use": "machine", "shell": "", "price": 1000, "mesh": ""},
 }
 ## Order on the tool rail and on the number keys.
 const RAIL := ["hammer", "mallet", "wedge", "probe", "brush", "drill", "heat_gun", "fork"]

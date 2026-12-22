@@ -133,6 +133,11 @@ def solve():
     p, c, d, e = bar_grip(0.0190, -0.0760, 4.0, thumb_at=(-0.0560, -0.0300, -0.1020), index=[2, 34, 30, 22])
     out["pistol"] = p
     info["pistol"] = {"c": c.tolist(), "d": d.tolist(), "r": 0.019, "err": float(e)}
+    # can: open round something as thick as a mug
+    p, c, d, e = bar_grip(0.0350, -0.0800, 2.0, thumb_at=(-0.0560, -0.0660, -0.0830))
+    p["pinky"] = [0, 24, 17, 20]
+    out["can"] = p
+    info["can"] = {"c": c.tolist(), "d": d.tolist(), "r": 0.035, "err": float(e)}
     # pinch: a thin stem between thumb, index and middle finger; it points along the fingers and rests on the web of the thumb
     a, b = np.array([-0.0320, -0.0430, -0.1300]), np.array([-0.0450, 0.0110, -0.0440])
     d = (a - b) / np.linalg.norm(a - b)

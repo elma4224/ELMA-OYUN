@@ -83,6 +83,7 @@ var _near := 0.0                                # 0 behind, 1 beside the drone (
 var _shake := 0.0
 var _roll := 0.0
 var _cut := false
+var _let_go := false                            # on the way home: the flying keys have been up since
 var _path := Vector3.ZERO
 var _flown := 0.0
 var _seen_low := false
@@ -158,7 +159,9 @@ func enter() -> void:
 ## The cut: from the hall to the hatch outside.
 func _go_out() -> void:
 	_cut = true
+	stand.away = 0.0
 	model = stand.release()
+	model.visible = true
 	add_child(model)
 	model.set_layers(BeltField.LAYER)
 	model.set_burning(true)
@@ -239,6 +242,7 @@ func call_home(why := "") -> void:
 	if mode == Mode.FLY:
 		mode = Mode.HOME
 		pressing = false
+		_let_go = false
 		_drop_grab()
 		if hud != null:
 			hud.tell(why if why != "" else "Dron eve dönüyor.")
@@ -289,7 +293,7 @@ func _unload() -> void:
 # --- every frame -----------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	if mode == Mode.FLY and hud != null:
+	if is_flying() and hud != null:
 		wish = Vector3(Input.get_axis("move_left", "move_right"), Input.get_axis("drone_down", "drone_up"), Input.get_axis("move_forward", "move_back"))
 		boost = Input.is_action_pressed("sprint")
 	step(delta)
@@ -361,7 +365,7 @@ func _launch(delta: float) -> void:
 		var in_k := smoothstep(0.0, 0.55, k)
 		var here := _look(watch, stand.global_position + Vector3(0, lerpf(1.0, 0.25, smoothstep(0.35, 1.0, k)), 0))
 		_camera(_blend(_from, here, in_k), lerpf(_from_fov, 52.0, in_k))
-		stand.lower(smoothstep(0.30, 1.0, k))
+		stand.lower(maxf(smoothstep(0.0, 1.0, stand.away), smoothstep(0.30, 1.0, k)))    # it may be out already, on its own
 		if k < 1.0:
 			return
 		_t = 0.0
@@ -683,7 +687,9 @@ func _on_found(s: Dictionary) -> void:
 # --- the way home by itself ----------------------------------------------------------------------------------------
 
 func _fly_home(delta: float) -> void:
-	if wish.length() > 0.5 and float(drone()["cell"]) > 0.0:             # the pilot takes it back
+	# the pilot takes it back with a new push; the key held while pressing Q is none
+	_let_go = _let_go or wish.length() < 0.2
+	if _let_go and wish.length() > 0.5 and float(drone()["cell"]) > 0.0:
 		mode = Mode.FLY
 		return
 	var goal := HOME + Vector3(0, 0.3, -6.0)

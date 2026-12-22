@@ -68,7 +68,7 @@ func values() -> Array:
 	if index >= state.drones.size():
 		return ["", page, over]
 	var d := state.drones[index]
-	return [ceili(float(d["cell"]) * 100.0), d["fault"], (d["parts"] as Array).duplicate(), d["auto"], (d["missing"] as Array).size(), index == 0 and state.drone_out, page, snappedf(amount, 0.01), over]
+	return [ceili(float(d["cell"]) * 100.0), d["fault"], (d["parts"] as Array).duplicate(), d["auto"], state.drone_away(index), (d["missing"] as Array).size(), index == 0 and state.drone_out, page, snappedf(amount, 0.01), over]
 
 
 ## A line of the state in plain words.
@@ -82,8 +82,10 @@ func status() -> Array:
 		return ["%d parçası eksik" % (d["missing"] as Array).size(), WARM]
 	if d["fault"] != "":
 		return ["Arızalı", ALARM]
+	if state.drone_away(index):
+		return ["Dışarıda taş arıyor", WARM]
 	if d["auto"]:
-		return ["Kendi uçuyor", TEXT]
+		return ["Otopilot açık", TEXT]
 	return ["Uçuşa hazır" if float(d["cell"]) >= 0.3 else "Şarj oluyor", TEXT]
 
 
@@ -118,8 +120,11 @@ func _draw_face() -> void:
 		if k > 0.0:
 			_face.draw_rect(Rect2(r.position, Vector2(r.size.x * k, r.size.y)), ALARM if share < 0.25 else WARM)
 	_face.draw_string(bold, Vector2(360, 176), "%%%d" % ceili(share * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 34, TEXT)
-	# what is mounted
 	var y := 224.0
+	if d["fault"] != "":                                        # what one notices: the hand book starts from here
+		_face.draw_multiline_string(semi, Vector2(26, y + 4), DroneData.FAULTS[d["fault"]]["sign"], HORIZONTAL_ALIGNMENT_LEFT, w - 52.0, 36, 3, ALARM)
+		return
+	# what is mounted
 	var names: Array = (d["parts"] as Array).map(func(p: String) -> String: return DroneData.info(p)["name"])
 	if names.is_empty():
 		names = ["Ek parça yok"]

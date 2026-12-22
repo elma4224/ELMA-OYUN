@@ -53,6 +53,7 @@ const TRUST_STEPS := [0, 4, 10, 19, 32]        # points for Mesafe, Alışveriş
 const TRUST_NAMES := ["Mesafe", "Alışveriş", "Merak", "Güven", "Sofra"]
 const VISITORS := ["zib", "zub", "zab"]
 const DRONE_TRIP := 95.0               # seconds a drone on its own needs for one stone
+const DRONE_REST := 9.0                 # seconds a drone that flies on its own stands on its lift between two trips
 const MAX_DRONES := 3                  # the player's own and two in the drone room
 const KIT_PRICE := 120                 # the third drone, in its box
 const LASER_TIME := 60.0               # seconds the laser needs for one stone
@@ -105,6 +106,7 @@ var drones: Array[Dictionary] = [DroneData.fresh()]      # the first is the play
 var parts: Array[String] = []          # drone parts bought and not mounted yet
 var drone_out := false                 # the player flies the first drone right now
 var on_board := 0                      # stones in its cage: they have a place in the bin
+var held_drone := -1                   # somebody works on this one: it stays in
 var laser_wait := 0.0
 var carry_wait := CARRY_TIME
 var at_bench := false                  # somebody sits before the tray: no drone reaches into it
@@ -698,12 +700,17 @@ func drone_whole(i: int) -> bool:
 
 ## Whether drone `i` goes out on its own now.
 func drone_works(i: int) -> bool:
-	return drone_whole(i) and drones[i]["auto"] and not (i == 0 and drone_out)
+	return drone_whole(i) and drones[i]["auto"] and not (i == 0 and drone_out) and i != held_drone
+
+
+## Whether drone `i` is out in the belt just now, looking for a stone by itself.
+func drone_away(i: int) -> bool:
+	return drone_works(i) and bin.size() + on_board < bin_size() and float(drones[i]["trip"]) < trip_time(i) - DRONE_REST
 
 
 ## How many drones collect on their own.
 func drone_count() -> int:
-	return range(drones.size()).filter(drone_works).size()
+	return range(drones.size()).filter(func(i: int) -> bool: return drone_whole(i) and drones[i]["auto"]).size()
 
 
 func _run_drones(delta: float) -> void:

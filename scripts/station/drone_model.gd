@@ -21,6 +21,7 @@ const MOUNTS := {
 const JETS := ["JetFL", "JetFR", "JetBL", "JetBR"]
 const FORE := 0.150                             # shoulder to elbow
 const LENS := Vector3(0, 0.036, -0.060)         # in the eye
+const LENS_WIDE := Vector3(0.038, 0.046, -0.0525)   # the wide eye has two, this one gets dirty
 const GRILL := Vector3(0, 0, 0.112)             # in a jet
 const LAMP_STEP := 0.038
 const LAMPS := Vector3(-0.057, -0.026, 0.120)   # the first of four, in the battery
@@ -32,6 +33,7 @@ const SCREWS := [Vector2(63, 14), Vector2(121, 14), Vector2(66, 56), Vector2(118
 const SCREW_GROW := 0.0118
 const BAY := [92.0, 35.0, -0.037]
 const PLUGS := {"PlugOrange": Vector3(-0.034, -0.024, 0.012), "PlugBlue": Vector3(0.0, -0.024, 0.012), "PlugAmber": Vector3(0.034, -0.024, 0.012)}
+const LID_OPEN := 112.0                         # degrees
 const CARD := Vector3(0.028, 0.026, 0.016)      # the autopilot's slot in the bay
 const ARM_SHUT := 62.0                          # degrees; the elbow folds back by JAW_SHUT
 const JAW_SHUT := 118.0
@@ -54,6 +56,7 @@ var fault := ""
 var open := 0.0                                 # 0 arms folded, 1 open
 var cargo: Array[Node3D] = []
 var headlight: SpotLight3D
+var held := {}                                  # jet -> degrees: somebody works on it, it does not swing
 var _flames: Array[ShaderMaterial] = []
 var _jet_angle := {}
 var _lamp_mats: Array[StandardMaterial3D] = []
@@ -222,6 +225,14 @@ static func bay_frame() -> Transform3D:
 	return frame_at(BAY[0], BAY[1], BAY[2])
 
 
+## The lid of the wiring bay turned open by `k` (0 shut, 1 open) about its upper edge.
+static func lid_open(k: float) -> Transform3D:
+	var a := _hull(57.0, 66.0)
+	var b := _hull(127.0, 66.0)
+	var turn := Basis((b - a).normalized(), deg_to_rad(LID_OPEN) * k)
+	return Transform3D(turn, a - turn * a)
+
+
 # --- what it is made of ---------------------------------------------------------------
 
 ## Shows the bought parts in the places of the old ones.
@@ -229,8 +240,9 @@ func fit(p_parts: Array) -> void:
 	parts = p_parts.duplicate()
 	var wide := "wide_eye" in parts
 	pieces["DroneEye"].visible = not wide
-	pieces["EyeLens"].visible = not wide
 	pieces["EyeWide"].visible = wide
+	pieces["EyeLens"].position = lens_at()
+	pieces["EyeGrime"].position = lens_at()
 	pieces["DroneCage"].visible = not "big_cage" in parts
 	pieces["CageLong"].visible = "big_cage" in parts
 	var long := "long_cell" in parts
@@ -243,6 +255,10 @@ func fit(p_parts: Array) -> void:
 	for n: String in JETS:
 		pieces[n + "Guard"].visible = "dust_caps" in parts
 		pieces[n + "Strong"].visible = "strong_jets" in parts
+
+
+func lens_at() -> Vector3:
+	return LENS_WIDE if "wide_eye" in parts else LENS
 
 
 ## A drone still in pieces shows only what is on it.
@@ -321,7 +337,9 @@ func step(delta: float) -> void:
 		var push := Vector3(0, _thrust.y, _thrust.z + side * _turn * 0.55)
 		var power := push.length()
 		var angle: float = _jet_angle[n]
-		if power > 0.05:
+		if held.has(n):
+			angle = lerp_angle(angle, deg_to_rad(held[n]), ease * 0.6)
+		elif power > 0.05:
 			angle = lerp_angle(angle, atan2(push.y, -push.z), ease)
 		else:
 			angle = lerp_angle(angle, deg_to_rad(24.0 + 5.0 * front), ease * 0.4)

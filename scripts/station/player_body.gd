@@ -331,7 +331,8 @@ func walk_with(delta: float, at: Vector3, velocity: Vector3, want: float, gaze: 
 	_flat = Vector3(velocity.x, 0, velocity.z)
 	_at = at
 	_speed = lerpf(_speed, _flat.length(), 1.0 - exp(-delta * 14.0))
-	_gaze = _gaze.slerp(gaze.normalized(), 1.0 - exp(-delta * 12.0)) if _gaze.angle_to(gaze) < 3.0 else gaze.normalized()
+	# (slerp() complains about its axis when the two are all but the same)
+	_gaze = _gaze.lerp(gaze.normalized(), 1.0 - exp(-delta * 12.0)).normalized() if _gaze.angle_to(gaze) < 3.0 else gaze.normalized()
 	# the body turns: quicker the further it has to, but it has weight
 	var off := wrapf(want - heading, -PI, PI)
 	_turn = move_toward(_turn, clampf(off * 7.5, -TURN_TOP, TURN_TOP), TURN_PUSH * delta)

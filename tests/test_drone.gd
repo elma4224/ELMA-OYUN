@@ -77,6 +77,16 @@ func test_a_flight_out_and_home() -> bool:
 	for i in 120:
 		f.step(STEP)
 	ok = _check(f.at.distance_to(from) > 8.0, "W does not fly: %.1f m" % f.at.distance_to(from)) and ok
+	# Q counts with W still held; only a new push takes the drone back
+	f.call_home()
+	for i in 10:
+		f.step(STEP)
+	ok = _check(f.mode == DroneStation.Mode.HOME, "Q does nothing while W is held") and ok
+	f.wish = Vector3.ZERO
+	f.step(STEP)
+	f.wish = Vector3(0, 0, -1)
+	f.step(STEP)
+	ok = _check(f.mode == DroneStation.Mode.FLY, "the pilot cannot take it back") and ok
 	f.wish = Vector3.ZERO
 	f.call_home()
 	ok = _check(_until(f, 25.0, func() -> bool: return not f.is_open()), "it does not come home") and ok

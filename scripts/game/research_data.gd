@@ -31,7 +31,7 @@ const NODES := {
 	"diamond_tip": {"branch": "tools", "at": Vector2i(3, 0), "name": "Elmas uç", "text": "Doğru yere küçük bir delik açarsan kabuk iki vuruş erken kırılır.",
 		"cost": 230, "stones": {&"malachite": 2, &"lapis": 1}, "needs": ["listening"], "gives": {"tool": "drill"}},
 	"laser": {"branch": "tools", "at": Vector2i(5, 0), "name": "Lazer platformu", "text": "Taşı senin yerine kıran bir makine. Sen uyurken de çalışır.",
-		"cost": 900, "stones": {&"ruby": 3, &"lapis": 3}, "needs": ["diamond_tip", "polishing", "drone_two"], "gives": {"tool": "laser"}},
+		"cost": 800, "stones": {&"ruby": 3, &"lapis": 3}, "needs": ["diamond_tip", "polishing", "drone_two"], "gives": {"tool": "laser"}},
 	# --- collecting
 	"big_tray": {"branch": "collect", "at": Vector2i(0, 0), "name": "Geniş tepsi", "text": "Sekiz göz yetmiyor. Tepsiye bir kat daha çık.",
 		"cost": 30, "stones": {}, "needs": [], "gives": {"flag": "big_tray"}},
@@ -48,7 +48,7 @@ const NODES := {
 	"drone_two": {"branch": "collect", "at": Vector2i(4, 0), "name": "Üçüncü dron", "text": "Kendi uçan iki dronun olursa biri taş ararken öteki tepsiyi depoya taşır, türüne göre rafa dizer.",
 		"cost": 260, "stones": {&"lapis": 2, &"malachite": 2}, "needs": ["drone_bay"], "gives": {"flag": "drone_two"}},
 	"careful_drone": {"branch": "collect", "at": Vector2i(5, 1), "name": "Seçici dron", "text": "Yakın göz takılan dron uğuldayan taşları da tanıyor.",
-		"cost": 420, "stones": {&"ruby": 1, &"lapis": 2}, "needs": ["drone_two", "far_map"], "gives": {"flag": "careful_drone"}},
+		"cost": 340, "stones": {&"ruby": 1, &"lapis": 2}, "needs": ["drone_two", "far_map"], "gives": {"flag": "careful_drone"}},
 	# --- visitors
 	"word_book": {"branch": "visitors", "at": Vector2i(0, 0), "name": "Kelime defteri", "text": "Hep aynı sesleri kullanıyorlar. Yazarsan ne dediklerini çözebilirsin.",
 		"cost": 30, "stones": {}, "needs": [], "gives": {"flag": "words_1"}},
@@ -65,7 +65,7 @@ const NODES := {
 	"archive": {"branch": "visitors", "at": Vector2i(5, 0), "name": "Arşiv", "text": "Anıları sıraya koyunca Zuva'da ne olduğu anlaşılıyor.",
 		"cost": 480, "stones": {&"ruby": 1, &"lapis": 2, &"amethyst": 4}, "needs": ["reader", "tea"], "gives": {"flag": "words_3"}},
 	"gate": {"branch": "visitors", "at": Vector2i(7, 0), "name": "Eve dönüş kapısı", "text": "Şimdiye kadar öğrendiklerinle eve bir kapı açabilirsin.",
-		"cost": 1300, "stones": {&"ruby": 3, &"lapis": 4, &"malachite": 4}, "needs": ["laser", "careful_drone", "archive"], "gives": {"flag": "gate"}},
+		"cost": 1000, "stones": {&"ruby": 3, &"lapis": 4, &"malachite": 4}, "needs": ["laser", "careful_drone", "archive"], "gives": {"flag": "gate"}},
 }
 
 

@@ -58,6 +58,22 @@ static func mesh_instance(path: String, mesh_name: String, node_name := "") -> M
 	return mi
 
 
+## A copy of a model's mesh for a live picture: instead of its baked texture's
+## places it carries the picture flat over `area` (x to the right, y up) of the
+## surface that `flat` turns into the xy plane.
+static func with_picture(mesh: Mesh, flat: Transform3D, area: Rect2) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for s in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(s)
+		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		for i in uv.size():
+			var p: Vector3 = flat * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)[i]
+			uv[i] = Vector2((p.x - area.position.x) / area.size.x, 1.0 - (p.y - area.position.y) / area.size.y)
+		a[Mesh.ARRAY_TEX_UV] = uv
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return out
+
+
 ## A copy of a model's mesh without what lies over `plane` (mesh space). The
 ## cut edge stays open: use it where nobody can look at it.
 static func cut(mesh: Mesh, plane: Plane) -> ArrayMesh:

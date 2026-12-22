@@ -29,7 +29,10 @@ const CRATE := Vector3(0.6, 0.232, 0.42)
 const STACKS := [Vector3(-0.94, 0.13, -1.98), Vector3(-0.5, 0.13, -1.98), Vector3(0.5, 0.13, -1.98), Vector3(0.94, 0.13, -1.98)]
 const STACK_HIGH := 4
 const PER_CRATE := 10
-const DRONES := [Vector3(-0.8, 1.3, 0.33), Vector3(0.0, 1.3, 0.33), Vector3(0.8, 1.3, 0.33)]   # resting drones (dock space)
+## The lifts of the second and the third drone: floor tile and turn; beside each
+## the box its drone comes in (seen from the stand).
+const STANDS := [{"at": Vector3(-1.44, 0, -0.36), "yaw": 0.0, "crate": Vector3(-0.30, 0, 1.02), "crate_yaw": 24.0},
+	{"at": Vector3(1.44, 0, -0.36), "yaw": -90.0, "crate": Vector3(1.40, 0, -0.52), "crate_yaw": 78.0}]
 const CRADLE := Vector3(0, 0.985, 0)    # where the reader holds a memory crystal
 
 ## windows: [module, x]. light: [colour, energy] of the ceiling. walls: paint
@@ -131,13 +134,11 @@ const SETS := {
 		"ShelfEast": {"kit": "dress", "mesh": "HighShelfA", "at": Vector3(EAST, 0, 1.2), "yaw": -90.0, "box": false},
 		"Pipes": {"kit": "dress", "mesh": "PipeWall", "at": Vector3(2.02, 0.2, IN), "yaw": 180.0, "box": false},
 		"Cables": {"kit": "nooks", "mesh": "WallCables", "at": Vector3(1.28, 0, OUT), "box": false},
-		"Stand": {"kit": "bench", "mesh": "MachineStand", "at": Vector3(1.62, 0, 0.5), "yaw": -28.0},
-		"OnStand": {"kit": "machines", "mesh": "Drone", "at": Vector3(1.62, 1.13, 0.5), "yaw": 148.0, "box": false},
 		"SconceWest": {"kit": "dress", "mesh": "Sconce", "at": Vector3(-1.2, 0.3, OUT), "box": false, "lamp": SCONCE},
 		"LaunchHatch": {"kit": "flying", "at": Vector3(0, 0, OUT), "box": AABB(Vector3(-0.36, 0, 0), Vector3(0.72, 1.1, 1.4)), "hook": "drone_dock", "lamp": [Color("ffc97a"), 0.5, 2.4, Vector3(0, 2.2, 0.7)]},
 		"DroneDock": {"kit": "flying", "at": Vector3(WEST, 0, 1.12), "yaw": 90.0, "hook": "drone_dock", "lamp": [Color("c9e8d2"), 0.5, 1.9, Vector3(0, 1.75, 0.8)]},
 		"DroneBench": {"kit": "flying", "at": Vector3(EAST, 0, 1.2), "yaw": -90.0, "lamp": [WARM, 0.8, 1.9, Vector3(0, 1.75, 0.65)]},
-		"Stool": {"kit": "bench", "at": Vector3(2.52, 0, 1.02), "yaw": 110.0, "box": AABB(Vector3(-0.2, 0, -0.2), Vector3(0.4, 0.6, 0.4))},
+		"Stool": {"kit": "bench", "at": Vector3(2.30, 0, 1.22), "yaw": 110.0, "box": AABB(Vector3(-0.2, 0, -0.2), Vector3(0.4, 0.6, 0.4))},
 		"PartsDrawers": {"kit": "left", "at": Vector3(-1.6, 0, IN), "yaw": 180.0},
 		"CrateLarge": {"kit": "left", "mesh": "CrateL", "at": Vector3(-1.58, 0, 2.21), "yaw": 181.0},
 		"GasBottles": {"kit": "left", "at": Vector3(1.34, 0, 2.26), "yaw": 180.0},

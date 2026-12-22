@@ -9,11 +9,11 @@ extends RefCounted
 const PARTS := {
 	"wide_eye": {"name": "Geniş göz", "text": "Tarayıcı daha uzağı görür, taşlar daha uzun parlar.", "price": 40, "card": "strong_beam", "where": "eye", "mesh": "EyeWide"},
 	"dust_caps": {"name": "Toz süzgeci", "text": "Motorların önüne takılır. Dron yarı yarıya az arızalanır.", "price": 50, "card": "dust", "where": "jet_front", "mesh": "JetGuard"},
-	"big_cage": {"name": "Uzun sepet", "text": "Bir seferde üç yerine beş taş taşır.", "price": 75, "card": "deep_bin", "where": "cage", "mesh": "CageLong"},
-	"long_cell": {"name": "Uzun pil", "text": "Dron dışarıda neredeyse iki kat uzun kalır.", "price": 75, "card": "far_map", "where": "cell", "mesh": "CellBig"},
+	"big_cage": {"name": "Uzun sepet", "text": "Bir seferde üç yerine beş taş taşır.", "price": 65, "card": "deep_bin", "where": "cage", "mesh": "CageLong"},
+	"long_cell": {"name": "Uzun pil", "text": "Dron dışarıda neredeyse iki kat uzun kalır.", "price": 65, "card": "far_map", "where": "cell", "mesh": "CellBig"},
 	"pilot": {"name": "Otopilot kartı", "text": "Takıp bilgisayardan yükleyince dron kendi başına taş toplar.", "price": 140, "card": "drone_bay", "where": "bay", "mesh": "PilotCard"},
-	"strong_jets": {"name": "Güçlü motor", "text": "Dron daha hızlı uçar, yükü pek hissetmez.", "price": 110, "card": "drone_two", "where": "jet_body", "mesh": "JetStrong"},
-	"near_eye": {"name": "Yakın göz", "text": "Otonom dron bununla anı taşlarını da tanır.", "price": 110, "card": "careful_drone", "where": "chin", "mesh": "DroneSecondEye"},
+	"strong_jets": {"name": "Güçlü motor", "text": "Dron daha hızlı uçar, yükü pek hissetmez.", "price": 90, "card": "drone_two", "where": "jet_body", "mesh": "JetStrong"},
+	"near_eye": {"name": "Yakın göz", "text": "Otonom dron bununla anı taşlarını da tanır.", "price": 90, "card": "careful_drone", "where": "chin", "mesh": "DroneSecondEye"},
 }
 ## Order in lists.
 const SHELF := ["wide_eye", "dust_caps", "big_cage", "long_cell", "pilot", "strong_jets", "near_eye"]

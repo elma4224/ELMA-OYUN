@@ -59,6 +59,7 @@ var light: RoomLight
 var tools: BenchTools
 var life: RoomLife
 var flight: DroneStation
+var work: DroneWork                             # the drones' repair stand
 var visit: VisitStage
 var sound: RoomSound
 var rooms: StationRooms
@@ -114,9 +115,20 @@ func build() -> void:
 		flight = DroneStation.new()
 		add_child(flight)
 		flight.setup(self, state)
+		work = DroneWork.new()
+		add_child(work)
+		work.setup(self, state)
+		hands.work = work
 		visit = VisitStage.new()
 		add_child(visit)
 		visit.setup(self, state)
+
+
+## The stand of drone `i`, null while there is none.
+func stand_of(i: int) -> DroneStand:
+	if i == 0:
+		return flight.stand
+	return rooms.stands[i - 1] if rooms != null and i <= rooms.stands.size() else null
 
 
 func _read_args() -> void:

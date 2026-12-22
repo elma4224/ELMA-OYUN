@@ -3,7 +3,7 @@ extends Node3D
 ## The rooms that grew onto the workshop: docks every room of the station plan,
 ## opens the doors when the player comes near, keeps out of sight what nobody
 ## can see, and shows what the game keeps in them (stones on the racks and in
-## the cases, the crystal in the reader, the resting drones).
+## the cases, the crystal in the reader, the stands of the drones).
 
 signal way_opened(at: Vector3)
 
@@ -24,11 +24,11 @@ var _all := false                       # the drone is outside: show every room
 var _hall: Array[Node3D] = []
 var _shown_shelf := []
 var _shown_stack := []
+var stands: Array[DroneStand] = []      # of the second and the third drone, in the drone room
 var _crystal: Node3D
 var _crystal_id := ""
 var _reading := -1.0
 var _on_read := Callable()
-var _drones: Array[Node3D] = []
 var _door_sound: AudioStreamPlayer3D
 var _t := 0.0
 
@@ -372,21 +372,19 @@ func is_reading() -> bool:
 	return _reading >= 0.0
 
 
+## The stands of the second and the third drone. A drone that is not there yet
+## leaves its lift empty.
 func _build_drones(r: StationRoom) -> void:
-	_drones.clear()
-	var dock := r.pieces["DroneDock"] as Node3D
-	for p: Vector3 in RoomSets.DRONES:
-		var d := GlbModels.mesh_instance(HangarProps.DIR % "machines", "Drone", "Resting")
-		dock.add_child(d, true)
-		d.position = p
-		_drones.append(d)
-
-
-## How many drones are out in the belt right now.
-func drones_out() -> int:
-	if state == null or state.bin_room() <= 0:
-		return 0
-	return state.drone_count()
+	stands.clear()
+	for i in RoomSets.STANDS.size():
+		var d: Dictionary = RoomSets.STANDS[i]
+		var s := DroneStand.new()
+		s.crate_at = Transform3D(Basis(Vector3.UP, deg_to_rad(d["crate_yaw"])), d["crate"])
+		r.add_child(s)
+		s.setup(room, state, i + 1, d["at"])
+		s.rotation_degrees.y = d["yaw"]
+		r.lift_tile(d["at"])
+		stands.append(s)
 
 
 func _animate(delta: float) -> void:
@@ -406,7 +404,3 @@ func _animate(delta: float) -> void:
 			_on_read = Callable()
 			if done.is_valid():
 				done.call(id)
-	var out := drones_out()
-	for i in _drones.size():
-		if is_instance_valid(_drones[i]):
-			_drones[i].visible = state != null and i < state.drone_count() and i >= out
