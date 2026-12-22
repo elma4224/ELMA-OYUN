@@ -20,7 +20,7 @@ func test_the_whole_game_can_be_finished_in_an_evening_or_three() -> bool:
 			return false
 		var s: GameState = p.st
 		# somebody who never dawdles; people take about half as long again
-		ok = _check(s.play_time > 5.0 * HOUR and s.play_time < 8.5 * HOUR, "game %d needs %.1f hours" % [seed_value, s.play_time / HOUR]) and ok
+		ok = _check(s.play_time > 5.0 * HOUR and s.play_time < 9.0 * HOUR, "game %d needs %.1f hours" % [seed_value, s.play_time / HOUR]) and ok
 		ok = _check(p.idle < 300.0, "game %d had nothing to do for %d s" % [seed_value, int(p.idle)]) and ok
 		# there is always something new on the way
 		var last := 0.0

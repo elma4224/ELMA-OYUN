@@ -20,6 +20,10 @@ func build(to := "") -> void:
 		var leaf := _mesh("RoomLeaf", "LeafL" if i == 0 else "LeafR")
 		leaf.rotation_degrees.y = 180.0 if i == 0 else 0.0
 		leaves.append(leaf)
+	var lid := GlbModels.mesh_instance(Hangar.SEALS, "Sill", "Lid")        # over the leaves, or space shows above them
+	lid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lid.transform = Transform3D(Basis.from_scale(Vector3(0.30, 1.0, 0.40)), Vector3(0, OPEN.y + 0.085, -0.15))
+	add_child(lid)
 	if to != "":
 		var sign_plate := _mesh("Sign_" + to, "Sign")
 		sign_plate.position = Vector3(0, 2.62, 0)

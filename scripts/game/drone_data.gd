@@ -82,7 +82,7 @@ static func trip_share(parts: Array) -> float:
 
 ## A drone ready to fly; `kit` true: a box of pieces that waits to be built.
 static func fresh(kit := false) -> Dictionary:
-	return {"parts": [], "auto": false, "wear": 0.0, "fault": "", "last": "", "cell": 1.0, "trip": 0.0, "missing": KIT.duplicate() if kit else []}
+	return {"parts": [], "auto": false, "wear": 0.0, "fault": "", "last": "", "cell": 1.0, "trip": 0.0, "of": 0.0, "missing": KIT.duplicate() if kit else []}
 
 
 ## A saved drone back from JSON.
@@ -95,6 +95,6 @@ static func from_dict(d: Dictionary) -> Dictionary:
 	out["auto"] = bool(d.get("auto", false))
 	for k in ["fault", "last"]:
 		out[k] = String(d.get(k, "")) if FAULTS.has(String(d.get(k, ""))) else ""
-	for k in ["wear", "cell", "trip"]:
+	for k in ["wear", "cell", "trip", "of"]:
 		out[k] = float(d.get(k, out[k]))
 	return out

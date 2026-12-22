@@ -14,7 +14,7 @@ Bu plan, sahibin 21 Aralık 2026'da verdiği cevaplardan çıkarıldı. Bundan s
 
 Haritacılık görevindeki küçük gemin **Eklips**, dağılmış bir gezegenin taş kuşağında kalır. Dronunu kayaların arasında uçurup taşları kendin toplar, tezgâhta elle kırar, içinden çıkanları saklar ya da satarsın. Mor tenli yabancılar bir gün hava kilidine yanaşır. Taşlarına bakarlar, az konuşurlar, soruna cevap vermezler. Neden böyle davrandıklarını anladığında artık kırdığın şeyin yalnızca taş olmadığını da biliyorsundur.
 
-Süre: deneme oyuncusuyla 6–7 saat, etrafına bakınan biriyle tahminen 8–10. Sonunda eve dönebilirsin ya da kalabilirsin.
+Süre: deneme oyuncusuyla 7,5–8,5 saat, etrafına bakınan biriyle tahminen 10–13. Sonunda eve dönebilirsin ya da kalabilirsin.
 
 **Karar, geminin adı:** Eklips (22 Aralık; önce Ceviz'di). Tutulma demek: ışığın önünden bir gölge geçer, sonra gider. Amblemi turuncu halkanın içinde kararmış güneş; adın anlamını hikâyede Zaleya söyler.
 
@@ -169,17 +169,18 @@ Hepsi yapıldı. Bundan sonrası oynandıkça çıkan istekler ve ince ayardır.
 
 ## 12. Ölçülen denge
 
-Oyunu kurallarıyla baştan sona oynayan bir deneme oyuncusu var (`tools/balance`). On altı oyunun sonucu:
+Oyunu kurallarıyla baştan sona oynayan bir deneme oyuncusu var (`tools/balance`). On iki oyunun sonucu:
 
 | Ne | Ölçülen | Hedef |
 |---|---|---|
-| Oyunun süresi | deneme oyuncusunda 6–7 saat; duraklayan, bakınan bir insanda 8–10 saat (tahmin) | 8–15 saat |
-| Kırılan jeot | 434–508 | |
-| Kazanılan | 9.650–10.400 zerre | son oda ve lazer ancak oyunun sonlarında alınabilsin |
-| Ziyaret | 45–51 | |
+| Oyunun süresi | deneme oyuncusunda 7,5–8,5 saat; duraklayan, bakınan bir insanda 10–13 saat (tahmin) | 8–15 saat |
+| Kırılan jeot | 479–552 | |
+| Kazanılan | 10.000–13.000 zerre | son oda ve lazer ancak oyunun sonlarında alınabilsin |
+| Ziyaret | 52–59 | |
 | Yeni bir şey açılmadan geçen en uzun süre | yarım saat dolayı | yarım saat dolayı |
-| Enerjinin düşük kaldığı süre | bütün oyunda 6–25 dakika | dikkat istesin, yormasın *(Karar 12)* |
-| Süzgeç temizliği | 8–12 kez | |
+| Enerjinin düşük kaldığı süre | bütün oyunda 8–51 dakika | dikkat istesin, yormasın *(Karar 12)* |
+| Süzgeç temizliği | 12–15 kez | |
+| Dronu tamir etme | 14–16 kez | yarım saatte bir, sıkmasın |
 
 - **Uğultulu taşlar** arka arkaya gelmez; ikisi arasında en az 16 jeot kırılır. Böylece hikâye oyunun tamamına yayılır.
 - **Bakım yükü istasyonla büyür:** her oda, her dron ve lazer biraz enerji yer. Enerji ünitesi dolusunun kaç dakika yeteceğini yazar.

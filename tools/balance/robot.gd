@@ -27,6 +27,7 @@ var fails := 0
 var mouse := Vector2(640, 360)
 var did := {}                          # what was done how often
 var until := 0.0
+var _sat := 0                           # times at the bench since anything else was done
 var errors := Errors.new()
 
 
@@ -559,11 +560,14 @@ func _turn() -> String:
 	for i in st.drones.size():
 		if st.drones[i]["fault"] != "" or not (st.drones[i]["missing"] as Array).is_empty() or not st.parts_for(i).is_empty():
 			return await _tend(i)
-	if st.tray_free() > 0 and not (st.on_bench.is_empty() and st.bin.is_empty()) and _can_open_something():
+	var stones := st.tray_free() > 0 and not (st.on_bench.is_empty() and st.bin.is_empty()) and _can_open_something()
+	if stones and _sat < 2:                          # the drones may keep the bin full for ever: other work gets its turn
+		_sat += 1
 		return await _crack()
+	_sat = 0
 	if st.orders.any(func(o: Dictionary) -> bool: return not st.stones_for(o).is_empty()):
 		return await _deliver()
-	if st.in_place("tray").size() >= 4 or st.tray_free() <= 0:
+	if st.in_place("tray").size() >= 4 or st.tray_free() <= 0 or st.stones.size() >= 14:
 		var used := st.spoken_for()
 		var spare := st.stones.any(func(x: Dictionary) -> bool: return not used.has(x["id"]))
 		if not spare and st.has_room("depo") and st.in_place("shelf").size() < GameState.SHELF_SIZE:
@@ -584,6 +588,8 @@ func _turn() -> String:
 	for id: String in DroneData.SHELF:
 		if st.sells_part(id) and st.money >= int(DroneData.info(id)["price"]):
 			return await _buy_part(id)
+	if stones:
+		return await _crack()
 	if st.bin.size() < st.bin_size():
 		return await _fly()
 	if st.is_blocked():
@@ -682,6 +688,8 @@ func _open_one() -> bool:
 			return await _aside()
 		await _take("fork")
 		var id: String = info["memory"]
+		if st.memories.has(id):
+			fail("the humming stone %s came a second time" % id)
 		for i in 900:
 			if st.memories.has(id) or gb.active == null or gb.shell != GeodeBench.MEMORY:
 				break

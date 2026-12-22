@@ -16,7 +16,7 @@ const SHAKES := 4
 const SHAKE := 0.2                             # seconds each (the "filter" sound keeps the same time)
 const GRIME := Color("8a7d6a")                 # what a clogged filter's paper looks like
 const FLIGHT_TIME := 9.0
-const FLIGHT := [Vector3(9.5, 3.4, -11.5), Vector3(1.6, 1.5, -7.6), Vector3(-9.5, 2.8, -10.5)]
+const FLIGHT: Array[Vector3] = [Vector3(9.5, 3.6, -12.5), Vector3(0.4, 2.4, -8.6), Vector3(-3.6, -1.6, -6.6)]      # belt -> hatch
 
 var room: WorkshopRoom
 var state: GameState
@@ -40,8 +40,8 @@ var ear: Decal                                 # what Ubzum drew on the platform
 var _laser_stone: Node3D
 var _laser_shell := ""
 var _t := 0.0
-var _flight := -1.0
-var _trips := 0.0
+var _dressed := ""                      # the parts the passing drone has on
+var _carried := ""                      # and the shell in its cage
 
 
 func setup(p_room: WorkshopRoom, p_state: GameState) -> void:
@@ -76,10 +76,9 @@ func setup(p_room: WorkshopRoom, p_state: GameState) -> void:
 	ear = _chalk_ear(laser)
 	drone = DroneModel.new()
 	room.add_child(drone)
-	drone.build(["pilot"])
-	drone.name = "PassingDrone"
-	drone.add_cargo(HangarProps.whole_geode("standart_gri", DroneModel.STONE, 70))
+	drone.build()
 	drone.set_burning(true)
+	drone.name = "PassingDrone"
 	drone.visible = false
 	_show()
 
@@ -235,7 +234,7 @@ func step(delta: float) -> void:
 	fan.rotation.z -= FAN_SPIN * lerpf(0.25, 1.0, clampf(air * 2.0, 0.0, 1.0)) * delta
 	_clean = move_toward(_clean, air, delta * 0.9)
 	_show()
-	_fly(delta)
+	_fly()
 	if _laser_on():
 		arms.rotation.y += LASER_SPIN * delta
 
@@ -287,29 +286,42 @@ func _show_laser() -> void:
 		(room.machines["laser"] as Node3D).add_child(_laser_stone)
 
 
-## A drone crosses the windows with a stone in its cage on its way home.
-func _fly(delta: float) -> void:
-	if state == null or state.drone_count() == 0:
+## A drone that flies on its own passes the windows: up out of the hatch when
+## its trip begins, and home at the end with the stone it found.
+func _fly() -> void:
+	var on := -1.0                               # 0 far out in the belt .. 1 at the hatch
+	var who := -1
+	var home := false
+	for i in (state.drones.size() if state != null else 0):
+		if on >= 0.0 or not state.drone_away(i):
+			continue
+		var left := float(state.drones[i]["trip"]) - GameState.DRONE_REST
+		var gone := maxf(state.trip_gone(i) - DroneStand.LIFT_TIME, 0.0)
+		home = left < FLIGHT_TIME
+		if minf(left, gone) < FLIGHT_TIME and gone > 0.0:
+			on = 1.0 - minf(left, gone) / FLIGHT_TIME
+			who = i
+	drone.visible = who >= 0
+	if who < 0:
 		return
-	if _flight < 0.0:
-		_trips -= delta
-		if _trips <= 0.0:
-			_flight = 0.0
-			_trips = GameState.DRONE_TRIP / state.drone_count() * 0.5
-		return
-	_flight += delta / FLIGHT_TIME
-	if _flight >= 1.0:
-		_flight = -1.0
-		drone.visible = false
-		return
-	var a: Vector3 = FLIGHT[0]
-	var b: Vector3 = FLIGHT[1]
-	var c: Vector3 = FLIGHT[2]
-	var p := a.lerp(b, _flight).lerp(b.lerp(c, _flight), _flight)
-	var ahead := a.lerp(b, _flight + 0.02).lerp(b.lerp(c, _flight + 0.02), _flight + 0.02)
-	drone.visible = true
+	var d := state.drones[who]
+	var dressed := str(d["parts"])
+	if dressed != _dressed:
+		_dressed = dressed
+		drone.fit(d["parts"])
+	var shell: String = (d.get("brings", {}) as Dictionary).get("shell", "") if home else ""
+	if shell != _carried:
+		_carried = shell
+		drone.clear_cargo()
+		if shell != "":
+			drone.add_cargo(HangarProps.whole_geode(shell, DroneModel.STONE, 70 + who))
+	var p := _way(on)
+	var ahead := (_way(on + 0.02) - p).normalized() * (1.0 if home else -1.0)
 	drone.position = p + Vector3(0, 0.08 * sin(_t * 2.0), 0)
-	var way := (ahead - p).normalized()
-	drone.basis = Basis.looking_at(way.lerp(Vector3(0, 0, -1), 0.25), Vector3.UP) * Basis(Vector3.BACK, 0.10 * sin(_t * 1.3))
+	drone.basis = Basis.looking_at(ahead.lerp(Vector3(0, 0, -1), 0.25), Vector3.UP) * Basis(Vector3.BACK, 0.10 * sin(_t * 1.3))
 	drone.drive(Vector3(0.2 * sin(_t * 0.9), 0.15 * sin(_t * 1.6), -0.8))
+
+
+func _way(on: float) -> Vector3:
+	return FLIGHT[0].lerp(FLIGHT[1], on).lerp(FLIGHT[1].lerp(FLIGHT[2], on), on)
 

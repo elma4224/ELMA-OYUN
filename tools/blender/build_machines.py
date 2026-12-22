@@ -7,7 +7,7 @@
                      the paper in it darkens with dust
     props_machines   the power unit under the porthole (its crystals and needle
                      are meshes of their own), the laser platform with its
-                     turning arms, the drone
+                     turning arms
     props_story      tea tray, the hollow bread, a wrapped stone, a bowl of
                      zerre, and the gate home that the visitors build
 
@@ -366,39 +366,6 @@ def laser_arms(k):
             k.cable([(0.02, 0.60, 0.455), (0.045, 0.8, 0.535), (0.04, 1.0, 0.47), (0.02, 1.12, 0.38)], 0.008, "rubber")
 
 
-# --- the drone --------------------------------------------------------------------------------------
-
-def drone(k):
-    """A round collector drone, 0.44 m wide; origin = its centre, the eye at +z."""
-    shell = k.blob("cream", (0.40, 0.33, 0.40), (0, 0.015, 0), 0.92, 0.95, 48, 26, name="Shell")
-    k.blob("navy", (0.375, 0.20, 0.375), (0, -0.075, 0), 0.9, 0.95, 44, 20, name="Belly")
-    k.lathe("orange", [(0.195, -0.03), (0.213, -0.026, 0.006), (0.213, 0.01, 0.006), (0.195, 0.016)], (0, 0, 0), Y, 52, name="Belt", k=3)
-    # one big eye
-    e = Vector((0, 0.045, 0.165))
-    n = Vector((0, 0.12, 1)).normalized()
-    k.lathe("charcoal", [(0, 0.0), (0.088, 0.0), (0.092, 0.03, 0.012), (0.074, 0.046, 0.008), (0.064, 0.03), (0, 0.03)], e, n, 40, name="Socket", k=4)
-    k.lathe("glow_cyan", [(0, 0.045), (0.035, 0.041), (0.062, 0.028)], e, n, 32, name="Iris", k=2)
-    k.lathe("screen_off", [(0, 0.052), (0.018, 0.050), (0.026, 0.044)], e, n, 24, name="Pupil", k=2)
-    k.torus("orange", 0.081, 0.006, e + n * 0.044, n, 36, 8)
-    # thrusters
-    for sx in (-1, 1):
-        with k.at((sx * 0.205, 0.0, -0.02), roll=sx * 8):
-            k.lathe("steel_soft", [(0, 0.055), (0.030, 0.055, 0.012), (0.040, 0.01, 0.02), (0.034, -0.05, 0.01), (0.044, -0.075, 0.004), (0.036, -0.075), (0.026, -0.045), (0, -0.04)], (0, 0, 0), Y, 26, name="Thruster", k=4)
-            k.torus("orange", 0.040, 0.005, (0, 0.012, 0), Y, 26, 8)
-            k.cyl("glow_yellow", 0.026, 0.026, 0.004, (0, -0.052, 0), Y, 18, 0.001)
-    # claws tucked under the belly
-    for i in range(3):
-        with k.at((0, -0.135, 0), yaw=i * 120 + 60):
-            k.tube("steel_mid", [(0, 0, 0.075), (0, -0.045, 0.125), (0, -0.10, 0.12), (0, -0.145, 0.07)], 0.0105, 10, 5, name="Claw", rfn=lambda t: 1.1 - 0.45 * t)
-            k.blob("rubber", (0.022, 0.03, 0.022), (0, -0.147, 0.066), 0.8, 0.8, 12, 8)
-            k.cyl("charcoal", 0.016, 0.016, 0.03, (0, 0, 0.078), X, 14, 0.003)
-    # antenna, the ship's badge
-    k.tube("steel_mid", [(0.05, 0.165, -0.06), (0.062, 0.215, -0.075), (0.066, 0.27, -0.085)], 0.0045, 8, 4)
-    k.blob("orange", (0.026, 0.026, 0.026), (0.067, 0.28, -0.087), seg=16, rings=10)
-    k.drape(k.sheet.draw(150, 150, K.eclipse(INK)), (0.078, 0.078), (-0.128, 0.085, 0.115), (-0.70, 0.45, 0.62), Y, shell, "cream")
-    k.lathe("cream_dark", [(0, 0.012), (0.05, 0.010, 0.004), (0.055, 0.0)], (0, 0.177, 0), Y, 28, name="Cap", k=2)
-
-
 # --- tea ----------------------------------------------------------------------------------------------
 
 def tulip(k, p, tea=True):
@@ -549,8 +516,8 @@ KITS = {
     "props_air": ({"AirFilter": air_filter, "FilterTray": filter_tray, "FilterPleats": filter_pleats}, 2048,
                   dict(density={"FilterTray": 1.4, "FilterPleats": 1.2}, edge_r=0.004)),
     "props_machines": ({"PowerUnit": power_unit, "PowerCrystals": power_crystals, "PowerGlass": power_glass, "PowerNeedle": power_needle,
-                        "LaserBase": laser_base, "LaserArms": laser_arms, "Drone": drone}, 2048,
-                       dict(density={"PowerUnit": 1.25, "Drone": 1.5, "PowerNeedle": 1.5}, edge_r=0.004)),
+                        "LaserBase": laser_base, "LaserArms": laser_arms}, 2048,
+                       dict(density={"PowerUnit": 1.25, "PowerNeedle": 1.5}, edge_r=0.004)),
     "props_story": ({"TeaSet": tea_set, "Bread": bread, "Bundle": bundle, "ZerreBowl": zerre_bowl, "GateRing": gate_ring, "GateStones": gate_stones}, 2048,
                     dict(density={"TeaSet": 2.6, "Bread": 2.0, "Bundle": 2.0, "ZerreBowl": 2.8, "GateRing": 0.9}, edge_r=0.004)),
 }

@@ -54,6 +54,7 @@ const TRUST_NAMES := ["Mesafe", "Alışveriş", "Merak", "Güven", "Sofra"]
 const VISITORS := ["zib", "zub", "zab"]
 const DRONE_TRIP := 95.0               # seconds a drone on its own needs for one stone
 const DRONE_REST := 9.0                 # seconds a drone that flies on its own stands on its lift between two trips
+const DRONE_NEAR := 19.0                # this long before its next trip it has a stone and can be seen from the windows
 const MAX_DRONES := 3                  # the player's own and two in the drone room
 const KIT_PRICE := 120                 # the third drone, in its box
 const LASER_TIME := 60.0               # seconds the laser needs for one stone
@@ -106,6 +107,7 @@ var drones: Array[Dictionary] = [DroneData.fresh()]      # the first is the play
 var parts: Array[String] = []          # drone parts bought and not mounted yet
 var drone_out := false                 # the player flies the first drone right now
 var on_board := 0                      # stones in its cage: they have a place in the bin
+var hum_out := false                   # a humming stone drifts where the player's drone flies, or lies in its cage
 var held_drone := -1                   # somebody works on this one: it stays in
 var laser_wait := 0.0
 var carry_wait := CARRY_TIME
@@ -317,9 +319,18 @@ func roll_geode(with_memory := false) -> Dictionary:
 func add_geode(g: Dictionary) -> bool:
 	if bin.size() >= bin_size():
 		return false
-	bin.append(g)
+	bin.append(roll_geode() if _is_twin(g) else g)
 	bin_changed.emit()
 	return true
+
+
+func _hums(g: Dictionary) -> bool:
+	return g["memory"] != ""
+
+
+## A humming stone that is known already, or that would be the second one on board.
+func _is_twin(g: Dictionary) -> bool:
+	return _hums(g) and (memories.has(g["memory"]) or has_memory_geode())
 
 
 ## Gives rock `i` of the bin back to the belt. A humming stone stays.
@@ -349,8 +360,9 @@ func add_memory_geode(id: String) -> void:
 	bin_changed.emit()
 
 
+## A humming stone is on board or on its way.
 func has_memory_geode() -> bool:
-	return bin.any(func(g: Dictionary) -> bool: return g["memory"] != "") or on_bench.any(func(g: Dictionary) -> bool: return g["memory"] != "")
+	return hum_out or bin.any(_hums) or on_bench.any(_hums) or drones.any(func(d: Dictionary) -> bool: return d.has("brings") and _hums(d["brings"]))
 
 
 ## Takes the humming stone away (a visitor wrapped it up).
@@ -368,7 +380,7 @@ func drop_memory_geode() -> void:
 
 ## A stone the player's drone brought home.
 func caught(g: Dictionary) -> bool:
-	if g["memory"] != "":
+	if _hums(g) and not _is_twin(g):
 		add_memory_geode(g["memory"])
 	elif not add_geode(g):
 		return false
@@ -725,18 +737,26 @@ func _run_drones(delta: float) -> void:
 		if not drone_works(i) or bin.size() + on_board >= bin_size():
 			continue
 		d["trip"] = float(d["trip"]) - delta * machine_speed()
-		if float(d["trip"]) < DRONE_REST and not d.has("brings"):      # home: the stone lies in its cage
+		if float(d["trip"]) < DRONE_NEAR and not d.has("brings"):      # in sight of the ship, with the stone in its cage
 			d["brings"] = roll_geode("near_eye" in d["parts"])
 		if d["trip"] <= 0.0:
 			d["trip"] = trip_time(i)
-			add_geode(d["brings"])
+			d["of"] = d["trip"]
+			var stone: Dictionary = d["brings"]
 			d.erase("brings")
+			add_geode(stone)
 			wear_drone(i, DroneData.WEAR_TRIP)
 
 
 ## Seconds drone `i` is away for one stone: every part helps.
 func trip_time(i: int) -> float:
 	return DRONE_TRIP * DroneData.trip_share(drones[i]["parts"])
+
+
+## Seconds since drone `i` set out.
+func trip_gone(i: int) -> float:
+	var whole: float = drones[i]["of"]
+	return (whole if whole > 0.0 else trip_time(i)) - float(drones[i]["trip"])
 
 
 ## Places left in the ore bin.
@@ -788,6 +808,7 @@ func mend_drone(i: int) -> void:
 ## The player's drone is back on its lift.
 func landed() -> void:
 	drone_out = false
+	hum_out = false
 	on_board = 0
 	stats["flights"] += 1
 	flags["flown"] = true
@@ -869,6 +890,7 @@ func set_auto(i: int, on: bool) -> bool:
 	drones[i]["auto"] = on
 	if on:
 		drones[i]["trip"] = trip_time(i) * 0.4
+		drones[i]["of"] = drones[i]["trip"]
 	drones_changed.emit()
 	check_story()
 	return true
@@ -1188,6 +1210,12 @@ static func from_dict(d: Dictionary) -> GameState:
 			s.drones.append(DroneData.from_dict(dr))
 	else:
 		s._bring_drones()
+	var hums: Array[String] = []
+	for g in s.bin:                        # an older save may hold a humming stone that is known already
+		if s._hums(g) and (s.memories.has(g["memory"]) or g["memory"] in hums):
+			g["shell"] = "standart_gri"
+			g["memory"] = ""
+		hums.append(g["memory"])
 	s._next_id = int(d.get("next_id", 1))
 	s._next_order = int(d.get("next_order", 1))
 	if d.has("rng"):

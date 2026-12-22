@@ -143,7 +143,9 @@ func _build_window_wall(windows: Array) -> void:
 		var wide := 2.88 if d[0] == "pano" else 1.44
 		var c: float = d[1]
 		_columns(w, x, c - wide / 2.0)
-		_module(w, Hangar.OPENINGS, "PanoramaWindow" if d[0] == "pano" else "PortholeWall", Vector3(c, 0, 0))
+		var piece := _module(w, Hangar.OPENINGS, "PanoramaWindow" if d[0] == "pano" else "PortholeWall", Vector3(c, 0, 0))
+		if d[0] == "pano":
+			_hangar.shut_frame(piece)
 		_module(w, Hangar.GLASS, "PanoramaGlass" if d[0] == "pano" else "PortholeGlass", Vector3(c, 0, 0))
 		x = c + wide / 2.0
 	_columns(w, x, RoomSets.W / 2.0)

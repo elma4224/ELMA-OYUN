@@ -174,6 +174,7 @@ func _go_out() -> void:
 		var due := StoryData.next_memory(state)
 		if due != "":
 			infos[randi_range(5, 9)] = {"shell": "ani_tasi", "dusty": false, "grams": 120, "memory": due}
+			state.hum_out = true
 		belt = BeltField.new()
 		add_child(belt)
 		belt.build(state.zone, infos)
@@ -279,6 +280,7 @@ func _come_in() -> void:
 
 ## Everything the claws brought goes into the ore bin.
 func _unload() -> void:
+	state.hum_out = false
 	for info in cage:
 		if state.caught(info):
 			stone_caught.emit(info)

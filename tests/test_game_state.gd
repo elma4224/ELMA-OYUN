@@ -3,6 +3,12 @@ extends RefCounted
 ## rooms, orders, upkeep, visitors and saving.
 
 
+func _check(cond: bool, msg: String) -> bool:
+	if not cond:
+		push_error(msg)
+	return cond
+
+
 func _rich(money := 100000) -> GameState:
 	var s := GameState.new(7)
 	s.money = money
@@ -307,6 +313,49 @@ func test_drones_fill_the_bin_and_the_laser_cracks() -> bool:
 
 ## The second drone lays the tray out on the shelf, but never under somebody's
 ## hands, and the last few stones stay in the tray.
+## Two drones and the player's own flight never bring the same humming stone.
+func test_one_humming_stone_at_a_time() -> bool:
+	var s := GameState.new(5)
+	s.tools.append("fork")
+	s.rooms[Vector2i(-1, 0)] = "lab"
+	while s.drones.size() < 3:
+		s.drones.append(DroneData.fresh())
+	for i in [1, 2]:
+		s.drones[i]["parts"] = ["pilot", "near_eye", "big_cage", "strong_jets"]
+		s.set_auto(i, true)
+	var hums := func(g: Dictionary) -> bool: return g["memory"] != ""
+	var ok := true
+	var came: Array[String] = []
+	for n in 9000:
+		s.energy = 1.0
+		s.air = 1.0
+		for i in [1, 2]:
+			s.drones[i]["fault"] = ""
+		s.tick(3.0)
+		var on_way := s.bin.filter(hums).size() + s.drones.filter(func(d: Dictionary) -> bool: return d.has("brings") and hums.call(d["brings"])).size()
+		if not _check(on_way <= 1, "%d humming stones at once" % on_way):
+			return false
+		for g: Dictionary in s.bin.filter(hums):
+			ok = _check(not g["memory"] in came, "%s came twice" % g["memory"]) and ok
+			came.append(g["memory"])
+			s.memories[g["memory"]] = "open"
+			s.memory_due = 0
+		s.bin.clear()
+	ok = _check(came.size() == MemoryData.ORDER.size(), "only %d of %d came" % [came.size(), MemoryData.ORDER.size()]) and ok
+	# the player flies with one before the drone, and a twin that comes aboard all the same
+	s.memories.erase(MemoryData.ORDER[-1])
+	s.hum_out = true
+	ok = _check(StoryData.next_memory(s) == "", "a second one is promised while one is out there") and ok
+	s.hum_out = false
+	ok = _check(StoryData.next_memory(s) == MemoryData.ORDER[-1], "the last one is not promised") and ok
+	var twin := {"shell": "ani_tasi", "dusty": false, "grams": 120, "memory": MemoryData.ORDER[0]}
+	s.caught(twin.duplicate())
+	ok = _check(s.bin.size() == 1 and not s.has_memory_geode(), "a known stone hums in the bin") and ok
+	s.bin.append(twin.duplicate())
+	ok = _check(not GameState.from_dict(s.to_dict()).has_memory_geode(), "an old save keeps the twin") and ok
+	return ok
+
+
 func test_the_second_drone_tidies_the_tray() -> bool:
 	var s := GameState.new(6)
 	s.rooms = {Vector2i(-1, 0): "dron", Vector2i(-1, 1): "depo"}

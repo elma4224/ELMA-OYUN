@@ -75,7 +75,7 @@ func values() -> Array:
 ## How far the next stone of a drone that flies on its own has come: 0 .. 1.
 func _trip() -> float:
 	var d := state.drones[index]
-	return clampf(1.0 - float(d["trip"]) / state.trip_time(index), 0.0, 1.0) if d["auto"] and state.drone_whole(index) else 0.0
+	return clampf(1.0 - float(d["trip"]) / (float(d["trip"]) + maxf(1.0, state.trip_gone(index))), 0.0, 1.0) if d["auto"] and state.drone_whole(index) else 0.0
 
 
 ## A line of the state in plain words.

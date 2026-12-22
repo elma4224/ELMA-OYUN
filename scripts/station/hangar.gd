@@ -45,6 +45,8 @@ const RIB_D := 0.2                   # ribs stand this far out of walls and vaul
 const WINDOWS := [Vector2(-5.76, -2.88), Vector2(-1.44, 1.44)]
 const PORTHOLE := Vector2(2.88, 4.32)
 const WIN_CY := 1.7                  # window and porthole centre height
+const FRAME := Vector2(2.72, 1.84)   # outer size of the big windows' frame
+const BASE_H := 0.12
 const DOOR_SPAN := Vector2(-2.16, 2.16)
 const DOOR_OPEN := Vector2(3.36, 2.76)   # clear width, height
 const ALCOVES := [Vector2(-6.48, -3.6), Vector2(3.6, 6.48)]
@@ -153,7 +155,7 @@ func _build_walls() -> void:
 	for w in WINDOWS:
 		_columns(win, edges[-1], w.x)
 		var c: float = (w.x + w.y) / 2.0
-		module(win, OPENINGS, "PanoramaWindow", Vector3(c, 0, 0), 0.0, "PanoramaWindow")
+		shut_frame(module(win, OPENINGS, "PanoramaWindow", Vector3(c, 0, 0), 0.0, "PanoramaWindow"))
 		module(win, GLASS, "PanoramaGlass", Vector3(c, 0, 0), 0.0, "PanoramaGlass")
 		edges.append(w.y)
 	_columns(win, edges[-1], PORTHOLE.x)
@@ -278,15 +280,40 @@ func _build_seals() -> void:
 	for sx in [-1.0, 1.0]:
 		seal(g, Vector3(sx * HALF_W, WALL_H, MID_Z), Vector3(-sx, 0, 0), Vector3.DOWN, HALL_D, 0.6)     # narrow: the ship's skin is close there
 	for a: Vector2 in ALCOVES:
-		seal(g, Vector3(a.x, ALCOVE_H / 2.0, DOOR_Z + ALCOVE_D), Vector3(0, 0, -1), Vector3.RIGHT, ALCOVE_H + 0.2)
-		seal(g, Vector3(a.y, ALCOVE_H / 2.0, DOOR_Z + ALCOVE_D), Vector3(0, 0, -1), Vector3.LEFT, ALCOVE_H + 0.2)
+		seal(g, Vector3(a.x, ALCOVE_H / 2.0, DOOR_Z + ALCOVE_D), Vector3(0, 0, -1), Vector3.RIGHT, ALCOVE_H + 0.9)
+		seal(g, Vector3(a.y, ALCOVE_H / 2.0, DOOR_Z + ALCOVE_D), Vector3(0, 0, -1), Vector3.LEFT, ALCOVE_H + 0.9)
 	module(g, SEALS, "Sill", Vector3(0, 0, DOOR_Z), 180.0, "Sill")
+	for sx in [-1.0, 1.0]:                        # where the flat ceiling turns into the slopes
+		var corner := Vector3(sx * (HALF_W - SLOPE_IN), HALL_H, MID_Z)
+		seal(g, corner, Vector3(-sx, 0, 0), Vector3.DOWN, HALL_D)
+		strip(g, corner, Vector3.DOWN, Vector3.BACK, HALL_D)
+	# over the baseboards, except where a door may open
+	strip(g, Vector3(0, BASE_H, WIN_Z), Vector3.BACK, Vector3.RIGHT, HALL_W, 0.12)
+	for k: Vector2 in [Vector2(-HALF_W, ALCOVES[0].x), Vector2(ALCOVES[0].y, DOOR_SPAN.x), Vector2(DOOR_SPAN.y, ALCOVES[1].x), Vector2(ALCOVES[1].y, HALF_W)]:
+		strip(g, Vector3((k.x + k.y) / 2.0, BASE_H, DOOR_Z), Vector3.FORWARD, Vector3.RIGHT, k.y - k.x, 0.12)
+	for k: Vector2 in [Vector2(WIN_Z, BAYS["LA"] - GRID), Vector2(BAYS["LA"] + GRID, BAYS["LD"] - GRID), Vector2(BAYS["LD"] + GRID, DOOR_Z)]:
+		for sx in [-1.0, 1.0]:
+			strip(g, Vector3(sx * HALF_W, BASE_H, (k.x + k.y) / 2.0), Vector3(-sx, 0, 0), Vector3.BACK, k.y - k.x, 0.12)
 
 
 ## Closes the edge through `at` between two surfaces that face `a` and `b`.
 func seal(parent: Node3D, at: Vector3, a: Vector3, b: Vector3, length: float, wide := 1.0) -> void:
 	var mi := module(parent, SEALS, "Seal", at)
 	mi.basis = Basis(b.cross(a).normalized() * -1.0, -b, a) * Basis.from_scale(Vector3(length / SEAL_LEN, wide, wide))
+
+
+## Strips round the frame of a big window (`win`, its wall piece).
+func shut_frame(win: Node3D) -> void:
+	for s in [-1.0, 1.0]:
+		strip(win, Vector3(s * FRAME.x / 2.0, WIN_CY, 0), Vector3.BACK, Vector3.UP, FRAME.y + 0.06, 0.09)
+		strip(win, Vector3(0, WIN_CY + s * FRAME.y / 2.0, 0), Vector3.BACK, Vector3.RIGHT, FRAME.x, 0.09)
+
+
+## Closes a slit in a flat wall that faces `front`: a sheet behind it, `along` the slit.
+func strip(parent: Node3D, at: Vector3, front: Vector3, along: Vector3, length: float, wide := 0.2) -> void:
+	var mi := module(parent, SEALS, "Sill", at, 0.0, "Strip")
+	mi.basis = Basis(along, front, along.cross(front)) * Basis.from_scale(Vector3(length / DOOR_SPAN.y / 2.0, 1.0, wide / 0.5))
+	mi.position += along.cross(front) * wide * 0.2            # the sheet lies off its own middle
 
 
 func _build_outside() -> void:

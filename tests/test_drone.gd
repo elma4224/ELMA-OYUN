@@ -381,10 +381,19 @@ func test_a_drone_on_its_own_comes_and_goes() -> bool:
 	var run := func(stand: DroneStand, seconds: float) -> void:
 		for i in int(seconds / STEP):
 			stand.step(STEP)
+	s.tick(4.0)
+	r.life.step(STEP)
+	ok = _check(r.life.drone.visible and r.life.drone.cargo.is_empty() and r.life.drone.position.y < 0.5, "it is not seen leaving: %s" % r.life.drone.position) and ok
 	run.call(st, 4.0)
 	ok = _check(st.away == 1.0 and not st.model.visible and st.lift.position.y < -1.6 and st.screen.status()[0] == "Dışarıda taş arıyor", "it does not leave: %.2f, %s" % [st.away, st.screen.status()]) and ok
 	var had := s.bin.size() + s.on_bench.size()                # the bench helps itself from the bin
-	s.tick(float(s.drones[1]["trip"]) - GameState.DRONE_REST + 1.0)
+	s.tick(12.0)
+	r.life.step(STEP)
+	ok = _check(not r.life.drone.visible, "it hangs about at the windows") and ok
+	s.tick(float(s.drones[1]["trip"]) - GameState.DRONE_REST - 5.0)
+	r.life.step(STEP)
+	ok = _check(r.life.drone.visible and r.life.drone.cargo.size() == 1 and r.life.drone.position.x > -3.0, "it is not seen coming home: %s" % r.life.drone.position) and ok
+	s.tick(6.0)
 	run.call(st, 4.0)
 	ok = _check(st.away == 0.0 and st.model.visible and st.lift.position.y == 0.0 and st.model.cargo.size() == 1 and s.bin.size() + s.on_bench.size() == had, "it does not come home with a stone") and ok
 	s.tick(GameState.DRONE_REST)
