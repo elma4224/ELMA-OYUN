@@ -13,6 +13,7 @@ const WIDTH := 900.0
 var root: Control
 var slip: PanelContainer
 var curtain: ColorRect
+var visor: ColorRect                     # the helmet's glass, seen from inside
 var _box: MarginContainer
 var _script: HBoxContainer
 var _sound: HBoxContainer
@@ -34,6 +35,15 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = UiKit.theme()
 	add_child(root)
+	visor = ColorRect.new()
+	visor.name = "Visor"
+	var m := ShaderMaterial.new()
+	m.shader = load("res://assets/shaders/visor_rim.gdshader")
+	visor.material = m
+	visor.set_anchors_preset(Control.PRESET_FULL_RECT)
+	visor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visor.visible = false
+	root.add_child(visor)
 	curtain = ColorRect.new()
 	curtain.color = Color(UiKit.INK, 0.0)
 	curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -69,6 +79,12 @@ func _next_key() -> Control:
 	_next = UiKit.row(8, [UiKit.gap(), UiKit.key("Boşluk", 15), UiKit.text("Devam", 17, UiKit.INK_SOFT)])
 	_next.modulate.a = 0.0
 	return _next
+
+
+## Through the player's own eyes: how far the visor is down, 0 .. 1.
+func set_visor(k: float) -> void:
+	visor.visible = k > 0.0
+	(visor.material as ShaderMaterial).set_shader_parameter("shut", k)
 
 
 ## Something seen, written in the player's hand.

@@ -5,7 +5,7 @@ extends RefCounted
 
 const DIR := "res://assets/audio/ui/"
 const VOICES := 5
-const LEVEL := {"hover": -20.0, "press": -9.0, "open": -7.0, "close": -9.0, "page": -8.0, "stamp": -5.0, "coin": -7.0, "deny": -11.0, "write": -10.0}
+const LEVEL := {"hover": -20.0, "press": -9.0, "open": -7.0, "close": -9.0, "page": -8.0, "stamp": -5.0, "coin": -7.0, "deny": -11.0, "write": -10.0, "visor": -7.0, "visor_open": -9.0}
 
 static func path_of(n: String) -> String:
 	return DIR + n + ".ogg"

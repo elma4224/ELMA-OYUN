@@ -142,6 +142,21 @@ def shaken():
                          (1.68, 0.85, rec(PC + "LogDrumLo_MedM_v1_rr2_Sum", 0.16, 0, 60, 1000)), (1.69, 0.45, rec(M1 + "metal_hit7", 0.24, 0, 80, 2200)), (1.76, 0.42, latch(1))), 0.10, 0.8, 0.3)
 
 
+def helmet(shut):
+    """The visor of the suit, timed with PlayerBody.VISOR_TIME: the latch, the
+    glass running in its groove, and the soft seal with a breath of air."""
+    r = rng(67 if shut else 71)
+    latch = lay(0.12, (0, 0.8, rec(M1 + "metal_hit11", 0.10, 12, 1100, 7500)), (0.004, 0.6, rec(WOOD + "wood_click_mp", 0.07, 5, 300, 4600)))
+    up, down = ((0, 0), (0.12, 0.8), (0.75, 1.0), (1, 0.0)), ((0, 0), (0.12, 1.0), (0.7, 0.6), (1, 0))
+    glass = lay(0.72, (0, 0.55, noise(0.70, 700, 4200, r, up if shut else down)), (0, 0.30, rec(M1 + "brick_scrape2", 0.68, 5, 900, 5200, a=0.08, b=0.12)),
+                (0, 0.26, tone(0.70, 172 if shut else 236, 236 if shut else 168, (1, 0.45, 0.22, 0.1), ((0, 0), (0.1, 1), (0.85, 0.9), (1, 0)), 0.006)))
+    seal = lay(0.5, (0, 1.0, rec(SKIN + "EthnicLargeHand_hit_mp_1", 0.20, -1, 50, 900)), (0.002, 0.45, rec(PC + "LogDrumLo_MedM_v1_rr2_Sum", 0.14, 3, 80, 1300)), (0.03, 0.30, noise(0.42, 2200, 9000, r, ((0, 0.9), (0.2, 0.5), (1, 0)))))
+    if shut:
+        return room(lay(1.35, (0, 0.40, latch), (0.02, 0.55, glass), (0.68, 1.0, seal), (0.74, 0.30, latch)), 0.10, 0.6, 0.3)
+    air = noise(0.30, 1800, 8500, r, ((0, 0), (0.06, 1), (0.4, 0.4), (1, 0)))
+    return room(lay(1.1, (0, 0.55, latch), (0.02, 0.55, air), (0.05, 0.55, glass), (0.72, 0.45, latch)), 0.10, 0.6, 0.3)
+
+
 def ui():
     r = rng(5)
     clink = lambda s, g, d=0.7: lay(d, (0, 0.55 * g, rec(MET + "Fing_Cymb", d, s, 1200, 9000, b=0.5)), (0, 0.6 * g, rec(PC + "temp/Triangle3-HitFM_v1_rr1_Sum", d, s - 5, 900, 9000, b=0.4)), (0.001, 0.35 * g, rec(M1 + "glass_break2", 0.09, s - 4, 1500, 9000)))
@@ -165,9 +180,11 @@ def ui():
         "door": room(lay(2.3, (0, 0.45, noise(0.75, 1400, 8000, r, ((0, 0), (0.05, 1), (0.35, 0.45), (1, 0)))), (0.03, 0.8, rec(M1 + "metal_hit7", 0.7, -5, 35, 900)), (0.26, 0.34, rec(M1 + "chaingrindLoop", 1.35, -7, 50, 900, start=1.0, a=0.25, b=0.4)), (0.26, 0.22, tone(1.35, 58, 74, (1, 0.6, 0.4, 0.2), ((0, 0), (0.2, 1), (0.85, 1), (1, 0)), 0.01)),
                          (1.62, 0.95, rec(M1 + "metal_hit6", 0.6, -7, 35, 1100)), (1.66, 0.2, noise(0.4, 1500, 7000, r, ((0, 1), (1, 0))))), 0.22, 1.5, 0.8, 0.45),
         "filter": shaken(),
+        "visor": helmet(True),
+        "visor_open": helmet(False),
         "knock": room(lay(1.5, *[(t, g, lay(0.5, (0, 1.0, rec(M1 + "metal_hit11", 0.5, -3 + d, 40, 1300)), (0, 0.35, rec(PC + "LogDrumLo_MedM_v2_rr2_Sum", 0.3, 4 + d, 60, 1200)))) for t, g, d in ((0.0, 0.85, 0), (0.44, 1.0, 0.4), (0.90, 0.7, -0.3))]), 0.30, 1.8, 0.9, 0.35),
     }
-    return {k: (v, {"hover": -14, "press": -8, "write": -9, "polish": -10}.get(k, -4)) for k, v in out.items()}
+    return {k: (v, {"hover": -14, "press": -8, "write": -9, "polish": -10, "visor": -7, "visor_open": -9}.get(k, -4)) for k, v in out.items()}
 
 
 # --- the bench ---------------------------------------------------------------------------------

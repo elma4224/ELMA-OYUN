@@ -4,6 +4,9 @@ extends Node3D
 ## come in, stand where the scene wants them, speak and gesture, wait for an
 ## answer, hand things over and leave again. What is said and what it changes
 ## is written in VisitData and GameState; this class only stages it.
+## Seen from behind the shoulder, the player's own figure stands at the edge of
+## the picture (`_me`), the helmet shut; a scene of the story begins with a
+## look at its face while the visor comes down.
 
 signal finished(visit: Dictionary)
 signal ending_reached
@@ -32,9 +35,20 @@ const FACES_AT := 0.35                   # how far down the picture the faces ar
 const LIT := 1 << 9                      # a render layer of their own: the talk's light falls on them alone
 const TABLE_AT := Vector3(0.02, 0, -2.78)
 const GATE_AT := Vector3(0, 0, 7.35)
+## Over the shoulder: the figure's head stands this far from the left edge of a
+## 16:9 picture and from the camera (metres); the visitors share what is free
+## beside it (shares of the width; three need a wider picture).
+const ME_X := 0.13
+const ME_FROM := 1.3
+const FREE := Vector2(0.28, 0.94)
+const FREE_THREE := Vector2(0.35, 0.93)
+const WIDER := 7.0
+const WIDE := 16.0 / 9.0
+const HELMET_TIME := 1.9                 # the look at the player's face
+const CUT := 0.22                        # the curtain between two pictures
 const THANKS := [["Tavu.", "Teşekkür.", 2], ["Uru tavu.", "Çok teşekkür.", 2]]
 
-enum Phase { OFF, OPEN, COME, TALK, FADE_OUT, FADE_IN, GO, SHUT }
+enum Phase { OFF, HELMET, OPEN, COME, TALK, FADE_OUT, FADE_IN, GO, SHUT }
 
 var room: WorkshopRoom
 var state: GameState
@@ -56,12 +70,16 @@ var _options: Array = []
 var _from := Transform3D.IDENTITY
 var _from_fov := 60.0
 var _glide := 1.0
+var _cut := false
 var _props: Node3D
 var _gate: Node3D
 var _gate_light: OmniLight3D
 var _key: OmniLight3D
 var _rim: OmniLight3D
 var _rng := RandomNumberGenerator.new()
+var _third := false                      # the player's figure plays along
+var _curtain := 0.0
+var _glass := 0.0                        # the visor before the player's own eyes
 
 
 func setup(p_room: WorkshopRoom, p_state: GameState) -> void:
@@ -108,7 +126,10 @@ func begin(v: Dictionary) -> void:
 	_place = "door" if v["kind"] == "talk" else VisitData.SCENES[v["id"]].get("stage", "door")
 	steps = _talk_steps(v["who"]) if v["kind"] == "talk" else VisitData.SCENES[v["id"]]["steps"].duplicate()
 	at = -1
+	_third = room.player.is_outside()
 	room.player.set_busy(true)
+	if not _third:
+		room.player.away = true              # through its own eyes there is no figure to see
 	hud = VisitHud.new()
 	add_child(hud)
 	hud.next_wanted.connect(next)
@@ -130,9 +151,29 @@ func begin(v: Dictionary) -> void:
 	var hold: Dictionary = {} if v["kind"] == "talk" else VisitData.SCENES[v["id"]].get("hold", {})
 	for w in hold:
 		_give_in_hand(_person(w), hold[w])
+	_t = 0.0
+	if _third:
+		room.player.set_process(false)       # from here on the figure is moved by the scene
+		phase = Phase.HELMET
+		return
+	_look_from("door", false)
+	_shut_visor(true)
+	_open_door()
+
+
+## The helmet belongs shut while the airlock is open; seen from outside or
+## through the glass itself.
+func _shut_visor(on: bool, heard := true) -> void:
+	if room.player.body.visor_shut == on:
+		return
+	room.player.body.shut_visor(on)
+	if heard:
+		UiSounds.play("visor" if on else "visor_open")
+
+
+func _open_door() -> void:
 	phase = Phase.OPEN
 	_t = 0.0
-	_look_from("door", false)
 	UiSounds.play("door")
 
 
@@ -167,7 +208,36 @@ func _person(who: String) -> Visitor:
 
 
 func _eye(stage: String) -> Vector3:
-	return _shot(stage)[0]
+	return _me(stage) + Vector3(0, 1.6, 0) if _third else _shot(stage)[0]
+
+
+## Where the player's figure stands on the floor of the picture.
+func _me(stage: String) -> Vector3:
+	var c := _shot(stage)
+	var from: Vector3 = c[0]
+	var way := (((c[1] as Vector3) - from) * Vector3(1, 0, 1)).normalized().rotated(Vector3.UP, -_angle(ME_X, c[2]))
+	var p := from + way * ME_FROM
+	return Vector3(p.x, 0, p.z)
+
+
+## The angle, to the right, at which a share of the picture's width lies.
+static func _angle(x: float, fov: float) -> float:
+	return atan((x * 2.0 - 1.0) * WIDE * tan(deg_to_rad(fov) * 0.5))
+
+
+## The picture turned so that the visitors fill the part beside the figure.
+func _beside(stage: String, from: Vector3, aim: Vector3, fov: float) -> Vector3:
+	var ahead := (aim - from) * Vector3(1, 0, 1)
+	var lo := INF
+	var hi := -INF
+	for m: Vector3 in STAGES[stage]["marks"][maxi(0, people.size() - 1)]:
+		var a := -ahead.signed_angle_to((m - from) * Vector3(1, 0, 1), Vector3.UP)
+		lo = minf(lo, a)
+		hi = maxf(hi, a)
+	var free := FREE if people.size() < 3 else FREE_THREE
+	var turn := 0.5 * (lo + hi) - 0.5 * (_angle(free.x, fov) + _angle(free.y, fov))
+	var p := from + ahead.rotated(Vector3.UP, -turn)
+	return Vector3(p.x, aim.y, p.z)
 
 
 ## The picture for the people who are there: [position, what it looks at, angle].
@@ -187,11 +257,15 @@ func _shot(stage: String) -> Array:
 	var face := 0.5 * (top + low)
 	var aim: Vector3 = c[1]
 	var small := clampf((1.75 - top) / 0.7, 0.0, 1.0)
-	var at_: Vector3 = (c[0] as Vector3).lerp(aim, 0.24 * small)
-	var tall := 2.0 * tan(deg_to_rad(float(c[2])) * 0.5) * at_.distance_to(aim)
-	at_.y = clampf(face + 0.06, 0.95, 1.62)
-	aim.y = face - (0.5 - float(STAGES[stage].get("faces", FACES_AT))) * tall
-	return [at_, aim, c[2]]
+	var at_: Vector3 = (c[0] as Vector3).lerp(aim, (0.10 if _third else 0.24) * small)
+	var fov: float = c[2] + (WIDER if _third and people.size() > 2 else 0.0)
+	var tall := 2.0 * tan(deg_to_rad(fov) * 0.5) * at_.distance_to(aim)
+	at_.y = clampf(face + 0.06, 1.44 if _third else 0.95, 1.62)
+	var down: float = STAGES[stage].get("faces", FACES_AT)
+	if _third:
+		down += 0.13 * small                     # the figure is taller than Zaleya: its head stays in the picture
+	aim.y = face - (0.5 - down) * tall
+	return [at_, _beside(stage, at_, aim, fov) if _third else aim, fov]
 
 
 func _look_from(stage: String, at_once: bool) -> void:
@@ -199,6 +273,7 @@ func _look_from(stage: String, at_once: bool) -> void:
 	_from = room.camera.transform
 	_from_fov = room.camera.fov
 	_glide = 1.0 if at_once else 0.0
+	_cut = at_once
 
 
 func _camera(delta: float) -> void:
@@ -218,10 +293,13 @@ func _camera(delta: float) -> void:
 		var aim: Vector3 = c[1]
 		if speaker != null and people.size() > 1:
 			var to_speaker := speaker.head_point()
-			aim = aim.lerp(Vector3(to_speaker.x, aim.y + 0.35 * (to_speaker.y - aim.y), to_speaker.z), 0.22)
+			aim = aim.lerp(Vector3(to_speaker.x, aim.y + 0.35 * (to_speaker.y - aim.y), to_speaker.z), 0.08 if _third else 0.22)
 		to = Transform3D(Basis.looking_at(aim - (c[0] as Vector3) - sway, Vector3.UP), (c[0] as Vector3) + sway)
 		fov = c[2]
-	if k >= 1.0 and people.size() > 1:
+	if _cut:                                     # another place: nothing swings over
+		_cut = false
+		room.camera.transform = to
+	elif k >= 1.0 and people.size() > 1:
 		var q := room.camera.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), 1.0 - exp(-delta * 2.2))
 		room.camera.transform = Transform3D(Basis(q), to.origin)
 	else:
@@ -256,8 +334,16 @@ func step(delta: float) -> void:
 	_t += delta
 	for p in people:
 		p.step(delta)
+	if _third:
+		_move_me(delta)
+	else:
+		_glass = move_toward(_glass, 1.0 if room.player.body.visor_shut else 0.0, delta / PlayerBody.VISOR_TIME)
+		hud.set_visor(smoothstep(0.0, 1.0, _glass))
 	var door := room.hangar.airlock
 	match phase:
+		Phase.HELMET:
+			_put_helmet_on()
+			return
 		Phase.OPEN:
 			door.open(_t / DOOR_TIME)
 			if _t >= DOOR_TIME * 0.7 and not people[0].is_walking():
@@ -296,6 +382,8 @@ func step(delta: float) -> void:
 		Phase.SHUT:
 			door.open(1.0 - _t / DOOR_TIME)
 			if _t >= DOOR_TIME:
+				_shut_visor(false)
+			if _t >= DOOR_TIME + (0.0 if _third else PlayerBody.VISOR_TIME):
 				_end()
 				return
 	_camera(delta)
@@ -311,13 +399,73 @@ func _come_in() -> void:
 		people[i].arrived.connect(func() -> void: people[i].face(_eye(_stage)), CONNECT_ONE_SHOT)
 
 
+## The figure stands where the picture wants it, turned to the visitors.
+func _move_me(delta: float) -> void:
+	var body := room.player.body
+	var to := Vector3(0, 1.5, Hangar.DOOR_Z)
+	if phase in [Phase.TALK, Phase.FADE_IN] and speaker != null:
+		to = speaker.head_point()
+	elif phase == Phase.COME:
+		to = people[0].head_point()
+	var d := to - body.head_point()
+	if phase == Phase.HELMET and _t < CUT:
+		body.walk_with(delta, room.player.position, Vector3.ZERO, body.heading, Basis(Vector3.UP, body.heading).z)
+	else:
+		body.walk_with(delta, room.player.position, Vector3.ZERO, atan2(d.x, d.z), d.normalized())
+	body.show_as("whole")
+
+
+func _place_me(stage: String) -> void:
+	var p := _me(stage)
+	var mid := Vector3.ZERO
+	for m: Vector3 in STAGES[stage]["marks"][people.size() - 1]:
+		mid += m / people.size()
+	var d := mid - p
+	room.player.position = p
+	room.player.velocity = Vector3.ZERO
+	room.player.yaw = atan2(-d.x, -d.z)
+	room.player.pitch = deg_to_rad(-4.0)
+	room.player.body.place(p, atan2(d.x, d.z))
+
+
+## A look at the player's face while the visor comes down; small talk goes
+## straight to the door.
+func _put_helmet_on() -> void:
+	var body := room.player.body
+	var story: bool = visit["kind"] == "story"
+	if _t < CUT:
+		hud.set_curtain(smoothstep(0.0, CUT, _t))
+		return
+	if _curtain == 0.0:                          # behind the curtain everything finds its place
+		_curtain = 1.0
+		_place_me("door")
+		_look_from("door", true)
+	if story and _t < CUT + HELMET_TIME:
+		var p := room.player.position
+		var ahead := Basis(Vector3.UP, body.heading).z
+		var from := p + ahead * 1.42 + ahead.cross(Vector3.UP) * 0.42 + Vector3(0, 1.60, 0)
+		var aim := p + Vector3(0, 1.585, 0) + ahead.cross(Vector3.UP) * 0.10
+		room.camera.transform = Transform3D(Basis.looking_at(aim - from, Vector3.UP), from + ahead * 0.05 * _t)
+		room.camera.fov = 34.0
+		if _t > CUT + 0.45:
+			_shut_visor(true)
+		hud.set_curtain(maxf(1.0 - smoothstep(CUT, CUT * 2.0, _t), smoothstep(CUT + HELMET_TIME - CUT, CUT + HELMET_TIME, _t)))
+		return
+	_shut_visor(true)
+	_open_door()
+	_camera(0.0)
+
+
 ## Everybody looks at whoever speaks; the speaker looks at the player.
 func _show_life(_delta: float) -> void:
+	if _curtain > 0.0:                           # after the look at the helmet
+		_curtain = maxf(0.0, _curtain - _delta / CUT)
+		hud.set_curtain(_curtain)
 	for p in people:
 		if phase == Phase.GO or phase == Phase.SHUT:
 			p.gaze = p.position + Vector3(0, 1.4, 3.0)
 		elif p == speaker or people.size() == 1:
-			p.gaze = room.camera.position + Vector3(0, -0.04, 0)
+			p.gaze = room.player.body.head_point() if _third else room.camera.position + Vector3(0, -0.04, 0)
 		else:
 			p.gaze = speaker.head_point()
 
@@ -329,6 +477,8 @@ func _set_stage(stage: String) -> void:
 	for i in people.size():
 		people[i].place(marks[i], _eye(stage))
 	_look_from(stage, true)
+	if _third:
+		_place_me(stage)
 	for c in _props.get_children():
 		_props.remove_child(c)
 		c.queue_free()
@@ -347,6 +497,9 @@ func _set_stage(stage: String) -> void:
 
 ## The player goes on: first the line is finished, then the next step comes.
 func next() -> void:
+	if phase == Phase.HELMET:                    # seen often enough
+		_t = maxf(_t, CUT + HELMET_TIME)
+		return
 	if phase == Phase.COME and at >= 0:
 		return
 	if phase != Phase.TALK or hud.has_choices():
@@ -427,7 +580,10 @@ func choose(i: int) -> void:
 	_options = []
 	UiSounds.play("stamp" if c.has("memory") else "press")
 	if c.has("memory") or c.has("hand"):
-		room.hands.gesture(c.get("hand", "give"), 1.9)
+		if _third:
+			room.player.body.gesture(c.get("hand", "give"), 1.9)
+		else:
+			room.hands.gesture(c.get("hand", "give"), 1.9)
 	if c.has("memory"):
 		state.give_memory(c["memory"], speaker.id)
 		speaker.hold(_stone("ani_tasi", 0.05), "both", Transform3D(Basis.IDENTITY, _lap(speaker)))
@@ -518,6 +674,11 @@ func _end() -> void:
 		c.queue_free()
 	var v := visit
 	visit = {}
+	room.player.away = false
+	_shut_visor(false, false)
+	_glass = 0.0
+	room.player.set_process(true)
+	_curtain = 0.0
 	room.player.set_busy(false)
 	finished.emit(v)
 

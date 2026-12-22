@@ -53,6 +53,13 @@ func _play(v: VisitStage, answer := 0, until := Callable()) -> bool:
 	return false
 
 
+## Where a point lies in a 16:9 picture, 0..1 from the top left.
+func _on_screen(cam: Camera3D, p: Vector3) -> Vector2:
+	var l := cam.transform.affine_inverse() * p
+	var k := tan(deg_to_rad(cam.fov) * 0.5)
+	return Vector2(0.5 + 0.5 * l.x / -l.z / k * 9.0 / 16.0, 0.5 - 0.5 * l.y / -l.z / k)
+
+
 func test_scenes_are_complete_and_can_be_staged() -> bool:
 	var ok := true
 	for s in StoryData.STEPS:
@@ -169,6 +176,67 @@ func test_every_scene_can_be_played_to_its_end() -> bool:
 			g.room.visit.begin({"kind": "story", "id": id})
 			ok = _check(_play(g.room.visit, answer), "%s never ends" % id) and ok
 	ok = _check(g.state.has_tool("fork"), "the fork was not given") and ok
+	_end(g)
+	return ok
+
+
+## Seen from outside, the player's own figure is part of every scene: at the
+## edge of the picture, nobody's face behind it, the helmet shut while the
+## airlock stands open.
+func test_the_player_stands_in_the_picture() -> bool:
+	var g := _game()
+	g.start(GameRoot.fresh(5))
+	await _tree().process_frame
+	var v := g.room.visit
+	var body := g.room.player.body
+	var cam := g.room.camera
+	var ok := _check(g.room.player.is_outside(), "the game does not begin behind the shoulder")
+	for id: String in VisitData.SCENES:
+		if id == "kapi":
+			continue
+		v.begin({"kind": "story", "id": id})
+		var bare := [false]
+		var seen := {}
+		_play(v, 0, func() -> bool:
+			bare[0] = bare[0] or (g.room.hangar.airlock.openness > 0.02 and not body.visor_shut)
+			if v.phase != VisitStage.Phase.TALK or v._glide < 1.0 or v._curtain > 0.0 or seen.has(v._stage):
+				return false
+			seen[v._stage] = true
+			var me := _on_screen(cam, body.head_point())
+			var r := absf(_on_screen(cam, body.head_point() + cam.basis.x * 0.17).x - me.x)
+			if me.x < 0.07 or me.x > 0.22 or me.y < 0.08:
+				push_error("%s at %s: the figure stands at %s" % [id, v._stage, me])
+				ok = false
+			for p in v.people:
+				var face := _on_screen(cam, p.head_point())
+				if face.x < me.x + r + 0.06 or face.x > 0.96 or face.y < 0.06 or face.y > 0.62:
+					push_error("%s at %s: %s is not to be seen (%s, the figure %s, %.2f wide)" % [id, v._stage, p.id, face, me, r])
+					ok = false
+			return false)
+		ok = _check(not bare[0], "%s: the airlock opens before the helmet is shut" % id) and ok
+		ok = _check(not body.visor_shut and g.room.player.is_outside() and g.room.player.is_processing(), "%s: the player is not back" % id) and ok
+	_end(g)
+	return ok
+
+
+## Through the player's own eyes there is no figure, only the edge of the visor.
+func test_a_visit_through_the_players_own_eyes() -> bool:
+	var g := _game()
+	g.start(GameRoot.fresh(6))
+	await _tree().process_frame
+	g.room.player.set_third(false, true)
+	var v := g.room.visit
+	v.begin({"kind": "story", "id": "kapida"})
+	var glass := func() -> float: return (v.hud.visor.material as ShaderMaterial).get_shader_parameter("shut")
+	var ok := _check(v.phase == VisitStage.Phase.OPEN and g.room.player.away, "the figure plays along")
+	_play(v, 0, func() -> bool: return v.phase == VisitStage.Phase.TALK)
+	ok = _check(v.hud.visor.visible and is_equal_approx(glass.call(), 1.0), "the visor is not shut") and ok
+	var last := [1.0]
+	ok = _check(_play(v, 0, func() -> bool:
+		if v.hud != null:
+			last[0] = glass.call()
+		return false), "the visit never ends") and ok
+	ok = _check(last[0] < 0.05 and not g.room.player.away and not g.room.player.busy, "the visor stays before the eyes: %.2f" % last[0]) and ok
 	_end(g)
 	return ok
 

@@ -334,7 +334,9 @@ func _on_menu(what: String) -> void:
 			c.setup(state.look)
 			c.changed.connect(dressing.wear)
 			c.turned.connect(dressing.turn)
-			c.visor.connect(func(on: bool) -> void: dressing.body.shut_visor(on))
+			c.visor.connect(func(on: bool) -> void:
+				dressing.body.shut_visor(on)
+				UiSounds.play("visor" if on else "visor_open"))
 			c.close_up.connect(dressing.look_close)
 			c.closed.connect(func() -> void:
 				dressing.wear(state.look)
