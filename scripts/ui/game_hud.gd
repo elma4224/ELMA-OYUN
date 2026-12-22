@@ -64,7 +64,7 @@ func setup(p_state: GameState, p_room: WorkshopRoom) -> void:
 	state.research_done.connect(func(id: String) -> void: note(ResearchScreen.gives_text(id), "gear"))
 	state.memory_changed.connect(func(_id: String, st: String) -> void:
 		if st == "found":
-			note("Taş sustu. Sesi çok kısık, okuyucu gerek.", "page"))
+			note("Taş sustu. Sesi çok kısık, okuyucu lazım.", "page"))
 	state.order_done.connect(func(o: Dictionary, on_time: bool) -> void:
 		note("Sipariş teslim edildi: %d zerre" % (int(o["pay"]) + (int(o["bonus"]) if on_time else 0)), "check"))
 	var gb := room.geode_bench
@@ -264,11 +264,11 @@ func _show_geode() -> void:
 	_geode_box.add_child(UiKit.heading("Uğuldayan taş" if memory else GeodeBench.SHELL_NAMES.get(gb.shell, gb.shell), 24, UiKit.PURPLE if memory else UiKit.INK))
 	var tip := ""
 	if memory:
-		tip = "Çatalı gezdir, sesi tutunca bekle." if room.tools.held == "fork" else "Vurma. Dinlemek gerek."
+		tip = "Çatalı gezdir, sesi tutunca bekle." if room.tools.held == "fork" else "Vurma, dinlemek lazım."
 	elif gb.covered(ShellCover.DUST) > GeodeBench.DUST_BLOCKS:
 		tip = "Toz deseni örtüyor."
 	elif gb.covered(ShellCover.ICE) > GeodeBench.ICE_BLOCKS:
-		tip = "Buzlu. Keski kayar." if gb.workable() else "Buzlu. Isı tabancası ister."
+		tip = "Buzlu. Keski kayar." if gb.workable() else "Buzlu. Isı tabancası lazım."
 	if tip != "":
 		_geode_box.add_child(_geode_tip(tip))
 	if not memory:

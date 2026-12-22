@@ -203,7 +203,7 @@ func _show_slip() -> void:
 	if ids.is_empty():
 		(sc[1] as VBoxContainer).add_child(UiKit.hand("Soldan taş ekle. Shift ile beşer beşer.", 20))
 	if not _spoken.is_empty() and ids.all(func(i: int) -> bool: return not _spoken.has(i)):
-		(sc[1] as VBoxContainer).add_child(UiKit.para("%d taş ayrıldı: sipariş ya da araştırma istiyor. “Hepsi” onlara dokunmaz." % _spoken.size(), 16, UiKit.INK_SOFT))
+		(sc[1] as VBoxContainer).add_child(UiKit.para("%d taş sipariş ya da araştırma için ayrıldı. “Hepsi” onları eklemez." % _spoken.size(), 16, UiKit.INK_SOFT))
 	var row2 := UiKit.row(4, [UiKit.button("Hepsi", _add_all, "quiet"), UiKit.gap(), UiKit.button("Boşalt", _clear_basket, "quiet")])
 	_slip.add_child(row2)
 	_slip.add_child(UiKit.rule())
@@ -242,7 +242,7 @@ func _sell() -> void:
 func _orders_page() -> void:
 	if state.orders.is_empty():
 		if state.can_take_orders():
-			_page.add_child(UiKit.empty_note("Bekleyen sipariş yok", "Yeni istekler birkaç dakikada bir düşer. Acelesi olan yok."))
+			_page.add_child(UiKit.empty_note("Bekleyen sipariş yok", "Birkaç dakikada bir yenisi gelir."))
 		else:
 			_page.add_child(UiKit.empty_note("Bu sayfa boş", "Şimdilik kimse bir şey istemiyor. Belki kapıya biri gelir."))
 		return
@@ -288,7 +288,7 @@ func _order_card(o: Dictionary) -> Control:
 	if left > 0.0:
 		v.add_child(UiKit.row(6, [UiKit.mark("clock", 18, UiKit.INK_SOFT), UiKit.grow(UiKit.text("%s içinde" % UiKit.time_text(left), 17, UiKit.INK_SOFT)), UiKit.text("+", 18, UiKit.PURPLE, UiKit.STRONG), UiKit.money(int(o["bonus"]), 19, UiKit.PURPLE)]))
 	else:
-		v.add_child(UiKit.text("Ek ödeme süresi geçti, sipariş geçerli.", 16, UiKit.INK_SOFT))
+		v.add_child(UiKit.text("Ek ödeme kaçtı ama sipariş duruyor.", 16, UiKit.INK_SOFT))
 	var give := UiKit.button("Teslim et", func() -> void: _deliver(o))
 	give.disabled = not ready or state.stones_for(o).is_empty()
 	var row := UiKit.row(8, [UiKit.grow(give), UiKit.button("Vazgeç", func() -> void: _drop(o), "quiet")])

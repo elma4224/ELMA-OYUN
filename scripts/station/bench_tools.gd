@@ -522,7 +522,7 @@ func _work_probe(delta: float, dir: Vector3) -> void:
 
 func _work_drill(delta: float, dir: Vector3) -> void:
 	if gb.shell != "demir_murdum":
-		_say_once("Matkap bu kabuğu dağıtır. Yalnızca demir damar için.")
+		_say_once("Matkap bu kabuğu dağıtır, onu demir damarlıda kullan.")
 		return
 	if gb.active.has_meta("drilled"):
 		_say_once("Kılavuz delik açık. Çekiçle devam et.")
@@ -553,7 +553,7 @@ func _work_drill(delta: float, dir: Vector3) -> void:
 ## are the slower they beat; held still on the note the lines light up.
 func _work_fork(delta: float) -> void:
 	if gb.shell != GeodeBench.MEMORY:
-		_say_once("Bu taş susuyor.")
+		_say_once("Bu taştan ses gelmiyor.")
 		return
 	var off := absf(tone - target_tone)
 	_sfx.sing(tone, target_tone)

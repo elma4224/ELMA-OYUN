@@ -678,7 +678,7 @@ func _may_strike() -> bool:
 		said.emit("Bu taşa vurulmaz. Önce dinle." if workable() else "Bu taşa vurulmaz. Şimdilik kenara koy.")
 		return false
 	if covered(ShellCover.ICE) > ICE_BLOCKS:
-		said.emit("Buz keskiyi kaydırıyor. Önce erit." if workable() else "Buz keskiyi kaydırıyor. Eritecek alet gelene dek kenarda dursun.")
+		said.emit("Buz keskiyi kaydırıyor. Önce erit." if workable() else "Buz keskiyi kaydırıyor. Eritecek alet alana kadar kenara koy.")
 		return false
 	return true
 

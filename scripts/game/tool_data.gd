@@ -11,13 +11,13 @@ extends RefCounted
 
 const TOOLS := {
 	"hammer": {"name": "Çekiç ve yassı keski", "short": "Çekiç", "job": "Her kabukta iş görür.", "use": "head", "shell": "", "price": 0, "mesh": ""},
-	"mallet": {"name": "Kauçuk tokmak", "short": "Tokmak", "job": "Kumtaşı içindir. Yumuşak vurur, ıska taşı pek yıpratmaz.",
+	"mallet": {"name": "Kauçuk tokmak", "short": "Tokmak", "job": "Kumtaşına yumuşak vurur. Iskalasan da taş pek yıpranmaz.",
 		"use": "head", "shell": "kumtasi_kehribar", "price": 35, "mesh": "Mallet"},
-	"wedge": {"name": "Yarma kaması", "short": "Kama", "job": "Arduvaz içindir. Katmanı ayırır, isabet iki kat ilerletir.",
+	"wedge": {"name": "Yarma kaması", "short": "Kama", "job": "Arduvazın katmanını ayırır, isabetli vuruş iki sayılır.",
 		"use": "blade", "shell": "arduvaz_mavi", "price": 60, "mesh": "Wedge"},
-	"probe": {"name": "Taş dinleyici", "short": "Dinleyici", "job": "Demir damarlı kabukta gizli noktayı duyurur.",
+	"probe": {"name": "Taş dinleyici", "short": "Dinleyici", "job": "Demir damarlı kabukta gizli noktayı sesinden bulur.",
 		"use": "touch", "shell": "demir_murdum", "price": 80, "mesh": "Probe"},
-	"brush": {"name": "Kıl fırça", "short": "Fırça", "job": "Tozlu kabuğu temizler, deseni ortaya çıkarır.",
+	"brush": {"name": "Kıl fırça", "short": "Fırça", "job": "Kabuğun tozunu alır, altındaki desen görünür.",
 		"use": "touch", "shell": "", "price": 25, "mesh": "Brush"},
 	"drill": {"name": "Elmas uçlu matkap", "short": "Matkap", "job": "Demir damarlı kabuğa kılavuz delik açar, iki vuruş kazandırır.",
 		"use": "touch", "shell": "demir_murdum", "price": 160, "mesh": "Drill"},
@@ -25,13 +25,13 @@ const TOOLS := {
 		"use": "touch", "shell": "buz_kabuk", "price": 110, "mesh": "HeatGun"},
 	"fork": {"name": "Rezonans çatalı", "short": "Çatal", "job": "Anı taşının tonunu bulur, taş kırılmadan açılır.",
 		"use": "touch", "shell": "ani_tasi", "price": 0, "mesh": "Fork"},
-	"scale": {"name": "Hassas terazi", "short": "Terazi", "job": "Taşı tartar. Ağırlık isteyen siparişler açılır.",
+	"scale": {"name": "Hassas terazi", "short": "Terazi", "job": "Taşı tartar. Ağırlık isteyen siparişleri de alabilirsin.",
 		"use": "machine", "shell": "", "price": 90, "mesh": "Scale"},
 	"polisher": {"name": "Parlatma çarkı", "short": "Çark", "job": "Tepsideki taşı parlatır, değeri artar.",
 		"use": "machine", "shell": "", "price": 180, "mesh": "Polisher"},
 	"vacuum": {"name": "El süpürgesi", "short": "Süpürge", "job": "Kırıntıyı toplar, kristal tozu biriktirir.",
 		"use": "machine", "shell": "", "price": 45, "mesh": "Vacuum"},
-	"laser": {"name": "Lazer platformu", "short": "Lazer", "job": "Kendi başına kırar. Elle kırmak kadar temiz değildir.",
+	"laser": {"name": "Lazer platformu", "short": "Lazer", "job": "Taşı kendi kırar ama senin kadar temiz kıramaz.",
 		"use": "machine", "shell": "", "price": 1400, "mesh": ""},
 }
 ## Order on the tool rail and on the number keys.

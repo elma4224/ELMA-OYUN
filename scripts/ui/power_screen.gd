@@ -21,7 +21,7 @@ func refresh() -> void:
 	g.custom_minimum_size.y = 30
 	_in.add_child(UiKit.row(14, [UiKit.mark("bolt", 34), UiKit.heading("%d" % roundi(state.energy * 100.0), 44), UiKit.text("/ 100", 20, UiKit.INK_SOFT)]))
 	_in.add_child(g)
-	_in.add_child(UiKit.para("Azalınca ışıklar kısılır, makineler yavaşlar. Durmazlar." if state.energy >= GameState.LOW else "Işıklar kısık, makineler yavaş. Bir iki kuvars yeter.", 18, UiKit.INK_SOFT))
+	_in.add_child(UiKit.para("Azalınca ışıklar kısılır, makineler yavaşlar ama durmaz." if state.energy >= GameState.LOW else "Işıklar kısık, makineler yavaş. Bir iki kuvars yeter.", 18, UiKit.INK_SOFT))
 	_in.add_child(UiKit.para(_lasts(), 18, UiKit.INK_SOFT))
 	var full := state.energy >= 0.995
 	var n := state.count(&"quartz")

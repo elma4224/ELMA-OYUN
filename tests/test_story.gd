@@ -171,7 +171,7 @@ func test_every_line_is_understood_in_the_end() -> bool:
 			if c < last:
 				return false
 			last = c
-		if last < 1.0 and not l.any(func(p: Array) -> bool: return p[1] == "———"):
+		if last < 1.0 and not l.any(func(p: Array) -> bool: return p[1] == "…" and int(p[2]) > 3):
 			print(l)
 			return false
 	return lines.size() > 120
@@ -180,7 +180,7 @@ func test_every_line_is_understood_in_the_end() -> bool:
 ## The same word always means the same thing: every piece of a line is made of
 ## words from the word book (or of our own words in quotes, names and sighs).
 func test_the_language_uses_its_own_words() -> bool:
-	var ours := ["zaleya", "on", "dokuz", "yirmi", "çay", "hm", "———", "zubira", "zubiri"]      # the last two: broke, do you break
+	var ours := ["zaleya", "on", "dokuz", "yirmi", "çay", "hm", "zubira", "zubiri"]      # the last two: broke, do you break
 	var ok := true
 	var lines := []
 	for v in VisitData.SCENES:

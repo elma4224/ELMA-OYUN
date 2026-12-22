@@ -12,8 +12,8 @@ const NOTES := {
 	"zib": {"": ["Yolluk için.", "Bir düğün var, sorma kimin.", "Rengi tutarsa öderim.", "Pazarda bunu soruyorlar.", "Üç durak ötede birine söz verdim.", "Pelerinime dikeceğim. Gülme."],
 		"grams": ["Avucu doldursun."], "polished": ["Işıkta göz alsın."], "quality": ["Alıcısı kılı kırk yarıyor."]},
 	"zub": {"": ["Kapı eşiğine konacak.", "Duvar örüyoruz.", "Eski ustam böylesini isterdi.", "Ocağın üstüne.", "Masanın kısa ayağına."],
-		"grams": ["Ağır olsun, rüzgâr almasın."], "polished": ["Su tutmasın diye parlak olsun."], "quality": ["Çatlak taş yük taşımaz."]},
-	"zab": {"": ["Kayıt için.", "Bunun sesi farklı.", "Listede eksik.", "Rengi bir kelimeye benziyor.", "Adını sordum, söylemediler."],
+		"grams": ["Ağır olsun, rüzgâr uçurmasın."], "polished": ["Su tutmasın diye parlak olsun."], "quality": ["Üstüne yük binecek, çatlak olmasın."]},
+	"zab": {"": ["Kayıt için.", "Bunun sesi farklı.", "Listede eksik.", "Rengini bir kelimeye benzettim.", "Adını sordum, söylemediler."],
 		"grams": ["Üstüne yazı sığmalı."], "polished": ["Okurken yüzüm görünsün."], "quality": ["Küçük olabilir ama temiz olsun."]},
 }
 

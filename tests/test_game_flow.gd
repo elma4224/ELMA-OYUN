@@ -355,3 +355,30 @@ func test_pages_fit_the_picture_at_every_text_size() -> bool:
 					page.queue_free()
 	UiKit.text_scale = 1.0
 	return ok
+
+
+## Every card of the memories, in the notebook and on its own page, whole at every text size.
+func test_every_memory_card_fits_at_every_text_size() -> bool:
+	var ok := true
+	var s := GameState.new(1)
+	for size: float in GameSettings.TEXT_SIZES:
+		UiKit.text_scale = size
+		for id: String in MemoryData.ORDER:
+			s.memories = {id: "open"}
+			var book := NotebookScreen.new()
+			book.setup(s)
+			var alone := MemoryScreen.new()
+			alone.setup(s, id)
+			for page: UiScreen in [book, alone]:
+				page.set_anchors_preset(Control.PRESET_TOP_LEFT)
+				page.size = Vector2(1280, 720)
+				_tree().root.add_child(page)
+			book.show_page("memories")
+			await _tree().process_frame
+			for page: UiScreen in [book, alone]:
+				var need := (page._stack if page._stack != null else page.sheet).get_combined_minimum_size()
+				if need.x > 1250.0 or need.y > (712.0 if page._stack != null else page.sheet.size.y + 0.5):
+					ok = _check(false, "%s in the %s at %.2f needs %s" % [id, "notebook" if page == book else "card", size, need])
+				page.queue_free()
+	UiKit.text_scale = 1.0
+	return ok

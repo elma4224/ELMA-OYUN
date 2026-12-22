@@ -60,16 +60,16 @@ func refresh() -> void:
 		_side.add_child(UiKit.row(14, [UiKit.text(String(z["old"][0]).to_lower(), 25, UiKit.PURPLE, UiKit.ZUVA), UiKit.hand("%s, yani %s" % [z["old"][0], z["old"][1]], 22, UiKit.PURPLE)]))
 	_side.add_child(UiKit.para(z["text"], 20))
 	_side.add_child(UiKit.rule())
-	_side.add_child(UiKit.text("Burada süzülen kayalar", 18, UiKit.INK_SOFT))
+	_side.add_child(UiKit.text("Buradaki kayalar", 18, UiKit.INK_SOFT))
 	var share := state.shell_share(zone)
 	for id: String in share:
 		_side.add_child(_shell_row(id, share[id]))
 	_side.add_child(UiKit.gap())
 	if here:
-		_side.add_child(UiKit.hand("Haritadan başka bir bölge seç, neresi olduğunu göstereyim.", 21))
+		_side.add_child(UiKit.hand("Haritadan başka bir bölge seçersen bilgisi burada çıkar.", 21))
 	else:
 		var why := state.zone_block(zone)
-		_side.add_child(UiKit.para("Yol, enerjinin beşte birini yer." if why == "" else why + ".", 18, UiKit.INK_SOFT if why == "" else UiKit.ORANGE))
+		_side.add_child(UiKit.para("Yol, enerjinin beşte birini harcar." if why == "" else why + ".", 18, UiKit.INK_SOFT if why == "" else UiKit.ORANGE))
 		var b := UiKit.button("Buraya sürüklen", _go)
 		b.name = "Go"
 		b.disabled = why != ""

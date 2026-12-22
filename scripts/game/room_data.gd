@@ -4,12 +4,12 @@ extends RefCounted
 ## can be built from the start; the others wait for a research card.
 
 const ROOMS := {
-	"depo": {"name": "Depo", "text": "Taş rafları ve kasa istif alanı. Taşlarını burada sergiler, burada saklarsın.", "price": 120, "open": true, "colour": Color("c96f40")},
-	"yatak": {"name": "Yatak odası", "text": "Yatağın, dolabın, birkaç eşyan. Kaydı buradan da tutarsın.", "price": 160, "open": true, "colour": Color("b58a5a")},
+	"depo": {"name": "Depo", "text": "Rafları ve istif yeri var. Taşlarını burada saklarsın.", "price": 120, "open": true, "colour": Color("c96f40")},
+	"yatak": {"name": "Yatak odası", "text": "Yatağın ve birkaç eşyan burada durur. Oyunu buradan da kaydedersin.", "price": 160, "open": true, "colour": Color("b58a5a")},
 	"sera": {"name": "Sera", "text": "Hava süzgecinin yükünü hafifletir. Çay da burada yetişir.", "price": 220, "open": false, "colour": Color("6d8a5a")},
-	"lab": {"name": "Laboratuvar", "text": "Kristal okuyucu burada durur. Anı taşları burada açılır.", "price": 280, "open": false, "colour": Color("4a7f86")},
+	"lab": {"name": "Laboratuvar", "text": "Kristal okuyucu burada durur, anı taşlarını onunla açarsın.", "price": 280, "open": false, "colour": Color("4a7f86")},
 	"dron": {"name": "Dron hangarı", "text": "Dronlar buradan çıkar, getirdiklerini cevher kutusuna bırakır.", "price": 420, "open": false, "colour": Color("4a5a74")},
-	"kubbe": {"name": "Gözlem kubbesi", "text": "İstasyonun kuşakta nereye sürükleneceğini seçersin.", "price": 380, "open": false, "colour": Color("8a6cb4")},
+	"kubbe": {"name": "Gözlem kubbesi", "text": "İstasyonun kuşakta nereye gideceğini buradan seçersin.", "price": 380, "open": false, "colour": Color("8a6cb4")},
 }
 ## The grid of the plan: columns west to east, rows from the window side to the
 ## airlock side. The hangar covers HANGAR; row 0-1 only, so every room keeps a

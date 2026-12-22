@@ -27,13 +27,13 @@ func setup(p_state: GameState) -> void:
 func _ask() -> void:
 	UiKit.clear(_inner)
 	var gave := state.memories_with(["given"]).size()
-	_inner.add_child(UiKit.hand("Üçü de bana bakıyor. Kimse acele ettirmiyor.", 25, UiKit.INK))
+	_inner.add_child(UiKit.hand("Üçü de bana bakıyor, kararımı bekliyorlar. Acelem yok.", 25, UiKit.INK))
 	_inner.add_child(UiKit.gap(6.0))
 	var both := UiKit.row(28)
 	both.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_inner.add_child(both)
-	for c: Array in [["git", "Eve dön", "Kapıdan geç. Taşlardan üçünü ve defteri yanına al. Geri dönmek yok.", "end_git"],
-			["kal", "Kal", "Kapının ışığını kıs. Eklips'in kapısını birlikte boyarsınız. Oyun sürer.", "end_kal"]]:
+	for c: Array in [["git", "Eve dön", "Üç taşla defteri yanına alıp kapıdan geçersin. Geri dönemezsin.", "end_git"],
+			["kal", "Kal", "Kapının ışığını kısarsın, Eklips'in kapısını birlikte boyarsınız. Oyun devam eder.", "end_kal"]]:
 		var v := UiKit.column(8)
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var art := UiKit.memory_pic(c[3])

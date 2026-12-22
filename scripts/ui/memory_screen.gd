@@ -14,6 +14,7 @@ func setup(p_state: GameState, id: String) -> void:
 ## The card itself, also used in the notebook and the archive.
 static func card(id: String, status: String, picture := 420.0) -> Control:
 	var d := MemoryData.info(id)
+	picture /= pow(UiKit.text_scale, 1.7)              # larger letters need the room
 	var h := UiKit.row(28)
 	var closed := status == "found"
 	var tex := UiKit.memory_pic(id)
@@ -28,7 +29,7 @@ static func card(id: String, status: String, picture := 420.0) -> Control:
 	var v := UiKit.column(8)
 	if closed:
 		v.add_child(UiKit.heading("Açılmamış taş", 32))
-		v.add_child(UiKit.para("Sesi çok kısık. Laboratuvardaki kristal okuyucu gerek.", 20))
+		v.add_child(UiKit.para("Sesi çok kısık. Laboratuvardaki kristal okuyucu lazım.", 20))
 		h.add_child(UiKit.grow(v))
 		return h
 	var who := VisitData.who(d["owner"])

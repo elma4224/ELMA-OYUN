@@ -38,7 +38,7 @@ func setup(first := {}) -> void:
 	add_child(sheet)
 	body = UiKit.column(9)
 	sheet.add_child(body)
-	title = UiKit.heading("Eklips'te sen varsın", 38)
+	title = UiKit.heading("Karakterini seç", 38)
 	title_row = UiKit.row(12, [title, UiKit.gap(), close_button("Geri")])
 	body.add_child(title_row)
 	body.add_child(double_rule())

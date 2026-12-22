@@ -46,10 +46,10 @@ func _line(g: Dictionary, end: Control) -> Control:
 	var shell: String = g["shell"]
 	var tips: Array[String] = []
 	if g["memory"] != "":
-		tips.append("Uğulduyor. Kırılmaz, dinlenir.")
+		tips.append("Uğulduyor. Kırma, dinle.")
 	else:
 		if g["dusty"]:
-			tips.append("Tozlu, önce fırça ister.")
+			tips.append("Tozlu, önce fırçala.")
 		for id: String in ToolData.RAIL:
 			if ToolData.info(id)["shell"] == shell:
 				tips.append("%s%s" % [ToolData.info(id)["short"], "" if state.has_tool(id) else " (sende yok)"])

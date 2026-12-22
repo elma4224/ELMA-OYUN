@@ -13,11 +13,11 @@ const TURN := 0.0011                     # radians per mouse pixel at the widest
 ## What the caption says: [azimuth, elevation from Zuva's middle, reach in degrees, title, text]
 const SIGHTS := [
 	[5.4, 0.8, 3.6, "Açık yüz", "Kabuk burada kalkmış. Kenarları hâlâ dökülüyor."],
-	[-5.0, 2.6, 3.4, "Teraslar", "Dağın yamacına kesilmiş basamaklar. Çoğu boş."],
+	[-5.0, 2.6, 3.4, "Teraslar", "Dağın yamacını basamak basamak kesmişler. Çoğu boş duruyor."],
 	[-3.2, -5.2, 3.0, "Eski su yolları", "Yedi kuyunun yolu buradan geçermiş."],
 	[14.0, 3.0, 4.0, "Halka", "Kopan ne varsa buraya diziliyor. Ben de buradan topluyorum."],
 	[-14.0, -2.0, 4.0, "Halka", "Kopan ne varsa buraya diziliyor. Ben de buradan topluyorum."],
-	[0.0, 0.0, 3.0, "Zuva", "Ziravi'nin, Ubzum'un, Zaleya'nın evi."],
+	[0.0, 0.0, 3.0, "Zuva", "Ziravi, Ubzum ve Zaleya burada yaşıyormuş."],
 ]
 
 var room: WorkshopRoom

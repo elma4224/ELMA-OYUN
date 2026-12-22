@@ -28,7 +28,7 @@ func show_page(id: String) -> void:
 	page = id
 	UiKit.clear(_page)
 	if id != "tray" and not state.has_room("depo"):
-		_page.add_child(UiKit.empty_note("Depo kurulu değil", "İstasyon planından depoyu kurunca taşların rafa da dizilir, kasaya da istiflenir."))
+		_page.add_child(UiKit.empty_note("Depo kurulu değil", "İstasyon planından depoyu kurarsan taşlarını rafa dizer, kasaya istiflersin."))
 		return
 	var here := state.in_place(id)
 	var head := UiKit.row(12, [UiKit.text("%d / %d" % [here.size(), _size_of(id)], 24, UiKit.INK, UiKit.STRONG), UiKit.text(PLACE_NAME[id].to_lower(), 19, UiKit.INK_SOFT), UiKit.gap()])

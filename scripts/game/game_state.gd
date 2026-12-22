@@ -66,11 +66,11 @@ const DRIFT := [
 ## Where the station drifts (chosen in the dome): shell -> weight multiplier.
 ## `old` is what the place was called before (the visitors tell it, "sokaklar").
 const ZONES := {
-	"akinti": {"name": "Gri Akıntı", "old": ["Uru Zib", "Büyük Yol"], "text": "Her şeyden biraz.", "mult": {}},
+	"akinti": {"name": "Gri Akıntı", "old": ["Uru Zib", "Büyük Yol"], "text": "Her taştan biraz var.", "mult": {}},
 	"kiyi": {"name": "Kehribar Kıyı", "old": ["Sela Halu", "Su Kapısı"], "text": "Kumtaşı bol. Sitrin ve pembe kuvars çıkar.", "mult": {"kumtasi_kehribar": 4.0}},
-	"sayfa": {"name": "Mavi Sayfalar", "old": ["Neva Zuva", "Çocuk Evi"], "text": "Arduvaz ve buz. Lapis arayanların yeri.",
+	"sayfa": {"name": "Mavi Sayfalar", "old": ["Neva Zuva", "Çocuk Evi"], "text": "Arduvaz ve buzlu taş bol. Lapis en çok burada çıkar.",
 		"mult": {"arduvaz_mavi": 4.0, "buz_kabuk": 3.0, "standart_gri": 0.4}},
-	"bogaz": {"name": "Demir Boğaz", "old": ["Uru Zub", "Büyük Duvar"], "text": "Ağır, paslı, inatçı kabuklar. Yakut burada.", "mult": {"demir_murdum": 5.0, "standart_gri": 0.3}},
+	"bogaz": {"name": "Demir Boğaz", "old": ["Uru Zub", "Büyük Duvar"], "text": "Kabuklar paslı, zor kırılıyor. Yakut burada çıkar.", "mult": {"demir_murdum": 5.0, "standart_gri": 0.3}},
 }
 
 var look := CharacterData.look("")      # {"who", "suit"}: how the player looks
@@ -143,7 +143,7 @@ func _drain(kind: String, amount: float) -> void:
 	set(kind, now)
 	if before >= LOW and now < LOW:
 		upkeep_changed.emit(kind, true)
-		notice.emit("Enerji azaldı. Lumbozun altındaki üniteye kuvars ver." if kind == "energy" else "Hava süzgeci tıkanıyor. Oturma köşesinde, silkele.")
+		notice.emit("Enerji azaldı. Lumbozun altındaki üniteye kuvars ver." if kind == "energy" else "Hava süzgeci tıkanıyor. Oturma köşesine gidip silkele.")
 
 
 ## Share of a full charge the station uses in a second.

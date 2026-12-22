@@ -18,7 +18,7 @@ Bu dosya bu repoda çalışan her Claude Code oturumu için talimattır. Sahibi 
 - Krem, lacivert, kiremit turuncusu; saf beyaz, saf siyah, neon yok. Uzaylılar düz mor, zarif, robotumsu değil.
 - Var olan oyun, film, müzik ya da karakter kopyalanmaz. Gerçek dünyadan bayrak ve simge kullanılmaz.
 - Menüler basılı bir parça kataloğu gibidir: krem kâğıt, lacivert mürekkep, büyük yazı (`UiKit`). Başlık üstünde küçük etiket, renk geçişli yazı, buzlu cam, tek kenarı kalın kutu, emoji ya da simge harf, simge+başlık+yazı kart ızgarası yok. Kontrast en az 4,5:1; her düğmenin üstüne gelme, odak, basılı ve kapalı hâli var.
-- Yazılar kısa ve somut Türkçe.
+- Oyundaki bütün yazılar (sahibin kuralı): kısa, sade, günlük Türkçe; oyuncuya "sen" denir, defterde oyuncu kendi ağzından yazar. Abartılı söz (eşsiz, büyüleyici, muhteşem, kadim, gizemli, sonsuz boşluk), "X değil, Y" ve "sadece X değil, aynı zamanda Y" kalıbı, üçlü sıralama, özlü söz gibi biten cümle, "Tebrikler!", "Hazır mısın?" gibi hazır laf, emoji, uzun tire ve bol ünlem yok. Açıklamaların hepsi aynı kalıpla başlamasın. Yabancıların cümleleri de böyle: kısa ve günlük, atasözü gibi değil (`tests/test_texts.gd` bir kısmına bakar).
 
 ## Görsel hat: Blender -> `.glb` -> Godot (kalıcı kural)
 

@@ -67,7 +67,7 @@ func _log_page() -> void:
 	var card := UiKit.column(8)
 	if now.is_empty():
 		card.add_child(UiKit.heading("Hikâye tamamlandı", 26))
-		card.add_child(UiKit.para("Eklips hâlâ burada. Taşlar da."))
+		card.add_child(UiKit.para("Eklips'te kaldığın yerden devam edebilirsin."))
 	else:
 		card.add_child(UiKit.heading("Şimdi", 26))
 		card.add_child(UiKit.para(now["goal"], 20, UiKit.INK, UiKit.STRONG))
@@ -190,7 +190,7 @@ func _found_in(m: StringName) -> String:
 
 func _people_page() -> void:
 	if int(state.stats["visits"]) == 0:
-		_page.add_child(UiKit.empty_note("Kimse gelmedi", "Burası boş bir kuşak. Kapıya vuracak kimse yok, değil mi?"))
+		_page.add_child(UiKit.empty_note("Kimse gelmedi", "Kapıyı çalan olursa burada görürsün."))
 		return
 	var h := UiKit.row(18)
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -226,7 +226,7 @@ func _person_card(id: String) -> Control:
 	v.add_child(UiKit.text(GameState.TRUST_NAMES[lv], 21, UiKit.INK, UiKit.STRONG))
 	v.add_child(NotebookScreen.trust_line(lv, UiKit.SPEAKER[id]))
 	v.add_child(UiKit.hand(["Uzak duruyor, etrafı izliyor.", "Alışverişe geliyor. Fazla konuşmuyor.", "Merak etmeye başladı. Bazen soru soruyor.",
-		"Güveniyor. Kendi evinden söz ediyor.", "Sofraya oturuyor. Artık konuk sayılmaz."][lv], 21))
+		"Sana güveniyor, evinden söz ediyor.", "Gelince sofraya oturuyor. Artık arkadaşsınız."][lv], 21))
 	return UiKit.grow(UiKit.boxed(UiKit.card_box(Vector2(20, 14)), v))
 
 
