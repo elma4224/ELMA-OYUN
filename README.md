@@ -22,6 +22,8 @@ Oyun yalnızca bilgisayar için yapılıyor. Listede `ElmaOyun.apk` duruyorsa o 
 3. Çıkan klasördeki `ElmaOyun.exe` dosyasını çift tıkla.
 4. "Windows bilgisayarınızı korudu" uyarısı çıkarsa: "Ek bilgi", sonra "Yine de çalıştır". Uygulama imzalı olmadığı için bu uyarı normaldir.
 
+Oyun yavaş çalışırsa: Ayarlar, Grafik, "Hızlı". Klasördeki `LISANSLAR.txt` kullanılan serbest işlerin (Godot, yazı tipleri, piyano ve orkestra kayıtları) izin metinleridir.
+
 ## Tuşlar
 
 | Tuş | Ne yapar |
@@ -32,6 +34,7 @@ Oyun yalnızca bilgisayar için yapılıyor. Listede `ElmaOyun.apk` duruyorsa o 
 | `Q` | tezgâhtan ya da ışından kalk |
 | `1`–`8` ya da fare tekerleği | tezgâhta alet değiştir |
 | Sol tık | vur; dokunarak kullanılan aletlerde basılı tut |
+| `R` | mattaki taşı kenara koy (uygun alet yoksa) |
 | `J` | defter |
 | `Esc` | duraklat |
 

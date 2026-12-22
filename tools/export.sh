@@ -31,4 +31,9 @@ if [ ! -s "$out" ]; then
 	echo "ERROR: export output '$out' is missing or empty" >&2
 	exit 1
 fi
+
+# The licence texts travel with the game (everything in the folder is zipped).
+godot --headless --path . -s res://tools/licenses.gd -- "$PWD/$(dirname "$out")"
+grep -q "Permission is hereby granted" "$(dirname "$out")/LISANSLAR.txt" \
+	|| { echo "ERROR: LISANSLAR.txt is missing or empty" >&2; exit 1; }
 echo "OK: $out ($(stat -c %s "$out") bytes)"

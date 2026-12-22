@@ -38,7 +38,7 @@ robot_test() {
 for i in $(seq 1 "$jobs"); do
 	worker "$i" "$@" &
 done
-robot_test &
+robot_test 2>/dev/null &          # it ends itself with a kill, bash would tell
 wait
 
 code=0

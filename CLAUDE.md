@@ -70,7 +70,7 @@ Hepsi repo kökünden.
 - `bash tools/install-godot.sh` Godot 4.8 ve export şablonları (tekrar çalıştırmak güvenli). Godot yoksa ilk iş bu.
 - `bash tools/install-blender.sh` Blender 4.0 (bulut konteyneri her seferinde sıfırdan gelir).
 - `bash tools/run-tests.sh` bütün testler, dört süreçte paralel (~15 sn) + ana sahneyi 120 kare çalıştıran açılış testi + robot oyuncunun ilk dört dakikası. Betik hatası da başarısızlık sayılır. `--dir=res://tests/fixtures/failing` ile başka klasör.
-- `bash tools/export.sh "<Windows Desktop|Linux>" <debug|release>` -> `build/`.
+- `bash tools/export.sh "<Windows Desktop|Linux>" <debug|release>` -> `build/`. Yanına `LISANSLAR.txt` de yazar (`tools/licenses.gd`); yeni bir yazı tipi ya da kayıt eklenirse oraya ve `SettingsScreen.CREDITS`'e de eklenir.
 - `godot --headless --path . -s res://tools/balance/report.gd -- defne 1` oyunu kurallarla baştan sona oynayan deneme oyuncusu: ne ne zaman açılıyor, oyun kaç saat sürüyor (sonuna `4` eklenirse dört oyunun özeti). Fiyat, süre ya da hikâye sırası değişince çalıştır; `tests/test_balance.gd` sınırları korur.
 - `godot --headless --fixed-fps 30 --path . -s res://tools/balance/robot.gd -- 700 new 1` robot oyuncu: gerçek oyunu yalnızca tuş ve fareyle oynar, takıldığı her yeri `FAIL` diye yazar (baştan sona ~2 dakika; son satır hata sayısı). `new` yerine `late` (bütün alet ve odalar), `visits` (bütün ziyaretler ve son), `monkey` (rastgele basar) ya da bir kayıt dosyası verilebilir; `ROBOT_SAVES=<klasör>` on dakikada bir kayıt bırakır. Tezgâha, sayfalara, odalara ya da ziyaretlere dokunan her değişiklikten sonra çalıştır.
 - `python3 -I tools/mcp_smoke.py` MCP duman testi. `tools/ci-run-annotated.sh <komut>` CI'da hatanın son 40 satırını nota yazar.

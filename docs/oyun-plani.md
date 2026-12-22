@@ -155,13 +155,13 @@ Oyunu kurallarıyla baştan sona oynayan bir deneme oyuncusu var (`tools/balance
 
 | Ne | Ölçülen | Hedef |
 |---|---|---|
-| Oyunun süresi | deneme oyuncusunda 5,7–7,2 saat; duraklayan, bakınan bir insanda 8–10 saat | 8–15 saat |
-| Kırılan jeot | 378–509 | |
-| Kazanılan | 9.700–11.300 zerre | son oda ve lazer ancak oyunun sonlarında alınabilsin |
-| Ziyaret | 41–51 | |
-| Yeni bir şey açılmadan geçen en uzun süre | 33 dakika | yarım saat dolayı |
-| Enerjinin düşük kaldığı süre | bütün oyunda 2–15 dakika | dikkat istesin, yormasın *(Karar 12)* |
-| Filtre temizliği | 9–12 kez | |
+| Oyunun süresi | deneme oyuncusunda 6–7 saat; duraklayan, bakınan bir insanda 8–10 saat (tahmin) | 8–15 saat |
+| Kırılan jeot | 434–508 | |
+| Kazanılan | 9.650–10.400 zerre | son oda ve lazer ancak oyunun sonlarında alınabilsin |
+| Ziyaret | 45–51 | |
+| Yeni bir şey açılmadan geçen en uzun süre | yarım saat dolayı | yarım saat dolayı |
+| Enerjinin düşük kaldığı süre | bütün oyunda 6–25 dakika | dikkat istesin, yormasın *(Karar 12)* |
+| Filtre temizliği | 8–12 kez | |
 
 - **Uğultulu taşlar** arka arkaya gelmez; ikisi arasında en az 16 jeot kırılır. Böylece hikâye oyunun tamamına yayılır.
 - **Bakım yükü istasyonla büyür:** her oda, her dron ve lazer biraz enerji yer. Enerji ünitesi dolusunun kaç dakika yeteceğini yazar.
@@ -178,3 +178,17 @@ Robot oyuncu (`tools/balance/robot.gd`) oyunu yalnızca tuş ve fareyle, kapakta
 - **Buzlu kaya** ısı tabancası alınana kadar seyrek gelir ve tezgâha en son çıkar.
 - **"Hepsi" düğmesi** siparişin ya da açık bir araştırma kartının beklediği taşlara dokunmaz.
 - **Ziyaretçinin aldığı taş** tezgâhtan da gider.
+
+## 14. Açık kalanlar
+
+Plandaki her şey oyunda. Bundan sonrası için bilinen eksikler:
+
+- **İnsan eliyle oynanmadı.** Kuralları deneme oyuncusu, tuşları robot oyuncu denedi; ikisi de oyunun *keyifli* olup olmadığını söyleyemez. İlk iş sahibin oynaması ve takıldığı, sıkıldığı yerleri söylemesi.
+- **Gerçek ekran kartında denenmedi.** Resimler konteynerde yazılımla çizildi, orada akıcılık ölçülemez. Ayarlar → Grafik üç kademeli (Hızlı, Dengeli, Yüksek).
+- **Müzik ve sesler kulakla denetlenmedi.** Beğenilmeyen parça değişir ya da çıkar *(Karar 22)*.
+- **Hikâye metinleri, adlar ve uzaylı sözleri** Claude'un tasarımı; sahip isterse değişir *(Karar 15)*.
+- **İngilizce** başlamadı. Yazılar kodun içinde, çeviri için önce tabloya taşınmalı.
+- **Tuşlar değiştirilemiyor.** Ayarlarda yalnızca listesi var.
+- **İndirme 310 MB**, açılınca 730 MB. Çoğu doku; gerekirse küçültülür.
+- **Windows uyarısı:** oyun imzalı değil, ilk açılışta "Windows bilgisayarınızı korudu" çıkar. Steam'den dağıtılınca görünmez.
+- **Eski telefon sürümü** (`ElmaOyun.apk`) yayın sayfasında duruyor; silinmesi sahibin kararı.
