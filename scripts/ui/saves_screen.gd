@@ -39,9 +39,8 @@ func _slot_row(slot: String) -> Control:
 		empty.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_child(UiKit.grow(empty))
 	else:
-		var face := UiKit.pic("face_" + String(d["character"]))
-		row.add_child(UiKit.image(face if face != null else UiKit.pic("shell_standart_gri"), 76))
-		var line := "%s · %s · %s" % [CharacterData.info(d["character"])["name"], StoryData.CHAPTERS[int(d["chapter"]) - 1], UiKit.time_text(float(d["play_time"]))]
+		row.add_child(UiKit.image(CharacterScreen.face(d["look"]["who"]), 76))
+		var line := "%s · %s · %s" % [d["name"] if d["name"] != "" else CharacterData.NO_NAME, StoryData.CHAPTERS[int(d["chapter"]) - 1], UiKit.time_text(float(d["play_time"]))]
 		var names := UiKit.column(-1, [UiKit.text(NAMES[slot], 20, UiKit.INK, UiKit.STRONG), UiKit.text(line, 18), UiKit.text(String(d["saved_at"]).left(16), 16, UiKit.INK_SOFT)])
 		names.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_child(UiKit.grow(names))

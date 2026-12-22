@@ -46,7 +46,6 @@ var mesh: MeshInstance3D
 var _now := {}                           # finger -> its angles
 var _arm := -1
 var _bones := {}                         # finger -> three bone numbers
-var _axis := {}                          # finger -> the way its joints turn
 var _mats: Array[BaseMaterial3D] = []
 
 static var _left_mesh: ArrayMesh
@@ -64,8 +63,6 @@ func setup(p_left: bool, glove: Color, sleeve: Color) -> void:
 	_arm = skeleton.find_bone("arm")
 	for f: String in FINGERS:
 		_bones[f] = [skeleton.find_bone(f + "1"), skeleton.find_bone(f + "2"), skeleton.find_bone(f + "3")]
-		if SPLAY.has(f):
-			_axis[f] = Basis(Vector3.UP, -deg_to_rad(SPLAY[f])) * Vector3.RIGHT
 	for i in mesh.mesh.get_surface_count():
 		var m := mesh.mesh.surface_get_material(i).duplicate() as BaseMaterial3D
 		var tint := {"Glove": glove, "Sleeve": sleeve}.get(mesh.mesh.surface_get_material(i).resource_name, Color.WHITE) as Color
@@ -156,16 +153,17 @@ func advance(delta: float) -> void:
 			_bend(f)
 
 
+## The turn of joint `i` of a finger of the right hand bent by the row `a` of POSES.
+static func bent(f: String, a: PackedFloat32Array, i: int) -> Quaternion:
+	if f == "thumb":
+		return Basis.from_euler(Vector3(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]) * (PI / 180.0)).get_rotation_quaternion()
+	var q := Quaternion(Basis(Vector3.UP, -deg_to_rad(SPLAY[f])) * Vector3.RIGHT, -deg_to_rad(a[i + 1]))
+	return Quaternion(Vector3.UP, -deg_to_rad(a[0])) * q if i == 0 else q
+
+
 func _bend(f: String) -> void:
-	var a: PackedFloat32Array = _now[f]
 	for i in 3:
-		var q: Quaternion
-		if f == "thumb":
-			q = Basis.from_euler(Vector3(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]) * (PI / 180.0)).get_rotation_quaternion()
-		else:
-			q = Quaternion(_axis[f], -deg_to_rad(a[i + 1]))
-			if i == 0:
-				q = Quaternion(Vector3.UP, -deg_to_rad(a[0])) * q
+		var q := bent(f, _now[f], i)
 		if left:
 			q = Quaternion(q.x, -q.y, -q.z, q.w)
 		skeleton.set_bone_pose_rotation(_bones[f][i], q)

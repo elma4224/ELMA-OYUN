@@ -27,7 +27,7 @@ const QUEUE_SLOTS := [Vector3(0.1, 0.0, -0.3), Vector3(0.24, 0.0, -0.3), Vector3
 const BENCH_VIEW := [Vector3(0.05, 1.5, 0.98), Vector3(0.0, 0.93, -0.06), 52.0]
 ## Where the player starts: between the airlock and the bench island, looking
 ## across the hangar at the bench and the window wall. (yaw, pitch) in degrees.
-const SPAWN := Vector3(0.0, 0.0, 4.3)
+const SPAWN := Vector3(0.0, 0.0, 3.1)
 const SPAWN_LOOK := Vector2(0.0, -7.0)
 ## Machines on the stand beside the bench (stand space) once they are bought.
 const POLISHER_AT := Vector3(-0.2, 0.0, 0.01)
@@ -52,6 +52,7 @@ var geode_bench: GeodeBench
 var camera: Camera3D
 var player: WorkshopPlayer
 var hands: PlayerHands
+var wrist: WristScreen                    # what the little screen on the arm shows
 var hangar: Hangar
 var props: HangarProps
 var light: RoomLight
@@ -163,8 +164,6 @@ func _build_desk_props() -> void:
 		geode_bench.supply = state.take_geode
 		geode_bench.tray_room = state.tray_free
 		geode_bench.tray_target = func() -> Vector3: return BenchProps.tray_spot(_free_tray_spot())
-		geode_bench.tolerance_mult = CharacterData.effect(state.character, "tolerance", 1.0)
-		geode_bench.miss_mult = CharacterData.effect(state.character, "miss", 1.0)
 	geode_bench.setup(hammer, chisel, tray, mat_top, top, ACTIVE_SLOT, QUEUE_SLOTS, randi() % 100000 + 1)
 	tools = BenchTools.new()
 	tools.name = "BenchTools"
@@ -486,9 +485,18 @@ func _build_player() -> void:
 	player.start_mode = start_mode
 	player.setup(camera, bench_transform(), BENCH_VIEW[2], geode_bench, SPAWN, SPAWN_LOOK)
 	add_child(player)
+	var look: Dictionary = state.look if state != null else {}
 	hands = PlayerHands.new()
 	camera.add_child(hands)
-	hands.setup(player, tools, geode_bench, state.character if state != null else "defne")
+	hands.setup(player, tools, geode_bench, look)
+	var body := PlayerBody.new()
+	body.setup(CharacterData.colours(look))
+	player.set_body(body)
+	wrist = WristScreen.new()
+	wrist.setup(state)
+	add_child(wrist)
+	body.show_screen(wrist.get_texture())
+	body.show_name(state.called() if state != null else CharacterData.NO_NAME)
 
 
 func _maybe_capture() -> void:

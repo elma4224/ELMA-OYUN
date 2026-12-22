@@ -4,7 +4,7 @@ extends RefCounted
 
 
 func _rich(money := 100000) -> GameState:
-	var s := GameState.new("defne", 7)
+	var s := GameState.new(7)
 	s.money = money
 	s.flags["big_tray"] = true
 	return s
@@ -17,22 +17,21 @@ func _fill(s: GameState, mineral: StringName, n: int, quality := "temiz", grams 
 
 
 func test_a_new_game_starts_small_but_can_go_on() -> bool:
-	var s := GameState.new("defne", 1)
+	var s := GameState.new(1)
 	return s.money == GameState.START_MONEY and s.tools == ["hammer"] and s.stones.is_empty() and s.bin.is_empty() \
 		and s.research.is_empty() and s.rooms.is_empty() and s.chapter() == 1 and s.energy == 1.0
 
 
 func test_the_tray_holds_only_so_many() -> bool:
-	var s := GameState.new("defne", 1)
+	var s := GameState.new(1)
 	var n := 0
 	while not s.add_stone(&"quartz").is_empty():
 		n += 1
 		if n > 100:
 			return false
 	var plain := n == GameState.TRAY_SIZE and s.tray_free() == 0
-	var b := GameState.new("baran", 1)
 	s.flags["big_tray"] = true
-	return plain and b.tray_size() == GameState.TRAY_SIZE + 2 and s.tray_size() == GameState.TRAY_SIZE + GameState.TRAY_BIG
+	return plain and s.tray_size() == GameState.TRAY_SIZE + GameState.TRAY_BIG
 
 
 func test_better_stones_cost_more() -> bool:
@@ -51,7 +50,7 @@ func test_better_stones_cost_more() -> bool:
 
 
 func test_selling_the_same_stone_lowers_its_price_and_time_brings_it_back() -> bool:
-	var s := GameState.new("defne", 1)
+	var s := GameState.new(1)
 	_fill(s, &"turquoise", 6)
 	var ids := s.stones.map(func(x: Dictionary) -> int: return x["id"])
 	var first := s.price_of(s.stone(ids[0]))
@@ -186,7 +185,7 @@ func test_an_order_does_not_take_stones_that_miss_its_wishes() -> bool:
 
 
 func test_the_station_gets_dim_but_never_stops() -> bool:
-	var s := GameState.new("teo", 3)
+	var s := GameState.new(3)
 	var low: Array[String] = []
 	s.upkeep_changed.connect(func(kind: String, is_low: bool) -> void:
 		if is_low:
@@ -202,7 +201,7 @@ func test_the_station_gets_dim_but_never_stops() -> bool:
 
 
 func test_filling_up_always_takes_at_least_one() -> bool:
-	var s := GameState.new("defne", 4)
+	var s := GameState.new(4)
 	_fill(s, &"quartz", 6)
 	s.energy = 0.93
 	var ok := s.charge_up("quartz") == 1 and is_equal_approx(s.energy, 1.0) and s.count(&"quartz") == 5
@@ -214,7 +213,7 @@ func test_filling_up_always_takes_at_least_one() -> bool:
 ## Rocks that wait for a tool must never close the way: they come to the bench
 ## last, they are rarer, and they can go back to the belt.
 func test_a_bin_full_of_ice_is_not_the_end() -> bool:
-	var s := GameState.new("defne", 4)
+	var s := GameState.new(4)
 	var rock := func(shell: String, memory := "") -> Dictionary: return {"shell": shell, "dusty": false, "grams": 100, "memory": memory}
 	s.stats["cracked"] = 40
 	var early: float = s.shell_share("akinti")["buz_kabuk"]
@@ -237,7 +236,7 @@ func test_a_bin_full_of_ice_is_not_the_end() -> bool:
 
 
 func test_stones_somebody_waits_for_are_set_apart() -> bool:
-	var s := GameState.new("defne", 4)
+	var s := GameState.new(4)
 	s.research.assign(["soft_blow", "brushing", "word_book"])
 	_fill(s, &"rose_quartz", 4)
 	_fill(s, &"quartz", 2)
@@ -258,14 +257,22 @@ func test_stones_somebody_waits_for_are_set_apart() -> bool:
 	return ok and used.get(heavy[0]["id"], "") == "order"
 
 
-func test_people_make_the_small_differences_they_promise() -> bool:
-	var a := GameState.new("mira", 1)
-	var b := GameState.new("asya", 1)
-	var c := GameState.new("leyla", 1)
-	for s: GameState in [a, b, c]:
-		s.tick(100.0)
-	return CharacterData.PEOPLE.size() == 8 and a.energy > b.energy and b.air > a.air and c.word_level() == 1 and a.word_level() == 0 \
-		and CharacterData.ORDER.size() == 8 and CharacterData.ORDER.all(func(id: String) -> bool: return CharacterData.PEOPLE.has(id))
+## One person, chosen by the look alone: head, suit and a typed name are kept,
+## and a save from the days of the eight people still opens.
+func test_the_look_and_the_name_are_kept_and_old_saves_still_open() -> bool:
+	var s := GameRoot.fresh(1, {"who": "kemal", "suit": "bordo"}, "  Ayşe Nur  ")
+	var t := GameState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
+	var ok := t.look == {"who": "kemal", "suit": "bordo"} and t.player_name == "Ayşe Nur" and t.called() == "Ayşe Nur" and GameState.new(1).called() == "Usta"
+	var d := s.to_dict()
+	d.erase("look")
+	d.erase("player_name")
+	for old: String in CharacterData.OLD:
+		d["character"] = old
+		var o := GameState.from_dict(d)
+		ok = ok and o.look["who"] == CharacterData.OLD[old] and o.look["suit"] == CharacterData.FIRST[o.look["who"]] and o.player_name == ""
+	for who: String in CharacterData.LOOKS:
+		ok = ok and CharacterData.SUITS.has(CharacterData.FIRST[who]) and ResourceLoader.exists(PlayerBody.HEAD % who) and CharacterScreen.face(who) != null
+	return ok and CharacterData.look("nobody", "none") == {"who": "deniz", "suit": "lacivert"} and CharacterData.clean_name("Göktuğ {ad}\n\"<b>12345") == "Göktuğ ad"
 
 
 func test_drones_fill_the_bin_and_the_laser_cracks() -> bool:
@@ -288,7 +295,7 @@ func test_drones_fill_the_bin_and_the_laser_cracks() -> bool:
 ## The second drone lays the tray out on the shelf, but never under somebody's
 ## hands, and the last few stones stay in the tray.
 func test_the_second_drone_tidies_the_tray() -> bool:
-	var s := GameState.new("defne", 6)
+	var s := GameState.new(6)
 	s.rooms = {Vector2i(-1, 0): "dron", Vector2i(-1, 1): "depo"}
 	s.flags["big_tray"] = true
 	while not s.add_stone(&"quartz").is_empty():
@@ -349,7 +356,7 @@ func test_save_files_are_written_listed_and_survive_rubbish() -> bool:
 	var s := _rich(77)
 	var ok := SaveStore.latest() == "" and SaveStore.load_state("1") == null and SaveStore.summary("2").is_empty()
 	ok = ok and SaveStore.write("1", s) and SaveStore.exists("1") and SaveStore.load_state("1").money == 77 and SaveStore.latest() == "1"
-	ok = ok and SaveStore.summary("1")["character"] == "defne"
+	ok = ok and SaveStore.summary("1")["look"]["who"] == "deniz" and SaveStore.summary("1")["name"] == ""
 	var f := FileAccess.open(SaveStore.path("2"), FileAccess.WRITE)
 	f.store_string("{ not json")
 	f.close()

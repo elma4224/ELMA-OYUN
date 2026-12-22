@@ -66,16 +66,16 @@ class Pin extends Node3D:
 			moved.call()
 
 
-func setup(p_player: WorkshopPlayer, p_tools: BenchTools, p_bench: GeodeBench, character: String) -> void:
+func setup(p_player: WorkshopPlayer, p_tools: BenchTools, p_bench: GeodeBench, look: Dictionary) -> void:
 	name = "Hands"
 	player = p_player
 	tools = p_tools
 	gb = p_bench
 	process_priority = 5
-	var d := CharacterData.info(character)
+	var d := CharacterData.colours(look)
 	for is_left: bool in [false, true]:
 		var h := PlayerHand.new()
-		h.setup(is_left, d["glove"], d["sleeve"])
+		h.setup(is_left, d["glove"], d["suit"])
 		add_child(h)
 		h.set_near(true)
 		h.transform = _free_place(is_left, STAND_AT + AWAY_DROP, STAND_TURN)
@@ -118,6 +118,7 @@ func _process(delta: float) -> void:
 func step(delta: float) -> void:
 	_clock += delta
 	var seat := at_bench()
+	visible = seat or not player.is_outside()       # seen from behind, the figure has its own hands
 	if seat != _seated:
 		_seated = seat
 		tools.sit(seat)

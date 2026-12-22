@@ -1,6 +1,6 @@
 extends SceneTree
 ## Prints how a whole game goes for the made-up player (auto_player.gd):
-##   godot --headless --path . -s res://tools/balance/report.gd -- [character] [seed] [games]
+##   godot --headless --path . -s res://tools/balance/report.gd -- [seed] [games]
 ## With more than one game only the totals are printed, one line for each.
 
 const AutoPlayer := preload("res://tools/balance/auto_player.gd")
@@ -8,11 +8,10 @@ const AutoPlayer := preload("res://tools/balance/auto_player.gd")
 
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
-	var who: String = a[0] if a.size() > 0 else "defne"
-	var first := int(a[1]) if a.size() > 1 else 1
-	var games := int(a[2]) if a.size() > 2 else 1
+	var first := int(a[0]) if a.size() > 0 else 1
+	var games := int(a[1]) if a.size() > 1 else 1
 	for i in games:
-		var p: RefCounted = AutoPlayer.new(who, first + i)
+		var p: RefCounted = AutoPlayer.new(first + i)
 		var done: bool = p.play()
 		if games == 1:
 			_story(p)

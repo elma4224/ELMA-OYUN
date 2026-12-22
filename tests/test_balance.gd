@@ -14,18 +14,18 @@ func _check(cond: bool, msg: String) -> bool:
 
 func test_the_whole_game_can_be_finished_in_an_evening_or_three() -> bool:
 	var ok := true
-	for g: Array in [["defne", 1], ["baran", 21]]:
-		var p: RefCounted = AutoPlayer.new(g[0], g[1])
-		if not _check(p.play(20.0), "%s is stuck at %s" % [g[0], StoryData.current(p.st).get("id", "?")]):
+	for seed_value: int in [1, 21]:
+		var p: RefCounted = AutoPlayer.new(seed_value)
+		if not _check(p.play(20.0), "game %d is stuck at %s" % [seed_value, StoryData.current(p.st).get("id", "?")]):
 			return false
 		var s: GameState = p.st
 		# somebody who never dawdles; people take about half as long again
-		ok = _check(s.play_time > 5.0 * HOUR and s.play_time < 8.5 * HOUR, "%s needs %.1f hours" % [g[0], s.play_time / HOUR]) and ok
-		ok = _check(p.idle < 300.0, "%s had nothing to do for %d s" % [g[0], int(p.idle)]) and ok
+		ok = _check(s.play_time > 5.0 * HOUR and s.play_time < 8.5 * HOUR, "game %d needs %.1f hours" % [seed_value, s.play_time / HOUR]) and ok
+		ok = _check(p.idle < 300.0, "game %d had nothing to do for %d s" % [seed_value, int(p.idle)]) and ok
 		# there is always something new on the way
 		var last := 0.0
 		for e: Dictionary in p.events:
-			ok = _check(float(e["at"]) - last < 50.0 * 60.0, "%s waits %d min for %s" % [g[0], int((float(e["at"]) - last) / 60.0), e["what"]]) and ok
+			ok = _check(float(e["at"]) - last < 50.0 * 60.0, "game %d waits %d min for %s" % [seed_value, int((float(e["at"]) - last) / 60.0), e["what"]]) and ok
 			last = e["at"]
 		# the oven wants some care but never holds anybody up
 		ok = _check(p.low_time < s.play_time * 0.08 and s.stats["cleaned"] >= 6 and s.stats["charged"] >= 20, "upkeep: low %d s, %d cleanings" % [int(p.low_time), s.stats["cleaned"]]) and ok
@@ -36,7 +36,7 @@ func test_the_whole_game_can_be_finished_in_an_evening_or_three() -> bool:
 
 ## The story is spread over the whole game, not told in the first hours.
 func test_the_story_keeps_pace() -> bool:
-	var p: RefCounted = AutoPlayer.new("mira", 8)
+	var p: RefCounted = AutoPlayer.new(8)
 	p.play(20.0)
 	var at := {}
 	for e: Dictionary in p.events:

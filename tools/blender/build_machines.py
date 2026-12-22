@@ -172,37 +172,33 @@ FILTER_DIAL = (-0.235, 1.275)
 TRAY_AT = (0.0, 0.735, FILTER_FRONT + 0.004)                       # where RoomLife puts FilterTray
 
 
-CREW = ("Defne", "Kaan", "Mira", "Teo", "Asya", "Emir", "Leyla", "Baran")
-PENS = (INK, "#4b7f86", "#6b5a86", "#5b6473", "#6d7f4e", "#87603f", "#7a4a6a", "#3e5f8f")
-
-
-def roster_art(d, w, h, im):
-    """Whose turn it was to clean the filter. Eight pens for four weeks, then
-    one pen for everybody: fifteen days so far (as on the whiteboard)."""
+def care_art(d, w, h, im):
+    """When the filter was shaken out: a sheet for six weeks, two of them full
+    and the third just begun, fifteen days so far (as on the whiteboard)."""
     d.rectangle((0, 0, w, h), fill="#ece4d3")
-    K.text_fit(d, (w * 0.08, h * 0.080, w * 0.92, h * 0.190), "SÜZGEÇ NÖBETİ", "BarlowCondensed-Bold", INK)
+    K.text_fit(d, (w * 0.08, h * 0.080, w * 0.92, h * 0.190), "SÜZGEÇ BAKIMI", "BarlowCondensed-Bold", INK)
     d.line((w * 0.08, h * 0.212, w * 0.92, h * 0.212), fill=ORANGE, width=int(h * 0.010))
     rnd = random.Random(12)
-    x0, cw, y0, step = w * 0.40, w * 0.076, h * 0.292, h * 0.0835
-    small = K.font("Barlow-Medium", h * 0.046)
-    d.text((w * 0.08, h * 0.273), "hafta", font=small, fill="#6b7485", anchor="ls")
-    for c in range(7):
-        d.text((x0 + (c + 0.5) * cw, h * 0.273), str(c + 1), font=small, fill="#6b7485", anchor="ms")
-        d.line((x0 + c * cw, y0, x0 + c * cw, y0 + 8 * step), fill="#d3cab8", width=max(1, int(h * 0.003)))
-    for i, who in enumerate(CREW):
+    x0, cw, y0, step = w * 0.33, w * 0.084, h * 0.300, h * 0.086
+    small, faint, fine = K.font("Barlow-Medium", h * 0.048), "#6b7485", max(1, int(h * 0.003))
+    d.text((x0 + 3.5 * cw, h * 0.279), "gün", font=small, fill=faint, anchor="ms")
+    for c in range(8):
+        d.line((x0 + c * cw, y0, x0 + c * cw, y0 + 6 * step), fill="#cfc5b1", width=fine)
+    for i in range(7):
         y = y0 + i * step
-        d.line((w * 0.08, y, x0 + 7 * cw, y), fill="#d3cab8", width=max(1, int(h * 0.003)))
-        K.text_fit(d, (w * 0.08, y + step * 0.17, w * 0.38, y + step * 0.95), who, "Barlow-Medium", INK, "lm", like=CREW)
-        for c in range(6 if i else 7):
-            x, m, s = x0 + (c + 0.5) * cw + rnd.uniform(-0.07, 0.07) * cw, y + step * (0.52 + rnd.uniform(-0.06, 0.06)), step * rnd.uniform(0.27, 0.34)
-            d.line([(x - s * 0.85, m - s * 0.05), (x - s * 0.25, m + s * 0.72), (x + s, m - s * 0.80)], fill=PENS[i] if c < 4 else ORANGE,
-                   width=max(2, int(h * 0.0105)), joint="curve")
-    d.line((w * 0.08, y0 + 8 * step, x0 + 7 * cw, y0 + 8 * step), fill="#d3cab8", width=max(1, int(h * 0.003)))
+        d.line((w * 0.08, y, x0 + 7 * cw, y), fill="#cfc5b1", width=fine)
+        if i < 6:
+            d.text((w * 0.08, y + step * 0.70), "%d. hafta" % (i + 1), font=small, fill=INK, anchor="ls")
+    for n in range(15):
+        i, c = n // 7, n % 7
+        x, m, s = x0 + (c + 0.5) * cw + rnd.uniform(-0.07, 0.07) * cw, y0 + step * (i + 0.52 + rnd.uniform(-0.06, 0.06)), step * rnd.uniform(0.27, 0.34)
+        d.line([(x - s * 0.85, m - s * 0.05), (x - s * 0.25, m + s * 0.72), (x + s, m - s * 0.80)], fill=ORANGE, width=max(2, int(h * 0.0115)), joint="curve")
+    d.text((w * 0.09, h * 0.905), "toz mavi olunca iki kez silkele", font=K.font("PatrickHand-Regular", h * 0.062), fill="#2f4a6d", anchor="ls")
 
 
 def air_filter(k):
     """The station's air filter over the hatch in the workshop nook: a hood with
-    two ducts to the ceiling, the dial, the duty roster, the frame the tray
+    two ducts to the ceiling, the dial, the care sheet, the frame the tray
     slides into (wall plane z = 0). FilterTray, FilterPleats and a PowerNeedle go on top."""
     f = FILTER_FRONT
     k.rbox("cream", (0.88, 1.26, f - 0.02), (0, 0.94, (f + 0.02) / 2), r=0.09, axis="z", bevel=0.016, segs=3, k=6, name="Case")
@@ -224,11 +220,11 @@ def air_filter(k):
     x, y = FILTER_DIAL
     k.lathe("charcoal", [(0, 0), (0.125, 0, 0.004), (0.13, 0.026, 0.01), (0.112, 0.034, 0.006), (0.106, 0.018), (0, 0.018)], (x, y, f - 0.002), Z, 44, name="Dial", k=3)
     k.decal(k.sheet.draw(360, 360, lambda d, w, h, im: dial_art(d, w, h, im, "HAVA")), (0.208, 0.208), (x, y, f + 0.0166), Z, Y, "cream", r=0.104)
-    # the roster on its board
+    # the care sheet on its board
     with k.at((0.190, 1.258, f), roll=-1.6):
         k.rbox("wood", (0.292, 0.332, 0.012), (0, 0, 0.006), r=0.018, axis="z", bevel=0.003)
         k.box("paper", (0.258, 0.294, 0.0016), (0, -0.008, 0.0126), 0.0)
-        k.decal(k.sheet.draw(460, 524, roster_art), (0.256, 0.292), (0, -0.008, 0.0134), Z, Y, "paper")
+        k.decal(k.sheet.draw(460, 524, care_art), (0.256, 0.292), (0, -0.008, 0.0134), Z, Y, "paper")
         k.rbox("steel_soft", (0.096, 0.034, 0.012), (0, 0.139, 0.019), r=0.008, axis="z", bevel=0.004)
         k.cyl("charcoal", 0.0045, 0.0045, 0.086, (0, 0.147, 0.025), X, 12, 0.001)
     # the hood

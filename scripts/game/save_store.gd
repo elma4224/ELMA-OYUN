@@ -53,7 +53,7 @@ static func summary(slot: String) -> Dictionary:
 	if d.is_empty():
 		return {}
 	var s := GameState.from_dict(d)
-	return {"character": s.character, "money": s.money, "play_time": s.play_time, "chapter": s.chapter(), "saved_at": String(d.get("saved_at", ""))}
+	return {"look": s.look, "name": s.player_name, "money": s.money, "play_time": s.play_time, "chapter": s.chapter(), "saved_at": String(d.get("saved_at", ""))}
 
 
 ## The newest slot, or "".

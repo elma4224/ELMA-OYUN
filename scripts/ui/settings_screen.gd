@@ -7,11 +7,11 @@ signal changed(key: String)
 const KEY_CAP := Vector2(100, 29)
 const KEY_HELP := "Değiştirmek için tuşa tıkla, sonra yenisine bas."
 ## Left and right column: the actions, then keys that stay as they are.
-const KEY_ROWS := [["move_forward", "move_back", "move_left", "move_right", "sprint"], ["interact", "leave_bench", "put_aside", "notebook"]]
+const KEY_ROWS := [["move_forward", "move_back", "move_left", "move_right", "sprint"], ["interact", "leave_bench", "put_aside", "notebook", "view"]]
 const FIXED_ROWS := [[["1 - 8", "Alet seç"]], [["F11", "Tam ekran"], ["Esc", "Duraklat"]]]
 
 ## The piano's recording is free to use only when its maker is named here.
-const CREDITS := "Müzik ve sesler bu oyun için yazıldı. Çalgılar gerçek kayıtlardan: Salamander Grand Piano (Alexander Holm, CC BY 3.0, uyarlandı) ve VS Chamber Orchestra: Community Edition (Sam Gossner, Simon Dalzell, CC0). Yazılar: Barlow (Jeremy Tribby) ve Patrick Hand (Patrick Wagesreiter), SIL Open Font License. Oyun Godot Engine ile yapıldı."
+const CREDITS := "Müzik ve sesler bu oyun için yazıldı. Çalgılar gerçek kayıtlardan: Salamander Grand Piano (Alexander Holm, CC BY 3.0, uyarlandı) ve VS Chamber Orchestra: Community Edition (Sam Gossner, Simon Dalzell, CC0). Yazılar: Barlow (Jeremy Tribby) ve Patrick Hand (Patrick Wagesreiter), SIL Open Font License. Yüzler MakeHuman topluluğunun insan modelinden biçimlendirildi (CC0). Oyun Godot Engine ile yapıldı."
 
 
 func setup() -> void:
@@ -39,6 +39,7 @@ func setup() -> void:
 	b.add_child(UiKit.gap(6))
 	b.add_child(UiKit.heading("Yürürken", 27))
 	b.add_child(UiKit.rule())
+	b.add_child(_choice("Bakış", "third", [[true, "Arkadan"], [false, "Kendi gözünden"]]))
 	b.add_child(_slider("Fare hızı", "mouse", 0.3, 2.2))
 	b.add_child(_choice("Baş sallanması", "bob", [[true, "Açık"], [false, "Kapalı"]]))
 	var low := sc[1] as VBoxContainer

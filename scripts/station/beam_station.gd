@@ -154,7 +154,7 @@ func _glide(delta: float) -> bool:
 	_t = minf(1.0, _t + delta / GLIDE)
 	var k := 0.5 - 0.5 * cos(PI * _t)
 	var to := view_transform() if mode == Mode.ENTER else room.player.eye_transform()
-	var fov: float = VIEW[2] if mode == Mode.ENTER else room.player.walk_fov
+	var fov: float = VIEW[2] if mode == Mode.ENTER else room.player.view_fov()
 	room.camera.transform = Transform3D(Basis(_from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), k)), _from.origin.lerp(to.origin, k))
 	room.camera.fov = lerpf(_from_fov, fov, k)
 	return _t >= 1.0
@@ -196,7 +196,7 @@ func ring_angle() -> float:
 
 
 func reach() -> float:
-	return REACH * CharacterData.effect(state.character, "beam", 1.0)
+	return REACH
 
 
 ## A stone drifts in from one side; the first ones already hang in the window.

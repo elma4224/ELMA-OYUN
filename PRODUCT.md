@@ -28,11 +28,12 @@ The full design, with the owner's decisions marked, is `docs/oyun-plani.md` (Tur
 
 ## Positioning
 
-A tactile geode-cracking loop, where every tool has exactly one job, combined with a story about other people's memories, in a first-person workshop the player walks around and expands. Genre neighbours: Astroneer (for the chunky, friendly look), SCRAPSCRAP, Potato Please, Scritchy Scratchy, Moon Sweepers. It must be original, not a recreation of any of them.
+A tactile geode-cracking loop, where every tool has exactly one job, combined with a story about other people's memories, in a workshop the player walks around and expands. Genre neighbours: Astroneer (for the chunky, friendly look), SCRAPSCRAP, Potato Please, Scritchy Scratchy, Moon Sweepers. It must be original, not a recreation of any of them.
 
 ## Operating Context
 
-- First person in the hangar and its rooms, with the player's gloved hands in view; a close view at the workbench; a ground plan for docking new rooms on a grid.
+- One human, the player: a sturdy astronaut in a clean technical suit, one of four people chosen at the start with a suit colour and a typed name. Looks only, never an advantage.
+- Seen from behind the shoulder while walking, through the player's own eyes at the workbench; V switches at any time. A ground plan for docking new rooms on a grid.
 - Ways to get rocks: the tractor beam by hand, later drones. Ways to crack: by hand, very late a laser platform that is never as clean as the hand.
 - Research: 24 cards in three branches (tools, collecting, visitors) that meet in the gate home.
 - Upkeep is light: power (burn quartz) and an air filter. Nothing is lost when they run out.
@@ -42,7 +43,7 @@ A tactile geode-cracking loop, where every tool has exactly one job, combined wi
 
 - Engine: Godot 4.8-stable, GDScript. The owner is non-technical; Claude writes all code and makes all art, sound and music with scripts in `tools/`.
 - Language: Turkish. English is planned, not started; layouts must survive longer words.
-- 3D art: scripted in Blender, baked to `.glb`. The visitors and the player's hands are sculpted with signed distance functions (`tools/people`). Pictures in the menus are printed from the same models.
+- 3D art: scripted in Blender, baked to `.glb`. The visitors, the player's suit and hands are sculpted with signed distance functions, the player's four heads are shaped from a CC0 human base (`tools/people`). Pictures in the menus are printed from the same models.
 - Music: original pieces played with free recordings (CC0 / CC BY, listed in `assets/audio/KAYNAKLAR.md`). Nothing is quoted from films.
 - Not decided: price, release date.
 

@@ -268,8 +268,6 @@ var put_back := Callable()
 ## Where the next stone lands: func() -> Vector3 in tray space. Unset: any compartment.
 var tray_target := Callable()
 var tools: BenchTools                    # tool rail and the held tool, when the room has one
-var tolerance_mult := 1.0                # the player's own knack (CharacterData)
-var miss_mult := 1.0
 const DUST_BLOCKS := 0.3                 # with more dust than this the weak spot stays hidden
 const ICE_BLOCKS := 0.2                  # with more ice than this the chisel slips
 const COVER_GOES := 0.2                  # what is left below this goes by itself (the rim by the mat is hard to reach)
@@ -624,7 +622,7 @@ func sweet_dir() -> Vector3:
 
 
 func sweet_tolerance_deg() -> float:
-	var t := sweet_spot_angle_deg * float(shell_data(shell)["sweet_mult"]) * tolerance_mult
+	var t := sweet_spot_angle_deg * float(shell_data(shell)["sweet_mult"])
 	if tools != null and tools.head() == "mallet" and shell == "kumtasi_kehribar":
 		t *= 1.2
 	if covered(ShellCover.DUST) > DUST_BLOCKS:
@@ -1116,7 +1114,7 @@ func _score(sweet: bool) -> void:
 		misses_in_row = 0
 		return
 	var soft := 0.4 if tools != null and tools.head() == "mallet" else 1.0
-	integrity = maxi(integrity_floor, integrity - roundi(miss_damage * miss_mult * soft))
+	integrity = maxi(integrity_floor, integrity - roundi(miss_damage * soft))
 	misses_in_row += 1
 	if miss_advances_stage or misses_in_row >= max_consecutive_misses_before_advance:
 		hit_index += 1

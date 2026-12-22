@@ -6,7 +6,7 @@ extends SceneTree
 ## close, a stone that cannot be hit.
 ##
 ##   godot --headless --fixed-fps 30 --path . -s res://tools/balance/robot.gd -- [minutes] [new|late|visits|monkey] [seed]
-##     new     from the cover: menu, personnel files, first rocks
+##     new     from the cover: menu, choosing the look, first rocks
 ##     late    from the middle of a game: every tool, five rooms
 ##     visits  every scene of the story one after the other, small talk, an ending
 ##     monkey  opens pages and presses whatever is there, at random
@@ -254,7 +254,7 @@ func _calm() -> void:
 
 ## The middle of a game: every tool but the laser, all rooms but the dome.
 func _late(s: int) -> GameState:
-	var st := GameRoot.fresh("mira", s)
+	var st := GameRoot.fresh(s)
 	st.money = 900
 	st.tools.assign(ToolData.TOOLS.keys())
 	st.research.assign(ResearchData.NODES.keys().filter(func(id: String) -> bool: return id != "gate"))
@@ -520,8 +520,8 @@ func use(id: String) -> bool:
 	if not await walk(plan[0]):
 		return false
 	var m: Vector3 = plan[1]
-	for i in 90:
-		var d := m - (p.global_position + Vector3(0, p.eye_height, 0))
+	for i in 90:                                        # behind the shoulder the camera swings round while it turns
+		var d := m - (p.camera.global_position if p.is_outside() else p.global_position + Vector3(0, p.eye_height, 0))
 		if turn(atan2(-d.x, -d.z), atan2(d.y, Vector2(d.x, d.z).length())) < 0.02:
 			break
 		await process_frame
@@ -598,16 +598,17 @@ func _from_the_cover() -> void:
 		fail("no cover at the start")
 	await push(button("Yeni oyun"), "Yeni oyun")
 	if not page() is CharacterScreen:
-		fail("no personnel files")
+		fail("no page to choose the look")
 		return
-	var ids := CharacterData.ORDER
-	var id: String = ids[rng.randi_range(0, ids.size() - 1)]
-	await push(button(CharacterData.info(id)["name"]), "the file of " + id)
+	var who: String = CharacterData.LOOKS[rng.randi_range(0, 3)]
+	var suit: String = CharacterData.SUITS.keys()[rng.randi_range(0, CharacterData.SUITS.size() - 1)]
+	await push(button("Face_" + who), "the face of " + who)
+	await push(button("Suit_" + suit), "the suit " + suit)
 	await push(button("Go"), "the start button")
 	await frames(20)
-	if g.state.character != id or g.in_menu:
-		fail("the game did not start with %s" % id)
-	say("started as %s" % id)
+	if g.state.look != {"who": who, "suit": suit} or g.in_menu:
+		fail("the game did not start as %s in %s" % [who, suit])
+	say("started as %s in %s" % [who, suit])
 
 
 func _crack() -> String:

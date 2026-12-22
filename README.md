@@ -22,7 +22,7 @@ Oyun yalnızca bilgisayar için yapılıyor. Listede `ElmaOyun.apk` duruyorsa o 
 3. Çıkan klasördeki `ElmaOyun.exe` dosyasını çift tıkla.
 4. "Windows bilgisayarınızı korudu" uyarısı çıkarsa: "Ek bilgi", sonra "Yine de çalıştır". Uygulama imzalı olmadığı için bu uyarı normaldir.
 
-Oyun tam ekran açılır; `F11` pencereye alır. İlk açılış, ekran kartı hazırlanırken biraz uzun sürebilir. Bilgisayar zorlanırsa oyun grafiği kendisi hafifletir; elle seçmek için: Ayarlar, Grafik. Klasördeki `LISANSLAR.txt` kullanılan serbest işlerin (Godot, yazı tipleri, piyano ve orkestra kayıtları) izin metinleridir.
+Oyun tam ekran açılır; `F11` pencereye alır. İlk açılış, ekran kartı hazırlanırken biraz uzun sürebilir. Bilgisayar zorlanırsa oyun grafiği kendisi hafifletir; elle seçmek için: Ayarlar, Grafik. Klasördeki `LISANSLAR.txt` kullanılan serbest işlerin (Godot, yazı tipleri, piyano ve orkestra kayıtları, insan modeli) izin metinleridir.
 
 ## Tuşlar
 
@@ -31,6 +31,7 @@ Oyun tam ekran açılır; `F11` pencereye alır. İlk açılış, ekran kartı h
 | `W` `A` `S` `D` ya da oklar | yürü, `Shift` biraz hızlı |
 | Fare | bak |
 | `E` | baktığın şeyi kullan |
+| `V` | bakışı değiştir: karakterin arkasından ya da kendi gözünden |
 | `Q` | tezgâhtan ya da ışından kalk |
 | `1`–`8` ya da fare tekerleği | tezgâhta alet değiştir |
 | Sol tık | vur; dokunarak kullanılan aletlerde basılı tut |
@@ -39,7 +40,7 @@ Oyun tam ekran açılır; `F11` pencereye alır. İlk açılış, ekran kartı h
 | `F11` | tam ekran ya da pencere |
 | `Esc` | duraklat |
 
-Yürüme, `Shift`, `E`, `Q`, `R` ve `J` tuşları Ayarlar sayfasındaki "Tuşlar" bölümünden değiştirilebilir; oklar her zaman da çalışır.
+Yürüme, `Shift`, `E`, `Q`, `R`, `V` ve `J` tuşları Ayarlar sayfasındaki "Tuşlar" bölümünden değiştirilebilir; oklar her zaman da çalışır.
 
 ## İsteğe bağlı: Godot editöründe aç
 

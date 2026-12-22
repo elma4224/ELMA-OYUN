@@ -76,7 +76,7 @@ func test_scenes_are_complete_and_can_be_staged() -> bool:
 ## standing under it; afterwards she leaves by the door like everybody.
 func test_zaleya_asks_about_the_name_of_the_ship() -> bool:
 	var g := _game()
-	g.start(GameRoot.fresh("emir", 4))
+	g.start(GameRoot.fresh(4))
 	await _tree().process_frame
 	g.state.visits.append("cocuk")
 	g.state.trust["zab"] = GameState.TRUST_STEPS[2]
@@ -102,7 +102,7 @@ func test_zaleya_asks_about_the_name_of_the_ship() -> bool:
 
 
 func test_visitors_come_in_the_order_of_the_story() -> bool:
-	var s := GameState.new("mira", 11)
+	var s := GameState.new(11)
 	s.tick(5.0)
 	var ok := _check(s.caller == "", "somebody came before the story began")
 	# everything before the first visit is done
@@ -127,7 +127,7 @@ func test_visitors_come_in_the_order_of_the_story() -> bool:
 
 func test_a_story_visit_from_the_knock_to_the_goodbye() -> bool:
 	var g := _game()
-	g.start(GameRoot.fresh("leyla", 3))
+	g.start(GameRoot.fresh(3))
 	await _tree().process_frame
 	var s := g.state
 	for step in StoryData.STEPS:
@@ -159,7 +159,7 @@ func test_a_story_visit_from_the_knock_to_the_goodbye() -> bool:
 
 func test_every_scene_can_be_played_to_its_end() -> bool:
 	var g := _game()
-	g.start(GameRoot.fresh("asya", 5))
+	g.start(GameRoot.fresh(5))
 	await _tree().process_frame
 	var ok := true
 	for id: String in VisitData.SCENES:
@@ -175,7 +175,7 @@ func test_every_scene_can_be_played_to_its_end() -> bool:
 
 func test_a_memory_goes_back_to_its_owner() -> bool:
 	var g := _game()
-	g.start(GameRoot.fresh("teo", 9))
+	g.start(GameRoot.fresh(9))
 	await _tree().process_frame
 	var s := g.state
 	s.memories["sari_kapi"] = "open"
@@ -202,7 +202,7 @@ func test_both_endings() -> bool:
 	var g := _game()
 	var ok := true
 	for how in ["kal", "git"]:
-		var s := GameRoot.fresh("baran", 2)
+		var s := GameRoot.fresh(2)
 		s.flags["gate"] = true
 		g.start(s)
 		await _tree().process_frame

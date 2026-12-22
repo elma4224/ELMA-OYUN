@@ -78,7 +78,7 @@ Sahibin seçtikleri:
 | Vücut | **Tok astronot:** kalın, dolgun iş kıyafeti, iri bot ve eldiven, sağlam gövde |
 | Kıyafet | **Temiz ve teknolojik:** sert plakalar, hortumlar, küçük ışıklar, göstergeler; yeni verilmiş görev kıyafeti gibi |
 | Baş | **Açılıp kapanan kask:** atölyede camı açık, yüz görünür; hava kilidi açılınca ya da yabancı gelince cam kendiliğinden iner |
-| Başta seçim | **Kendin kur:** kadın ya da erkek vücut, yüz, saç, ten ve kıyafet renkleri ayrı ayrı; 3B karakter karşında döner |
+| Başta seçim | **Dört hazır karakterden biri** (iki kadın, iki erkek) ve altı tulum renginden biri; 3B karakter karşında döner. İlk karar "kendin kur"du, sahibi sonra "hazır mı koysak 3 4 tane karakter" dedi |
 | Ad | Oyuncu başta kendisi yazar; yabancılar o adla seslenir |
 | Görünüş | **Yürürken 3. kişi, tezgâhta 1. kişi.** V tuşu istenen an değiştirir |
 | Özel parçalar | **Bilekte ekran** (hava, enerji, para gerçekten görünür) ve **kemerde gerçek aletler** (satın alınanlar kemerde ve sırtta asılı durur) |

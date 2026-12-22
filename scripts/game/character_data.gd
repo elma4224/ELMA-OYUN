@@ -1,43 +1,47 @@
 class_name CharacterData
 extends RefCounted
-## The eight people one of whom is left alone on the Eklips. `perk` is a small
-## comfort, never a must; `skin`, `sleeve`, `glove` colour the hands.
+## What the player looks like. One person is left on the Eklips, and that is
+## the player: one of four heads, the colours of the suit, and a name they type
+## themselves. None of it changes a number in the game.
 
-const PEOPLE := {
-	"defne": {"name": "Defne", "job": "Jeolog", "skin": Color("c98f6b"), "sleeve": Color("c96f40"), "glove": Color("e0d8c8"),
-		"text": "Çocukken cebinde taş biriktirirdi, annesi çamaşır makinesinden çıkarırdı. Hâlâ biriktiriyor.",
-		"perk": "Zayıf noktalar ona biraz daha geniş gelir.", "effect": {"tolerance": 1.12}},
-	"mira": {"name": "Mira", "job": "Makine ustası", "skin": Color("8d5b3f"), "sleeve": Color("4a5a74"), "glove": Color("d9a441"),
-		"text": "Bozulan şeye önce kulağını dayar. Eklips'in motorunu üç kez susturdu, dört kez konuşturdu.",
-		"perk": "Enerji daha yavaş azalır.", "effect": {"energy": 0.75}},
-	"asya": {"name": "Asya", "job": "Bitki bilimci", "skin": Color("e2b594"), "sleeve": Color("6d8a5a"), "glove": Color("e0d8c8"),
-		"text": "Saksısını gizlice gemiye soktu. Kayıtlarda o saksı hâlâ 'yedek süzgeç' diye geçiyor.",
-		"perk": "Hava süzgeci daha yavaş tıkanır.", "effect": {"air": 0.7}},
-	"leyla": {"name": "Leyla", "job": "Dilbilimci", "skin": Color("b57a55"), "sleeve": Color("8a6cb4"), "glove": Color("4a5a74"),
-		"text": "Yedi dilde özür dileyebilir. Sekizincisini burada öğreneceğini bilmiyor.",
-		"perk": "Yabancıları bir adım önde anlar.", "effect": {"words": 1}},
-	"kaan": {"name": "Kaan", "job": "Taş ustası", "skin": Color("a9704c"), "sleeve": Color("4a5a74"), "glove": Color("c96f40"),
-		"text": "Dedesinin çekiciyle büyüdü. 'Taş acele edeni sevmez' der, sonra acele eder.",
-		"perk": "Iskaladığında taş daha az yıpranır.", "effect": {"miss": 0.65}},
-	"teo": {"name": "Teo", "job": "Haritacı", "skin": Color("f0c9a8"), "sleeve": Color("6b7f8c"), "glove": Color("e0d8c8"),
-		"text": "Kuşağın haritasını çizmeye geldi. Kuşak her gün yer değiştiriyor, o her gün yeniden çiziyor.",
-		"perk": "Çekim ışını daha uzağı görür.", "effect": {"beam": 1.2}},
-	"emir": {"name": "Emir", "job": "Telsizci", "skin": Color("7a4d36"), "sleeve": Color("d9a441"), "glove": Color("4a5a74"),
-		"text": "Boş frekansta bile birine iyi geceler der. Bir gece biri cevap verdi.",
-		"perk": "Siparişler daha sık gelir.", "effect": {"orders": 0.75}},
-	"baran": {"name": "Baran", "job": "Depocu", "skin": Color("d6a27e"), "sleeve": Color("c96f40"), "glove": Color("4a5a74"),
-		"text": "Her kutunun yerini bilir. Kendi gözlüğünü arıyorsa alnında duruyordur.",
-		"perk": "Tepsiye iki taş fazla sığar.", "effect": {"tray": 2}},
+## The heads (assets/models/people/head_<id>.glb). The ids are never shown.
+const LOOKS := ["deniz", "emre", "asya", "kemal"]
+## Cloth, painted parts and gloves of the suit; the plates stay cream.
+const SUITS := {
+	"lacivert": {"name": "Lacivert", "suit": Color("46566e"), "accent": Color("c9622f"), "glove": Color("39414f")},
+	"grafit": {"name": "Grafit", "suit": Color("3d4753"), "accent": Color("4d8c88"), "glove": Color("39414f")},
+	"toprak": {"name": "Toprak", "suit": Color("6a5648"), "accent": Color("d29a35"), "glove": Color("3d3531")},
+	"zeytin": {"name": "Zeytin", "suit": Color("58674f"), "accent": Color("a8432f"), "glove": Color("3b3f38")},
+	"bordo": {"name": "Bordo", "suit": Color("6e4144"), "accent": Color("d6a25c"), "glove": Color("3d3335")},
+	"duman": {"name": "Duman", "suit": Color("7f8a92"), "accent": Color("35597c"), "glove": Color("3a424c")},
 }
-const ORDER := ["defne", "kaan", "mira", "teo", "asya", "emir", "leyla", "baran"]
+const PLATE := Color("e9dfcb")
+## The suit each head comes in until the player picks another.
+const FIRST := {"deniz": "lacivert", "emre": "grafit", "asya": "toprak", "kemal": "zeytin"}
+const NAME_MAX := 14
+const NO_NAME := "Usta"                  # what the visitors say to somebody who gave no name
+
+## Saves from when eight people stood to choose from: who looks most like them.
+const OLD := {"defne": "deniz", "mira": "asya", "leyla": "asya", "kaan": "emre", "teo": "kemal", "emir": "emre", "baran": "kemal"}
 
 
-static func info(id: String) -> Dictionary:
-	return PEOPLE[id]
+static func look(who: String, suit := "") -> Dictionary:
+	var w := who if who in LOOKS else String(OLD.get(who, LOOKS[0]))
+	return {"who": w, "suit": suit if SUITS.has(suit) else String(FIRST[w])}
 
 
-## The person's effect called `key`, or `fallback`.
-static func effect(id: String, key: String, fallback: float) -> float:
-	if not PEOPLE.has(id):
-		return fallback
-	return float((PEOPLE[id]["effect"] as Dictionary).get(key, fallback))
+## What PlayerBody.dress() and the hands put on.
+static func colours(p_look: Dictionary) -> Dictionary:
+	var l := look(String(p_look.get("who", "")), String(p_look.get("suit", "")))
+	var s: Dictionary = SUITS[l["suit"]]
+	return {"who": l["who"], "suit": s["suit"], "accent": s["accent"], "glove": s["glove"], "plate": PLATE}
+
+
+## A typed name without the spaces round it, never too long, never with
+## characters the print does not have.
+static func clean_name(typed: String) -> String:
+	var out := ""
+	for c in typed.strip_edges().left(NAME_MAX):
+		if c == " " or c == "-" or c == "'" or c == "." or c.to_upper() != c.to_lower() or c.is_valid_int():
+			out += c
+	return out.strip_edges()

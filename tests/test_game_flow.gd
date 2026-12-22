@@ -45,12 +45,14 @@ func test_the_cover_opens_over_the_hangar_and_a_new_game_starts() -> bool:
 	var menu := g.stack[0] as MainMenu
 	ok = _check(menu.find_child("continue", true, false) == null, "offers to go on without a save") and ok
 	(menu.find_child("new", true, false) as Button).pressed.emit()
-	ok = _check(g.stack.size() == 2 and g.stack[1] is CharacterScreen, "no personnel files") and ok
+	ok = _check(g.stack.size() == 2 and g.stack[1] is CharacterScreen, "no page to choose the look") and ok
 	var files := g.stack[1] as CharacterScreen
-	files.pick("kaan")
+	files.pick("emre")
+	files.pick_suit("bordo")
+	files.name_edit.text = " Ege "
 	(files.find_child("Go", true, false) as Button).pressed.emit()
 	await _tree().process_frame
-	ok = _check(not g.in_menu and g.stack.is_empty() and g.state.character == "kaan", "the new game did not start") and ok
+	ok = _check(not g.in_menu and g.stack.is_empty() and g.state.look == {"who": "emre", "suit": "bordo"} and g.state.player_name == "Ege", "the new game did not start") and ok
 	ok = _check(g.state.on_bench.size() + g.state.bin.size() == 3 and g.room.geode_bench.has_geode(), "three rocks should wait") and ok
 	ok = _check(g.room.player.mode == WorkshopPlayer.WALK and not g.room.player.busy and g.room.player.mouse_captured and g.hud.visible, "not walking after the start") and ok
 	_end(g)
@@ -59,7 +61,7 @@ func test_the_cover_opens_over_the_hangar_and_a_new_game_starts() -> bool:
 
 func test_every_hook_opens_its_page_and_the_clock_waits() -> bool:
 	var g := _game()
-	g.start(GameRoot.fresh("mira", 3))
+	g.start(GameRoot.fresh(3))
 	await _tree().process_frame
 	var ok := true
 	var pages := {"trade_kiosk": TerminalScreen, "research_desk": ResearchScreen, "station_plan": PlanScreen, "storage_crates": StoresScreen,
@@ -84,7 +86,7 @@ func test_every_hook_opens_its_page_and_the_clock_waits() -> bool:
 
 func test_pause_settings_and_saving() -> bool:
 	var g := _game()
-	g.start(GameRoot.fresh("asya", 4))
+	g.start(GameRoot.fresh(4, {"who": "kemal"}))
 	await _tree().process_frame
 	g.state.add_money(88)
 	var ok := _check(g.room.player.on_escape.is_valid(), "Esc has no pause page")
@@ -110,14 +112,14 @@ func test_pause_settings_and_saving() -> bool:
 	var menu := g.stack[0] as MainMenu
 	(menu.find_child("continue", true, false) as Button).pressed.emit()
 	await _tree().process_frame
-	ok = _check(not g.in_menu and g.state.money == 100 and g.state.character == "asya", "the save did not come back") and ok
+	ok = _check(not g.in_menu and g.state.money == 100 and g.state.look["who"] == "kemal", "the save did not come back") and ok
 	_end(g)
 	return ok
 
 
 func test_low_energy_dims_the_ship_lamps_and_quartz_brings_them_back() -> bool:
 	var g := _game()
-	g.start(GameRoot.fresh("defne", 5))
+	g.start(GameRoot.fresh(5))
 	var ok := _check(is_equal_approx(g.room.light.power, 1.0), "lamps not at full light")
 	g.state.energy = 0.05
 	for i in 60:
@@ -136,7 +138,7 @@ func test_low_energy_dims_the_ship_lamps_and_quartz_brings_them_back() -> bool:
 ## "Hepsi" fills the slip with what nobody waits for; the rest stays unless it
 ## is added by hand.
 func test_selling_everything_leaves_what_has_a_use() -> bool:
-	var s := GameRoot.fresh("defne", 5)
+	var s := GameRoot.fresh(5)
 	s.research.assign(["soft_blow", "brushing"])
 	for i in 4:
 		s.add_stone(&"rose_quartz", "temiz", 90 + i * 10)
@@ -162,7 +164,7 @@ func test_selling_everything_leaves_what_has_a_use() -> bool:
 
 ## A full bin that waits for tools says so, and gives a rock back.
 func test_the_bin_page_lets_a_rock_go() -> bool:
-	var s := GameState.new("defne", 5)
+	var s := GameState.new(5)
 	for i in s.bin_size():
 		s.add_geode({"shell": "buz_kabuk", "dusty": false, "grams": 100, "memory": ""})
 	s.add_memory_geode("su_canlari")
@@ -182,7 +184,7 @@ func test_the_bin_page_lets_a_rock_go() -> bool:
 func test_the_geode_slip_fits_what_it_says() -> bool:
 	var g := _game()
 	await _tree().process_frame
-	var s := GameRoot.fresh("defne", 5)
+	var s := GameRoot.fresh(5)
 	s.bin.clear()
 	for r in ["buz_kabuk", "buz_kabuk", "buz_kabuk"]:
 		s.bin.append({"shell": r, "dusty": false, "grams": 100, "memory": ""})
@@ -244,7 +246,7 @@ func test_the_frame_watch_knows_slow_from_busy() -> bool:
 func test_a_slow_computer_gets_a_lighter_picture_until_the_player_chooses() -> bool:
 	var g := _game()
 	await _tree().process_frame
-	g.start(GameRoot.fresh("mira", 2))
+	g.start(GameRoot.fresh(2))
 	var root := _tree().root
 	var before := [root.scaling_3d_scale, root.scaling_3d_mode, root.msaa_3d, root.screen_space_aa]
 	GameSettings.values = GameSettings.DEFAULTS.duplicate()
@@ -278,8 +280,8 @@ func test_a_slow_computer_gets_a_lighter_picture_until_the_player_chooses() -> b
 ## text size, without spilling over the 1280 x 720 picture.
 func test_pages_fit_the_picture_at_every_text_size() -> bool:
 	var ok := true
-	var poor := GameRoot.fresh("defne", 1)
-	var rich := GameRoot.fresh("baran", 2)
+	var poor := GameRoot.fresh(1)
+	var rich := GameRoot.fresh(2)
 	rich.tools.assign(ToolData.TOOLS.keys())
 	rich.research.assign(ResearchData.NODES.keys())
 	rich.rooms = {Vector2i(-1, 0): "depo", Vector2i(-1, 1): "sera", Vector2i(2, 0): "lab"}
@@ -347,8 +349,8 @@ func test_pages_fit_the_picture_at_every_text_size() -> bool:
 					page.size = Vector2(1280, 720)
 					_tree().root.add_child(page)
 					await _tree().process_frame
-					var need := page._stack.get_combined_minimum_size()
-					if need.x > 1250.0 or need.y > 712.0:
+					var need := (page._stack if page._stack != null else page.sheet).get_combined_minimum_size()
+					if need.x > 1250.0 or need.y > (712.0 if page._stack != null else page.sheet.size.y + 0.5):
 						ok = _check(false, "%s %s at %.2f needs %s" % [n, tab, size, need])
 					page.queue_free()
 	UiKit.text_scale = 1.0

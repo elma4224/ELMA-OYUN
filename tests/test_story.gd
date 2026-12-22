@@ -84,7 +84,7 @@ func _play(s: GameState, until := "") -> Array[String]:
 
 
 func _state() -> GameState:
-	var s := GameState.new("teo", 5)
+	var s := GameState.new(5)
 	s.money = 100000
 	for m in Economy.PRICE:
 		for i in 40:
@@ -210,7 +210,7 @@ func test_the_language_uses_its_own_words() -> bool:
 
 ## Nobody repeats themselves while there is something left to say.
 func test_small_talk_is_new_until_it_runs_out() -> bool:
-	var s := GameState.new("teo", 3)
+	var s := GameState.new(3)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4
 	for who in VisitData.TALK:

@@ -130,7 +130,7 @@ func test_the_game_follows_the_new_keys() -> bool:
 	SaveStore.folder = "user://test_tus_%d" % OS.get_process_id()
 	var g := (load("res://scenes/game.tscn") as PackedScene).instantiate() as GameRoot
 	_tree().root.add_child(g)
-	g.start(GameRoot.fresh("mira", 3))
+	g.start(GameRoot.fresh(3))
 	await _tree().process_frame
 	g._open_settings()
 	var page := g.stack[-1] as SettingsScreen

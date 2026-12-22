@@ -16,7 +16,9 @@ Aşağıdakiler başkalarının işidir ve izinleriyle kullanıldı:
   https://creativecommons.org/licenses/by/3.0/
   Kayıtlar kısaltıldı, perdeleri ve tınıları değiştirildi, başka seslerle karıştırıldı.
 - Orkestra kayıtları: VS Chamber Orchestra: Community Edition,
-  Sam Gossner ve Simon Dalzell (org: Ivy Audio), CC0 1.0"""
+  Sam Gossner ve Simon Dalzell (org: Ivy Audio), CC0 1.0
+- Oyuncunun başı MakeHuman topluluğunun insan modelinden biçimlendirildi, CC0 1.0
+  https://github.com/makehumancommunity/mpfb2"""
 
 
 func _initialize() -> void:

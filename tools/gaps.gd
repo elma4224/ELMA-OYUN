@@ -45,7 +45,7 @@ func _run() -> void:
 
 
 func _build(with_rooms: bool) -> WorkshopRoom:
-	var st := GameState.new("defne", 1)
+	var st := GameState.new(1)
 	if with_rooms:
 		st.rooms = LAYOUT.duplicate()
 	var room := WorkshopRoom.new()

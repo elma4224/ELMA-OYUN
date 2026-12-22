@@ -210,7 +210,7 @@ func _camera(delta: float) -> void:
 	var fov: float
 	if phase == Phase.SHUT:
 		to = room.player.eye_transform()
-		fov = room.player.walk_fov
+		fov = room.player.view_fov()
 	else:
 		var c := _shot(_stage)
 		# standing there, not nailed down
@@ -390,7 +390,7 @@ func _run() -> void:
 		_say(speaker, s["say"])
 	elif s.has("choice"):
 		_options = (s["choice"] as Array).map(func(c: Dictionary) -> Dictionary:
-			return c.merged({"text": String(c["text"]).replace("{ad}", CharacterData.info(state.character)["name"])}, true))
+			return c.merged({"text": String(c["text"]).replace("{ad}", state.called())}, true))
 		hud.show_choices(_options)
 	elif s.has("ending"):
 		hud.hide_slip()

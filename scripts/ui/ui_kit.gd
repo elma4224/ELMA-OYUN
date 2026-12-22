@@ -179,6 +179,28 @@ static func theme() -> Theme:
 	t.set_icon("grabber", "HSlider", _knob(INK))
 	t.set_icon("grabber_highlight", "HSlider", _knob(ORANGE_FILL))
 	t.set_icon("grabber_disabled", "HSlider", _knob(Color(INK, 0.4)))
+	# writing on a form: a printed line, ink from the player's own hand
+	var line := StyleBoxFlat.new()
+	line.bg_color = Color(INK, 0.05)
+	line.border_color = INK
+	line.border_width_bottom = 2
+	line.content_margin_left = 12
+	line.content_margin_right = 12
+	line.content_margin_top = 4
+	line.content_margin_bottom = 4
+	var lit := line.duplicate() as StyleBoxFlat
+	lit.bg_color = Color(ORANGE_FILL, 0.12)
+	lit.border_color = ORANGE
+	t.set_stylebox("normal", "LineEdit", line)
+	t.set_stylebox("read_only", "LineEdit", line)
+	t.set_stylebox("focus", "LineEdit", lit)
+	t.set_font("font", "LineEdit", font(HAND))
+	t.set_font_size("font_size", "LineEdit", px(28))
+	t.set_color("font_color", "LineEdit", INK)
+	t.set_color("font_placeholder_color", "LineEdit", Color(INK_SOFT, 0.85))
+	t.set_color("caret_color", "LineEdit", ORANGE)
+	t.set_color("selection_color", "LineEdit", Color(ORANGE_FILL, 0.35))
+	t.set_color("font_selected_color", "LineEdit", INK)
 	t.set_stylebox("panel", "TooltipPanel", slip_box())
 	t.set_color("font_color", "TooltipLabel", INK)
 	t.set_font_size("font_size", "TooltipLabel", px(17))

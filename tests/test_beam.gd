@@ -18,7 +18,6 @@ func _check(cond: bool, msg: String) -> bool:
 
 func _room() -> WorkshopRoom:
 	var state := GameState.new()
-	state.character = "kaan"
 	var r := (load(ROOM) as PackedScene).instantiate() as WorkshopRoom
 	r.state = state
 	_tree().root.add_child(r)

@@ -10,8 +10,8 @@ const AUTOSAVE_EVERY := 120.0
 const SAVE_GAP := 8.0                  # never two automatic saves closer than this
 ## The cover's camera drifts slowly between these: position, look-at.
 const MENU_VIEWS := [
-	[Vector3(-1.9, 1.75, 3.9), Vector3(-1.55, 1.25, -1.2)],
-	[Vector3(-0.4, 1.5, 3.0), Vector3(-1.15, 1.3, -2.2)],
+	[Vector3(-0.25, 1.72, 5.15), Vector3(-0.35, 1.38, -1.2)],
+	[Vector3(0.15, 1.50, 4.55), Vector3(-0.15, 1.42, -2.2)],
 ]
 const MENU_DRIFT := 46.0               # seconds there and back
 
@@ -23,6 +23,7 @@ var stack: Array[UiScreen] = []
 var in_menu := true
 var music: MusicBox
 var scope: TelescopeView
+var dressing: DressingStage            # the figure behind the cover
 var _curtain: ColorRect
 var _watch := FrameWatch.new()
 var _watching := false                 # a real graphics card, not a test or a picture in software
@@ -59,8 +60,10 @@ func _ready() -> void:
 
 
 ## A new playthrough: three rocks already wait in the bin.
-static func fresh(character: String, seed_value := 0) -> GameState:
-	var s := GameState.new(character, seed_value)
+static func fresh(seed_value := 0, look := {}, player_name := "") -> GameState:
+	var s := GameState.new(seed_value)
+	s.look = CharacterData.look(String(look.get("who", "")), String(look.get("suit", "")))
+	s.player_name = CharacterData.clean_name(player_name)
 	for g: Dictionary in [{"shell": "standart_gri", "dusty": false, "grams": 104, "memory": ""}, {"shell": "kumtasi_kehribar", "dusty": false, "grams": 92, "memory": ""},
 			{"shell": "standart_gri", "dusty": false, "grams": 126, "memory": ""}]:
 		s.bin.append(g)
@@ -94,9 +97,12 @@ func open_menu() -> void:
 	in_menu = true
 	var slot := SaveStore.latest()
 	var s := SaveStore.load_state(slot) if slot != "" else null
-	_load_room(s if s != null else GameRoot.fresh("defne", 7))
+	_load_room(s if s != null else GameRoot.fresh(7))
 	room.player.set_busy(true)
 	room.player.hud.visible = false
+	dressing = DressingStage.new()
+	room.add_child(dressing)
+	dressing.setup(room)
 	_menu_time = 0.0
 	_menu_camera(0.0)
 	var m := MainMenu.new()
@@ -115,6 +121,9 @@ func start(s: GameState) -> void:
 	p.hud.visible = true
 	p.on_escape = open_pause
 	p.player_interacted.connect(_on_used)
+	p.view_changed.connect(func(on: bool) -> void:
+		GameSettings.set_value("third", on)
+		GameSettings.save_file())
 	room.beam.closed.connect(func() -> void: hud.show_mode())
 	scope = TelescopeView.new()
 	room.add_child(scope)
@@ -148,6 +157,9 @@ func _raise_curtain() -> void:
 
 
 func _menu_camera(delta: float) -> void:
+	dressing.step(minf(delta, 0.05))
+	if dressing.on:
+		return
 	_menu_time += delta
 	var k := 0.5 - 0.5 * cos(TAU * _menu_time / MENU_DRIFT)
 	var a: Array = MENU_VIEWS[0]
@@ -319,9 +331,17 @@ func _on_menu(what: String) -> void:
 				start(s)
 		"new":
 			var c := CharacterScreen.new()
-			c.setup()
-			c.chosen.connect(func(id: String) -> void: start(GameRoot.fresh(id)))
+			c.setup(state.look)
+			c.changed.connect(dressing.wear)
+			c.turned.connect(dressing.turn)
+			c.visor.connect(func(on: bool) -> void: dressing.body.shut_visor(on))
+			c.close_up.connect(dressing.look_close)
+			c.closed.connect(func() -> void:
+				dressing.wear(state.look)
+				dressing.end())
+			c.chosen.connect(func(look: Dictionary, typed: String) -> void: start(GameRoot.fresh(0, look, typed)))
 			_push(c)
+			dressing.begin(room.camera.transform, room.camera.fov)
 		"saves":
 			_open_saves(false)
 		"settings":

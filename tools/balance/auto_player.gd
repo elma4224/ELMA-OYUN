@@ -2,7 +2,7 @@ extends RefCounted
 ## A made-up player who plays a whole game by the rules alone (GameState), each
 ## thing taking about as long as it takes a person. It shows how long the game
 ## lasts, what holds the player up and whether everything can be reached.
-##   godot --headless --path . -s res://tools/balance/report.gd -- [character] [seed]
+##   godot --headless --path . -s res://tools/balance/report.gd -- [seed]
 
 ## Seconds a person needs, the walk there included.
 const TAKES := {
@@ -28,8 +28,8 @@ var dropped := 0                       # orders given up
 var _seen := {}
 
 
-func _init(character := "defne", seed_value := 1) -> void:
-	st = GameState.new(character, seed_value)
+func _init(seed_value := 1) -> void:
+	st = GameState.new(seed_value)
 	rng.seed = seed_value * 7919 + 13
 	for i in 3:
 		st.add_geode({"shell": "standart_gri", "dusty": false, "grams": 100, "memory": ""})

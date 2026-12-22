@@ -15,10 +15,12 @@ const ACTIONS := {
 	"leave_bench": [KEY_Q],
 	"put_aside": [KEY_R],
 	"notebook": [KEY_J],
+	"view": [KEY_V],
 }
 const CAPTIONS := {
 	"move_forward": "İleri", "move_back": "Geri", "move_left": "Sola", "move_right": "Sağa", "sprint": "Hızlı yürü",
 	"interact": "Kullan", "leave_bench": "Kalk", "put_aside": "Taşı kenara koy", "notebook": "Defter",
+	"view": "Bakışı değiştir",
 }
 ## Keys with a job of their own: the pages, the tools on the rail, the answers.
 const FIXED := [KEY_NONE, KEY_UNKNOWN, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_F11, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT,

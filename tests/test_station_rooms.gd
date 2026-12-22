@@ -17,7 +17,7 @@ func _check(cond: bool, msg: String) -> bool:
 
 
 func _room(layout := LAYOUT) -> WorkshopRoom:
-	var st := GameState.new("defne", 1)
+	var st := GameState.new(1)
 	st.rooms = layout.duplicate()
 	var room := WorkshopRoom.new()
 	room.state = st
@@ -177,7 +177,7 @@ func _count(g: Node) -> int:
 
 ## Stones of a kind lie side by side on the racks, the dearest at eye level.
 func test_the_shelf_is_sorted_by_kind() -> bool:
-	var st := GameRoot.fresh("defne", 5)
+	var st := GameRoot.fresh(5)
 	st.rooms = {Vector2i(-1, 0): "depo"}
 	for i in 4:
 		for m: StringName in [&"quartz", &"ruby", &"citrine"]:
@@ -222,7 +222,7 @@ func test_the_reader_opens_a_found_memory() -> bool:
 
 
 func test_the_dome_lets_the_station_drift() -> bool:
-	var st := GameState.new("defne", 1)
+	var st := GameState.new(1)
 	var ok := _check(st.zone_block("kiyi") != "" and not st.set_zone("kiyi"), "without the dome nobody can steer")
 	st.rooms = {Vector2i(-1, 0): "kubbe"}
 	st.energy = 0.9
@@ -238,7 +238,7 @@ func test_the_dome_lets_the_station_drift() -> bool:
 
 
 func test_the_greenhouse_dries_tea_for_visitors() -> bool:
-	var st := GameState.new("defne", 1)
+	var st := GameState.new(1)
 	st.tick(GameState.TEA_TIME + 1.0)
 	var ok := _check(st.tea == 0, "no tea without a greenhouse")
 	st.rooms = {Vector2i(-1, 0): "sera"}

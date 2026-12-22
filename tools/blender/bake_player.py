@@ -22,6 +22,7 @@ import math
 import os
 import sys
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
@@ -47,9 +48,10 @@ LOW = {"Torso": 2600, "Waist": 1900, "Arm": 1100, "Elbow": 900, "Thigh": 1500, "
        "Lining": 1100, "Bead": 900, "Cup": 420, "Pod": 700, "PodRing": 420, "GlassFront": 1500, "GlassTop": 900, "RimFront": 900, "RimTop": 700, "Collar": 1100, "NeckBellows": 1000,
        "H_Glove": 4600, "H_Palm": 420, "H_Shield": 460, "Hose": 1300, "Control": 700}
 # more or less room in the texture than the size asks for
-ROOM = {"Chest": 1.25, "Pack": 1.3, "PackCore": 1.3, "Cap": 1.15, "Shell": 1.2, "H_": 1.35, "Badge": 2.4, "Fore": 1.25, "Watch": 1.6, "Control": 1.5, "Display": 1.8, "Pod": 1.3, "Tank": 1.15,
+ROOM = {"Chest": 1.25, "Pack": 1.3, "PackCore": 1.3, "Cap": 1.15, "Shell": 1.2, "H_": 1.35, "Badge": 5.0, "Fore": 1.25, "Watch": 1.6, "Control": 1.5, "Display": 1.8, "Pod": 1.3, "Tank": 1.15,
         "Torso": 0.75, "Waist": 0.8, "NeckBellows": 0.7, "Lining": 0.6, "Sole": 0.75, "Knee": 0.85, "Elbow": 0.85, "Bead": 0.8, "Yoke": 0.7,
         "Face": 2.3, "Eye_": 3.2, "Brow": 2.0, "Lash": 0.5, "Hair": 0.9, "Beard": 1.1}
+ONE_SIDE = ("Watch",)
 FREE = ("Glass", "Name", "Wrist")                    # surfaces without a baked texture
 
 
@@ -73,8 +75,15 @@ def art_line(text):
 
 
 def art_badge(d, w, h, im):
+    """The ship's eclipse without its outer ring: the metal rim is that ring."""
+    m, r, light = w / 2, w / 2, "#f1e4c6"
     d.ellipse((0, 0, w, h), fill="#202b42")
-    K.eclipse("#f1e4c6")(d, w, h, im)
+    big, dark, off = r * 0.74, r * 0.53, r * 0.085
+    d.ellipse((m - big, m - big, m + big, m + big), fill=light)
+    d.ellipse((m - off - dark, m + off - dark, m - off + dark, m + off + dark), fill="#202b42")
+    k = r * 0.66 * math.sqrt(0.5)
+    d.polygon(K.star4(m + k, m - k, r * 0.62, r * 0.46, r * 0.13, -math.pi / 4), fill="#202b42")
+    d.polygon(K.star4(m + k, m - k, r * 0.52, r * 0.38, r * 0.10, -math.pi / 4), fill=light)
 
 
 def art_arrow(d, w, h, im):
@@ -198,7 +207,12 @@ def sculpt(p, pictures):
 def light_mesh(p, hi):
     if p["morph"]:                                       # a face: its light mesh carries the shapes, as it is
         return mesh_obj(p["name"], p["low_v"], p["low_f"])
-    o = mesh_obj(p["name"], p.get("low_v", p["v"]), p.get("low_f", p["f"]))
+    v, f = p.get("low_v", p["v"]), p.get("low_f", p["f"])
+    # flat faces on the grid of the sculpt leave points on top of each other
+    _, first, inv = np.unique(np.round(v / 0.00016).astype(np.int64), axis=0, return_index=True, return_inverse=True)
+    f = inv.reshape(-1)[f]
+    f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
+    o = mesh_obj(p["name"], v[first], f)
     area = sum(q.area for q in o.data.polygons)
     want = p.get("low") or pick(LOW, p["name"], 0) or int(160 + 5200 * area)
     if want < len(o.data.polygons):
@@ -207,6 +221,17 @@ def light_mesh(p, hi):
         C.select_only([o])
         bpy.context.view_layer.objects.active = o
         bpy.ops.object.modifier_apply(modifier="Thin")
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0002)
+    bmesh.ops.dissolve_degenerate(bm, dist=0.0001, edges=bm.edges)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    loose = [q for q in bm.verts if not q.link_faces]
+    bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.validate()
+    o.data.polygons.foreach_set("use_smooth", np.ones(len(o.data.polygons), bool))
     return o
 
 
@@ -392,15 +417,67 @@ def charts(o, cone=68.0, least=0.035):
             m = (s[on] * area[on, None]).sum(0)
             m /= np.linalg.norm(m) + 1e-12
             seeds.append(int(on[np.argmax((s[on] @ m) + 1e-3 * area[on] / area.max())]))
-    # seams on the borders
-    cut = np.zeros(len(edges), bool)
-    cut[two] = lab[fa] != lab[fb]
-    cut[cnt != 2] = True
-    lut = {(int(a), int(b)): bool(c) for (a, b), c in zip(edges, cut)}
-    for q in me.edges:
+    # a ring lies flat with a big hole in it: cut it into three bows
+    top = int(lab.max()) + 1
+    mid = v[f].mean(1)
+    for k in np.unique(lab):
+        on = np.nonzero(lab == k)[0]
+        inner = ((lab[fa] == k) & (lab[fb] == k)).sum()
+        if len(np.unique(f[on])) - (3 * len(on) - inner) + len(on) > 0:
+            continue                                     # a sheet without a hole
+        m = (mid[on] * area[on, None]).sum(0) / area[on].sum()
+        _, _, ax = np.linalg.svd((mid[on] - m) * np.sqrt(area[on, None]), full_matrices=False)
+        q = (mid[on] - m) @ ax.T
+        far = np.hypot(q[:, 0], q[:, 1])
+        if np.median(far) < 0.55 * far.max():
+            continue                                     # a sheet with a small hole
+        part = np.floor((np.arctan2(q[:, 1], q[:, 0]) / math.tau + 0.5) * 3).astype(int) % 3
+        for j in (1, 2):
+            lab[on[part == j]] = top
+            top += 1
+    return lab
+
+
+def seams(o, lab):
+    """Marks the borders between the pieces."""
+    f = corners(o)
+    e = np.sort(np.stack([f, np.roll(f, -1, 1)], -1).reshape(-1, 2), 1)
+    edges, inv, cnt = np.unique(e, axis=0, return_inverse=True, return_counts=True)
+    inv = inv.reshape(-1)
+    own = np.repeat(lab, 3)
+    lo, hi = np.full(len(edges), 1 << 30), np.full(len(edges), -1)
+    np.minimum.at(lo, inv, own)
+    np.maximum.at(hi, inv, own)
+    lut = {(int(a), int(b)): bool(c) for (a, b), c in zip(edges, (cnt != 2) | (lo != hi))}
+    for q in o.data.edges:
         a, b = q.vertices
         q.use_seam = lut[(min(a, b), max(a, b))]
-    return len(np.unique(lab))
+
+
+def halved(o, lab, bad):
+    """Cuts every piece that has a triangle of `bad` in two."""
+    v, f = points(o), corners(o)
+    mid, top = v[f].mean(1), int(lab.max()) + 1
+    for k in np.unique(lab[bad]):
+        on = np.nonzero(lab == k)[0]
+        if len(on) < 2:
+            continue
+        m = mid[on] - mid[on].mean(0)
+        _, _, ax = np.linalg.svd(m, full_matrices=False)
+        far = m @ ax[0]
+        lab[on[far > np.median(far)]] = top
+        top += 1
+    return lab
+
+
+def turned_over(me):
+    """The triangles that lie face down in the texture."""
+    uv = np.empty(len(me.loops) * 2, np.float32)
+    me.uv_layers[0].data.foreach_get("uv", uv)
+    t = uv.reshape(-1, 3, 2)
+    a, b = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+    k = a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]
+    return np.nonzero(k < -1e-4 * np.abs(k).mean())[0]
 
 
 def unwrap(parts, size):
@@ -416,18 +493,27 @@ def unwrap(parts, size):
         if p["slot"] == "Glass":
             continue
         plain = p["name"][:4] == "Lash"
-        if not plain:
-            pieces += charts(p["lo"])
+        lab = None if plain else charts(p["lo"])
         C.select_only([p["lo"]])
         bpy.context.view_layer.objects.active = p["lo"]
-        bpy.ops.object.mode_set(mode="EDIT")
-        bpy.ops.mesh.select_all(action="SELECT")
-        if plain:
-            bpy.ops.uv.smart_project(angle_limit=math.radians(72), island_margin=0.0, area_weight=0.5, correct_aspect=True, scale_to_bounds=False)
-        else:
-            bpy.ops.uv.unwrap(method="ANGLE_BASED", fill_holes=True, correct_aspect=True, margin=0.0)
-        bpy.ops.uv.average_islands_scale()
-        bpy.ops.object.mode_set(mode="OBJECT")
+        for turn in range(12):
+            if not plain:
+                seams(p["lo"], lab)
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.select_all(action="SELECT")
+            if plain:
+                bpy.ops.uv.smart_project(angle_limit=math.radians(72), island_margin=0.0, area_weight=0.5, correct_aspect=True, scale_to_bounds=False)
+            else:
+                bpy.ops.uv.unwrap(method="ANGLE_BASED", fill_holes=True, correct_aspect=True, margin=0.0)
+            bpy.ops.uv.average_islands_scale()
+            bpy.ops.object.mode_set(mode="OBJECT")
+            bad = [] if plain else turned_over(me)
+            if len(bad) == 0:
+                break
+            lab = halved(p["lo"], lab, bad)                 # folded somewhere: smaller pieces
+        if len(bad):
+            print("FOLDED", p["name"], len(bad), flush=True)
+        pieces += 0 if plain else len(np.unique(lab))
         area3 = sum(q.area for q in me.polygons)
         uv = np.empty(len(me.loops) * 2, np.float32)
         me.uv_layers[0].data.foreach_get("uv", uv)
@@ -515,20 +601,28 @@ def bake(name, parts, size):
     node = mat.node_tree.nodes.new("ShaderNodeTexImage")
     mat.node_tree.nodes.active = node
     textured = [p for p in parts if p["slot"] not in FREE]
-    # soft shade of the whole figure on itself
-    whole = joined([copy_of(p["lo"]) for p in textured])
-    whole.data.materials.clear()
-    whole.data.materials.append(mat)
-    others = [mirrored(p["lo"]) for p in textured if p["twin"]]
-    for o in bpy.data.objects:
-        o.hide_render = o is not whole and o not in others
-    node.image = imgs["ao"]
+    # soft shade of the whole figure on itself. What only one arm wears must not
+    # leave its shade on the piece of the texture both arms share
     scene.cycles.samples = 48
     scene.world.light_settings.distance = 0.14
-    C.select_only([whole])
-    bpy.context.view_layer.objects.active = whole
-    bpy.ops.object.bake(type="AO", margin=8, use_clear=True, use_selected_to_active=False)
-    for o in others + [whole]:
+    node.image = imgs["ao"]
+    lone = [p for p in textured if p["name"] in ONE_SIDE]
+    others = [mirrored(p["lo"]) for p in textured if p["twin"]]
+    for turn, some in enumerate(([p for p in textured if p not in lone], lone)):
+        if not some:
+            continue
+        whole = joined([copy_of(p["lo"]) for p in some])
+        whole.data.materials.clear()
+        whole.data.materials.append(mat)
+        rest = [copy_of(p["lo"]) for p in textured if p not in some] if turn else []
+        for o in bpy.data.objects:
+            o.hide_render = o is not whole and o not in others and o not in rest
+        C.select_only([whole])
+        bpy.context.view_layer.objects.active = whole
+        bpy.ops.object.bake(type="AO", margin=8, use_clear=turn == 0, use_selected_to_active=False)
+        for o in rest + [whole]:
+            bpy.data.objects.remove(o, do_unlink=True)
+    for o in others:
         bpy.data.objects.remove(o, do_unlink=True)
     # every part a few steps from the next one, so that no part gets the paint of another
     his, los = [], []

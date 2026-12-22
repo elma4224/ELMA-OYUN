@@ -12,7 +12,7 @@ const SCREEN_FILE := "user://ekran.cfg"
 const DEFAULTS := {
 	"quality": 1, "auto": true, "saver": false, "fullscreen": false, "vsync": true,
 	"volume_all": 0.9, "volume_music": 0.7, "volume_effects": 0.9, "volume_room": 0.8,
-	"mouse": 1.0, "bob": true, "text": 1.0, "keys": {},
+	"mouse": 1.0, "bob": true, "third": true, "text": 1.0, "keys": {},
 }
 const BUSES := {"volume_music": "Muzik", "volume_effects": "Efekt", "volume_room": "Ortam"}
 const MOUSE_BASE := 0.0022
@@ -131,6 +131,7 @@ static func apply_room(room: WorkshopRoom) -> void:
 	room.light.set_quality(int(values["quality"]))
 	room.player.mouse_sensitivity = MOUSE_BASE * float(values["mouse"])
 	room.player.head_bob_enabled = bool(values["bob"])
+	room.player.set_third(bool(values["third"]), true)
 
 
 static func apply(room: WorkshopRoom = null) -> void:

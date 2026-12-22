@@ -64,7 +64,7 @@ func test_geode_bench_waits_on_the_mat() -> bool:
 func test_the_humming_stone_leaves_the_bench_with_the_visitor() -> bool:
 	var ok := true
 	for turns in 3:
-		var st := GameRoot.fresh("defne", 3)
+		var st := GameRoot.fresh(3)
 		st.add_memory_geode("su_canlari")
 		var room := WorkshopRoom.new()
 		room.state = st

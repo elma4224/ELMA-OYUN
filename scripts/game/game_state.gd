@@ -73,7 +73,8 @@ const ZONES := {
 	"bogaz": {"name": "Demir Boğaz", "old": ["Uru Zub", "Büyük Duvar"], "text": "Ağır, paslı, inatçı kabuklar. Yakut burada.", "mult": {"demir_murdum": 5.0, "standart_gri": 0.3}},
 }
 
-var character := "defne"
+var look := CharacterData.look("")      # {"who", "suit"}: how the player looks
+var player_name := ""                  # typed at the start
 var money := START_MONEY
 var powder := 0
 var play_time := 0.0
@@ -112,8 +113,7 @@ var _next_id := 1
 var _next_order := 1
 
 
-func _init(p_character := "defne", seed_value := 0) -> void:
-	character = p_character
+func _init(seed_value := 0) -> void:
 	rng.seed = seed_value if seed_value != 0 else randi()
 	for id in Economy.PRICE:
 		demand[id] = 1.0
@@ -125,12 +125,12 @@ func _init(p_character := "defne", seed_value := 0) -> void:
 func tick(delta: float) -> void:
 	play_time += delta
 	_drain("energy", energy_use() * delta)
-	_drain("air", AIR_DRAIN * CharacterData.effect(character, "air", 1.0) * (0.45 if has_room("sera") else 1.0) * delta)
+	_drain("air", AIR_DRAIN * (0.45 if has_room("sera") else 1.0) * delta)
 	for id in demand:
 		demand[id] = minf(1.0, float(demand[id]) + Economy.DEMAND_BACK * delta / 60.0)
 	order_wait -= delta
 	if order_wait <= 0.0:
-		order_wait = ORDER_EVERY * CharacterData.effect(character, "orders", 1.0) * rng.randf_range(0.8, 1.2)
+		order_wait = ORDER_EVERY * rng.randf_range(0.8, 1.2)
 		if can_take_orders() and orders.size() < MAX_ORDERS:
 			add_order(OrderBook.make(self, rng))
 	_wait_for_visitors(delta)
@@ -149,7 +149,7 @@ func _drain(kind: String, amount: float) -> void:
 ## Share of a full charge the station uses in a second.
 func energy_use() -> float:
 	var more := ROOM_DRAIN * rooms.size() + DRONE_DRAIN * drone_count() + (LASER_DRAIN if has_tool("laser") else 0.0)
-	return ENERGY_DRAIN * (1.0 + more) * CharacterData.effect(character, "energy", 1.0)
+	return ENERGY_DRAIN * (1.0 + more)
 
 
 ## Machines slow down when the station runs low; they never stop.
@@ -405,7 +405,7 @@ func geode_done(g: Dictionary, put_back := false) -> void:
 # --- stones ------------------------------------------------------------------------
 
 func tray_size() -> int:
-	return TRAY_SIZE + (TRAY_BIG if has_flag("big_tray") else 0) + int(CharacterData.effect(character, "tray", 0.0))
+	return TRAY_SIZE + (TRAY_BIG if has_flag("big_tray") else 0)
 
 
 func in_place(place: String) -> Array[Dictionary]:
@@ -778,13 +778,14 @@ func add_trust(who: String, points: int) -> void:
 		trust_changed.emit(who, now, now > before)
 
 
-## How much of their speech the translator turns into Turkish (0 .. 4).
+## How much of their speech the translator turns into Turkish (0 .. 3).
 func word_level() -> int:
-	var lv := int(CharacterData.effect(character, "words", 0.0))
-	for f in ["words_1", "words_2", "words_3"]:
-		if has_flag(f):
-			lv += 1
-	return mini(lv, 4)
+	return ["words_1", "words_2", "words_3"].filter(has_flag).size()
+
+
+## What the visitors call the player.
+func called() -> String:
+	return player_name if player_name != "" else CharacterData.NO_NAME
 
 
 # --- memories ------------------------------------------------------------------------------
@@ -942,7 +943,7 @@ func finish(how: String) -> void:
 
 # --- saving ---------------------------------------------------------------------------------
 
-const PLAIN := ["character", "money", "powder", "play_time", "stones", "bin", "tools", "research", "flags", "orders", "order_wait", "demand",
+const PLAIN := ["look", "player_name", "money", "powder", "play_time", "stones", "bin", "tools", "research", "flags", "orders", "order_wait", "demand",
 	"energy", "air", "trust", "memories", "zone", "stats", "visits", "visit_wait", "caller", "drone_wait", "laser_wait", "tea", "tea_wait", "memory_due", "said",
 	"story_done", "ending"]
 
@@ -960,7 +961,10 @@ func to_dict() -> Dictionary:
 ## StringNames into Strings; both are put right here). Unknown keys are ignored
 ## and missing ones keep their start value, so older saves still open.
 static func from_dict(d: Dictionary) -> GameState:
-	var s := GameState.new(String(d.get("character", "defne")))
+	var s := GameState.new()
+	var l: Dictionary = d.get("look", {"who": d.get("character", "")})          # older saves named one of eight people
+	s.look = CharacterData.look(String(l.get("who", "")), String(l.get("suit", "")))
+	s.player_name = CharacterData.clean_name(String(d.get("player_name", "")))
 	s.money = int(d.get("money", START_MONEY))
 	for k in ["powder", "tea", "memory_due"]:
 		s.set(k, int(d.get(k, s.get(k))))

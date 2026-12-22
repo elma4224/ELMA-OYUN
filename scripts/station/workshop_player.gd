@@ -1,12 +1,14 @@
 class_name WorkshopPlayer
 extends CharacterBody3D
-## First-person walk around the workshop (WALK) and the close view over the
-## work mat for cracking geodes (BENCH), with a soft camera glide between them.
+## Walking around the workshop (WALK), seen from behind the player's shoulder
+## or through its own eyes, and the close view over the work mat for cracking
+## geodes (BENCH), with a soft camera glide between them.
 ##
 ## WALK: WASD or the arrow keys walk, Shift walks a little faster, the mouse
-## looks around. E uses what the centre dot points at: the bench (sits down at
-## it), the consoles, the ore bin, the crates or the airlock door (they signal
-## what was used; the game opens the matching screen).
+## looks around, V changes between the two views (`third`). E uses what the
+## centre dot points at: the bench (sits down at it), the consoles, the ore
+## bin, the crates or the airlock door (they signal what was used; the game
+## opens the matching screen).
 ## Esc frees the mouse, a click captures it again.
 ## BENCH: the camera rests over the mat and the mouse is free for the geode.
 ## Q stands up again.
@@ -17,6 +19,7 @@ extends CharacterBody3D
 
 signal mode_changed(new_mode: String)
 signal player_interacted(target_id: String)
+signal view_changed(third: bool)
 
 const WALK := "walk"
 const BENCH := "bench"
@@ -51,10 +54,10 @@ const HINTS := {
 }
 
 @export_group("Walk")
-@export var walk_speed := 3.0        ## m/s (the hangar is 14.4 m wide)
-@export var sprint_speed := 4.4      ## m/s with Shift
-@export var accel := 9.0             ## m/s² when speeding up: a soft start, no lurch
-@export var decel := 11.0            ## m/s² when slowing down: stops soon, never slides like ice
+@export var walk_speed := 1.9        ## m/s: a heavy suit, sure steps
+@export var sprint_speed := 3.4      ## m/s with Shift
+@export var accel := 6.5             ## m/s² when speeding up: a soft start, no lurch
+@export var decel := 8.5             ## m/s² when slowing down: stops soon, never slides like ice
 @export var gravity := 9.8
 
 @export_group("Look")
@@ -65,6 +68,15 @@ const HINTS := {
 @export var head_bob_enabled := true
 @export var head_bob_amp := 0.025        ## metres, a gentle up and down while walking
 @export var head_bob_freq := 0.9         ## bob cycles per second at walk speed (two steps each)
+
+@export_group("Behind the shoulder")
+@export var chase_length := 2.25         ## metres from beside the head back to the camera
+@export var chase_side := 0.46           ## the figure stands this far left of the centre dot
+@export var chase_height := 1.56
+@export var chase_fov := 62.0
+@export var chase_time := 0.35           ## seconds from one view to the other
+@export var chase_near := 0.30           ## closer than this to the head the figure is not drawn
+@export var chase_trail := 10.0          ## how fast the camera catches up with somebody who sets off (1/s)
 
 @export_group("Body")
 @export var body_radius := 0.3
@@ -88,6 +100,10 @@ var geode_bench: GeodeBench
 var bench_view := Transform3D.IDENTITY
 var bench_fov := 52.0
 var busy := false                    # something else has the player: a page, a visit, the beam
+var third := false                   # seen from behind the shoulder while walking
+var body: PlayerBody                 # the figure; without one there is only the view through its eyes
+var facing := 0.0                    # yaw the figure turns to (0 looks along +Z)
+var away := false                    # the camera is somewhere else (a visit, the telescope): no figure
 var hints := HINTS.duplicate()       # the game may change a line (somebody waits at the airlock)
 ## What Esc does while playing; without it Esc only frees the mouse.
 var on_escape := Callable()
@@ -100,6 +116,13 @@ var _from_fov := 0.0
 var _to_fov := 0.0
 var _bob_phase := 0.0
 var _bob_weight := 0.0
+var _back := 0.0                     # 0 through the eyes .. 1 behind the shoulder
+var _boom := 1.0                     # how much of the way back is free of walls
+var _ball: SphereShape3D
+var _went := Vector3.ZERO            # the last physics step
+var _lag := Vector3.ZERO             # from `position` to where the player is drawn, between two physics steps
+var _trail := Vector3.ZERO           # from there to where the camera behind the shoulder still is
+var _seen_at := Vector3.ZERO
 
 
 ## Wires the player to the room's camera and bench. Call before adding it to
@@ -121,6 +144,8 @@ func setup(p_camera: Camera3D, p_bench_view: Transform3D, p_bench_fov: float, p_
 	shape.shape = capsule
 	shape.position = Vector3(0, body_height / 2.0, 0)
 	add_child(shape)
+	_ball = SphereShape3D.new()
+	_ball.radius = 0.15
 	ray = RayCast3D.new()
 	ray.name = "InteractRay"
 	ray.target_position = Vector3(0, 0, -interact_distance)
@@ -132,7 +157,16 @@ func setup(p_camera: Camera3D, p_bench_view: Transform3D, p_bench_fov: float, p_
 	position = spawn
 	yaw = deg_to_rad(look.x)
 	pitch = deg_to_rad(look.y)
+	facing = yaw + PI
 	enter_mode(start_mode)
+
+
+## Gives the player a figure. It stands where the player stands.
+func set_body(p_body: PlayerBody) -> void:
+	body = p_body
+	add_child(body)
+	body.place(position, facing)
+	_show_body()
 
 
 func _ready() -> void:
@@ -161,7 +195,7 @@ func set_busy(on: bool) -> void:
 		geode_bench.set_input_enabled(true)
 	else:
 		camera.transform = eye_transform()
-		camera.fov = walk_fov
+		camera.fov = view_fov()
 		_set_mouse(true)
 		_update_target()
 
@@ -178,8 +212,9 @@ func enter_mode(m: String) -> void:
 		_set_mouse(false)
 	else:
 		_bob_weight = 0.0
+		_boom = 1.0
 		camera.transform = eye_transform()
-		camera.fov = walk_fov
+		camera.fov = view_fov()
 		geode_bench.set_input_enabled(false)
 		target = ""
 		hud.show_walk("")
@@ -194,6 +229,10 @@ func interact() -> bool:
 	var id := current_target()
 	if id == "":
 		return false
+	if body != null and _back > 0.0 and id != "workbench":
+		var p := ray.get_collision_point()
+		facing = atan2(p.x - position.x, p.z - position.z)
+		body.reach(p)
 	player_interacted.emit(id)
 	if id == "workbench":
 		_glide_to(BENCH)
@@ -208,10 +247,29 @@ func leave_bench() -> bool:
 	return true
 
 
-## The interactable straight ahead within interact_distance, or "".
+## V: from behind the shoulder to the player's own eyes and back.
+func set_third(on: bool, at_once := false) -> void:
+	third = on and body != null
+	if at_once:
+		_back = 1.0 if third else 0.0
+		_boom = 1.0
+		if mode == WALK and not is_transitioning() and not busy:
+			camera.transform = eye_transform()
+			camera.fov = view_fov()
+		_show_body()
+
+
+## The interactable straight ahead within interact_distance, or "". Behind the
+## shoulder the ray starts beside the player, not at the camera: what stands
+## between the two is not in reach.
 func current_target() -> String:
 	if ray == null or not ray.is_inside_tree():
 		return ""
+	var skip := 0.0
+	if _back > 0.0:
+		skip = maxf(0.0, (shown_at() + Vector3(0, chase_height, 0) - camera.position).dot(-camera.basis.z))
+	ray.position = Vector3(0, 0, -skip)
+	ray.target_position = Vector3(0, 0, -interact_distance - 0.25 * _back)
 	ray.force_raycast_update()
 	var c := ray.get_collider()
 	if c != null and c.has_meta("interact_id"):
@@ -221,23 +279,64 @@ func current_target() -> String:
 
 ## Turns the view towards a point in the room (tools, tests).
 func look_at_point(p: Vector3) -> void:
-	var d := p - (position + Vector3(0, eye_height, 0))
-	yaw = atan2(-d.x, -d.z)
-	pitch = clampf(atan2(d.y, Vector2(d.x, d.z).length()), -deg_to_rad(pitch_limit_deg), deg_to_rad(pitch_limit_deg))
+	for i in 12 if _back > 0.0 else 1:                          # the camera swings round the shoulder while it turns
+		var d := p - (position + Vector3(0, eye_height, 0) if _back <= 0.0 else eye_transform().origin)
+		yaw = atan2(-d.x, -d.z)
+		pitch = clampf(atan2(d.y, Vector2(d.x, d.z).length()), -deg_to_rad(pitch_limit_deg), deg_to_rad(pitch_limit_deg))
 	if mode == WALK and not is_transitioning():
 		camera.transform = eye_transform()
 
 
-## Where the walking camera sits and looks, head bob included.
+## The camera is outside the figure (behind its shoulder, or on its way there).
+func is_outside() -> bool:
+	return _back > 0.0
+
+
+func view_fov() -> float:
+	return lerpf(walk_fov, chase_fov, smoothstep(0.0, 1.0, _back))
+
+
+## How much of `way` (0 .. 1) a small ball can go from `at` before a wall or a prop stops it.
+func _free(at: Vector3, way: Vector3) -> float:
+	if not is_inside_tree() or way.length() < 0.01:
+		return 1.0
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _ball
+	q.transform = Transform3D(Basis.IDENTITY, at)
+	q.motion = way
+	q.collision_mask = LAYER_WORLD | LAYER_PROPS
+	q.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.cast_motion(q)[0]
+
+
+## Where the player is drawn.
+func shown_at() -> Vector3:
+	return position + _lag
+
+
+## Beside the head and back along the look, as far as there is room.
+func _chase(b: Basis) -> Transform3D:
+	var k := smoothstep(0.0, 1.0, _back)
+	var neck := shown_at() + _trail * k + Vector3(0, lerpf(eye_height, chase_height, k), 0)
+	var side := Basis(Vector3.UP, yaw) * Vector3(chase_side * k, 0, 0)
+	var pivot := neck + side * _free(neck, side)
+	var way := b.z * chase_length * k
+	return Transform3D(b, pivot + way * minf(_boom, _free(pivot, way)))
+
+
+## Where the walking camera sits and looks: behind the shoulder, or in the
+## player's eyes with the bob of the head.
 func eye_transform() -> Transform3D:
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0))
+	if _back > 0.0:
+		return _chase(b)
 	var lift := 0.0
 	var sway := 0.0
 	if head_bob_enabled:
 		lift = sin(_bob_phase * 2.0) * head_bob_amp * _bob_weight
 		sway = sin(_bob_phase) * head_bob_amp * 0.4 * _bob_weight
 	var side := Basis(Vector3.UP, yaw) * Vector3(sway, 0, 0)
-	return Transform3D(b, position + Vector3(0, eye_height + lift, 0) + side)
+	return Transform3D(b, shown_at() + Vector3(0, eye_height + lift, 0) + side)
 
 
 ## One step of walking: `wish` is the stick / key direction (x right, y back),
@@ -263,14 +362,73 @@ func move_step(delta: float, wish: Vector2, sprint := false) -> void:
 func _physics_process(delta: float) -> void:
 	if mode != WALK or is_transitioning() or busy:
 		return
+	var before := position
 	var wish := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	move_step(delta, wish, Input.is_action_pressed("sprint"))
+	_went = (position - before).limit_length(0.2)
+	_lag = Vector3.ZERO
 	camera.transform = eye_transform()
 	_update_target()
 
 
+## The camera on its way behind the shoulder. A wall pushes it close at once,
+## and it takes its time to go back out.
+func _swing_back(delta: float) -> void:
+	_back = move_toward(_back, 1.0 if third else 0.0, delta / maxf(chase_time, 0.001))
+	if _back <= 0.0:
+		_boom = 1.0
+		return
+	var b := Basis.from_euler(Vector3(pitch, yaw, 0))
+	var neck := shown_at() + _trail + Vector3(0, chase_height, 0)
+	var side := Basis(Vector3.UP, yaw) * Vector3(chase_side, 0, 0)
+	var room := _free(neck + side * _free(neck, side), b.z * chase_length)
+	_boom = room if room < _boom else move_toward(_boom, room, delta * 1.3)
+
+
+## The figure walks along with the player: it turns the way it goes, and
+## through its own eyes the way it looks.
+func move_body(delta: float) -> void:
+	if body == null:
+		return
+	var v := velocity if mode == WALK and not is_transitioning() and not busy else Vector3.ZERO
+	if _back <= 0.0:
+		facing = yaw + PI
+	elif Vector2(v.x, v.z).length() > 0.3:
+		facing = atan2(v.x, v.z)
+	body.walk_with(delta, shown_at(), v, facing, Basis.from_euler(Vector3(pitch, yaw, 0)) * Vector3.FORWARD)
+	_show_body()
+
+
+## Not at the bench or while a visit has the camera, only as a shadow through
+## its own eyes, and never so close that the helmet fills the picture.
+func _show_body() -> void:
+	if body == null:
+		return
+	var how := "whole"
+	if away or mode == BENCH and not is_transitioning():
+		how = "none"
+	elif camera.position.distance_to(body.head_point()) < chase_near:
+		how = "shadow"
+	body.show_as(how)
+
+
 func _process(delta: float) -> void:
 	advance(delta)
+	if mode == WALK and not is_transitioning() and not busy:
+		_lag = _went * (Engine.get_physics_interpolation_fraction() - 1.0)
+		_follow(minf(delta, 0.05))
+	move_body(minf(delta, 0.05))
+
+
+## The camera, every frame: smooth also on a screen faster than the physics.
+func _follow(delta: float) -> void:
+	var now := shown_at()
+	var moved := now - _seen_at
+	_seen_at = now
+	_trail = ((_trail - moved) * exp(-delta * chase_trail)).limit_length(0.3) if moved.length() < 0.5 else Vector3.ZERO
+	_swing_back(delta)
+	camera.transform = eye_transform()
+	camera.fov = view_fov()
 
 
 ## Moves the camera glide on by `delta` seconds (called every frame).
@@ -303,6 +461,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("leave_bench"):
 		get_viewport().set_input_as_handled()
 		leave_bench()
+	elif event.is_action_pressed("view"):
+		if mode == WALK and body != null:
+			get_viewport().set_input_as_handled()
+			set_third(not third)
+			view_changed.emit(third)
 	elif event.is_action_pressed("ui_cancel"):
 		if on_escape.is_valid():
 			if still:
@@ -331,8 +494,9 @@ func _glide_to(m: String) -> void:
 		_to_fov = bench_fov
 	else:
 		_bob_weight = 0.0
+		_boom = 1.0
 		_to = eye_transform()
-		_to_fov = walk_fov
+		_to_fov = view_fov()
 	if transition_time <= 0.0:
 		_arrive()
 

@@ -95,22 +95,32 @@ func test_steps_are_heard_while_walking() -> bool:
 	var room := (load("res://scenes/workshop_room.tscn") as PackedScene).instantiate() as WorkshopRoom
 	tree.root.add_child(room)
 	var s := room.sound
-	s.set_process(false)
-	room.player.set_physics_process(false)
-	var count := 0
-	var last := s._last_step
-	room.player.position = Vector3(0, 0, 4.0)
-	s.step(0.02)
-	for i in 160:
-		room.player.position.x = -3.0 + 0.04 * i
-		s.step(0.02)
-		if s._last_step != last:
-			count += 1
-			last = s._last_step
-	var ok := _check(count >= 3 and count <= 5, "%d steps on 6.4 metres" % count)
-	var still := s._last_step
-	for i in 60:
-		s.step(0.02)
-	ok = _check(s._last_step == still, "steps while standing still") and ok
+	var p := room.player
+	p.set_physics_process(false)
+	p.set_process(false)
+	p.set_third(true, true)
+	var heard := [0]
+	var last := [s._last_step]
+	var listen := func() -> void:
+		if s._last_step != last[0]:
+			heard[0] += 1
+			last[0] = s._last_step
+	p.position = Vector3(-3.0, 0, 4.0)
+	p.move_body(0.02)
+	p.velocity = Vector3(1.9, 0, 0)
+	for i in 168:                                        # 6.4 metres
+		p.position.x += 1.9 * 0.02
+		p.move_body(0.02)
+		listen.call()
+	var ok := _check(heard[0] >= 7 and heard[0] <= 12, "%d steps on 6.4 metres" % heard[0])
+	p.velocity = Vector3.ZERO
+	for i in 60:                                         # the feet come together
+		p.move_body(0.02)
+		listen.call()
+	var still: int = heard[0]
+	for i in 200:
+		p.move_body(0.02)
+		listen.call()
+	ok = _check(heard[0] == still, "steps while standing still") and ok
 	room.queue_free()
 	return ok

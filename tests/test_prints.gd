@@ -59,16 +59,16 @@ func test_door_plates() -> bool:
 	return ok
 
 
-## The filter's duty roster names everybody who set out on the ship.
-func test_filter_roster_has_the_whole_crew() -> bool:
-	var printed := []
-	for m in _find("build_machines", "CREW = \\(([^)]+)\\)"):
-		for n in RegEx.create_from_string("\"([^\"]+)\"").search_all(m.get_string(1)):
-			printed.append(n.get_string(1))
-	var crew := CharacterData.ORDER.map(func(id: String) -> String: return CharacterData.info(id)["name"])
-	if printed != crew:
-		printerr("the roster says %s, the crew is %s" % [printed, crew])
-	return printed == crew
+## One person lives on the ship: nothing printed there names a crew.
+func test_no_print_names_a_crew() -> bool:
+	var ok := true
+	for script in ["build_machines", "build_hangar_props", "build_rooms", "build_hangar", "build_workbench"]:
+		var text := _source(script).to_lower()
+		for word in ["defne", "mira", "leyla", "kaan", "teo", "emir", "baran", "nöbeti", "vardiya"]:
+			for m in RegEx.create_from_string("(?<![\\wçğıöşü])%s(?![\\wçğıöşü])" % word).search_all(text):
+				printerr("%s still says %s" % [script, word])
+				ok = false
+	return ok
 
 
 func _source(script: String) -> String:

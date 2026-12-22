@@ -7,7 +7,6 @@ extends Node3D
 const DIR := "res://assets/audio/room/%s.ogg"
 const CREAKS := 6
 const STEPS := 5
-const STRIDE := 1.55                      # metres between two steps heard
 const CREAK_GAP := Vector2(24, 70)
 ## Where the hull may speak from: outside the walls, above and below.
 const FAR := [Vector3(-11, 5, 2), Vector3(12, 4, 3), Vector3(0, 9, -3), Vector3(-6, -3, 9), Vector3(9, 2, -9), Vector3(-10, 1, -8)]
@@ -20,8 +19,6 @@ var _step: AudioStreamPlayer
 var _laser: AudioStreamPlayer3D
 var _drone: AudioStreamPlayer3D
 var _wait := 18.0
-var _walked := 0.0
-var _at := Vector3.ZERO
 var _last_step := 0
 var _air := 1.0
 
@@ -45,7 +42,9 @@ func setup(p_room: WorkshopRoom, p_state: GameState) -> void:
 	_laser = _spot("Laser", _looped("laser"), -80.0, 2.2)
 	_laser.position = WorkshopRoom.LASER_AT + Vector3(0, 0.8, 0)
 	_drone = _spot("DroneSound", _looped("drone"), -80.0, 3.0)
-	_at = room.player.position
+	room.player.body.stepped.connect(func(_foot: String, hard: float) -> void:
+		if room.player.mode == WorkshopPlayer.WALK and not room.player.away:
+			foot(hard))
 
 
 func _bus(n: String) -> StringName:
@@ -90,7 +89,6 @@ func step(delta: float) -> void:
 	if _wait <= 0.0:
 		_wait = randf_range(CREAK_GAP.x, CREAK_GAP.y)
 		_groan()
-	_walk()
 	_follow(_laser, room.life != null and room.life.is_lasing(), -10.0, delta)
 	if room.life != null and room.life.drone != null:
 		_drone.position = room.life.drone.position
@@ -108,30 +106,16 @@ func _groan() -> void:
 	_creak.play()
 
 
-## One step per stride, never the same sample twice running.
-func _walk() -> void:
-	var now := room.player.position
-	var way := Vector2(now.x - _at.x, now.z - _at.z).length()
-	_at = now
-	if way > 0.6 or room.player.mode != WorkshopPlayer.WALK:
-		_walked = STRIDE * 0.6
-		return
-	_walked += way
-	if _walked < STRIDE:
-		return
-	_walked = 0.0
-	foot()
-
-
-func foot() -> void:
+## A boot comes down on the deck (0 .. 1: how hard), never the same sample twice running.
+func foot(hard := 1.0) -> void:
 	var n := (_last_step + randi_range(1, STEPS - 1)) % STEPS
 	_last_step = n
 	var path := DIR % ("step_%d" % (n + 1))
 	if DisplayServer.get_name() == "headless" or not ResourceLoader.exists(path):
 		return
 	_step.stream = load(path)
-	_step.pitch_scale = randf_range(0.94, 1.06)
-	_step.volume_db = randf_range(-19.0, -16.0)
+	_step.pitch_scale = randf_range(0.84, 0.95)             # heavy boots
+	_step.volume_db = randf_range(-19.0, -16.0) + linear_to_db(clampf(hard, 0.2, 1.0))
 	_step.play()
 
 

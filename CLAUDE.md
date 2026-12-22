@@ -4,7 +4,7 @@ Bu dosya bu repoda çalışan her Claude Code oturumu için talimattır. Sahibi 
 
 ## Proje
 
-- Godot 4.8 oyunu **Jeot Kırıcı** (repo: `elma4224/ELMA-OYUN`). Birinci şahıs, tek kişilik, yalnızca PC (Windows; Linux da derlenir). Ana sahne `scenes/game.tscn` (`GameRoot`): kapak menüsü canlı atölyenin üstünde durur. Atölye tek başına `scenes/workshop_room.tscn` ile de açılır (testler, resimler).
+- Godot 4.8 oyunu **Jeot Kırıcı** (repo: `elma4224/ELMA-OYUN`). Tek kişilik, yalnızca PC (Windows; Linux da derlenir). Yürürken oyuncunun omzunun arkasından, tezgâhta kendi gözünden oynanır; V her an değiştirir. Ana sahne `scenes/game.tscn` (`GameRoot`): kapak menüsü canlı atölyenin üstünde durur. Atölye tek başına `scenes/workshop_room.tscn` ile de açılır (testler, resimler).
 - **Oyunun planı `docs/oyun-plani.md`.** Sahibin 31 soruya verdiği cevaplardan çıkarıldı; orada "Karar" yazan her şey onun kararıdır, sormadan değiştirme. Ürün özeti `PRODUCT.md`. Eski Gemini belgeleri (`docs/gemini-*`) yalnızca geçmiştir: Gemini akışı bitti, kararları Claude verir.
 - Sahip işlerin sormadan, adım adım yapılmasını istedi. Büyük adımlarda resim ve kısa özet gönder.
 - Godot sürümü sabit: `4.8-stable` (`godot --version` -> `4.8.stable.official.6b1d9928d`). Değiştirme.
@@ -24,7 +24,7 @@ Bu dosya bu repoda çalışan her Claude Code oturumu için talimattır. Sahibi 
 
 Her 3D varlık ve yüzey malzemesi betikle Blender'da (4.x `bpy`) yapılır, dokusu bake edilir, `.glb` içine gömülür.
 
-**Yasak:** GDScript'te ilkel şekillerle eşya, mobilya ya da oda yapmak; kodla düz `StandardMaterial3D` yazmak; `.glb` dokusunu `material_override` ile ezmek. Kodda kalanlar yalnızca çalışma zamanı efektleridir (çatlak, iz, kırıntı, toz/buz örtüsü, ışın, gökyüzü shader'ları), ışıklar, çarpışmalar ve oyun mantığı.
+**Yasak:** GDScript'te ilkel şekillerle eşya, mobilya ya da oda yapmak; kodla düz `StandardMaterial3D` yazmak; `.glb` dokusunu `material_override` ile ezmek. Kodda kalanlar yalnızca çalışma zamanı efektleridir (çatlak, iz, kırıntı, toz/buz örtüsü, ışın, kask camı, canlı ekran, gökyüzü shader'ları), ışıklar, çarpışmalar ve oyun mantığı.
 
 - Gerçek metre, glTF `Y-up`, temiz ASCII adlar, pivot taban-orta (jeotlarda ekvator merkezi). Mimari `0.72` m ızgaraya oturur.
 - Keskin kutu yok: pah + `Weighted Normal`. Albedo 0.03–0.96 arası, AO albedoya çarpılı.
@@ -40,13 +40,15 @@ Her 3D varlık ve yüzey malzemesi betikle Blender'da (4.x `bpy`) yapılır, dok
 | Hangar modülleri | `build_hangar.py` | `assets/models/hangar` |
 | Hangar eşyaları, makineler, odalar | `build_hangar_props.py`, `build_machines.py`, `build_rooms.py` (`kit.py` ile) | `assets/models/hangar_props` |
 | Uzaylılar | `tools/people/sculpt.py` -> `build_people.py` | `assets/models/people` |
+| Oyuncunun karakteri | `tools/people/get-human.sh`, `player.py --game`, `faces.py --game` -> `tools/blender/bake_player.py` | `assets/models/people/suit.glb`, `head_*.glb` |
+| Karakterin resimleri | `tools/ui/render_looks.py` | `assets/ui/pics/look_*` |
 | Oyuncunun eli | `tools/people/hands.py` -> `build_people.py --only hand`; tutuşlar `hand_poses.py` | `assets/models/people/hand.glb` |
 | Gökyüzü, Zuva | `tools/space/build_space.py` | `assets/space` |
 | Menü kâğıdı, simgeler | `tools/ui/build_ui_art.py` | `assets/ui` |
 | Oyunun simgesi, açılış resmi | `tools/ui/render_pictures.py --only icon_geode` -> `build_icon.py` | `assets/ui/icon.*`, `splash.png` |
 | Katalog resimleri | `tools/ui/render_pictures.py` -> `print_pictures.py` | `assets/ui/pics` |
 | Anı kartları, son resimleri | `tools/ui/memories.py` -> `print_memories.py` | `assets/ui/memories` |
-| Portreler | `tools/people/crew.py` -> `tools/ui/portraits.py` -> `print_memories.py --cut` | `assets/ui/pics/face_*, who_*` |
+| Yabancıların portreleri | `tools/ui/portraits.py` -> `print_memories.py --cut` | `assets/ui/pics/who_*` |
 | Müzik, sesler | `tools/music/get-samples.sh`, `pieces.py`, `sfx.py` | `assets/audio` (kaynaklar `KAYNAKLAR.md`) |
 
 Her betiğin başında tam komutu yazar. Blender betikleri: `bash tools/blender/blender.sh <betik> -- <argümanlar>`; çoğunda `--only`, `--draft <klasör>` (bake'siz taslak resim) var. Heykel ve baskı betikleri numpy, scipy, scikit-image, pillow ister (`/opt/pyenv/bin/python`).
@@ -56,12 +58,14 @@ Yeni `.glb` ya da doku gelince: `godot --headless --path . --import`, `bash tool
 ## Kod haritası
 
 - `scripts/game/` oyunun kuralları ve verisi. `GameState` tek bir oyunun her şeyini ve değiştiren her kuralı tutar (sahne bilmez, testleri hızlıdır). Veri tabloları: `ToolData`, `ResearchData`, `RoomData`, `CharacterData`, `StoryData`, `MemoryData`, `VisitData`, `Economy`; dil `ZuvaTongue`; siparişler `OrderBook`; kayıt `SaveStore` (yuva başına bir JSON, `user://`); ayarlar `GameSettings` (grafik üç düzey; `FrameWatch` yavaş bilgisayarı fark eder, oyun kendisi hafifletir); tuşlar `KeyMap` (oyuncu Ayarlar'da değiştirir: kodda `KEY_E` değil `is_action_pressed("interact")`, ekrana yazarken `KeyMap.name_of` ya da `[E]` + `KeyMap.fill`); müzik `MusicBox`; hepsini birleştiren `GameRoot`.
-- `scripts/station/` atölye ve odalar. `WorkshopRoom` hepsini kurar: `Hangar` (duvarlar), `HangarProps`, `RoomLight`, `GeodeBench` (kırma), `BenchTools` (alet rayı ve eldeki alet), `WorkshopPlayer` (yürüme ve tezgâh), `PlayerHands` + `PlayerHand` (görünen eller), `BeamStation` (çekim ışını), `VisitStage` + `Visitor` + `Airlock` (ziyaretler), `StationRooms` + `StationRoom` + `RoomSets` + `RoomDoor` (odalar), `SpaceView`, `RoomSound`.
+- `scripts/station/` atölye ve odalar. `WorkshopRoom` hepsini kurar: `Hangar` (duvarlar), `HangarProps`, `RoomLight`, `GeodeBench` (kırma), `BenchTools` (alet rayı ve eldeki alet), `WorkshopPlayer` (yürüme, tezgâh, iki bakış), `PlayerBody` (oyuncunun karakteri: adım, bakış, kask, el hareketi), `WristScreen` (bilek ekranı, sırttaki ad), `PlayerHands` + `PlayerHand` (kendi gözünden görünen eller), `DressingStage` (kapakta ve seçim sayfasında duran karakter), `BeamStation` (çekim ışını), `VisitStage` + `Visitor` + `Airlock` (ziyaretler), `StationRooms` + `StationRoom` + `RoomSets` + `RoomDoor` (odalar), `SpaceView`, `RoomSound`.
 - `scripts/ui/` sayfalar. Her sayfa `UiScreen`'den türer, `make_sheet()` ile kâğıdını açar ve `UiKit` parçalarını kullanır.
 - `tests/` testler; `tests/run_tests.gd` çalıştırıcı; `tests/fixtures/failing/` çalıştırıcının hatayı yakaladığını deneyen kasıtlı kötü test.
 
 Dikkat edilecekler:
 - `gb.instant = true` testlerde animasyonları atlar.
+- Oyunda tek insan vardır, o da oyuncu: başka insan adı, mürettebat, vardiya yazılmaz (test bakar). Görünüş `CharacterData`'dan gelir (dört baş, altı tulum rengi) ve oyunu değiştirmez.
+- `PlayerBody` hazır animasyon kullanmaz: botlar yere basar ve orada kalır, gövde yaylarla izler. Yürüyüş değişince `tests/test_third_person.gd` ayağın kaymadığına bakar.
 - Eller aletleri `BenchTools.GRIPS`'teki tutma noktasından kavrar; alet modeli değişirse o satır da değişir. Pozlar `PlayerHand.POSES`, elle yazılmaz: `hand_poses.py` çözer.
 - Yabancıların cümlelerinde yalnızca `ZuvaTongue.WORDS`'teki sözcükler geçer, her sözcük hep aynı anlama gelir (test bakar). Yeni sohbet `VisitData.TALK`'a, bir oda ya da alete bağlı söz `REMARKS`'a eklenir.
 - Taş kalitesi (`quality`) yazıdır, sayı değil. `get_meta(ad, null)` hata basar, önce `has_meta`.
@@ -74,7 +78,7 @@ Hepsi repo kökünden.
 - `bash tools/install-blender.sh` Blender 4.0 (bulut konteyneri her seferinde sıfırdan gelir).
 - `bash tools/run-tests.sh` bütün testler, dört süreçte paralel (~15 sn) + ana sahneyi 120 kare çalıştıran açılış testi + robot oyuncunun ilk dört dakikası. Betik hatası da başarısızlık sayılır. `--dir=res://tests/fixtures/failing` ile başka klasör.
 - `bash tools/export.sh "<Windows Desktop|Linux>" <debug|release>` -> `build/`. Yanına `LISANSLAR.txt` de yazar (`tools/licenses.gd`); yeni bir yazı tipi ya da kayıt eklenirse oraya ve `SettingsScreen.CREDITS`'e de eklenir.
-- `godot --headless --path . -s res://tools/balance/report.gd -- defne 1` oyunu kurallarla baştan sona oynayan deneme oyuncusu: ne ne zaman açılıyor, oyun kaç saat sürüyor (sonuna `4` eklenirse dört oyunun özeti). Fiyat, süre ya da hikâye sırası değişince çalıştır; `tests/test_balance.gd` sınırları korur.
+- `godot --headless --path . -s res://tools/balance/report.gd -- 1` oyunu kurallarla baştan sona oynayan deneme oyuncusu: ne ne zaman açılıyor, oyun kaç saat sürüyor (sonuna `4` eklenirse dört oyunun özeti). Fiyat, süre ya da hikâye sırası değişince çalıştır; `tests/test_balance.gd` sınırları korur.
 - `godot --headless --fixed-fps 30 --path . -s res://tools/balance/robot.gd -- 700 new 1` robot oyuncu: gerçek oyunu yalnızca tuş ve fareyle oynar, takıldığı her yeri ve her betik hatasını `FAIL` diye yazar (baştan sona ~2 dakika; son satır hata sayısı). `new` yerine `late` (bütün alet ve odalar), `visits` (bütün ziyaretler ve son), `monkey` (rastgele basar) ya da bir kayıt dosyası verilebilir; `ROBOT_SAVES=<klasör>` on dakikada bir kayıt bırakır. Tezgâha, sayfalara, odalara ya da ziyaretlere dokunan her değişiklikten sonra çalıştır.
 - `python3 -I tools/mcp_smoke.py` MCP duman testi. `tools/ci-run-annotated.sh <komut>` CI'da hatanın son 40 satırını nota yazar.
 
