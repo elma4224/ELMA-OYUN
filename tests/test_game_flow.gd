@@ -218,6 +218,62 @@ func test_settings_file_keeps_what_was_chosen() -> bool:
 	return ok
 
 
+## Feeds the watch `seconds` of frames at a steady speed; answers how long it took to complain.
+func _watch_for(w: FrameWatch, from: float, seconds: float, fps: float) -> float:
+	for i in int(seconds * fps):
+		if w.frame(from + i / fps):
+			return i / fps
+	return -1.0
+
+
+func test_the_frame_watch_knows_slow_from_busy() -> bool:
+	var ok := _check(_watch_for(FrameWatch.new(), 100.0, 60.0, 60.0) < 0.0, "complains at 60 frames a second")
+	var took := _watch_for(FrameWatch.new(), 100.0, 60.0, 20.0)
+	ok = _check(took >= FrameWatch.WARM + FrameWatch.LOOK and took < 25.0, "a slow computer should be noticed in about twenty seconds, not %.1f" % took) and ok
+	ok = _check(_watch_for(FrameWatch.new(), 100.0, 60.0, 1.0) > 0.0, "one frame a second is slow too") and ok
+	var tv := FrameWatch.new()
+	tv.refresh = 30.0
+	ok = _check(_watch_for(tv, 100.0, 60.0, 30.0) < 0.0, "a 30 Hz screen is not a slow computer") and ok
+	var w := FrameWatch.new()
+	ok = _check(_watch_for(w, 0.0, 12.0, 60.0) < 0.0 and _watch_for(w, 16.0, 40.0, 60.0) < 0.0, "one long stop is not slowness") and ok
+	w.restart()
+	ok = _check(_watch_for(w, 90.0, 12.0, 20.0) < 0.0, "a new room gets time to warm up") and ok
+	return ok
+
+
+func test_a_slow_computer_gets_a_lighter_picture_until_the_player_chooses() -> bool:
+	var g := _game()
+	await _tree().process_frame
+	g.start(GameRoot.fresh("mira", 2))
+	var root := _tree().root
+	var before := [root.scaling_3d_scale, root.scaling_3d_mode, root.msaa_3d, root.screen_space_aa]
+	GameSettings.values = GameSettings.DEFAULTS.duplicate()
+	g._watching = true
+	g.ease_picture()
+	var ok := _check(int(GameSettings.get_value("quality")) == 0 and g.room.light.quality == RoomLight.Quality.LOW and root.msaa_3d == Viewport.MSAA_2X, "the first step should be Hızlı")
+	ok = _check(is_equal_approx(root.scaling_3d_scale, clampf(720.0 / root.size.y, 0.4, 1.0)), "Hızlı draws %.2f of %d lines" % [root.scaling_3d_scale, root.size.y]) and ok
+	g.ease_picture()
+	ok = _check(bool(GameSettings.get_value("saver")) and is_equal_approx(root.scaling_3d_scale, clampf(540.0 / root.size.y, 0.4, 1.0)) and root.msaa_3d == Viewport.MSAA_DISABLED, "the second step should draw fewer lines") and ok
+	g.ease_picture()
+	ok = _check(not g._watching, "nothing is left to give, it should stop looking") and ok
+	GameSettings.load_file()
+	ok = _check(bool(GameSettings.get_value("saver")) and int(GameSettings.get_value("quality")) == 0, "the lighter picture was not kept") and ok
+	var s := SettingsScreen.new()
+	s.setup()
+	s._change("quality", 2)
+	ok = _check(not GameSettings.get_value("saver") and not GameSettings.ease_picture() and int(GameSettings.get_value("quality")) == 2, "a quality chosen by hand has to stay") and ok
+	s._change("quality", 0)
+	ok = _check(GameSettings.ease_picture() and int(GameSettings.get_value("quality")) == 0, "Hızlı by hand may still draw fewer lines") and ok
+	s.free()
+	GameSettings.values = GameSettings.DEFAULTS.duplicate()
+	root.scaling_3d_scale = before[0]
+	root.scaling_3d_mode = before[1]
+	root.msaa_3d = before[2]
+	root.screen_space_aa = before[3]
+	_end(g)
+	return ok
+
+
 ## Every page can be built with an empty game and with a full one, at every
 ## text size, without spilling over the 1280 x 720 picture.
 func test_pages_fit_the_picture_at_every_text_size() -> bool:

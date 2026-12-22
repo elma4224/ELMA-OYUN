@@ -4,8 +4,9 @@ what the printing step needs (colour, normals, depth, cavities) as .npz.
     bash tools/blender/blender.sh tools/ui/render_pictures.py -- --out DIR [--only a,b] [--size 960]
     python3 tools/ui/print_pictures.py DIR
 
-A picture is a list of parts (glb, mesh, offset); `view` is the direction the
-camera looks from (azimuth, elevation), `roll` turns the picture.
+A picture is a list of parts (glb, mesh, offset[, turn in degrees[, size]]);
+`view` is the direction the camera looks from (azimuth, elevation), `roll`
+turns the picture. `icon_geode` is for build_icon.py, not for the menus.
 """
 import argparse
 import math
@@ -42,12 +43,18 @@ PICTURES.update({
     "tool_scale": {"parts": [(TOOLS, "Scale", (0, 0, 0))], "view": (28.0, 28.0)},
     "tool_polisher": {"parts": [(TOOLS, "Polisher", (0, 0, 0)), (TOOLS, "PolishWheel", (0.15, 0.19, 0.0))], "view": (32.0, 20.0)},
     "tool_vacuum": {"parts": [(TOOLS, "Vacuum", (0, 0, 0))], "view": (30.0, 26.0)},
+    "icon_geode": {"parts": [("geodes/arduvaz_mavi.glb", "LowerHalf", (0, 0, 0)), ("minerals/amethyst.glb", None, (0.002, -0.036, 0.002), (0, 20, 0), 1.62),
+        ("geodes/arduvaz_mavi.glb", "UpperHalf", (0.016, 0.006, -0.062), (-60, 0, -14))], "view": (-10.0, 31.0)},
 })
 
 
 def load_parts(parts):
     objs = []
-    for path, mesh, off in parts:
+    for path, mesh, off, *more in parts:
+        turn = [math.radians(a) for a in (more[0] if more else (0, 0, 0))]
+        size = more[1] if len(more) > 1 else 1.0
+        # Godot's axes to Blender's: (x, y, z) -> (x, -z, y)
+        spin = Euler((turn[0], -turn[2], turn[1]), "XYZ").to_matrix().to_4x4() @ Matrix.Scale(size, 4)
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=os.path.join(M, path))
         new = [o for o in bpy.data.objects if o not in before]
@@ -55,7 +62,7 @@ def load_parts(parts):
             if o.type == "MESH" and (mesh is None or o.name.split(".")[0] == mesh):
                 mw = o.matrix_world.copy()
                 o.parent = None
-                o.matrix_world = Matrix.Translation(Vector((off[0], -off[2], off[1]))) @ mw
+                o.matrix_world = Matrix.Translation(Vector((off[0], -off[2], off[1]))) @ spin @ mw
                 objs.append(o)
         for o in new:
             if o not in objs:

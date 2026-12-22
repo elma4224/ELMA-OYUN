@@ -22,7 +22,7 @@ Oyun yalnızca bilgisayar için yapılıyor. Listede `ElmaOyun.apk` duruyorsa o 
 3. Çıkan klasördeki `ElmaOyun.exe` dosyasını çift tıkla.
 4. "Windows bilgisayarınızı korudu" uyarısı çıkarsa: "Ek bilgi", sonra "Yine de çalıştır". Uygulama imzalı olmadığı için bu uyarı normaldir.
 
-Oyun yavaş çalışırsa: Ayarlar, Grafik, "Hızlı". Klasördeki `LISANSLAR.txt` kullanılan serbest işlerin (Godot, yazı tipleri, piyano ve orkestra kayıtları) izin metinleridir.
+Oyun tam ekran açılır; `F11` pencereye alır. İlk açılış, ekran kartı hazırlanırken biraz uzun sürebilir. Bilgisayar zorlanırsa oyun grafiği kendisi hafifletir; elle seçmek için: Ayarlar, Grafik. Klasördeki `LISANSLAR.txt` kullanılan serbest işlerin (Godot, yazı tipleri, piyano ve orkestra kayıtları) izin metinleridir.
 
 ## Tuşlar
 
@@ -36,6 +36,7 @@ Oyun yavaş çalışırsa: Ayarlar, Grafik, "Hızlı". Klasördeki `LISANSLAR.tx
 | Sol tık | vur; dokunarak kullanılan aletlerde basılı tut |
 | `R` | mattaki taşı kenara koy (uygun alet yoksa) |
 | `J` | defter |
+| `F11` | tam ekran ya da pencere |
 | `Esc` | duraklat |
 
 ## İsteğe bağlı: Godot editöründe aç

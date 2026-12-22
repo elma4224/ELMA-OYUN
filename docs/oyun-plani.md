@@ -184,7 +184,7 @@ Robot oyuncu (`tools/balance/robot.gd`) oyunu yalnızca tuş ve fareyle, kapakta
 Plandaki her şey oyunda. Bundan sonrası için bilinen eksikler:
 
 - **İnsan eliyle oynanmadı.** Kuralları deneme oyuncusu, tuşları robot oyuncu denedi; ikisi de oyunun *keyifli* olup olmadığını söyleyemez. İlk iş sahibin oynaması ve takıldığı, sıkıldığı yerleri söylemesi.
-- **Gerçek ekran kartında denenmedi.** Resimler konteynerde yazılımla çizildi, orada akıcılık ölçülemez. Ayarlar → Grafik üç kademeli (Hızlı, Dengeli, Yüksek).
+- **Gerçek ekran kartında denenmedi.** Resimler konteynerde yazılımla çizildi, orada akıcılık ölçülemez. Bir atölye karesi 105 çizim, 1,4 milyon üçgen (gölgelerde 1,1 milyon daha), 610 MB ekran belleği. Ayarlar → Grafik üç kademeli (Hızlı, Dengeli, Yüksek); saniyede 36 karenin altında kalan bilgisayarda oyun kendisi bir kademe iner, "Hızlı" da yetmezse 3B resmi 540 satırla çizer.
 - **Müzik ve sesler kulakla denetlenmedi.** Beğenilmeyen parça değişir ya da çıkar *(Karar 22)*.
 - **Hikâye metinleri, adlar ve uzaylı sözleri** Claude'un tasarımı; sahip isterse değişir *(Karar 15)*.
 - **İngilizce** başlamadı. Yazılar kodun içinde, çeviri için önce tabloya taşınmalı.

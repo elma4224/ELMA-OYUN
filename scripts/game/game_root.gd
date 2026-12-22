@@ -24,6 +24,8 @@ var in_menu := true
 var music: MusicBox
 var scope: TelescopeView
 var _curtain: ColorRect
+var _watch := FrameWatch.new()
+var _watching := false                 # a real graphics card, not a test or a picture in software
 var _menu_time := 0.0
 var _since_save := 0.0
 var _save_soon := false
@@ -35,6 +37,8 @@ func _ready() -> void:
 	WorkshopPlayer.ensure_input_actions()
 	GameSettings.load_file()
 	GameSettings.apply()
+	get_window().size_changed.connect(_on_resized)
+	_watching = DisplayServer.get_name() != "headless" and RenderingServer.get_video_adapter_type() != RenderingDevice.DEVICE_TYPE_CPU
 	layer = CanvasLayer.new()
 	layer.name = "Pages"
 	layer.layer = 10
@@ -79,6 +83,7 @@ func _load_room(s: GameState) -> void:
 	add_child(room)
 	move_child(room, 0)
 	GameSettings.apply_room(room)
+	_watch.restart()
 	_dim = 1.0 if s.energy >= GameState.LOW else 0.0
 	room.light.set_power(_dim)
 
@@ -158,6 +163,8 @@ func _menu_camera(delta: float) -> void:
 func _process(delta: float) -> void:
 	if room == null:
 		return
+	if _watching:
+		_watch_picture()
 	music.set_mood(_mood())
 	if in_menu:
 		_menu_camera(delta)
@@ -171,6 +178,25 @@ func _process(delta: float) -> void:
 	if not is_equal_approx(want, _dim):
 		_dim = move_toward(_dim, want, delta * 0.6)
 		room.light.set_power(_dim)
+
+
+## A slow computer gets a lighter picture by itself, a step at a time.
+func _watch_picture() -> void:
+	if not get_window().has_focus():
+		_watch.restart()
+		return
+	if _watch.frame(Time.get_ticks_usec() / 1000000.0):
+		ease_picture()
+
+
+func ease_picture() -> void:
+	if not GameSettings.ease_picture():
+		_watching = false              # nothing left to give
+		return
+	GameSettings.apply_picture()
+	GameSettings.apply_room(room)
+	if hud != null:
+		hud.note("Bilgisayar zorlandı, grafik hafifletildi. Ayarlar'dan değiştirebilirsin.", "gear")
 
 
 ## Which music fits what is going on.
@@ -316,6 +342,25 @@ func _on_pause(what: String) -> void:
 		"quit":
 			autosave()
 			get_tree().quit()
+
+
+func _on_resized() -> void:
+	GameSettings.apply_picture()
+
+
+func _toggle_screen() -> void:
+	GameSettings.set_value("fullscreen", not GameSettings.get_value("fullscreen"))
+	GameSettings.save_file()
+	GameSettings.apply_window()
+	if not stack.is_empty() and stack[-1] is SettingsScreen:
+		(stack[-1] as SettingsScreen).refresh()
+
+
+## F11 (or Alt+Enter) works everywhere, over any page.
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_F11 or event.physical_keycode == KEY_ENTER and event.alt_pressed):
+		get_viewport().set_input_as_handled()
+		_toggle_screen()
 
 
 func _unhandled_input(event: InputEvent) -> void:

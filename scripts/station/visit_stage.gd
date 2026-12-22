@@ -24,7 +24,7 @@ const STAGES := {
 	"table": {"cam": [Vector3(-0.34, 0, -0.62), Vector3(0.02, 0, -3.4), 54.0],
 		"marks": [[Vector3(0, 0, -3.7)], [Vector3(-0.8, 0, -3.4), Vector3(0.8, 0, -3.4)], [Vector3(-1.02, 0, -3.02), Vector3(0.02, 0, -3.92), Vector3(1.06, 0, -3.10)]]},
 }
-const KEY_ENERGY := 1.5
+const KEY_ENERGY := 2.3
 const RIM_ENERGY := 1.3
 const FACES_AT := 0.35                   # how far down the picture the faces are
 const LIT := 1 << 9                      # a render layer of their own: the talk's light falls on them alone
@@ -69,7 +69,7 @@ func setup(p_room: WorkshopRoom, p_state: GameState) -> void:
 	_props = Node3D.new()
 	_props.name = "Things"
 	add_child(_props)
-	_key = _talk_light("Key", Color("ffe9cf"), 4.6)
+	_key = _talk_light("Key", Color("fff4ea"), 4.6)
 	_rim = _talk_light("Rim", Color("bcd0ff"), 4.0)
 	_show_gate()
 

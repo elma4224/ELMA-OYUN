@@ -9,7 +9,7 @@ Bu dosya bu repoda çalışan her Claude Code oturumu için talimattır. Sahibi 
 - Sahip işlerin sormadan, adım adım yapılmasını istedi. Büyük adımlarda resim ve kısa özet gönder.
 - Godot sürümü sabit: `4.8-stable` (`godot --version` -> `4.8.stable.official.6b1d9928d`). Değiştirme.
 - Oyun/pencere adı `Jeot Kırıcı`. Repo adı, paket adı `com.elma4224.elmaoyun` ve çıktı dosya adı `ElmaOyun` eski adla kalır.
-- Pencere 1280x720, `stretch/mode=canvas_items`, `aspect=expand`; renderer `forward_plus`.
+- Pencere 1280x720, `stretch/mode=canvas_items`, `aspect=expand`; renderer `forward_plus`. Dışa aktarılan oyun tam ekran açılır (`mode.template`), projeden çalışan pencerede; oyuncunun seçimi `user://ekran.cfg`'ye yazılır ve motor onu ilk kareden önce okur.
 
 ## Görünüş kuralları (sahibin birinci önceliği)
 
@@ -41,6 +41,7 @@ Her 3D varlık ve yüzey malzemesi betikle Blender'da (4.x `bpy`) yapılır, dok
 | Oyuncunun eli | `tools/people/hands.py` -> `build_people.py --only hand`; tutuşlar `hand_poses.py` | `assets/models/people/hand.glb` |
 | Gökyüzü, Zuva | `tools/space/build_space.py` | `assets/space` |
 | Menü kâğıdı, simgeler | `tools/ui/build_ui_art.py` | `assets/ui` |
+| Oyunun simgesi, açılış resmi | `tools/ui/render_pictures.py --only icon_geode` -> `build_icon.py` | `assets/ui/icon.*`, `splash.png` |
 | Katalog resimleri | `tools/ui/render_pictures.py` -> `print_pictures.py` | `assets/ui/pics` |
 | Anı kartları, son resimleri | `tools/ui/memories.py` -> `print_memories.py` | `assets/ui/memories` |
 | Portreler | `tools/people/crew.py` -> `tools/ui/portraits.py` -> `print_memories.py --cut` | `assets/ui/pics/face_*, who_*` |
@@ -52,7 +53,7 @@ Yeni `.glb` ya da doku gelince: `godot --headless --path . --import`, `bash tool
 
 ## Kod haritası
 
-- `scripts/game/` oyunun kuralları ve verisi. `GameState` tek bir oyunun her şeyini ve değiştiren her kuralı tutar (sahne bilmez, testleri hızlıdır). Veri tabloları: `ToolData`, `ResearchData`, `RoomData`, `CharacterData`, `StoryData`, `MemoryData`, `VisitData`, `Economy`; dil `ZuvaTongue`; siparişler `OrderBook`; kayıt `SaveStore` (yuva başına bir JSON, `user://`); ayarlar `GameSettings`; müzik `MusicBox`; hepsini birleştiren `GameRoot`.
+- `scripts/game/` oyunun kuralları ve verisi. `GameState` tek bir oyunun her şeyini ve değiştiren her kuralı tutar (sahne bilmez, testleri hızlıdır). Veri tabloları: `ToolData`, `ResearchData`, `RoomData`, `CharacterData`, `StoryData`, `MemoryData`, `VisitData`, `Economy`; dil `ZuvaTongue`; siparişler `OrderBook`; kayıt `SaveStore` (yuva başına bir JSON, `user://`); ayarlar `GameSettings` (grafik üç düzey; `FrameWatch` yavaş bilgisayarı fark eder, oyun kendisi hafifletir); müzik `MusicBox`; hepsini birleştiren `GameRoot`.
 - `scripts/station/` atölye ve odalar. `WorkshopRoom` hepsini kurar: `Hangar` (duvarlar), `HangarProps`, `RoomLight`, `GeodeBench` (kırma), `BenchTools` (alet rayı ve eldeki alet), `WorkshopPlayer` (yürüme ve tezgâh), `PlayerHands` + `PlayerHand` (görünen eller), `BeamStation` (çekim ışını), `VisitStage` + `Visitor` + `Airlock` (ziyaretler), `StationRooms` + `StationRoom` + `RoomSets` + `RoomDoor` (odalar), `SpaceView`, `RoomSound`.
 - `scripts/ui/` sayfalar. Her sayfa `UiScreen`'den türer, `make_sheet()` ile kâğıdını açar ve `UiKit` parçalarını kullanır.
 - `tests/` testler; `tests/run_tests.gd` çalıştırıcı; `tests/fixtures/failing/` çalıştırıcının hatayı yakaladığını deneyen kasıtlı kötü test.

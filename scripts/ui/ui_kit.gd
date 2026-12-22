@@ -470,11 +470,11 @@ static func set_gauge(g: Control, value: float) -> void:
 
 
 ## A key cap: [E]
-static func key(s: String, size := 17.0) -> PanelContainer:
-	var l := text(s, size, INK, STRONG)
+static func key(s: String, size := 17.0, tint := INK) -> PanelContainer:
+	var l := text(s, size, tint, STRONG)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.custom_minimum_size.x = px(size) * 0.9
-	var p := boxed(frame_box(INK, "frame", Vector2(8, 1)), l)
+	var p := boxed(frame_box(tint, "frame", Vector2(8, 1)), l)
 	p.custom_minimum_size.y = px(size) + 13
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return p

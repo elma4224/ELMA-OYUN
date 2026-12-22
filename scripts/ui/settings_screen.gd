@@ -22,7 +22,7 @@ func setup() -> void:
 	a.add_child(UiKit.heading("Görüntü", 27))
 	a.add_child(UiKit.rule())
 	a.add_child(_choice("Grafik", "quality", [[0, "Hızlı"], [1, "Dengeli"], [2, "Yüksek"]]))
-	a.add_child(UiKit.para("Oyun takılıyorsa Hızlı'yı dene.", 16, UiKit.INK_SOFT))
+	a.add_child(UiKit.para("Oyun yavaşlarsa bunu kendisi düşürür. Sen seçersen seçtiğin kalır.", 16, UiKit.INK_SOFT))
 	a.add_child(_choice("Ekran", "fullscreen", [[false, "Pencere"], [true, "Tam ekran"]]))
 	a.add_child(_choice("Yazı boyu", "text", [[1.0, "Normal"], [1.15, "Büyük"], [1.3, "Çok büyük"]]))
 	a.add_child(UiKit.gap(6))
@@ -39,7 +39,7 @@ func setup() -> void:
 	b.add_child(UiKit.gap(6))
 	b.add_child(UiKit.heading("Tuşlar", 27))
 	b.add_child(UiKit.rule())
-	for k: Array in [["W A S D", "Yürü"], ["Shift", "Hızlı yürü"], ["E", "Kullan"], ["Q", "Tezgâhtan kalk"], ["1 - 8", "Alet seç"], ["R", "Taşı kenara koy"], ["J", "Defter"], ["Esc", "Duraklat"]]:
+	for k: Array in [["W A S D", "Yürü"], ["Shift", "Hızlı yürü"], ["E", "Kullan"], ["Q", "Tezgâhtan kalk"], ["1 - 8", "Alet seç"], ["R", "Taşı kenara koy"], ["J", "Defter"], ["F11", "Tam ekran"], ["Esc", "Duraklat"]]:
 		b.add_child(UiKit.row(12, [UiKit.grow(UiKit.text(k[1], 17)), UiKit.key(k[0], 15)]))
 	var low := sc[1] as VBoxContainer
 	low.add_child(UiKit.gap(10))
@@ -89,14 +89,17 @@ func _slider(caption: String, key: String, lo: float, hi: float) -> Control:
 
 func _change(key: String, v: Variant) -> void:
 	GameSettings.set_value(key, v)
+	if key == "quality":                    # chosen by hand: the game leaves it alone from now on
+		GameSettings.set_value("auto", false)
+		GameSettings.set_value("saver", false)
 	GameSettings.save_file()
 	changed.emit(key)
 	if key == "text":                       # show the new size at once
 		GameSettings.apply_text()
-		_rebuild.call_deferred()
+		refresh.call_deferred()
 
 
-func _rebuild() -> void:
+func refresh() -> void:
 	theme = UiKit.theme()
 	UiKit.clear(self)
 	_tabs.clear()
