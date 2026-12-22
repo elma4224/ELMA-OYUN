@@ -137,11 +137,18 @@ func begin(v: Dictionary) -> void:
 func _talk_steps(who: String) -> Array:
 	var lv := state.trust_level(who)
 	var name_: String = VisitData.who(who)["name"]
-	var out: Array = [{"note": VisitData.arrival(who, lv, _rng)}, {"who": who, "act": "look" if lv < 2 else "nod", "say": VisitData.talk(who, lv, _rng)}]
+	var owns := state.memories_with(["open"]).any(func(id: String) -> bool: return MemoryData.info(id)["owner"] == who)
+	var t := VisitData.next_talk(state, who, _rng, owns)
+	var out: Array = [{"note": t["note"]}, {"who": who, "act": "look" if lv < 2 else "nod", "say": t["say"]}]
+	if t.has("choice"):
+		out.append({"choice": t["choice"]})
+		return out
 	var c: Array = [{"text": "Hoş geldin, %s." % name_ if lv > 0 else "Merhaba.", "trust": 1, "hand": "wave", "say": [["Iya.", "Evet.", 1]] if lv < 2 else [["Zali.", "Güzel.", 1]]}]
 	for id: String in MemoryData.ORDER:
 		if state.memories.get(id, "") == "open" and MemoryData.info(id)["owner"] == who and c.size() < 3:
 			c.append({"text": "“%s” anısını geri ver." % MemoryData.info(id)["title"], "memory": id, "trust": 0, "say": THANKS})
+	if lv >= 2 and c.size() < 3:
+		c.append({"text": "Biraz otur, acelen yok.", "trust": 1, "hand": "give", "stay": true, "say": [["Iya.", "Olur.", 1]]})
 	c.append({"text": "(Başını salla, işine dön.)", "trust": 0, "say": [["Zib zab.", "Selam.", 1]]})
 	out.append({"choice": c})
 	return out
@@ -381,7 +388,8 @@ func _run() -> void:
 	elif s.has("say"):
 		_say(speaker, s["say"])
 	elif s.has("choice"):
-		_options = s["choice"]
+		_options = (s["choice"] as Array).map(func(c: Dictionary) -> Dictionary:
+			return c.merged({"text": String(c["text"]).replace("{ad}", CharacterData.info(state.character)["name"])}, true))
 		hud.show_choices(_options)
 	elif s.has("ending"):
 		hud.hide_slip()
@@ -424,6 +432,11 @@ func choose(i: int) -> void:
 		speaker.hold(_stone("ani_tasi", 0.05), "both", Transform3D(Basis.IDENTITY, _lap(speaker)))
 		speaker.gesture("wrap")
 	state.answer(c, people.map(func(p: Visitor) -> String: return p.id))
+	if c.get("stay", false):
+		var more := VisitData.next_line(state, speaker.id, _rng)
+		steps.append({"who": speaker.id, "act": "nod", "say": more["say"]})
+		if more.has("choice"):
+			steps.append({"choice": more["choice"]})
 	_say(speaker, c["say"])
 
 

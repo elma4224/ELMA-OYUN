@@ -23,9 +23,9 @@ const STEPS := [
 	{"id": "ise_gore", "chapter": 1, "title": "İşe göre alet", "goal": "Araştırma konsolunda bir kart aç, aletini terminalden al.",
 		"text": "Çekiç her işi görüyor ama hiçbirini tam görmüyor. Kumtaşına başka, tozlu kabuğa başka alet gerek.",
 		"when": [["tools", "", 2]], "gift": {}},
-	{"id": "ugultu", "chapter": 1, "title": "Uğuldayan taş", "goal": "Toplam 8 jeot kır.",
+	{"id": "ugultu", "chapter": 1, "title": "Uğuldayan taş", "goal": "Toplam 12 jeot kır.",
 		"text": "Kuşak bugün başka türlü. Kayaların arasında bir uğultu var, kulağımda mı, camda mı, bilemedim.",
-		"when": [["stat", "cracked", 8]], "gift": {"memory_geode": "su_canlari"}},
+		"when": [["stat", "cracked", 12]], "gift": {"memory_geode": "su_canlari"}},
 	# --- 2 Kapıdakiler
 	{"id": "ziyaret", "chapter": 2, "title": "Kapıda biri var", "goal": "Hava kilidine git, gelenle görüş.",
 		"text": "Taş uğulduyor, kırmaya elim varmadı. Sonra kapıya vuruldu. Burada kapıya vuracak kimse yoktu.",
@@ -81,10 +81,25 @@ const STEPS := [
 	{"id": "sofra", "chapter": 5, "title": "Sofra", "goal": "Hava kilidine git, konuklarını karşıla.",
 		"text": "Su kaynadı. Kapıya bakıp duruyorum. Ne zaman bu kadar bekler oldum?",
 		"when": [["visit", "sofra", 1]], "gift": {}, "visit": "sofra"},
+	{"id": "yardimci", "chapter": 5, "title": "Küçük yardımcı", "goal": "Dron hangarını kur.",
+		"text": "Pencereden kalkınca kuşak da duruyor sanıyorum. Durmuyor. Ben konuk ağırlarken taş arayacak küçük, sessiz biri lazım.",
+		"when": [["room", "dron", 1]], "gift": {}},
 	{"id": "arsiv", "chapter": 5, "title": "Arşiv", "goal": "On iki anıyı aç, Arşiv kartını tamamla.",
 		"text": "Taşları sıraya dizdik. Zaleya sırayı üç kere değiştirdi, üçünde de haklıydı.",
 		"when": [["memory_open", "", 12], ["flag", "words_3", 1]], "gift": {}},
 	# --- 6 Kapı
+	{"id": "harita", "chapter": 6, "title": "Kuşağın haritası", "goal": "Gözlem kubbesini kur.",
+		"text": "Aşağıdan bakınca taş görüyorum. Yukarıdan bakınca belki bir şekil görürüm. Cam tavan, bir teleskop, boş bir kâğıt.",
+		"when": [["room", "kubbe", 1]], "gift": {}},
+	{"id": "sokaklar", "chapter": 6, "title": "Eski adlar", "goal": "Hava kilidine git, Ziravi'yle görüş.",
+		"text": "Haritada dört bölge işaretledim, adlarını da ben uydurdum. Buraların eskiden adı var mıydı, sormak aklıma gelmedi.",
+		"when": [["visit", "sokaklar", 1]], "gift": {}, "visit": "sokaklar"},
+	{"id": "lazer", "chapter": 6, "title": "Sabırsız makine", "goal": "Lazer platformunu araştır, terminalden al.",
+		"text": "Üç ayrı araştırma bir makineye çıkıyor. Yorulmuyor, acıkmıyor, dinlemiyor. Sonuncusu aklıma takıldı.",
+		"when": [["tool", "laser", 1]], "gift": {}},
+	{"id": "makine", "chapter": 6, "title": "Ustanın sorusu", "goal": "Hava kilidine git, Ubzum'la görüş.",
+		"text": "Lazer çalışmaya başladı. Az sonra kapı üç kere, yavaşça vuruldu. Bu vuruşu tanıyorum.",
+		"when": [["visit", "makine", 1]], "gift": {}, "visit": "makine"},
 	{"id": "kapi", "chapter": 6, "title": "Eve dönüş kapısı", "goal": "Araştırma: Eve dönüş kapısı.",
 		"text": "Ubzum söz verdiği kapıyı çizdi. Kenarına küçük bir not düşmüş: dayanıklı olsun diye değil, açılsın diye.",
 		"when": [["flag", "gate", 1]], "gift": {}},
@@ -144,6 +159,8 @@ static func progress(c: Array, state: GameState) -> int:
 			return int(state.stats.get(key, 0))
 		"tools":
 			return state.tools.size()
+		"tool":
+			return 1 if state.has_tool(key) else 0
 		"research":
 			return 1 if key in state.research else 0
 		"room":
@@ -180,9 +197,9 @@ static func reward(step: Dictionary, state: GameState) -> void:
 
 ## The next memory stone the belt may bring, or "". Good days come in chapter
 ## 4 up to the sixth, the others only after four cards were opened; one
-## humming stone at a time.
+## humming stone at a time, some rocks apart.
 static func next_memory(state: GameState) -> String:
-	if not state.has_tool("fork") or state.has_memory_geode() or not state.has_room("lab"):
+	if not state.has_tool("fork") or state.has_memory_geode() or not state.has_room("lab") or int(state.stats["cracked"]) < state.memory_due:
 		return ""
 	for id in MemoryData.ORDER:
 		if state.memories.has(id):

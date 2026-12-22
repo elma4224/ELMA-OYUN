@@ -13,12 +13,13 @@ extends Node3D
 ## VIEW degrees.
 const VIEW := 68.0
 const ELBOW := Vector3(0.31, -0.52, 0.16)
-const ELBOW_BENCH := Vector3(0.42, -0.45, 0.03)
+const ELBOW_BENCH := Vector3(0.56, -0.62, -0.06)
 const STAND_AT := Vector3(0.262, -0.300, -0.405)
 const STAND_TURN := Vector3(15.0, 9.0, -58.0)           # degrees
 const LEFT_OFF := Vector3(0.010, -0.014, 0.012)         # no two hands hang alike
 const LEFT_TURN := Vector3(-4.0, 3.0, 9.0)
 const IDLE_DROP := Vector3(0.012, -0.040, 0.020)        # after a while without a step
+const LOOK_UP_DROP := 0.20                              # metres per radian
 const AWAY_DROP := Vector3(0.03, -0.30, 0.10)
 const REACH_AT := Vector3(0.150, -0.172, -0.455)
 const REACH_TURN := Vector3(12.0, 9.0, -14.0)
@@ -181,6 +182,7 @@ func _walking(delta: float) -> void:
 			pose = "point"
 		else:
 			at += IDLE_DROP * smoothstep(3.0, 5.0, _still)
+			at.y -= LOOK_UP_DROP * maxf(0.0, player.pitch)       # looking up, they stay down
 			# arms swing against each other, a little up at both ends
 			at += Vector3(0.006 * step_at * side, 0.014 * absf(step_at) - 0.010, -0.050 * step_at * side) * moving
 			turn.x += 7.0 * step_at * side * moving

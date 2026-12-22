@@ -24,6 +24,7 @@ var _crystal_light: OmniLight3D
 var _dome: StandardMaterial3D
 var _dome_light: OmniLight3D
 var _beams: Array[MeshInstance3D] = []
+var ear: Decal                                 # what Ubzum drew on the platform with chalk
 var _laser_stone: Node3D
 var _laser_shell := ""
 var _t := 0.0
@@ -53,6 +54,7 @@ func setup(p_room: WorkshopRoom, p_state: GameState) -> void:
 		var a := TAU * i / 3.0
 		var head := Vector3(sin(a) * 0.25, 1.0, cos(a) * 0.25)
 		_beams.append(_beam_mesh(arms, head, LASER_AT))
+	ear = _chalk_ear(laser)
 	drone = Node3D.new()
 	drone.name = "Drone"
 	room.add_child(drone)
@@ -75,6 +77,23 @@ func _own_material(n: Node3D) -> StandardMaterial3D:
 	var m := mi.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
 	mi.set_surface_override_material(0, m)
 	return m
+
+
+## The ear on the round body of the laser platform, beside its name: the sign
+## of the promise that it never touches a humming stone (visit "makine").
+func _chalk_ear(laser: Node3D) -> Decal:
+	var d := Decal.new()
+	d.name = "ChalkEar"
+	d.texture_albedo = load("res://assets/ui/pics/chalk_ear.png")
+	d.size = Vector3(0.17, 0.12, 0.17)
+	d.upper_fade = 0.02
+	d.lower_fade = 0.02
+	d.normal_fade = 0.3
+	var out := Vector3(0, 0.10, 1).normalized().rotated(Vector3.UP, deg_to_rad(33.0))
+	var right := Vector3.UP.cross(out).normalized()
+	d.transform = Transform3D(Basis(right, out, right.cross(out)), out * 0.484 + Vector3(0, 0.225, 0))
+	laser.add_child(d)
+	return d
 
 
 func _beam_mesh(parent: Node3D, from: Vector3, to: Vector3) -> MeshInstance3D:
@@ -121,6 +140,7 @@ func step(delta: float) -> void:
 
 func _show() -> void:
 	var energy := 1.0 if state == null else state.energy
+	ear.visible = state != null and "makine" in state.visits
 	needle.rotation.z = deg_to_rad(lerpf(NEEDLE.x, NEEDLE.y, energy) + 1.6 * sin(_t * 2.1) + 0.8 * sin(_t * 5.3))
 	var burn := (0.25 + 1.5 * energy) * (1.0 + 0.10 * sin(_t * 1.7) + 0.05 * sin(_t * 4.1))
 	_crystals.emission_energy_multiplier = burn

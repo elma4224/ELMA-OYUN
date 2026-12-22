@@ -56,6 +56,8 @@ func refresh() -> void:
 	var z: Dictionary = GameState.ZONES[zone]
 	var here := zone == state.zone
 	_side.add_child(UiKit.row(14, [UiKit.heading(z["name"], 34)] + ([UiKit.stamp("Buradayız", UiKit.GREEN, -4.0, 19)] if here else [])))
+	if _named():
+		_side.add_child(UiKit.row(14, [UiKit.text(String(z["old"][0]).to_lower(), 25, UiKit.PURPLE, UiKit.ZUVA), UiKit.hand("%s, yani %s" % [z["old"][0], z["old"][1]], 22, UiKit.PURPLE)]))
 	_side.add_child(UiKit.para(z["text"], 20))
 	_side.add_child(UiKit.rule())
 	_side.add_child(UiKit.text("Burada süzülen kayalar", 18, UiKit.INK_SOFT))
@@ -75,6 +77,11 @@ func refresh() -> void:
 		b.custom_minimum_size.x = 210
 		_side.add_child(b)
 	_map.queue_redraw()
+
+
+## Whether Ziravi already wrote the old names on the map.
+func _named() -> bool:
+	return "sokaklar" in state.visits
 
 
 func _shell_row(id: String, part: float) -> Control:
@@ -158,11 +165,14 @@ func _draw_map() -> void:
 			m.draw_circle(c + (d[0] as Vector2) * h, float(d[1]), Color(col.darkened(0.25 * float(d[2])), 0.95), true, -1.0, true)
 		shape.append(shape[0])
 		m.draw_polyline(shape, UiKit.INK if picked else Color(UiKit.INK, 0.45), 2.5 if picked else 1.2, true)
-		var at := c + Vector2.from_angle(deg_to_rad(TURN[id])) * h * 0.50
+		var at := c + Vector2.from_angle(deg_to_rad(TURN[id])) * h * 0.435
 		var f := UiKit.font(UiKit.HEAD)
 		var words: PackedStringArray = (GameState.ZONES[id]["name"] as String).split(" ")
 		for i in words.size():
 			m.draw_string(f, at + Vector2(-60, 2.0 + 19.0 * (i - 0.5)), words[i], HORIZONTAL_ALIGNMENT_CENTER, 120, 19, UiKit.INK if picked else UiKit.INK_SOFT)
+		if _named():
+			# on the side of the planet, where the ring leaves room
+			m.draw_string(UiKit.font(UiKit.ZUVA), at + Vector2(-60, -25.0 if at.y > c.y else 32.0), String(GameState.ZONES[id]["old"][0]).to_lower(), HORIZONTAL_ALIGNMENT_CENTER, 120, 15, UiKit.PURPLE)
 	# Zuva in the middle, its open side toward the belt
 	m.draw_circle(c, h * 0.17, Color("8a6cb4"), true, -1.0, true)
 	var bite := PackedVector2Array([c + Vector2(2, 0)])

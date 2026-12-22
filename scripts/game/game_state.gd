@@ -32,12 +32,17 @@ const BIN_DEEP := 5
 const MAX_ORDERS := 3
 const ORDER_EVERY := 210.0             # seconds between new orders
 ## Upkeep: the station loses this share of a full charge per second, and what
-## refills it. Nothing breaks at zero, it only gets dim and slow.
-const ENERGY_DRAIN := 1.0 / 2100.0
-const AIR_DRAIN := 1.0 / 2700.0
+## refills it. Every room, drone and the laser take a little more. Nothing
+## breaks at zero, it only gets dim and slow.
+const ENERGY_DRAIN := 1.0 / 1700.0
+const ROOM_DRAIN := 0.03
+const DRONE_DRAIN := 0.08
+const LASER_DRAIN := 0.16
+const AIR_DRAIN := 1.0 / 2000.0
 const QUARTZ_CHARGE := 0.22
 const POWDER_CHARGE := 0.05
-const VISIT_GAP := Vector2(260, 430)     # seconds between two callers
+const VISIT_GAP := Vector2(380, 600)     # seconds between two callers
+const MEMORY_GAP := 16                 # geodes opened between two humming stones
 const STORY_GAP := 30.0                 # the story does not keep the player waiting long
 const LOW := 0.25
 const TRUST_STEPS := [0, 4, 10, 19, 32]        # points for Mesafe, Alışveriş, Merak, Güven, Sofra
@@ -55,11 +60,13 @@ const DRIFT := [
 	[0, "standart_gri", 60], [0, "kumtasi_kehribar", 22], [6, "arduvaz_mavi", 18], [14, "demir_murdum", 14], [18, "buz_kabuk", 14],
 ]
 ## Where the station drifts (chosen in the dome): shell -> weight multiplier.
+## `old` is what the place was called before (the visitors tell it, "sokaklar").
 const ZONES := {
-	"akinti": {"name": "Gri Akıntı", "text": "Her şeyden biraz.", "mult": {}},
-	"kiyi": {"name": "Kehribar Kıyı", "text": "Kumtaşı bol. Sitrin ve pembe kuvars çıkar.", "mult": {"kumtasi_kehribar": 4.0}},
-	"sayfa": {"name": "Mavi Sayfalar", "text": "Arduvaz ve buz. Lapis arayanların yeri.", "mult": {"arduvaz_mavi": 4.0, "buz_kabuk": 3.0, "standart_gri": 0.4}},
-	"bogaz": {"name": "Demir Boğaz", "text": "Ağır, paslı, inatçı kabuklar. Yakut burada.", "mult": {"demir_murdum": 5.0, "standart_gri": 0.3}},
+	"akinti": {"name": "Gri Akıntı", "old": ["Uru Zib", "Büyük Yol"], "text": "Her şeyden biraz.", "mult": {}},
+	"kiyi": {"name": "Kehribar Kıyı", "old": ["Sela Halu", "Su Kapısı"], "text": "Kumtaşı bol. Sitrin ve pembe kuvars çıkar.", "mult": {"kumtasi_kehribar": 4.0}},
+	"sayfa": {"name": "Mavi Sayfalar", "old": ["Neva Zuva", "Çocuk Evi"], "text": "Arduvaz ve buz. Lapis arayanların yeri.",
+		"mult": {"arduvaz_mavi": 4.0, "buz_kabuk": 3.0, "standart_gri": 0.4}},
+	"bogaz": {"name": "Demir Boğaz", "old": ["Uru Zub", "Büyük Duvar"], "text": "Ağır, paslı, inatçı kabuklar. Yakut burada.", "mult": {"demir_murdum": 5.0, "standart_gri": 0.3}},
 }
 
 var character := "defne"
@@ -89,6 +96,8 @@ var drone_wait := 0.0
 var laser_wait := 0.0
 var tea := 0                           # dried pots waiting on the rack in the greenhouse
 var tea_wait := TEA_TIME
+var memory_due := 0                    # the belt brings the next humming stone after this many geodes
+var said: Array[String] = []           # small talk already heard (VisitData)
 var story_done: Array[String] = []     # finished story steps
 var ending := ""
 
@@ -109,7 +118,7 @@ func _init(p_character := "defne", seed_value := 0) -> void:
 ## Moves the station's clock on. Called every frame while the game runs.
 func tick(delta: float) -> void:
 	play_time += delta
-	_drain("energy", ENERGY_DRAIN * CharacterData.effect(character, "energy", 1.0) * delta)
+	_drain("energy", energy_use() * delta)
 	_drain("air", AIR_DRAIN * CharacterData.effect(character, "air", 1.0) * (0.45 if has_room("sera") else 1.0) * delta)
 	for id in demand:
 		demand[id] = minf(1.0, float(demand[id]) + Economy.DEMAND_BACK * delta / 60.0)
@@ -129,6 +138,12 @@ func _drain(kind: String, amount: float) -> void:
 	if before >= LOW and now < LOW:
 		upkeep_changed.emit(kind, true)
 		notice.emit("Enerji azaldı. Lumbozun altındaki üniteye kuvars ver." if kind == "energy" else "Hava süzgeci tıkanıyor. Bakım kapağından temizle.")
+
+
+## Share of a full charge the station uses in a second.
+func energy_use() -> float:
+	var more := ROOM_DRAIN * rooms.size() + DRONE_DRAIN * drone_count() + (LASER_DRAIN if has_tool("laser") else 0.0)
+	return ENERGY_DRAIN * (1.0 + more) * CharacterData.effect(character, "energy", 1.0)
 
 
 ## Machines slow down when the station runs low; they never stop.
@@ -180,6 +195,16 @@ func charge(with: String) -> bool:
 	upkeep_changed.emit("energy", energy < LOW)
 	check_story()
 	return true
+
+
+## Feeds until the unit is full (nothing is wasted) or the fuel is gone.
+## Returns how many went in.
+func charge_up(with: String) -> int:
+	var part := POWDER_CHARGE if with == "powder" else QUARTZ_CHARGE
+	var n := 0
+	while 1.0 - energy >= part * 0.5 and charge(with):
+		n += 1
+	return n
 
 
 func clean_air() -> bool:
@@ -681,6 +706,7 @@ func find_memory(id: String) -> void:
 	if id == "" or memories.has(id):
 		return
 	memories[id] = "open" if memories.is_empty() else "found"
+	memory_due = int(stats["cracked"]) + MEMORY_GAP
 	memory_changed.emit(id, memories[id])
 	check_story()
 
@@ -828,7 +854,8 @@ func finish(how: String) -> void:
 # --- saving ---------------------------------------------------------------------------------
 
 const PLAIN := ["character", "money", "powder", "play_time", "stones", "bin", "tools", "research", "flags", "orders", "order_wait", "demand",
-	"energy", "air", "trust", "memories", "zone", "stats", "visits", "visit_wait", "caller", "drone_wait", "laser_wait", "tea", "tea_wait", "story_done", "ending"]
+	"energy", "air", "trust", "memories", "zone", "stats", "visits", "visit_wait", "caller", "drone_wait", "laser_wait", "tea", "tea_wait", "memory_due", "said",
+	"story_done", "ending"]
 
 
 func to_dict() -> Dictionary:
@@ -846,13 +873,13 @@ func to_dict() -> Dictionary:
 static func from_dict(d: Dictionary) -> GameState:
 	var s := GameState.new(String(d.get("character", "defne")))
 	s.money = int(d.get("money", START_MONEY))
-	for k in ["powder", "tea"]:
+	for k in ["powder", "tea", "memory_due"]:
 		s.set(k, int(d.get(k, s.get(k))))
 	for k in ["play_time", "order_wait", "energy", "air", "visit_wait", "drone_wait", "laser_wait", "tea_wait"]:
 		s.set(k, float(d.get(k, s.get(k))))
 	for k in ["zone", "ending", "caller"]:
 		s.set(k, String(d.get(k, s.get(k))))
-	for k in ["tools", "research", "visits", "story_done"]:
+	for k in ["tools", "research", "visits", "story_done", "said"]:
 		var list: Array[String] = []
 		for v in d.get(k, s.get(k)):
 			list.append(String(v))

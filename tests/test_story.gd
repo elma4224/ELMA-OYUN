@@ -45,6 +45,11 @@ func _play(s: GameState, until := "") -> Array[String]:
 								for i in int(w["count"]):
 									s.stones.append({"id": 9000 + s.stones.size(), "mineral": w["mineral"], "quality": "kusursuz", "grams": 200, "polished": true, "place": "stack"})
 							s.deliver(o["id"])
+				"tool":
+					for id in ResearchData.ids():
+						if s.do_research(id):
+							break
+					s.buy_tool(c[1])
 				"tools":
 					s.do_research("soft_blow")
 					s.buy_tool("mallet")
@@ -69,6 +74,8 @@ func _play(s: GameState, until := "") -> Array[String]:
 								s.bin.erase(g)
 					elif StoryData.next_memory(s) != "":
 						s.caught({"shell": "ani_tasi", "dusty": false, "grams": 120, "memory": StoryData.next_memory(s)})
+					else:
+						s.record_crack("temiz")      # some rocks lie between two humming stones
 					for id in s.memories_with(["found"]):
 						s.open_memory(id)
 				"memory_given":
@@ -151,7 +158,12 @@ func test_every_line_is_understood_in_the_end() -> bool:
 		if VisitData.TALK[w].size() != 5:
 			return false
 		for lv in VisitData.TALK[w]:
-			lines.append_array(lv)
+			for t in lv:
+				lines.append(t["say"] if t is Dictionary else t)
+				for c in (t["choice"] if t is Dictionary else []):
+					lines.append(c["say"])
+	for r in VisitData.REMARKS:
+		lines.append(r["say"])
 	for l in lines:
 		var last := -1.0
 		for lv in 4:
@@ -162,7 +174,60 @@ func test_every_line_is_understood_in_the_end() -> bool:
 		if last < 1.0 and not l.any(func(p: Array) -> bool: return p[1] == "———"):
 			print(l)
 			return false
-	return lines.size() > 60
+	return lines.size() > 120
+
+
+## The same word always means the same thing: every piece of a line is made of
+## words from the word book (or of our own words in quotes, names and sighs).
+func test_the_language_uses_its_own_words() -> bool:
+	var ours := ["zaleya", "on", "dokuz", "yirmi", "çay", "hm", "———", "zubira", "zubiri"]      # the last two: broke, do you break
+	var ok := true
+	var lines := []
+	for v in VisitData.SCENES:
+		for st in VisitData.SCENES[v]["steps"]:
+			lines.append_array([st["say"]] if st.has("say") else [])
+			for c in st.get("choice", []):
+				lines.append(c["say"])
+	for w in VisitData.TALK:
+		for lv in VisitData.TALK[w]:
+			for t in lv:
+				lines.append(t["say"] if t is Dictionary else t)
+				for c in (t["choice"] if t is Dictionary else []):
+					lines.append(c["say"])
+	for r in VisitData.REMARKS:
+		lines.append(r["say"])
+	for l in lines:
+		for p in l:
+			if String(p[0]).begins_with("“"):
+				continue
+			for word in String(p[0]).to_lower().split(" ", false):
+				var w := word.trim_prefix("…").rstrip(".,:;?!…")
+				if w != "" and not ZuvaTongue.WORDS.has(w) and not w in ours:
+					print("not a word: ", word, " in ", l)
+					ok = false
+	return ok
+
+
+## Nobody repeats themselves while there is something left to say.
+func test_small_talk_is_new_until_it_runs_out() -> bool:
+	var s := GameState.new("teo", 3)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	for who in VisitData.TALK:
+		for lv in 5:
+			s.trust[who] = GameState.TRUST_STEPS[lv]
+			var heard := {}
+			for i in VisitData.TALK[who][lv].size():
+				var t := VisitData.next_talk(s, who, rng)
+				if heard.has(str(t["say"])) or t["note"] == "":
+					return false
+				heard[str(t["say"])] = true
+	# a new room is noticed once, by the one who cares
+	s.rooms[Vector2i(-1, 0)] = "depo"
+	var first := VisitData.next_talk(s, "zub", rng)
+	var next := VisitData.next_talk(s, "zub", rng)
+	var again := GameState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
+	return first["say"] == VisitData.REMARKS[0]["say"] and next["say"] != first["say"] and again.said == s.said
 
 
 func test_trust_climbs_slowly_and_never_with_money() -> bool:
