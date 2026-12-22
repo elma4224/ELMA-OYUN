@@ -211,6 +211,7 @@ func open_dock(bay: String, door: RoomDoor) -> Transform3D:
 	for c: Node3D in side.get_children():
 		if String(c.name).begins_with("WallPanel") and absf(c.position.x - x) < GRID:
 			c.visible = false
+	(get_node("Foot" + bay) as Node3D).visible = false
 	side.add_child(door)
 	door.position = Vector3(x, 0, 0)
 	return side.transform * door.transform
@@ -285,21 +286,35 @@ func _build_seals() -> void:
 	module(g, SEALS, "Sill", Vector3(0, 0, DOOR_Z), 180.0, "Sill")
 	for sx in [-1.0, 1.0]:                        # where the flat ceiling turns into the slopes
 		var corner := Vector3(sx * (HALF_W - SLOPE_IN), HALL_H, MID_Z)
-		seal(g, corner, Vector3(-sx, 0, 0), Vector3.DOWN, HALL_D)
-		strip(g, corner, Vector3.DOWN, Vector3.BACK, HALL_D)
-	# over the baseboards, except where a door may open
-	strip(g, Vector3(0, BASE_H, WIN_Z), Vector3.BACK, Vector3.RIGHT, HALL_W, 0.12)
+		seal(g, corner, Vector3(-sx, 0, 0), Vector3.DOWN, HALL_D + 0.6)
+		strip(g, corner, Vector3.DOWN, Vector3.BACK, HALL_D + 0.6)
+	# under and over the baseboards, except where a door may open
+	_shut_foot(g, Vector3(0, 0, WIN_Z), Vector3.BACK, HALL_W)
 	for k: Vector2 in [Vector2(-HALF_W, ALCOVES[0].x), Vector2(ALCOVES[0].y, DOOR_SPAN.x), Vector2(DOOR_SPAN.y, ALCOVES[1].x), Vector2(ALCOVES[1].y, HALF_W)]:
-		strip(g, Vector3((k.x + k.y) / 2.0, BASE_H, DOOR_Z), Vector3.FORWARD, Vector3.RIGHT, k.y - k.x, 0.12)
+		_shut_foot(g, Vector3((k.x + k.y) / 2.0, 0, DOOR_Z), Vector3.FORWARD, k.y - k.x)
 	for k: Vector2 in [Vector2(WIN_Z, BAYS["LA"] - GRID), Vector2(BAYS["LA"] + GRID, BAYS["LD"] - GRID), Vector2(BAYS["LD"] + GRID, DOOR_Z)]:
 		for sx in [-1.0, 1.0]:
-			strip(g, Vector3(sx * HALF_W, BASE_H, (k.x + k.y) / 2.0), Vector3(-sx, 0, 0), Vector3.BACK, k.y - k.x, 0.12)
+			_shut_foot(g, Vector3(sx * HALF_W, 0, (k.x + k.y) / 2.0), Vector3(-sx, 0, 0), k.y - k.x)
+	for bay: String in BAYS:                      # these go when a door opens there
+		var foot := _group("Foot" + bay)
+		var sx := -1.0 if bay[0] == "L" else 1.0
+		_shut_foot(foot, Vector3(sx * HALF_W, 0, BAYS[bay]), Vector3(-sx, 0, 0), 2.0 * GRID)
+	for a: Vector2 in ALCOVES:
+		_shut_foot(g, Vector3((a.x + a.y) / 2.0, 0, DOOR_Z + ALCOVE_D), Vector3.FORWARD, a.y - a.x)
+		_shut_foot(g, Vector3(a.x, 0, DOOR_Z + ALCOVE_D / 2.0), Vector3.RIGHT, ALCOVE_D)
+		_shut_foot(g, Vector3(a.y, 0, DOOR_Z + ALCOVE_D / 2.0), Vector3.LEFT, ALCOVE_D)
 
 
 ## Closes the edge through `at` between two surfaces that face `a` and `b`.
 func seal(parent: Node3D, at: Vector3, a: Vector3, b: Vector3, length: float, wide := 1.0) -> void:
 	var mi := module(parent, SEALS, "Seal", at)
 	mi.basis = Basis(b.cross(a).normalized() * -1.0, -b, a) * Basis.from_scale(Vector3(length / SEAL_LEN, wide, wide))
+
+
+## The foot of a wall that faces `front`: its joint with the floor and with the baseboard.
+func _shut_foot(parent: Node3D, at: Vector3, front: Vector3, length: float) -> void:
+	seal(parent, at, front, Vector3.UP, length, 0.45)
+	strip(parent, at + Vector3(0, BASE_H, 0), front, Vector3.UP.cross(front), length, 0.12)
 
 
 ## Strips round the frame of a big window (`win`, its wall piece).

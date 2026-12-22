@@ -570,7 +570,7 @@ func _turn() -> String:
 	if st.in_place("tray").size() >= 4 or st.tray_free() <= 0 or st.stones.size() >= 14:
 		var used := st.spoken_for()
 		var spare := st.stones.any(func(x: Dictionary) -> bool: return not used.has(x["id"]))
-		if not spare and st.has_room("depo") and st.in_place("shelf").size() < GameState.SHELF_SIZE:
+		if not spare and st.has_room("depo") and not st.in_place("tray").is_empty() and st.in_place("shelf").size() < GameState.SHELF_SIZE:
 			return await _store()
 		if spare or st.tray_free() <= 0:
 			return await _sell()

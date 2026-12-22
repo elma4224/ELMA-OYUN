@@ -350,6 +350,7 @@ func test_one_humming_stone_at_a_time() -> bool:
 	ok = _check(StoryData.next_memory(s) == MemoryData.ORDER[-1], "the last one is not promised") and ok
 	var twin := {"shell": "ani_tasi", "dusty": false, "grams": 120, "memory": MemoryData.ORDER[0]}
 	s.caught(twin.duplicate())
+	s.add_memory_geode(MemoryData.ORDER[0])
 	ok = _check(s.bin.size() == 1 and not s.has_memory_geode(), "a known stone hums in the bin") and ok
 	s.bin.append(twin.duplicate())
 	ok = _check(not GameState.from_dict(s.to_dict()).has_memory_geode(), "an old save keeps the twin") and ok

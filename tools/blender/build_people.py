@@ -366,6 +366,8 @@ def build(src, pid, out):
             bpy.data.materials[n].name = n + "_old"
             c.name = n
             body.data.materials[i] = c
+        for a in list(body.data.color_attributes):           # the paint is in the texture now; the game would multiply it in once more
+            body.data.color_attributes.remove(a)
     arm = skeleton(pid, meta["joints"], body)
     os.makedirs(out, exist_ok=True)
     C.select_only([body, arm])
@@ -410,13 +412,15 @@ def draft(src, pid, out, views, tile, samples):
     scene.collection.objects.link(cam)
     scene.camera = cam
     h = meta["height"]
-    head = Vector(meta["joints"]["head"][1])
+    head = Vector(meta["joints"].get("head", (None, (0, 0, 0)))[1])
     for name, az, el, close in views:
         a, e = math.radians(az), math.radians(el)
         cd.lens = 70
         ctr = Vector((0, 0, h * 0.5)) if not close else Vector((0, -0.02, head.y + h * 0.045))
         half = h * 0.56 if not close else h * (0.135 if pid != "zab" else 0.17)
-        if close == "hand":
+        if pid == "hand":                                    # the player's own: `close` is the middle and half the size
+            ctr, half = Vector(close[:3]), close[3]
+        elif close == "hand":
             q = meta["joints"]["hand_l"][1]
             ctr, half = Vector((q[0], -q[2] - 0.03, q[1] - h * 0.03)), h * 0.10
         dist = half / math.tan(cd.angle / 2)
@@ -430,6 +434,7 @@ def draft(src, pid, out, views, tile, samples):
         print("DRAFT", scene.render.filepath, flush=True)
 
 
+HAND_VIEWS = [("back", -40, 58, (0, 0.05, 0, 0.14)), ("under", 150, -38, (0, 0.05, 0, 0.14)), ("wrist", -30, 62, (0, -0.02, 0.02, 0.058)), ("wrist2", 60, 20, (0, -0.02, 0, 0.058))]
 VIEWS = [("front", 12, 4, False), ("side", 68, 6, False), ("face", 18, 2, True), ("face2", 62, 6, True), ("hand", -28, 22, "hand")]
 
 
@@ -448,7 +453,7 @@ def main(argv):
     for pid in a.only.split(","):
         if a.draft:
             os.makedirs(a.draft, exist_ok=True)
-            draft(a.src, pid, a.draft, [v for v in VIEWS if not a.views or v[0] in a.views.split(",")], a.tile, a.samples)
+            draft(a.src, pid, a.draft, [v for v in (HAND_VIEWS if pid == "hand" else VIEWS) if not a.views or v[0] in a.views.split(",")], a.tile, a.samples)
         else:
             build(a.src, pid, a.out)
 

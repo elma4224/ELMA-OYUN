@@ -354,8 +354,10 @@ func is_blocked() -> bool:
 	return bin.size() >= bin_size() and not (bin + on_bench).any(can_open)
 
 
-## A humming stone goes on top and always finds room.
+## A humming stone goes on top and always finds room; one the player knows does not come again.
 func add_memory_geode(id: String) -> void:
+	if memories.has(id) or (bin + on_bench).any(func(g: Dictionary) -> bool: return g["memory"] == id):
+		return
 	bin.push_front({"shell": "ani_tasi", "dusty": false, "grams": 120, "memory": id})
 	bin_changed.emit()
 

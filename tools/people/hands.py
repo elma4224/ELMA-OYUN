@@ -213,10 +213,10 @@ def hand():
         j = JOINTS[n]
         c = (j[0] + (j[1] - j[0]) * 0.10).astype(np.float64) + np.array([0, FINGERS[n][3][0] * 0.95, 0.0])
         parts.append(shell("Pad_" + n, lambda p, c=c, n=n: ell(p, tuple(c), (0.0088, 0.0090, 0.0135), rot(y=-FINGERS[n][1])), 0.0026, rubber, 130, rough=0.66))
-    # strap with a buckle round the wrist
+    # strap with a buckle round the wrist; like the cuff under it, it widens toward the arm
     def strap(p):
         r, z = cuff_r(p)
-        return np.maximum(np.abs(r - 0.0402) - 0.0013, np.abs(z - 0.0225) - 0.0082) - 0.0009
+        return np.maximum(np.abs(r - 0.0408 - 0.10 * z) - 0.0016, np.abs(z - 0.0225) - 0.0080) - 0.0010
 
     def strap_col(v, n):
         _r, z = cuff_r(v)
@@ -224,14 +224,16 @@ def hand():
         a = np.arctan2(v[:, 0], v[:, 1])
         return mix(np.broadcast_to(orange, v.shape).copy(), hexc("f1d9b8"), edge * (np.abs((a * 0.041 / 0.0040) % 1.0 - 0.5) < 0.30) * 0.85)
     only_arm = weights
-    parts.append(solid("Strap", "cloth", strap, (-0.055, -0.050, 0.004), (0.055, 0.050, 0.042), 420, only_arm, strap_col, h=0.0013, rough=0.66))
+    parts.append(solid("Strap", "cloth", strap, (-0.055, -0.050, 0.004), (0.055, 0.050, 0.042), 900, only_arm, strap_col, h=0.0011, rough=0.66))
 
     def buckle(p):
-        q = p - S.V(0.004, 0.0420, 0.0225)
-        d = np.maximum(np.abs(q[:, 0]) - 0.0095, np.abs(q[:, 2]) - 0.0105) - 0.0015
-        d = np.maximum(d, np.abs(q[:, 1]) - 0.0024)
-        return ss(d, np.maximum(np.abs(q[:, 0] - 0.0010) - 0.0052, np.abs(q[:, 2]) - 0.0070), 0.0012)
-    parts.append(solid("Buckle", "brass", buckle, (-0.012, 0.034, 0.006), (0.020, 0.050, 0.039), 170, only_arm, lambda v, n: mix(np.broadcast_to(hexc("c9a15a"), v.shape).copy(), hexc("8d6a35"), step01(noise(v, 200.0, 2), 0.5, 0.9)), h=0.0009, rough=0.38))
+        q = p - S.V(0.004, 0.0445, 0.0225)
+        up = q[:, 1] - 0.10 * q[:, 2] + 9.0 * q[:, 0] ** 2                                   # it lies on the slope and bends round the wrist
+        d = np.maximum(np.abs(q[:, 0]) - 0.0105, np.abs(q[:, 2]) - 0.0108) - 0.0015
+        d = ss(np.maximum(d, np.abs(up) - 0.0024), np.maximum(np.abs(q[:, 0] - 0.0008) - 0.0066, np.abs(q[:, 2]) - 0.0072), 0.0012)
+        pin = np.maximum(np.maximum(np.abs(q[:, 0] - 0.0005) - 0.0100, np.abs(q[:, 2]) - 0.0010), np.abs(up - 0.0012) - 0.0010) - 0.0005
+        return su(d, pin, 0.0010)
+    parts.append(solid("Buckle", "brass", buckle, (-0.012, 0.034, 0.006), (0.020, 0.054, 0.039), 900, only_arm, lambda v, n: mix(np.broadcast_to(hexc("c9a15a"), v.shape).copy(), hexc("8d6a35"), step01(noise(v, 200.0, 2), 0.5, 0.9)), h=0.0006, rough=0.38))
 
     # the sleeve: soft rings of cloth, a stripe, tucked into the glove
     def sleeve(p):
