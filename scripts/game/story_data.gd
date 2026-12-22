@@ -18,7 +18,7 @@ const STEPS := [
 		"text": "Terminal dün gece kendi kendine açıldı. Kim açtı bilmiyorum. Taşa para veriyor, soru sormuyor.",
 		"when": [["stat", "sold", 3]], "gift": {}},
 	{"id": "bakim", "chapter": 1, "title": "Ceviz de yer", "goal": "Enerji ünitesine bir kuvars ver.",
-		"text": "Gemi kuvars yakıyor. Dolabın yanındaki ünite bir tane alınca ışıklar toparlanıyor. Hava süzgecini de arada bir silkele.",
+		"text": "Gemi kuvars yakıyor. Lumbozun altındaki ünite bir tane alınca ışıklar toparlanıyor. Hava süzgecini de arada bir silkele.",
 		"when": [["stat", "charged", 1]], "gift": {}},
 	{"id": "ise_gore", "chapter": 1, "title": "İşe göre alet", "goal": "Araştırma konsolunda bir kart aç, aletini terminalden al.",
 		"text": "Çekiç her işi görüyor ama hiçbirini tam görmüyor. Kumtaşına başka, tozlu kabuğa başka alet gerek.",

@@ -1,0 +1,142 @@
+"""Step 1 of the catalogue pictures: renders the game's own models and saves
+what the printing step needs (colour, normals, depth, cavities) as .npz.
+
+    bash tools/blender/blender.sh tools/ui/render_pictures.py -- --out DIR [--only a,b] [--size 960]
+    python3 tools/ui/print_pictures.py DIR
+
+A picture is a list of parts (glb, mesh, offset); `view` is the direction the
+camera looks from (azimuth, elevation), `roll` turns the picture.
+"""
+import argparse
+import math
+import os
+import sys
+
+import bpy
+import numpy as np
+from mathutils import Euler, Matrix, Vector
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "blender"))
+import common as C  # noqa: E402
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+M = os.path.join(REPO, "assets", "models")
+TOOLS = "tools/bench_tools.glb"
+UP = (0.0, 90.0)
+FLAT = {"view": (0.0, 62.0), "roll": 32.0}      # hand tools: seen from above, lying across the picture
+
+PICTURES = {}
+for m in ("quartz", "amethyst", "citrine", "rose_quartz", "turquoise", "malachite", "lapis", "ruby", "memory_crystal"):
+    PICTURES["min_" + m] = {"parts": [("minerals/%s.glb" % m, None, (0, 0, 0))], "view": (28.0, 24.0)}
+for s in ("standart_gri", "kumtasi_kehribar", "arduvaz_mavi", "demir_murdum", "buz_kabuk", "ani_tasi"):
+    PICTURES["shell_" + s] = {"parts": [("geodes/%s.glb" % s, None, (0, 0, 0))], "view": (20.0, 28.0)}
+PICTURES.update({
+    "tool_hammer": {"parts": [("bench/hammer.glb", None, (0, 0, -0.03)), ("bench/chisel.glb", None, (0.02, 0, 0.12))], **FLAT},
+    "tool_mallet": {"parts": [(TOOLS, "Mallet", (0, 0, 0))], **FLAT},
+    "tool_wedge": {"parts": [(TOOLS, "Wedge", (0, 0, 0))], **FLAT},
+    "tool_probe": {"parts": [(TOOLS, "Probe", (0, 0, 0))], **FLAT},
+    "tool_brush": {"parts": [(TOOLS, "Brush", (0, 0, 0))], **FLAT},
+    "tool_drill": {"parts": [(TOOLS, "Drill", (0, 0, 0)), (TOOLS, "DrillBit", (0, 0, 0))], **FLAT},
+    "tool_heat_gun": {"parts": [(TOOLS, "HeatGun", (0, 0, 0))], **FLAT},
+    "tool_fork": {"parts": [(TOOLS, "Fork", (0, 0, 0))], **FLAT},
+    "tool_scale": {"parts": [(TOOLS, "Scale", (0, 0, 0))], "view": (28.0, 28.0)},
+    "tool_polisher": {"parts": [(TOOLS, "Polisher", (0, 0, 0)), (TOOLS, "PolishWheel", (0.15, 0.19, 0.0))], "view": (32.0, 20.0)},
+    "tool_vacuum": {"parts": [(TOOLS, "Vacuum", (0, 0, 0))], "view": (30.0, 26.0)},
+})
+
+
+def load_parts(parts):
+    objs = []
+    for path, mesh, off in parts:
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=os.path.join(M, path))
+        new = [o for o in bpy.data.objects if o not in before]
+        for o in new:
+            if o.type == "MESH" and (mesh is None or o.name.split(".")[0] == mesh):
+                mw = o.matrix_world.copy()
+                o.parent = None
+                o.matrix_world = Matrix.Translation(Vector((off[0], -off[2], off[1]))) @ mw
+                objs.append(o)
+        for o in new:
+            if o not in objs:
+                bpy.data.objects.remove(o)
+    return objs
+
+
+def shoot(name, spec, out, size):
+    C.clear_scene()
+    objs = load_parts(spec["parts"])
+    sc = bpy.context.scene
+    az, el = (math.radians(a) for a in spec["view"])
+    d = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
+    pts = [o.matrix_world @ v.co for o in objs for v in o.data.vertices]
+    z = d.normalized()
+    x = Vector((0, 0, 1)).cross(z)
+    x = x.normalized() if x.length > 1e-4 else Vector((1, 0, 0))
+    y = z.cross(x)
+    r = math.radians(spec.get("roll", 0.0))
+    x, y = x * math.cos(r) - y * math.sin(r), x * math.sin(r) + y * math.cos(r)
+    u = [p.dot(x) for p in pts]
+    v = [p.dot(y) for p in pts]
+    w = [p.dot(z) for p in pts]
+    span = max(max(u) - min(u), max(v) - min(v))
+    cu, cv = (max(u) + min(u)) / 2, (max(v) + min(v)) / 2
+    cam = bpy.data.cameras.new("cam")
+    cam.type = "ORTHO"
+    cam.ortho_scale = span * 1.12
+    co = bpy.data.objects.new("cam", cam)
+    sc.collection.objects.link(co)
+    far = max(w) - min(w) + 1.0
+    co.matrix_world = Matrix.Translation(x * cu + y * cv + z * (max(w) + 0.5)) @ Matrix((x, y, z)).transposed().to_4x4()
+    sc.camera = co
+    sc.render.engine = "CYCLES"
+    sc.cycles.device = "CPU"
+    sc.cycles.samples = 12
+    sc.cycles.use_denoising = False
+    sc.render.film_transparent = True
+    sc.render.resolution_x = sc.render.resolution_y = size
+    sc.render.resolution_percentage = 100
+    if sc.world is None:
+        sc.world = bpy.data.worlds.new("w")
+    sc.world.light_settings.distance = span * 0.18
+    vl = sc.view_layers[0]
+    vl.use_pass_normal = vl.use_pass_z = vl.use_pass_diffuse_color = vl.use_pass_ambient_occlusion = True
+    vl.use_pass_glossy_color = vl.use_pass_emit = True
+    sc.use_nodes = True
+    nt = sc.node_tree
+    nt.nodes.clear()
+    rl = nt.nodes.new("CompositorNodeRLayers")
+    fo = nt.nodes.new("CompositorNodeOutputFile")
+    fo.base_path = os.path.join(out, "_tmp")
+    fo.format.file_format = "OPEN_EXR"
+    fo.format.color_depth = "16"
+    fo.format.color_mode = "RGBA"
+    fo.file_slots.clear()
+    for s in ("Alpha", "Normal", "Depth", "DiffCol", "AO", "GlossCol", "Emit"):
+        fo.file_slots.new(s)
+        nt.links.new(rl.outputs[s], fo.inputs[s])
+    sc.frame_set(1)
+    bpy.ops.render.render(write_still=False)
+    data = {}
+    for s in ("Alpha", "Normal", "Depth", "DiffCol", "AO", "GlossCol", "Emit"):
+        f = os.path.join(out, "_tmp", s + "0001.exr")
+        img = bpy.data.images.load(f)
+        a = np.empty(size * size * 4, np.float32)
+        img.pixels.foreach_get(a)
+        a = a.reshape(size, size, 4)[::-1]
+        data[s] = a[..., :3].astype(np.float16) if s in ("Normal", "DiffCol", "GlossCol", "Emit") else a[..., 0].astype(np.float32)
+        bpy.data.images.remove(img)
+    np.savez(os.path.join(out, name + ".npz"), span=span, axes=np.array([x, y, z]), **data)
+    print("PIC", name, "%.3f m" % span, flush=True)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--only", default="")
+    ap.add_argument("--size", type=int, default=960)
+    a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    os.makedirs(a.out, exist_ok=True)
+    want = [n for n in a.only.split(",") if n] or list(PICTURES)
+    for n in want:
+        shoot(n, PICTURES[n], a.out, a.size)

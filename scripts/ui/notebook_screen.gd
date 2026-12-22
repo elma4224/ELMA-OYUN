@@ -1,0 +1,250 @@
+class_name NotebookScreen
+extends UiScreen
+## The player's notebook (J): the story so far, the words the translator knows,
+## the memories, the stones and the visitors.
+
+var state: GameState
+var _page: VBoxContainer
+var _memory := ""
+
+
+func setup(p_state: GameState, first := "log") -> void:
+	state = p_state
+	make_sheet("Defter", Vector2(1080, 600))
+	_page = UiKit.column(12)
+	_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(_page)
+	make_tabs([["log", "Günlük"], ["words", "Kelimeler"], ["memories", "Anılar"], ["stones", "Taşlar"], ["people", "Konuklar"]], show_page)
+	pick_tab(first)
+	show_page(first)
+
+
+func show_page(id: String) -> void:
+	page = id
+	UiKit.clear(_page)
+	match id:
+		"log":
+			title.text = "Günlük"
+			_log_page()
+		"words":
+			title.text = "Kelimeler"
+			_words_page()
+		"memories":
+			title.text = "Anılar"
+			_memory_page()
+		"stones":
+			title.text = "Taşlar"
+			_stones_page()
+		"people":
+			title.text = "Konuklar"
+			_people_page()
+
+
+# --- the log --------------------------------------------------------------------------
+
+func _log_page() -> void:
+	var h := UiKit.row(34)
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_page.add_child(h)
+	var sc := UiKit.scroller(10)
+	h.add_child(UiKit.grow(sc[0], 1.55))
+	var col: VBoxContainer = sc[1]
+	var now := StoryData.current(state)
+	var done := StoryData.STEPS.filter(func(s: Dictionary) -> bool: return s["id"] in state.story_done)
+	var shown := done.duplicate()
+	if not now.is_empty():
+		shown.append(now)
+	shown.reverse()
+	var last := -1
+	for s: Dictionary in shown:
+		if int(s["chapter"]) != last:
+			last = int(s["chapter"])
+			var ch := UiKit.row(12, [UiKit.heading("%d. %s" % [last, StoryData.CHAPTERS[last - 1]], 26, UiKit.ORANGE), UiKit.rule(Color(UiKit.ORANGE, 0.6))])
+			col.add_child(ch)
+		col.add_child(UiKit.column(0, [UiKit.text(s["title"], 20, UiKit.INK, UiKit.STRONG), UiKit.hand(s["text"], 21)]))
+	var side := UiKit.column(12)
+	side.custom_minimum_size.x = 340
+	var card := UiKit.column(8)
+	if now.is_empty():
+		card.add_child(UiKit.heading("Hikâye tamamlandı", 26))
+		card.add_child(UiKit.para("Ceviz hâlâ burada. Taşlar da."))
+	else:
+		card.add_child(UiKit.heading("Şimdi", 26))
+		card.add_child(UiKit.para(now["goal"], 20, UiKit.INK, UiKit.STRONG))
+		var pr := StoryData.progress_text(now, state)
+		if pr != "":
+			card.add_child(UiKit.text(pr, 24, UiKit.ORANGE, UiKit.STRONG))
+	side.add_child(UiKit.boxed(UiKit.card_box(Vector2(20, 16)), card))
+	side.add_child(UiKit.heading("Sayılarla", 24))
+	side.add_child(UiKit.rule())
+	for e: Array in [["Kırılan jeot", state.stats["cracked"]], ["Kusursuz açılan", state.stats["perfect"]], ["Yakalanan kaya", state.stats["caught"]],
+			["Satılan taş", state.stats["sold"]], ["Teslim edilen sipariş", state.stats["orders"]]]:
+		side.add_child(UiKit.row(8, [UiKit.grow(UiKit.text(e[0], 18)), UiKit.text(str(int(e[1])), 19, UiKit.INK, UiKit.STRONG)]))
+	side.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Kazanılan", 18)), UiKit.money(int(state.stats["earned"]), 19)]))
+	side.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Ceviz'de geçen süre", 18)), UiKit.text(UiKit.time_text(state.play_time), 19, UiKit.INK, UiKit.STRONG)]))
+	h.add_child(side)
+
+
+# --- words -----------------------------------------------------------------------------
+
+func _words_page() -> void:
+	var level := state.word_level()
+	var known := ZuvaTongue.known_words(level)
+	if known.is_empty() or int(state.stats["visits"]) == 0:
+		_page.add_child(UiKit.empty_note("Henüz bir kelime yok", "Kapıya gelen olursa söylediklerini buraya yazarsın."))
+		return
+	var names := ["", "Sesler tanınıyor", "Cümleler yarım yarım geliyor", "Çoğu anlaşılıyor", "Neredeyse hepsi anlaşılıyor"]
+	_page.add_child(UiKit.row(16, [UiKit.grow(UiKit.hand(names[clampi(level, 0, 4)], 23)), UiKit.text("%d / %d kelime" % [known.size(), ZuvaTongue.WORDS.size()], 19, UiKit.INK, UiKit.STRONG)]))
+	var sc := UiKit.scroller(0)
+	_page.add_child(sc[0])
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 34)
+	grid.add_theme_constant_override("v_separation", 2)
+	(sc[1] as VBoxContainer).add_child(grid)
+	var words := ZuvaTongue.WORDS.keys()
+	words.sort()
+	for w: String in words:
+		var open: bool = w in known
+		var line := UiKit.row(12)
+		line.custom_minimum_size = Vector2(300, 50)
+		var glyph := UiKit.text(w, 29, UiKit.PURPLE if open else Color(UiKit.INK, 0.4), UiKit.ZUVA)
+		glyph.custom_minimum_size.x = 112
+		line.add_child(glyph)
+		line.add_child(UiKit.grow(UiKit.column(-4, [UiKit.text(w, 19, UiKit.INK if open else Color(UiKit.INK, 0.6), UiKit.STRONG), UiKit.text(ZuvaTongue.WORDS[w][0] if open else "?", 17, UiKit.INK_SOFT)])))
+		grid.add_child(UiKit.grow(UiKit.column(0, [line, UiKit.dotted()])))
+
+
+# --- memories ---------------------------------------------------------------------------
+
+func _memory_page() -> void:
+	var seen := MemoryData.ORDER.filter(func(id: String) -> bool: return state.memories.has(id))
+	if seen.is_empty():
+		_page.add_child(UiKit.empty_note("Henüz bir anı yok", "Kuşakta uğuldayan bir taş varmış. Duyarsan kırma, dinle."))
+		return
+	if not _memory in seen:
+		_memory = seen[-1]
+	var h := UiKit.row(28)
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_page.add_child(h)
+	var sc := UiKit.scroller(2)
+	(sc[0] as Control).custom_minimum_size.x = 290
+	(sc[0] as Control).size_flags_horizontal = Control.SIZE_FILL
+	h.add_child(sc[0])
+	for id: String in seen:
+		var st: String = state.memories[id]
+		var b := UiKit.button(MemoryData.info(id)["title"] if st != "found" else "Açılmamış taş", func() -> void:
+			_memory = id
+			UiSounds.play("page")
+			show_page("memories"))
+		b.theme_type_variation = "RowButton"
+		b.toggle_mode = true
+		b.set_pressed_no_signal(id == _memory)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if st == "given":
+			b.icon = UiKit.art("sign_check")
+			b.expand_icon = true
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			b.add_theme_constant_override("icon_max_width", 20)
+			b.tooltip_text = "Sahibine geri verildi"
+		(sc[1] as VBoxContainer).add_child(b)
+	h.add_child(UiKit.fill(MemoryScreen.card(_memory, state.memories[_memory], 400.0)))
+
+
+# --- stones -----------------------------------------------------------------------------
+
+func _stones_page() -> void:
+	var sc := UiKit.scroller(0)
+	_page.add_child(sc[0])
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	(sc[1] as VBoxContainer).add_child(grid)
+	for m: StringName in Economy.PRICE:
+		var info := Minerals.info(m)
+		var have := state.count(m)
+		var v := UiKit.column(2)
+		var pic := UiKit.picture("min_" + String(m), 118)
+		pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(pic)
+		v.add_child(UiKit.heading(info["tr"], 22))
+		v.add_child(UiKit.para(_found_in(m), 15.5, UiKit.INK_SOFT))
+		v.add_child(UiKit.gap())
+		v.add_child(UiKit.row(6, [UiKit.grow(UiKit.text("%d elinde" % have, 16.5)), UiKit.money(int(Economy.PRICE[m]), 19)]))
+		var card := UiKit.boxed(UiKit.card_box(Vector2(16, 10)), v)
+		card.custom_minimum_size = Vector2(230, 246)
+		grid.add_child(UiKit.grow(card))
+
+
+## "Kumtaşı ve arduvaz" kind of line: the shells this mineral hides in.
+func _found_in(m: StringName) -> String:
+	var out: Array[String] = []
+	for sh: String in GeodeBench.SHELLS:
+		if (GeodeBench.SHELLS[sh]["pool"] as Dictionary).has(m):
+			out.append(String(GeodeBench.SHELL_NAMES[sh]) if out.is_empty() else String(GeodeBench.SHELL_NAMES[sh]).to_lower())
+	return ", ".join(out) + (" içinde" if not out.is_empty() else "")
+
+
+# --- visitors ----------------------------------------------------------------------------
+
+func _people_page() -> void:
+	if int(state.stats["visits"]) == 0:
+		_page.add_child(UiKit.empty_note("Kimse gelmedi", "Burası boş bir kuşak. Kapıya vuracak kimse yok, değil mi?"))
+		return
+	var h := UiKit.row(18)
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_page.add_child(h)
+	for id: String in GameState.VISITORS:
+		h.add_child(_person_card(id))
+
+
+func _met(id: String) -> bool:
+	for v in state.visits:
+		if VisitData.SCENES.has(v) and id in (VisitData.SCENES[v]["who"] as Array):
+			return true
+	return int(state.trust[id]) != 0
+
+
+func _person_card(id: String) -> Control:
+	var d := VisitData.who(id)
+	var met := _met(id)
+	var v := UiKit.column(8)
+	var face := UiKit.pic("who_" + id)
+	if face != null:
+		var im := UiKit.image(face, 210, Color.WHITE if met else Color(0.15, 0.2, 0.29, 0.85))
+		im.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(im)
+	if not met:
+		v.add_child(UiKit.heading("?", 30, UiKit.INK_SOFT))
+		v.add_child(UiKit.hand("Onunla henüz karşılaşmadın."))
+		return UiKit.grow(UiKit.boxed(UiKit.card_box(Vector2(20, 14)), v))
+	v.add_child(UiKit.row(12, [UiKit.heading(d["name"], 30, UiKit.SPEAKER[id]), UiKit.text(String(d["name"]).to_lower(), 23, UiKit.INK_SOFT, UiKit.ZUVA)]))
+	v.add_child(UiKit.text("%s halkından, %s" % [d["folk"], d["trade"]], 17, UiKit.INK_SOFT))
+	v.add_child(UiKit.rule())
+	var lv := state.trust_level(id)
+	v.add_child(UiKit.text(GameState.TRUST_NAMES[lv], 21, UiKit.INK, UiKit.STRONG))
+	v.add_child(NotebookScreen.trust_line(lv, UiKit.SPEAKER[id]))
+	v.add_child(UiKit.hand(["Uzak duruyor, etrafı izliyor.", "Alışverişe geliyor. Fazla konuşmuyor.", "Merak etmeye başladı. Bazen soru soruyor.",
+		"Güveniyor. Kendi evinden söz ediyor.", "Sofraya oturuyor. Artık konuk sayılmaz."][lv], 21))
+	return UiKit.grow(UiKit.boxed(UiKit.card_box(Vector2(20, 14)), v))
+
+
+## Five printed marks for how close somebody is.
+static func trust_line(level: int, colour: Color) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, 22)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func() -> void:
+		var w := c.size.x - 16.0
+		c.draw_line(Vector2(8, 11), Vector2(8 + w, 11), Color(UiKit.INK, 0.4), 1.5)
+		if level > 0:
+			c.draw_line(Vector2(8, 11), Vector2(8 + w * level / 4.0, 11), colour, 4.0)
+		for i in 5:
+			var p := Vector2(8 + w * i / 4.0, 11)
+			c.draw_circle(p, 8.0, UiKit.SLIP, true, -1.0, true)
+			if i <= level:
+				c.draw_circle(p, 7.0, colour, true, -1.0, true)
+			else:
+				c.draw_circle(p, 6.5, Color(UiKit.INK, 0.45), false, 1.5, true))
+	return c

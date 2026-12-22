@@ -1,0 +1,347 @@
+class_name GameRoot
+extends Node
+## The whole game: the cover menu over the live hangar, starting and opening
+## playthroughs, the station's clock, which page a hook opens, and saving. The
+## rules live in GameState, the places in WorkshopRoom, the pages in scripts/ui.
+
+signal started
+
+const AUTOSAVE_EVERY := 120.0
+const SAVE_GAP := 8.0                  # never two automatic saves closer than this
+## The cover's camera drifts slowly between these: position, look-at.
+const MENU_VIEWS := [
+	[Vector3(-1.9, 1.75, 3.9), Vector3(-1.55, 1.25, -1.2)],
+	[Vector3(-0.4, 1.5, 3.0), Vector3(-1.15, 1.3, -2.2)],
+]
+const MENU_DRIFT := 46.0               # seconds there and back
+
+var state: GameState
+var room: WorkshopRoom
+var hud: GameHud
+var layer: CanvasLayer                 # the pages
+var stack: Array[UiScreen] = []
+var in_menu := true
+var _curtain: ColorRect
+var _menu_time := 0.0
+var _since_save := 0.0
+var _save_soon := false
+var _dim := 1.0
+
+
+func _ready() -> void:
+	randomize()
+	WorkshopPlayer.ensure_input_actions()
+	GameSettings.load_file()
+	GameSettings.apply()
+	layer = CanvasLayer.new()
+	layer.name = "Pages"
+	layer.layer = 10
+	add_child(layer)
+	var top := CanvasLayer.new()
+	top.name = "CurtainLayer"
+	top.layer = 20
+	add_child(top)
+	_curtain = ColorRect.new()
+	_curtain.name = "Curtain"
+	_curtain.color = Color("26344a")
+	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(_curtain)
+	open_menu()
+
+
+## A new playthrough: three rocks already wait in the bin.
+static func fresh(character: String, seed_value := 0) -> GameState:
+	var s := GameState.new(character, seed_value)
+	for g: Dictionary in [{"shell": "standart_gri", "dusty": false, "grams": 104, "memory": ""}, {"shell": "kumtasi_kehribar", "dusty": false, "grams": 92, "memory": ""},
+			{"shell": "standart_gri", "dusty": false, "grams": 126, "memory": ""}]:
+		s.bin.append(g)
+	return s
+
+
+# --- the world ----------------------------------------------------------------------------
+
+func _load_room(s: GameState) -> void:
+	if hud != null:
+		hud.queue_free()
+		hud = null
+	if room != null:
+		remove_child(room)
+		room.queue_free()
+	state = s
+	room = WorkshopRoom.new()
+	room.name = "Room"
+	room.state = s
+	add_child(room)
+	move_child(room, 0)
+	GameSettings.apply_room(room)
+	_dim = 1.0 if s.energy >= GameState.LOW else 0.0
+	room.light.set_power(_dim)
+
+
+func open_menu() -> void:
+	_curtain.color.a = 1.0
+	_close_all()
+	in_menu = true
+	var slot := SaveStore.latest()
+	var s := SaveStore.load_state(slot) if slot != "" else null
+	_load_room(s if s != null else GameRoot.fresh("defne", 7))
+	room.player.set_busy(true)
+	room.player.hud.visible = false
+	_menu_time = 0.0
+	_menu_camera(0.0)
+	var m := MainMenu.new()
+	m.setup(slot != "")
+	m.chosen.connect(_on_menu)
+	_push(m)
+	_raise_curtain()
+
+
+func start(s: GameState) -> void:
+	_curtain.color.a = 1.0
+	_close_all()
+	in_menu = false
+	_load_room(s)
+	var p := room.player
+	p.hud.visible = true
+	p.on_escape = open_pause
+	p.player_interacted.connect(_on_used)
+	room.beam.closed.connect(func() -> void: hud.show_mode())
+	hud = GameHud.new()
+	add_child(hud)
+	hud.setup(s, room)
+	_connect_state()
+	p.enter_mode(WorkshopPlayer.WALK)
+	_since_save = 0.0
+	s.check_story()
+	_raise_curtain()
+	started.emit()
+
+
+func _raise_curtain() -> void:
+	if DisplayServer.get_name() == "headless":
+		_curtain.color.a = 0.0
+		return
+	var t := create_tween()
+	t.tween_interval(0.12)
+	t.tween_property(_curtain, "color:a", 0.0, 0.6).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+
+
+func _menu_camera(delta: float) -> void:
+	_menu_time += delta
+	var k := 0.5 - 0.5 * cos(TAU * _menu_time / MENU_DRIFT)
+	var a: Array = MENU_VIEWS[0]
+	var b: Array = MENU_VIEWS[1]
+	var at: Vector3 = (a[0] as Vector3).lerp(b[0], k)
+	var to: Vector3 = (a[1] as Vector3).lerp(b[1], k)
+	room.camera.transform = Transform3D(Basis.looking_at(to - at, Vector3.UP), at)
+	room.camera.fov = 58.0
+
+
+# --- time ----------------------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	if room == null:
+		return
+	if in_menu:
+		_menu_camera(delta)
+		return
+	if stack.is_empty():
+		state.tick(delta)
+		_since_save += delta
+		if _since_save >= AUTOSAVE_EVERY or (_save_soon and _since_save >= SAVE_GAP):
+			autosave()
+	var want := 1.0 if state.energy >= GameState.LOW else state.energy / GameState.LOW
+	if not is_equal_approx(want, _dim):
+		_dim = move_toward(_dim, want, delta * 0.6)
+		room.light.set_power(_dim)
+
+
+func autosave() -> void:
+	_since_save = 0.0
+	_save_soon = false
+	if state.ending == "":
+		SaveStore.write("auto", state)
+
+
+func _connect_state() -> void:
+	var soon := func(_a: Variant = null, _b: Variant = null) -> void: _save_soon = true
+	state.tool_added.connect(soon)
+	state.research_done.connect(soon)
+	state.room_added.connect(soon)
+	state.order_done.connect(soon)
+	state.story_changed.connect(soon)
+
+
+# --- pages ---------------------------------------------------------------------------------
+
+## Lays a page over the game (or over the page below it).
+func _push(s: UiScreen) -> void:
+	if not stack.is_empty():
+		stack[-1].visible = false
+	stack.append(s)
+	layer.add_child(s)
+	s.closed.connect(func() -> void: _pop(s))
+
+
+func _pop(s: UiScreen) -> void:
+	stack.erase(s)
+	s.queue_free()
+	if not stack.is_empty():
+		stack[-1].visible = true
+		return
+	if not in_menu:
+		room.player.set_busy(false)
+		hud.set_shown(true)
+		hud.show_mode()
+
+
+func _close_all() -> void:
+	for s in stack:
+		s.queue_free()
+	stack.clear()
+
+
+## Opens a page while playing: the player waits, the slips make room.
+func show_page(s: UiScreen) -> void:
+	room.player.set_busy(true)
+	hud.set_shown(false)
+	_push(s)
+
+
+func open_pause() -> void:
+	var p := PauseScreen.new()
+	p.setup(state)
+	p.chosen.connect(_on_pause)
+	show_page(p)
+
+
+func open_notebook(first := "log") -> void:
+	var n := NotebookScreen.new()
+	n.setup(state, first)
+	show_page(n)
+
+
+func _open_settings() -> void:
+	var s := SettingsScreen.new()
+	s.setup()
+	s.changed.connect(func(_key: String) -> void:
+		GameSettings.apply(room)
+		if hud != null:
+			hud.root.theme = UiKit.theme())
+	_push(s)
+
+
+func _open_saves(writing: bool) -> void:
+	var s := SavesScreen.new()
+	s.setup(writing)
+	s.picked.connect(func(slot: String) -> void:
+		if writing:
+			if SaveStore.write(slot, state):
+				UiSounds.play("stamp")
+				s.refresh()
+		else:
+			var loaded := SaveStore.load_state(slot)
+			if loaded != null:
+				start(loaded))
+	_push(s)
+
+
+func _on_menu(what: String) -> void:
+	match what:
+		"continue":
+			var s := SaveStore.load_state(SaveStore.latest())
+			if s != null:
+				start(s)
+		"new":
+			var c := CharacterScreen.new()
+			c.setup()
+			c.chosen.connect(func(id: String) -> void: start(GameRoot.fresh(id)))
+			_push(c)
+		"saves":
+			_open_saves(false)
+		"settings":
+			_open_settings()
+		"quit":
+			get_tree().quit()
+
+
+func _on_pause(what: String) -> void:
+	match what:
+		"resume":
+			stack[-1].close()
+		"save":
+			_open_saves(true)
+		"settings":
+			_open_settings()
+		"menu":
+			autosave()
+			open_menu()
+		"quit":
+			autosave()
+			get_tree().quit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if in_menu or not stack.is_empty() or room == null:
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_J and not room.player.busy and not room.player.is_transitioning():
+		get_viewport().set_input_as_handled()
+		open_notebook()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and state != null and not in_menu:
+		autosave()
+
+
+# --- hooks ----------------------------------------------------------------------------------
+
+## What E does at each thing in the station.
+func _on_used(id: String) -> void:
+	match id:
+		"trade_kiosk":
+			var t := TerminalScreen.new()
+			t.setup(state, "sell" if state.orders.is_empty() else "orders")
+			show_page(t)
+		"research_desk":
+			var r := ResearchScreen.new()
+			r.setup(state)
+			show_page(r)
+		"station_plan":
+			var p := PlanScreen.new()
+			p.setup(state)
+			show_page(p)
+		"storage_crates", "machine_stand":
+			var s := StoresScreen.new()
+			s.setup(state)
+			show_page(s)
+		"geode_crate":
+			var b := BinScreen.new()
+			b.setup(state)
+			show_page(b)
+		"beam_console":
+			room.beam.enter()
+			hud.show_mode()
+		"laser":
+			hud.note(_laser_text(), "bolt")
+		"power_unit":
+			var u := PowerScreen.new()
+			u.setup(state)
+			show_page(u)
+		"air_filter":
+			if state.clean_air():
+				UiSounds.play("charge")
+				hud.note("Süzgeç temizlendi, hava açıldı.", "air")
+			else:
+				hud.note("Süzgeç temiz.", "air")
+		"airlock_door":
+			hud.note("Dışarıda kimse yok.", "door")
+
+
+func _laser_text() -> String:
+	if state.tray_free() <= 0:
+		return "Tepsi dolu. Lazer bekliyor."
+	if state.bin.is_empty():
+		return "Kutuda kaya yok. Lazer bekliyor."
+	return "Sıradaki taş %d saniyeye çıkar." % maxi(1, ceili(state.laser_wait / state.machine_speed()))

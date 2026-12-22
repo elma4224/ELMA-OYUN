@@ -12,6 +12,8 @@ extends CharacterBody3D
 ## Q stands up again.
 ## One camera serves both modes, so nothing jumps. While it glides, E, Q,
 ## clicks and Space are ignored, and the geode only takes hand input in BENCH.
+## While a page, a visit or the beam has the player (set_busy), nobody walks
+## and the mouse is free.
 
 signal mode_changed(new_mode: String)
 signal player_interacted(target_id: String)
@@ -33,6 +35,10 @@ const HINTS := {
 	"beam_console": "Çekim Işını [E]",
 	"station_plan": "İstasyon Planı [E]",
 	"airlock_door": "Hava Kilidi (Kilitli)",
+	"power_unit": "Enerji Ünitesi [E]",
+	"air_filter": "Hava Süzgeci [E]",
+	"machine_stand": "Makineler [E]",
+	"laser": "Lazer Platformu [E]",
 }
 ## Key bindings, added to the input map when missing (physical keys, so they
 ## sit in the same place on any keyboard layout).
@@ -83,6 +89,10 @@ var hud: WorkshopHud
 var geode_bench: GeodeBench
 var bench_view := Transform3D.IDENTITY
 var bench_fov := 52.0
+var busy := false                    # something else has the player: a page, a visit, the beam
+var hints := HINTS.duplicate()       # the game may change a line (somebody waits at the airlock)
+## What Esc does while playing; without it Esc only frees the mouse.
+var on_escape := Callable()
 
 var _moving_to := ""                 # mode the camera glides to, "" when still
 var _t := 0.0
@@ -148,6 +158,28 @@ func is_transitioning() -> bool:
 	return _moving_to != ""
 
 
+## A page opens over the game, or closes again: the player stands still, the
+## geode waits and the mouse is free meanwhile.
+func set_busy(on: bool) -> void:
+	if busy == on:
+		return
+	busy = on
+	velocity = Vector3.ZERO
+	_bob_weight = 0.0
+	if on:
+		hud.show_none()
+		geode_bench.set_input_enabled(false)
+		_set_mouse(false)
+	elif mode == BENCH:
+		hud.show_bench()
+		geode_bench.set_input_enabled(true)
+	else:
+		camera.transform = eye_transform()
+		camera.fov = walk_fov
+		_set_mouse(true)
+		_update_target()
+
+
 ## Puts the player in `m` at once, without a glide (start of the scene, tests).
 func enter_mode(m: String) -> void:
 	_moving_to = ""
@@ -171,7 +203,7 @@ func enter_mode(m: String) -> void:
 ## E: uses what the centre dot points at. The bench starts the glide to BENCH;
 ## the ore bin and the crates only report it. Returns whether anything was used.
 func interact() -> bool:
-	if mode != WALK or is_transitioning():
+	if mode != WALK or is_transitioning() or busy:
 		return false
 	var id := current_target()
 	if id == "":
@@ -184,7 +216,7 @@ func interact() -> bool:
 
 ## Q: stands up from the bench and glides back to the walking eye.
 func leave_bench() -> bool:
-	if mode != BENCH or is_transitioning():
+	if mode != BENCH or is_transitioning() or busy:
 		return false
 	_glide_to(WALK)
 	return true
@@ -243,7 +275,7 @@ func move_step(delta: float, wish: Vector2, sprint := false) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if mode != WALK or is_transitioning():
+	if mode != WALK or is_transitioning() or busy:
 		return
 	var wish := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	move_step(delta, wish, Input.is_action_pressed("sprint"))
@@ -270,6 +302,8 @@ func advance(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if busy:
+		return
 	var still := not is_transitioning()
 	if event is InputEventMouseMotion:
 		if mode == WALK and still and mouse_captured:
@@ -284,7 +318,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		leave_bench()
 	elif event.is_action_pressed("ui_cancel"):
-		if mode == WALK and still and mouse_captured:
+		if on_escape.is_valid():
+			if still:
+				get_viewport().set_input_as_handled()
+				on_escape.call()
+		elif mode == WALK and still and mouse_captured:
 			get_viewport().set_input_as_handled()
 			_set_mouse(false)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -331,7 +369,7 @@ func _arrive() -> void:
 
 func _update_target() -> void:
 	target = current_target()
-	hud.show_walk(HINTS.get(target, ""))
+	hud.show_walk(hints.get(target, ""))
 
 
 func _set_mouse(captured: bool) -> void:

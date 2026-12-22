@@ -22,12 +22,6 @@ const POSTER_POS := Vector2(-0.765, -0.2)  # crack guide clamp on the left bench
 const SPECIMEN_SIZE := 0.036
 const ACTIVE_SLOT := Vector3(-0.04, 0.0, 0.03)  # the geode being cracked, on the mat
 const QUEUE_SLOTS := [Vector3(0.1, 0.0, -0.3), Vector3(0.24, 0.0, -0.3), Vector3(0.38, 0.0, -0.3)]
-const AMBIENT := 0.5                     # strength of the warm/cool hemisphere fill
-## Filmic tone mapping: TONEMAP_WHITE above 1 rolls bright cream surfaces off
-## softly instead of clipping them to white under the lamp; EXPOSURE is raised
-## a touch so mid-tones (walls, cabinet) stay where they were.
-const TONEMAP_WHITE := 1.5
-const EXPOSURE := 1.02
 
 ## BENCH camera: position, the point it looks at, vertical field of view.
 const BENCH_VIEW := [Vector3(0.05, 1.5, 0.98), Vector3(0.0, 0.93, -0.06), 52.0]
@@ -41,10 +35,11 @@ const SCALE_AT := Vector3(0.27, 0.0, 0.0)
 const STAND_TOP := 0.866
 const VACUUM_AT := Vector3(0.64, 0.0, 0.345)     # on the bench, front right
 const BENCH_TOOLS := "res://assets/models/tools/bench_tools.glb"
-## Lights: cream-amber fills under the ceiling strips, cool light at the windows.
-const STRIP_FILLS := [Vector3(-2.88, 4.2, -2.16), Vector3(2.88, 4.2, -2.16), Vector3(-2.88, 4.2, 3.6), Vector3(2.88, 4.2, 3.6)]
-const STRIP_COLOUR := Color("f3dfc0")
-const WINDOW_COLOUR := Color("c4d4ef")
+const MACHINES := "res://assets/models/hangar_props/props_machines.glb"
+const LASER_AT := Vector3(4.25, 0.0, 2.35)       # on the free floor right of the bench
+const LASER_YAW := -64.0
+const LASER_BOX := AABB(LASER_AT + Vector3(-0.6, 0, -0.6), Vector3(1.2, 1.1, 1.2))
+const HATCH := AABB(Vector3(4.6, 0.3, Hangar.DOOR_Z + Hangar.ALCOVE_D - Hangar.ALCOVE_CLEAR - 0.01), Vector3(0.88, 1.5, 0.1))   # maintenance hatch: the air filter
 
 @export var start_mode := WorkshopPlayer.WALK
 
@@ -59,12 +54,16 @@ var camera: Camera3D
 var player: WorkshopPlayer
 var hangar: Hangar
 var props: HangarProps
+var light: RoomLight
 var tools: BenchTools
+var life: RoomLife
+var beam: BeamStation
 var state: GameState
 var tray: Node3D
 var machines := {}                        # tool id -> Node3D on the stand
 var _tray_stones := {}                    # stone id -> [spot index, node]
 var _refilling := false
+var _laser_body: StaticBody3D
 var _built := false
 
 
@@ -79,7 +78,6 @@ func build() -> void:
 		return
 	_built = true
 	_read_args()
-	_build_environment()
 	hangar = Hangar.new()
 	hangar.name = "Hangar"
 	add_child(hangar)
@@ -94,11 +92,18 @@ func build() -> void:
 	props.build()
 	_build_desk_props()
 	_build_machines()
-	_build_lights()
+	_build_lamps()
+	life = RoomLife.new()
+	add_child(life)
+	life.setup(self, state)
 	_build_camera()
 	_build_collisions()
 	_build_player()
 	_bind_state()
+	if state != null:
+		beam = BeamStation.new()
+		add_child(beam)
+		beam.setup(self, state)
 
 
 func _read_args() -> void:
@@ -118,42 +123,6 @@ func place(node: Node3D, pos: Vector3, y: float, yaw_deg := 0.0, tilt_deg := 0.0
 	MeshKit.rest_on(node, y)
 	supports[node] = y
 	return node
-
-
-func _build_environment() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("1c2433")
-	# hemisphere-style ambient: warm from above, cool slate bounce from the floor
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("f0e4d4")
-	sky_mat.sky_horizon_color = Color("ddd8cf")
-	sky_mat.ground_horizon_color = Color("c3c8cf")
-	sky_mat.ground_bottom_color = Color("8995a6")
-	sky_mat.sun_angle_max = 0.0
-	sky_mat.energy_multiplier = AMBIENT  # the compatibility renderer ignores ambient_light_energy for sky light
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 1.0
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = EXPOSURE
-	env.tonemap_white = TONEMAP_WHITE
-	env.glow_enabled = true
-	env.glow_intensity = 0.3
-	env.glow_bloom = 0.0
-	env.glow_hdr_threshold = 1.4
-	# soft contact shadows (needs the Forward+ or Compatibility renderer)
-	env.ssao_enabled = true
-	env.ssao_radius = 0.35
-	env.ssao_intensity = 1.2
-	env.ssao_power = 1.2
-	env.ssao_detail = 0.3
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
 
 
 func _build_desk_props() -> void:
@@ -221,7 +190,13 @@ func _build_machines() -> void:
 	add_child(vacuum)
 	vacuum.position = VACUUM_AT + Vector3(0, Workbench.TOP_Y + 0.002, 0)
 	vacuum.rotation_degrees.y = 172.0
-	machines = {"polisher": polisher, "scale": scale_node, "vacuum": vacuum}
+	var laser := Node3D.new()
+	laser.name = "LaserPlatform"
+	laser.add_child(GlbModels.mesh_instance(MACHINES, "LaserBase", "Model"))
+	add_child(laser)
+	laser.position = LASER_AT
+	laser.rotation_degrees.y = LASER_YAW
+	machines = {"polisher": polisher, "scale": scale_node, "vacuum": vacuum, "laser": laser}
 
 
 # --- the game state ----------------------------------------------------------------
@@ -229,6 +204,7 @@ func _build_machines() -> void:
 func _bind_state() -> void:
 	if state == null:
 		tools.set_owned(ToolData.RAIL)
+		_show_machines(["polisher", "scale", "vacuum"])
 		props.show_bin(["standart_gri", "arduvaz_mavi", "kumtasi_kehribar", "standart_gri", "demir_murdum", "kumtasi_kehribar", "standart_gri", "arduvaz_mavi", "standart_gri"])
 		return
 	_show_tools()
@@ -257,8 +233,22 @@ func _on_mineral_collected(mineral: String, _shell: String, _rarity: String, _in
 
 func _show_tools() -> void:
 	tools.set_owned(state.tools)
+	_show_machines(state.tools)
+
+
+## Machines appear once they are owned; the stand answers to E when one of its
+## two machines is on it, the laser platform is solid only when it is there.
+func _show_machines(owned: Array) -> void:
 	for id in machines:
-		(machines[id] as Node3D).visible = state.has_tool(id)
+		(machines[id] as Node3D).visible = id in owned
+	_laser_body.collision_layer = WorkshopPlayer.LAYER_PROPS if "laser" in owned else 0
+	if "laser" in owned:
+		blockers["LaserBody/Box0"] = LASER_BOX
+	else:
+		blockers.erase("LaserBody/Box0")
+	var stand := props.bodies["MachineStand"] as StaticBody3D
+	if "polisher" in owned or "scale" in owned:
+		stand.set_meta("interact_id", "machine_stand")
 
 
 func _show_bin() -> void:
@@ -303,46 +293,25 @@ func _show_tray() -> void:
 		_tray_stones[s["id"]] = [k, sp]
 
 
-func _build_lights() -> void:
-	var key := DirectionalLight3D.new()
-	key.name = "KeyLight"
-	key.light_color = Color("fff4ea")
-	key.light_energy = 0.26
-	key.shadow_enabled = true
-	key.shadow_blur = 2.5
-	key.shadow_opacity = 0.5
-	key.directional_shadow_max_distance = 16.0
-	key.rotation_degrees = Vector3(-55, -25, 0)
-	add_child(key)
-	# soft fill from the room side so nothing falls into hard darkness; lowered
-	# from 0.22 in the small room, since the strip fills now reach the bench too
-	_omni("FillLight", Color("e2e6ee"), 0.1, 5.0, Vector3(-0.6, 2.2, 2.2))
-	# cream-amber fills under the ceiling light strips: the middle of the hall
-	# never drops into a dark pit; no shadows
-	for k in STRIP_FILLS.size():
-		_omni("StripFill%d" % k, STRIP_COLOUR, 0.42, 6.0, STRIP_FILLS[k])
-	# cool light falling in through the panorama windows and the porthole
-	for k in Hangar.WINDOWS.size():
-		var w: Vector2 = Hangar.WINDOWS[k]
-		_omni("WindowLight%d" % k, WINDOW_COLOUR, 0.34, 4.0, Vector3((w.x + w.y) / 2.0, Hangar.WIN_CY, Hangar.WIN_Z + 0.6))
-	var pc := (Hangar.PORTHOLE.x + Hangar.PORTHOLE.y) / 2.0
-	_omni("PortholeLight", WINDOW_COLOUR, 0.26, 2.6, Vector3(pc, Hangar.WIN_CY, Hangar.WIN_Z + 0.4))
-	# the airlock wall and the alcoves keep the same warm greige
-	_omni("DoorFill", Color("ece6dc"), 0.24, 3.0, Vector3(0.0, 2.6, Hangar.DOOR_Z - 1.2))
-	for k in Hangar.ALCOVES.size():
-		var a: Vector2 = Hangar.ALCOVES[k]
-		_omni("AlcoveLight%d" % k, STRIP_COLOUR, 0.22, 2.4, Vector3((a.x + a.y) / 2.0, 2.3, Hangar.DOOR_Z + 0.75))
-
-
-func _omni(n: String, col: Color, energy: float, reach: float, pos: Vector3) -> OmniLight3D:
-	var l := OmniLight3D.new()
-	l.name = n
-	l.light_color = col
-	l.light_energy = energy
-	l.omni_range = reach
-	l.position = pos
-	add_child(l)
-	return l
+## Small lights that belong to a piece of furniture (they move with it).
+func _build_lamps() -> void:
+	light = RoomLight.new()
+	light.name = "Light"
+	add_child(light)
+	light.build()
+	var glow := {
+		"PendantLamp": ["Bulb", RoomLight.LAMP_COLOUR, 1.2, 2.6, Vector3(0, -0.98, 0)],
+		"HydroPlanter": ["Grow", Color("ffc9e0"), 0.6, 1.5, Vector3(0, 1.55, 0.3)],
+		"TradeKiosk": ["Screen", Color("8fd0c8"), 0.5, 1.7, Vector3(0, 1.45, 0.75)],
+		"ResearchConsole": ["Screen", Color("8fc7d8"), 0.45, 1.6, Vector3(0, 1.25, 0.6)],
+		"BeamConsole": ["Screen", Color("86cfd8"), 0.45, 1.5, Vector3(0, 1.25, 0.15)],
+		"JarShelf": ["Strip", RoomLight.LAMP_COLOUR, 0.45, 1.5, Vector3(0, 1.95, 0.45)],
+	}
+	for n: String in glow:
+		var p := props.pieces.get(n) as Node3D
+		if p != null:
+			var g: Array = glow[n]
+			light.omni(g[0], g[1], g[2], g[3], g[4], p)
 
 
 ## The one camera of the room. WorkshopPlayer moves it: at the walking eye,
@@ -418,6 +387,9 @@ func _build_collisions() -> void:
 	var above := AABB(Vector3(bench_box.position.x, bench_box.end.y, bench_box.position.z), Vector3(bench_box.size.x, 0.55, bench_box.size.z))
 	_prop_body("WorkbenchBody", "workbench", [bench_box, above])
 	blockers.merge(props.build_bodies())
+	_prop_body("AirFilterBody", "air_filter", [HATCH])
+	# the laser platform stands in the way only once it is bought
+	_laser_body = _prop_body("LaserBody", "laser", [LASER_BOX])
 	# the closed airlock door: a thin face just in front of the wall face
 	var dw := Hangar.DOOR_OPEN.x / 2.0 + 0.24
 	_prop_body("AirlockDoorBody", "airlock_door", [AABB(Vector3(-dw, 0.0, face - 0.04), Vector3(2.0 * dw, Hangar.DOOR_OPEN.y + 0.24, 0.04))])

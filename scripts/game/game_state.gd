@@ -119,7 +119,7 @@ func _drain(kind: String, amount: float) -> void:
 	set(kind, now)
 	if before >= LOW and now < LOW:
 		upkeep_changed.emit(kind, true)
-		notice.emit("Enerji azaldı. Dolaptaki üniteye kuvars ver." if kind == "energy" else "Hava süzgeci tıkanıyor. Bakım kapağından temizle.")
+		notice.emit("Enerji azaldı. Lumbozun altındaki üniteye kuvars ver." if kind == "energy" else "Hava süzgeci tıkanıyor. Bakım kapağından temizle.")
 
 
 ## Machines slow down when the station runs low; they never stop.

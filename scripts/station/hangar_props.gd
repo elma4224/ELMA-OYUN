@@ -99,6 +99,20 @@ const PLACES := {
 	# the crane: a load on its way down to the pallet
 	"SlingLoad": {"kit": "beam", "at": Vector3(Hangar.TROLLEY_X, HOOK_Y, Hangar.BRIDGE_Z), "yaw": 18.0, "box": AABB(Vector3(-0.44, -2.5, -0.42), Vector3(0.88, 1.9, 0.86))},
 	"Pallet": {"kit": "beam", "at": Vector3(Hangar.TROLLEY_X, 0, Hangar.BRIDGE_Z), "yaw": 4.0, "box": false},
+	# up high: the ship's name, air ducts under the vault, the fan, the airlock's beacon
+	"SignCeviz": {"kit": "upper", "at": Vector3(0, 3.66, FRONT), "box": false},
+	"DuctLA": {"kit": "upper", "mesh": "DuctRun", "at": Vector3(-4.62, 4.22, -3.6), "box": false},
+	"DuctLB": {"kit": "upper", "mesh": "DuctRun", "at": Vector3(-4.62, 4.22, -0.72), "box": false},
+	"DuctLC": {"kit": "upper", "mesh": "DuctRun", "at": Vector3(-4.62, 4.22, 2.16), "box": false},
+	"DuctLD": {"kit": "upper", "mesh": "DuctRun", "at": Vector3(-4.62, 4.22, 5.04), "box": false},
+	"DuctRA": {"kit": "upper", "mesh": "DuctRun", "at": Vector3(4.62, 4.22, -3.6), "yaw": 180.0, "box": false},
+	"DuctRB": {"kit": "upper", "mesh": "DuctRun", "at": Vector3(4.62, 4.22, -0.72), "yaw": 180.0, "box": false},
+	"DuctRC": {"kit": "upper", "mesh": "DuctRun", "at": Vector3(4.62, 4.22, 2.16), "yaw": 180.0, "box": false},
+	"DuctRD": {"kit": "upper", "mesh": "DuctRun", "at": Vector3(4.62, 4.22, 5.04), "yaw": 180.0, "box": false},
+	"WallFan": {"kit": "upper", "at": Vector3(3.3, 3.72, BACK), "yaw": 180.0, "box": false},
+	"DockBeacon": {"kit": "upper", "at": Vector3(0, 3.34, BACK), "yaw": 180.0, "box": false},
+	# under the porthole: the crystal stove that feeds the ship
+	"PowerUnit": {"kit": "machines", "at": Vector3(3.6, 0, FRONT), "box": AABB(Vector3(-0.58, 0, 0), Vector3(1.16, 1.05, 0.5)), "hook": "power_unit"},
 	# greenery under the ribs
 	"HangingPlantL": {"kit": "beam", "mesh": "HangingPlant", "at": Vector3(-6.05, 3.79, -2.16), "yaw": 20.0, "box": false},
 	"HangingPlantR": {"kit": "beam", "mesh": "HangingPlant", "at": Vector3(6.0, 3.83, -2.16), "yaw": 130.0, "box": false},

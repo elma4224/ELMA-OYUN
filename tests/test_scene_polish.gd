@@ -3,7 +3,8 @@ extends RefCounted
 ## the desk lamp and the big matte surfaces stay soft (no glare), and a miss
 ## leaves a matte two-layer chisel mark on every shell that goes away with it.
 
-const MAIN_SCENE := "res://scenes/workshop_room.tscn"
+const MAIN_SCENE := "res://scenes/game.tscn"
+const ROOM_SCENE := "res://scenes/workshop_room.tscn"
 const TITLE := "Jeot Kırıcı"
 const MAT_Y := 0.912
 const BENCH_Y := 0.9
@@ -22,7 +23,7 @@ func _check(cond: bool, what: String) -> bool:
 
 
 func test_game_opens_in_the_workshop_named_jeot_kirici() -> bool:
-	var ok := _check(ProjectSettings.get_setting("application/run/main_scene") == MAIN_SCENE, "main scene is not the workshop")
+	var ok := _check(ProjectSettings.get_setting("application/run/main_scene") == MAIN_SCENE, "main scene is not the game")
 	ok = _check(ProjectSettings.get_setting("application/config/name") == TITLE, "window title is not %s" % TITLE) and ok
 	ok = _check(not ResourceLoader.exists("res://scenes/main.tscn"), "the old placeholder scene is still there") and ok
 	# exported builds show the same name; the Android package id must never change
@@ -31,11 +32,11 @@ func test_game_opens_in_the_workshop_named_jeot_kirici() -> bool:
 	ok = _check(presets.get_value("preset.0.options", "application/product_name", "") == TITLE, "Windows product name") and ok
 	ok = _check(presets.get_value("preset.2.options", "package/name", "") == TITLE, "Android app name") and ok
 	ok = _check(presets.get_value("preset.2.options", "package/unique_name", "") == "com.elma4224.elmaoyun", "Android package id changed") and ok
-	# the main scene itself starts walking, with the bench input locked
-	var room := (load(MAIN_SCENE) as PackedScene).instantiate()
+	# the workshop on its own starts walking, with the bench input locked
+	var room := (load(ROOM_SCENE) as PackedScene).instantiate()
 	_tree().root.add_child(room)
 	await _tree().process_frame
-	ok = _check(room is WorkshopRoom, "main scene root is not the workshop room") and ok
+	ok = _check(room is WorkshopRoom, "the scene's root is not the workshop room") and ok
 	if room is WorkshopRoom:
 		var w := room as WorkshopRoom
 		w.player.set_physics_process(false)

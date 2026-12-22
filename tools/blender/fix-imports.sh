@@ -10,6 +10,7 @@
 #   files listed in tools/blender/lossless-textures.txt stay lossless
 #     (compression left visible blocks in fine lines).
 #   Mipmaps on; never auto-switched by Godot (detect_3d/compress_to=0).
+# assets/space (tools/space): the sky and the planet, same settings.
 # Models: no automatic LODs (silhouettes and the triangles Godot reads for
 #   aiming stay exact at any distance).
 set -euo pipefail
@@ -20,7 +21,7 @@ is_lossless() {
   [ -f "$keep" ] && grep -v '^#' "$keep" | grep -qxF "$1"
 }
 
-find assets/models -name '*.png.import' -print0 | while IFS= read -r -d '' f; do
+find assets/models assets/space -name '*.png.import' -print0 | while IFS= read -r -d '' f; do
   png="${f%.import}"
   if is_lossless "$png"; then
     mode=0; hq=false; normal=2

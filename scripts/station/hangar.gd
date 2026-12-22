@@ -6,13 +6,14 @@ extends Node3D
 ## is at -Z, the airlock wall at +Z.
 ##
 ## Window wall (z = WIN_Z): two wide panorama windows left of centre and the
-## porthole on the right, space and the moon outside. Airlock wall (z = DOOR_Z):
+## porthole on the right, the broken planet Zuva outside (SpaceView). Airlock wall (z = DOOR_Z):
 ## the closed double-leaf airlock door in the middle, an empty alcove on each
 ## side (a maintenance hatch in the right one). Long walls: plain modules, a
 ## bare frame on the left wall for the trade kiosk of Paket 4. Ribs rise from
 ## the long walls into the chamfered vault every 2.88 m; pipes run along the
 ## wall tops, a gantry crane rides two rails under the ribs.
-## Architecture casts no shadows (the key light reaches the room through it).
+## Architecture casts no shadows (the key light reaches the room through it;
+## RoomLight has its own hull that keeps the sun out).
 
 const DIR := "res://assets/models/hangar/"
 const WALLS := DIR + "hangar_walls.glb"
@@ -24,8 +25,6 @@ const OPENINGS := DIR + "hangar_openings.glb"
 const DOOR := DIR + "airlock_door.glb"
 const GLASS := DIR + "hangar_glass.glb"
 const LINES := DIR + "floor_lines.glb"
-const BACKDROP := DIR + "space_backdrop.glb"
-const MOON := DIR + "moon.glb"
 
 const GRID := 0.72
 const HALL_W := 14.4                 # 20 x 0.72
@@ -55,9 +54,6 @@ const VENTS := [Vector2i(2, 1), Vector2i(7, 1), Vector2i(1, 4), Vector2i(8, 6)]
 const RAIL_X := 3.6
 const BRIDGE_Z := 4.6
 const TROLLEY_X := -2.6
-## Space outside the window wall
-const BACKDROP_Z := -11.0
-const MOON_POS := Vector3(4.4, 2.5, -9.2)
 
 ## Collision faces stand this far in from the visible faces (ribs, frames,
 ## the door console never touch the body).
@@ -66,6 +62,7 @@ const WIN_CLEAR := 0.15
 const DOOR_CLEAR := 0.30
 const ALCOVE_CLEAR := 0.08
 
+var space: SpaceView
 var _built := false
 
 
@@ -230,8 +227,10 @@ func _build_metal() -> void:
 
 
 func _build_outside() -> void:
-	module(self, BACKDROP, "SpaceBackdrop", Vector3(0, 0, BACKDROP_Z), 0.0, "SpaceBackdrop")
-	module(self, MOON, "Moon", MOON_POS, 25.0, "Moon")
+	space = SpaceView.new()
+	space.name = "Space"
+	add_child(space)
+	space.build()
 
 
 ## Floor area the player can stand on, as boxes in hangar space (hall + alcoves).

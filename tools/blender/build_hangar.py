@@ -22,8 +22,6 @@ Kits (assets/models/hangar/):
   airlock_door.glb     AirlockDoor (4.32 wide double-leaf door, status light)
   hangar_glass.glb     PanoramaGlass, PortholeGlass (alpha blended)
   floor_lines.glb      FloorLines (painted zone / walkway lines, hangar space)
-  space_backdrop.glb   SpaceBackdrop (stars and nebula, emission)
-  moon.glb             Moon (r = 1 m, cratered)
 
 Wall modules are built in wall space: x along the wall, y up, +z out of the
 wall into the hangar, z = 0 on the panel faces. Godot places and turns them
@@ -88,7 +86,6 @@ W.KINDS.update({
     "cable": {"c": C.PALETTE["CHARCOAL"], "r": 0.6, "m": 0.4},
     "line_cream": {"c": C.PALETTE["WHITE"], "r": 0.72},
     "line_orange": {"c": C.PALETTE["ORANGE"], "r": 0.72},
-    "moon": {"c": "a8a49c", "r": 0.92},
 })
 
 
@@ -687,7 +684,7 @@ def floor_lines(parts):
     _line(parts, "line_cream", (-1.8, THRESHOLD_Z - 0.14), (1.8, THRESHOLD_Z - 0.14))
 
 
-# --- glass, backdrop, moon ---------------------------------------------------------------------
+# --- glass ----------------------------------------------------------------------------------
 
 def _flat(parts, kind, shape, cy, z, name):
     (pts,) = loops([shape], 96)
@@ -730,135 +727,6 @@ def build_glass(out_dir):
         mat.shadow_method = "NONE"
     C.export_glb(os.path.join(out_dir, "hangar_glass.glb"), objs)
     return objs
-
-
-BACKDROP = (40.0, 20.0, -6.0)        # width, height, bottom (local y); centre x = 0
-
-
-def backdrop_art(w: int, h: int, squeeze: float):
-    """Deep blue space with a soft nebula haze and stars (sRGB, 0..1). Stars are
-    drawn squeezed by `squeeze` across so they look round on the wide plane."""
-    import numpy as np
-    rng = np.random.default_rng(91)
-    yy = np.linspace(0.0, 1.0, h)[:, None]
-    top, bottom = np.array([0.105, 0.14, 0.215]), np.array([0.07, 0.095, 0.15])
-    img = bottom + (top - bottom) * yy[..., None] * np.ones((1, w, 1))
-
-    def value_noise(cells_x, cells_y, seed):
-        g = np.random.default_rng(seed).random((cells_y + 2, cells_x + 2))
-        xs = np.linspace(0, cells_x, w, endpoint=False)
-        ys = np.linspace(0, cells_y, h, endpoint=False)
-        x0, y0 = xs.astype(int), ys.astype(int)
-        fx, fy = xs - x0, ys - y0
-        fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
-        a = g[y0][:, x0]
-        b = g[y0][:, x0 + 1]
-        c = g[y0 + 1][:, x0]
-        d = g[y0 + 1][:, x0 + 1]
-        top_ = a + (b - a) * fx[None, :]
-        bot_ = c + (d - c) * fx[None, :]
-        return top_ + (bot_ - top_) * fy[:, None]
-
-    fbm = sum(value_noise(int(3 * 2 ** o), int(3 * 2 ** o / 2) + 1, 10 + o) * 0.5 ** o for o in range(5)) / 1.9375
-    band = np.exp(-((yy - 0.58 - 0.12 * np.sin(np.linspace(0, 3.1, w))[None, :]) / 0.2) ** 2)
-    haze = np.clip((fbm - 0.42) * 2.2, 0, 1) * band
-    violet, teal = np.array([0.27, 0.24, 0.40]), np.array([0.17, 0.33, 0.40])
-    mix = value_noise(4, 3, 77)[..., None]
-    neb = violet * (1 - mix) + teal * mix
-    img = img + (neb - img) * (haze[..., None] * 0.55)
-    # stars
-    n = 2600
-    sx, sy = rng.random(n) * w, rng.random(n) * h
-    mag = rng.random(n) ** 3
-    tint = rng.choice([[1.0, 0.95, 0.88], [0.9, 0.95, 1.0], [1.0, 1.0, 1.0]], n)
-    for x, y, m, t in zip(sx, sy, mag, tint):
-        r = 0.7 + 2.2 * m
-        x0, x1 = int(max(0, x - r * 3)), int(min(w, x + r * 3 + 1))
-        y0, y1 = int(max(0, y - r * 3 * squeeze)), int(min(h, y + r * 3 * squeeze + 1))
-        if x1 <= x0 or y1 <= y0:
-            continue
-        gx = (np.arange(x0, x1) - x) / r
-        gy = (np.arange(y0, y1) - y) / (r * squeeze)
-        k = np.exp(-(gy[:, None] ** 2 + gx[None, :] ** 2) * 1.6)
-        b = 0.35 + 0.55 * m
-        img[y0:y1, x0:x1] += (np.array(t) * b - img[y0:y1, x0:x1]) * (k[..., None] * min(1.0, 0.6 + m))
-    return np.clip(img, C.ALBEDO_MIN, 0.92)
-
-
-def _byte_image(name, arr, srgb=True):
-    import numpy as np
-    h, w = arr.shape[:2]
-    img = bpy.data.images.new(name, width=w, height=h, alpha=False)
-    img.colorspace_settings.name = "sRGB" if srgb else "Non-Color"
-    out = np.ones((h, w, 4), dtype=np.float32)
-    out[:, :, :3] = arr[::-1, :, :3]             # Blender rows go bottom-up
-    img.pixels.foreach_set(out.ravel())
-    img.update()
-    img.pack()
-    return img
-
-
-def build_backdrop(out_dir):
-    import numpy as np
-    bw, bh, by = BACKDROP
-    bm = bmesh.new()
-    uv = bm.loops.layers.uv.new("UVMap")
-    vs = [bm.verts.new(W.gv(x, y, 0.0)) for x, y in ((-bw / 2, by), (bw / 2, by), (bw / 2, by + bh), (-bw / 2, by + bh))]
-    f = bm.faces.new(vs)
-    for loop, (u, v) in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
-        loop[uv].uv = (u, v)
-    if f.normal.dot(Vector((0, -1, 0))) < 0:
-        bmesh.ops.reverse_faces(bm, faces=[f])
-    me = bpy.data.meshes.new("SpaceBackdrop")
-    bm.to_mesh(me)
-    bm.free()
-    obj = bpy.data.objects.new("SpaceBackdrop", me)
-    bpy.context.scene.collection.objects.link(obj)
-    size = 2048
-    art = backdrop_art(size, size, squeeze=bw / bh)
-    imgs = {
-        "albedo": _byte_image("SpaceBackdrop_albedo", np.full((16, 16, 3), 0.06)),
-        "roughness": _byte_image("SpaceBackdrop_roughness", np.full((16, 16, 3), 0.95), srgb=False),
-        "normal": _byte_image("SpaceBackdrop_normal", np.tile(np.array([0.5, 0.5, 1.0]), (16, 16, 1)), srgb=False),
-        "emission": _byte_image("SpaceBackdrop_emission", art),
-    }
-    mat = bpy.data.materials.new("space_backdrop")
-    mat.use_nodes = True
-    C._rebuild_textured(mat, imgs, {"specular": 0.05, "emission_strength": 1.0})
-    obj.data.materials.append(mat)
-    C.export_glb(os.path.join(out_dir, "space_backdrop.glb"), [obj])
-    return [obj]
-
-
-def build_moon(out_dir):
-    import random
-    rnd = random.Random(7)
-    bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1.0)
-    craters = []
-    for _ in range(26):
-        d = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized()
-        craters.append((d, rnd.uniform(0.12, 0.34), rnd.uniform(0.03, 0.07)))
-    for v in bm.verts:
-        n = v.co.normalized()
-        k = 1.0
-        for d, r, depth in craters:
-            a = n.angle(d) / r
-            if a < 1.0:
-                k -= depth * (1 - a * a)
-            elif a < 1.45:
-                k += depth * 0.35 * math.sin((a - 1.0) / 0.45 * math.pi)
-        v.co = n * k
-    o = W._finish(bm, "Moon", "moon", 0.0, 0)
-    W.mark_parts([o])
-    obj = W.join([o], "Moon")
-    W.shade(obj, 60)
-    C.unwrap_non_overlapping_uv(obj, size=512)
-    W.atlas_material(obj, "moon_mat", C.MATTE_SPECULAR, 0.0, grain=9.0)
-    W.bake_set(obj, 512, False, False, ao_strength=0.7, ao_distance=0.25, ao_samples=32)
-    W.strip([obj])
-    C.export_glb(os.path.join(out_dir, "moon.glb"), [obj])
-    return [obj]
 
 
 # --- kits --------------------------------------------------------------------------------------
@@ -994,8 +862,6 @@ ASSETS = {
     "airlock_door": build_door,
     "hangar_glass": build_glass,
     "floor_lines": build_lines,
-    "space_backdrop": build_backdrop,
-    "moon": build_moon,
 }
 
 

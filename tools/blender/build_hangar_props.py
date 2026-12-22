@@ -10,6 +10,7 @@ Kits (one atlas each, one named mesh per prop) in assets/models/hangar_props/:
     props_right   sample shelves, ore bin, planter, research console and chair
     props_nooks   lockers, suit rack, corner bench, peg board, wall pieces, rug
     props_beam    tractor beam console, hoist sling, pallet, barrels...
+    props_upper   the ship's name, air ducts, fan and the airlock's signal lamp
 
 Axes: Godot (x right, y up, z toward the viewer), metres. Floor props have
 their base centre at the origin; wall props have the wall plane at z = 0 and
@@ -1780,6 +1781,142 @@ def tall_plant(k):
             k.leaf(rnd.choice(["leaf", "leaf_light", "leaf"]), top, (math.cos(aa), 0.75 - 0.3 * abs(j - 1), math.sin(aa)), rnd.uniform(0.26, 0.38), rnd.uniform(0.11, 0.16), rnd.uniform(0.9, 1.5), 6, 0.22)
 
 
+# --- the upper walls ---------------------------------------------------------------------------
+
+def letters(k, text, kind, height, centre, depth, bevel=0.006, font_name="BarlowCondensed-Bold", spacing=1.04, name="Letters"):
+    """Raised lettering: the font's outlines as solid letters, front face toward +z."""
+    import bmesh
+    import bpy
+    cu = bpy.data.curves.new(name, "FONT")
+    cu.body = text
+    cu.font = bpy.data.fonts.load(os.path.join(K.FONTS, font_name + ".ttf"), check_existing=True)
+    cu.size = 1.0
+    cu.space_character = spacing
+    cu.resolution_u = 6
+    cu.extrude = 0.5
+    ob = bpy.data.objects.new(name, cu)
+    bpy.context.scene.collection.objects.link(ob)
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(ob)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bpy.data.meshes.remove(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1.0), verts=bm.verts, edges=bm.edges)
+    xs, ys = [v.co.x for v in bm.verts], [v.co.y for v in bm.verts]
+    cap = 0.70                                             # height of a capital in this font
+    s = height / cap
+    for v in bm.verts:
+        v.co = Vector(((v.co.x - (min(xs) + max(xs)) / 2) * s + centre[0], v.co.y * s + centre[1], v.co.z * depth + depth / 2 + centre[2]))
+    w = (max(xs) - min(xs)) * s
+    k.add(bm, kind, name, bevel, 2)
+    return w
+
+
+def sign_ceviz(k):
+    """The ship's name over the windows: navy letters on standoffs, the walnut
+    emblem beside them, a warm light line below (origin: wall plane, centre)."""
+    h = 0.66
+    w = letters(k, "CEV\u0130Z", "navy", h, (0.42, -h * 0.5, 0.05), 0.055, 0.008)
+    for i in range(9):
+        for y in (-0.2, 0.2):
+            k.cyl("steel_soft", 0.012, 0.012, 0.05, (0.42 - w / 2 + w * (i + 0.5) / 9, y, 0.026), Z, 10, 0.0)
+    ex = 0.42 - w / 2 - 0.62
+    k.cyl("orange", 0.40, 0.40, 0.05, (ex, 0.02, 0.05), Z, 56, 0.012, 2, name="Plate")
+    k.torus("navy", 0.36, 0.012, (ex, 0.02, 0.078), Z, 56, 8)
+    # the walnut: two halves with a wrinkled shell
+    from mathutils import noise as N
+
+    def wrinkle(p):
+        side = min(1.0, abs(p.x) * 11)
+        ridge = abs(N.noise(Vector((p.x * 9 + 3, p.y * 6, 1.7)))) + 0.6 * abs(N.noise(Vector((p.x * 17, p.y * 12 + 5, 4.1))))
+        dip = max(0.0, 1.0 - ridge * 3.2)                    # thin furrows where the noise crosses zero
+        return Vector((p.x * (1 + 0.03 * side), p.y, p.z * (1.0 - 0.42 * dip * side) - 0.02 * (1 - side)))
+    k.blob("cream", (0.42, 0.50, 0.20), (ex, 0.02, 0.080), seg=120, rings=72, name="Nut", fn=wrinkle)
+    for s in (-1, 1):
+        k.tube("cream_dark", [(ex + s * 0.012, 0.02 + 0.25 * math.sin(a), 0.078 + 0.098 * math.cos(a)) for a in [i * 0.2 - 1.4 for i in range(15)]], 0.0085, 8, 3, name="Seam")
+    for s in (-1, 1):
+        k.cyl("steel_soft", 0.013, 0.01, 0.014, (ex + s * 0.36 * 0.92, 0.02, 0.082), Z, 12, 0.002)
+    k.box("slate", (w + 1.42, 0.05, 0.05), (0.08, -0.53, 0.03), 0.008, name="Rail")
+    k.box("glow_warm", (w + 1.36, 0.022, 0.02), (0.08, -0.507, 0.058), 0.004, name="Glow")
+
+
+def duct_run(k):
+    """Round air duct hanging under the vault, 2.88 m long, with one round
+    outlet looking down (origin: middle of the duct)."""
+    L, r = 2.88, 0.15
+    prof = []
+    n = 24
+    for i in range(n + 1):
+        z = -L / 2 + L * i / n
+        prof.append((r + (0.0035 if i % 2 else 0.0), z))
+    k.lathe("cream_soft", [(r * 0.94, -L / 2)] + prof + [(r * 0.94, L / 2)], (0, 0, 0), Z, 30, name="Duct", k=1)
+    for z in (-L / 2 + 0.03, L / 2 - 0.03):
+        k.lathe("orange", [(r, -0.028), (r + 0.016, -0.026, 0.003), (r + 0.016, 0.026, 0.003), (r, 0.028)], (0, 0, z), Z, 30, name="Collar", k=2)
+    for z in (-0.95, 0.95):
+        k.lathe("charcoal", [(r, -0.014), (r + 0.008, -0.013, 0.002), (r + 0.008, 0.013, 0.002), (r, 0.014)], (0, 0, z), Z, 30, name="Strap", k=2)
+        k.cyl("steel_soft", 0.006, 0.006, 0.26, (0, r + 0.12, z), Y, 8, 0.0, name="Rod")
+    # outlet: a flared cup with rings, turned toward the room
+    with k.at((0.0, -r * 0.7, 0.0), roll=0.0):
+        k.lathe("cream", [(0.085, 0.03), (0.085, -0.04), (0.115, -0.11, 0.02), (0.128, -0.125, 0.006), (0.118, -0.128), (0.075, -0.05)], (0, 0, 0), Y, 28, name="Outlet", k=3)
+        for q in (0.035, 0.07):
+            k.torus("charcoal", q, 0.004, (0, -0.095, 0), Y, 22, 6)
+        for a in range(4):
+            with k.at((0, -0.095, 0), yaw=a * 45):
+                k.box("charcoal", (0.19, 0.006, 0.006), (0, 0, 0), 0.0)
+
+
+def wall_fan(k):
+    """Big ventilation ring on the upper wall; the blades are a mesh of their own."""
+    R = 0.42
+    k.lathe("cream", [(R - 0.03, 0.0), (R + 0.09, 0.0), (R + 0.09, 0.05, 0.012), (R + 0.03, 0.10, 0.02), (R - 0.02, 0.10, 0.01), (R - 0.035, 0.0)], (0, 0, 0), Z, 56, name="Ring", k=4)
+    k.torus("orange", R + 0.035, 0.012, (0, 0, 0.098), Z, 56, 8)
+    k.cyl("gasket", R, R, 0.012, (0, 0, 0.006), Z, 48, 0.0, name="Dark")
+    for i in range(8):
+        a = i * math.tau / 8 + 0.2
+        k.cyl("steel_soft", 0.013, 0.011, 0.012, (math.cos(a) * (R + 0.065), math.sin(a) * (R + 0.065), 0.058), Z, 10, 0.002, 1)
+    for a in range(3):                                                          # guard
+        k.torus("charcoal", R * (0.36 + 0.3 * a), 0.006, (0, 0, 0.118), Z, 48, 6)
+    for a in range(4):
+        with k.at((0, 0, 0.114), roll=a * 45 + 22.5):
+            k.box("charcoal", (R * 2 - 0.02, 0.010, 0.010), (0, 0, 0), 0.002, 1)
+    k.cyl("slate", 0.07, 0.06, 0.03, (0, 0, 0.128), Z, 26, 0.006)
+
+
+def fan_blades(k):
+    R = 0.40
+    k.cyl("slate", 0.085, 0.075, 0.06, (0, 0, 0.0), Z, 26, 0.008)
+    for i in range(5):
+        with k.at((0, 0, 0), roll=i * 72):
+            pts = [(0.05, -0.03), (0.16, -0.085), (R * 0.92, -0.10), (R * 0.98, 0.0), (R * 0.9, 0.075), (0.16, 0.055), (0.05, 0.03)]
+            with k.at((0, 0, 0), m=rx(24)):
+                k.prism("orange_soft", K.fillet([(x, y, 0.02) if i_ in (2, 3, 4) else (x, y, 0.0) for i_, (x, y) in enumerate(pts)]), -0.004, 0.004, "z", bevel=0.002, segs=1, name="Blade")
+
+
+def dock_beacon(k):
+    """Signal lamp over the airlock: dark until somebody docks (the game
+    lights the dome). Origin: wall plane, middle."""
+    k.rbox("cream", (0.62, 0.20, 0.05), (0, 0, 0.025), 0.05, "z", 0.008, name="Plate")
+    k.rbox("slate", (0.30, 0.13, 0.02), (-0.13, 0, 0.056), 0.025, "z", 0.004, name="Panel")
+    k.decal(k.sheet.draw(256, 110, dock_art), (0.27, 0.105), (-0.13, 0, 0.0665), Z, Y, "slate")
+    k.cyl("charcoal", 0.075, 0.07, 0.03, (0.19, 0, 0.062), Z, 30, 0.006)
+    for a in range(3):
+        with k.at((0.19, 0, 0.12), roll=a * 60):
+            k.tube("steel_soft", [(-0.066, 0, -0.045), (-0.066, 0, 0.01), (0, 0, 0.05), (0.066, 0, 0.01), (0.066, 0, -0.045)], 0.0045, 7, 6, name="Cage")
+
+
+def beacon_dome(k):
+    k.lathe("orange", [(0.0, 0.092), (0.03, 0.088, 0.01), (0.052, 0.062, 0.016), (0.054, 0.0), (0.0, 0.0)], (0, 0, 0), Z, 28, name="Dome", k=5)
+
+
+def dock_art(d, w, h, im):
+    d.rectangle((0, 0, w, h), fill="#2e3540")
+    d.rounded_rectangle((w * 0.04, h * 0.12, w * 0.38, h * 0.88), h * 0.1, outline="#7fd3d6", width=int(h * 0.05))
+    d.line((w * 0.21, h * 0.12, w * 0.21, h * 0.88), fill="#7fd3d6", width=int(h * 0.04))
+    K.text_fit(d, (w * 0.44, h * 0.14, w * 0.96, h * 0.52), "HAVA", "BarlowCondensed-Bold", CREAM, "lm")
+    K.text_fit(d, (w * 0.44, h * 0.5, w * 0.96, h * 0.88), "KİLİDİ", "BarlowCondensed-Bold", CREAM, "lm")
+
+
 KITS = {
     "props_bench": ({"ToolRail": tool_rail, "ToolChest": tool_chest, "MachineStand": machine_stand, "Stool": stool, "Mug": mug, "Notebook": notebook, "Radio": radio,
                      "Kettle": kettle, "PowderRack": powder_box, "Goggles": goggles}, 2048,
@@ -1795,6 +1932,8 @@ KITS = {
                     dict(density={"SuitRack": 1.2, "PegBoard": 1.2}, edge_r=0.005, sheet_size=3072)),
     "props_beam": ({"BeamConsole": beam_console, "BeamSeat": beam_seat, "SlingLoad": sling_load, "Pallet": pallet, "Barrel": barrel, "Canister": canister,
                     "HangingPlant": hanging_plant, "PendantLamp": pendant_lamp}, 2048, dict(density={"BeamConsole": 1.3}, edge_r=0.005)),
+    "props_upper": ({"SignCeviz": sign_ceviz, "DuctRun": duct_run, "WallFan": wall_fan, "FanBlades": fan_blades, "DockBeacon": dock_beacon, "BeaconDome": beacon_dome},
+                    2048, dict(density={"DockBeacon": 1.8, "BeaconDome": 1.5, "DuctRun": 0.8}, edge_r=0.005)),
 }
 
 

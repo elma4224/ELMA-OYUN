@@ -119,12 +119,14 @@ func test_modules_are_blender_kits_with_baked_materials() -> bool:
 	var room: WorkshopRoom = await _room()
 	var ok := true
 	var known := {}
-	for path in [Hangar.WALLS, Hangar.FLOOR, Hangar.CEILING, Hangar.RIBS, Hangar.METAL, Hangar.OPENINGS, Hangar.DOOR, Hangar.GLASS, Hangar.LINES, Hangar.BACKDROP, Hangar.MOON]:
+	for path in [Hangar.WALLS, Hangar.FLOOR, Hangar.CEILING, Hangar.RIBS, Hangar.METAL, Hangar.OPENINGS, Hangar.DOOR, Hangar.GLASS, Hangar.LINES]:
 		for m in GlbModels.meshes(path).values():
 			known[m] = path
 	var count := 0
 	var mats := {}
 	for n in room.get_node("Hangar").find_children("*", "GeometryInstance3D", true, false):
+		if room.get_node("Hangar/Space").is_ancestor_of(n):
+			continue                                    # outside: SpaceView, see below
 		var mi := n as MeshInstance3D
 		ok = _check(mi != null and known.has(mi.mesh), "%s is not a Blender kit mesh" % n.name) and ok
 		if mi == null:
@@ -206,4 +208,38 @@ func test_texture_compression_settings() -> bool:
 			else:
 				ok = _check(mode == 2 and cfg.get_value("params", "compress/high_quality", false) and nm != 1, "%s: not high-quality VRAM compressed" % png) and ok
 	ok = _check(n > 40 and normals > 10, "only %d textures (%d normal maps) found" % [n, normals]) and ok
+	return ok
+
+
+## Outside: the planet with its open side fills a good part of the view from
+## the middle window, nothing out there casts shadows or sits in the hangar,
+## and the whole sky stays within a small computer's budget.
+func test_the_windows_look_out_on_the_broken_planet() -> bool:
+	var room: WorkshopRoom = await _room()
+	var space := (room.get_node("Hangar") as Hangar).space
+	var ok := _check(space != null and space.zuva != null, "no planet outside")
+	var tris := 0
+	var draws := 0
+	for n in space.find_children("*", "GeometryInstance3D", true, false):
+		var gi := n as GeometryInstance3D
+		draws += 1
+		ok = _check(gi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s casts shadows" % n.name) and ok
+		ok = _check(gi.material_override is ShaderMaterial and (gi.material_override as ShaderMaterial).shader != null, "%s has no space shader" % n.name) and ok
+		var mesh: Mesh = (n as MeshInstance3D).mesh if n is MeshInstance3D else (n as MultiMeshInstance3D).multimesh.mesh
+		var count := 1 if n is MeshInstance3D else (n as MultiMeshInstance3D).multimesh.instance_count
+		ok = _check(mesh != null, "%s has no mesh" % n.name) and ok
+		if mesh != null:
+			for s in mesh.get_surface_count():
+				tris += count * mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX].size() / 3
+	ok = _check(draws <= 16 and tris < 1500000, "outside: %d draws, %d triangles" % [draws, tris]) and ok
+	# from the bench the planet's centre lies behind a window, not behind the wall
+	var eye := Vector3(0, 1.6, 2.4)
+	var to := (space.zuva.position - eye).normalized()
+	var at := eye + to * ((Hangar.WIN_Z - eye.z) / to.z)
+	var seen := false
+	for w: Vector2 in Hangar.WINDOWS:
+		seen = seen or (at.x > w.x and at.x < w.y and absf(at.y - Hangar.WIN_CY) < 0.75)
+	ok = _check(seen, "the planet hides behind the wall at %s" % at) and ok
+	ok = _check(space.zuva.position.length() - SpaceView.ZUVA_R * 2.4 > 60.0, "the ring reaches the station") and ok
+	room.free()
 	return ok

@@ -1,0 +1,370 @@
+class_name GameHud
+extends CanvasLayer
+## What lies over the picture while playing: a goal slip (upper left), the
+## purse with the two station gauges (upper right), notes that come and go
+## under it, and at the bench the tool strip and the geode's own slip. Few
+## words, large type, nothing that blinks.
+
+const NOTE_TIME := 5.5
+const SAID_TIME := 3.6
+
+var state: GameState
+var room: WorkshopRoom
+var root: Control
+var goal: PanelContainer
+var purse: PanelContainer
+var strip: PanelContainer
+var geode: PanelContainer
+var said: PanelContainer
+var keys: Control
+var _goal_box: VBoxContainer
+var _goal_id := ""
+var _money: Label
+var _money_shown := 0.0
+var _energy: Control
+var _air: Control
+var _notes: VBoxContainer
+var _tools: HBoxContainer
+var _tool_name: Label
+var _geode_box: VBoxContainer
+var _said_label: Label
+var _said_left := 0.0
+var _slow := 0.0
+
+
+func _init() -> void:
+	layer = 4
+	name = "GameHud"
+
+
+func setup(p_state: GameState, p_room: WorkshopRoom) -> void:
+	state = p_state
+	room = p_room
+	root = Control.new()
+	root.name = "Root"
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = UiKit.theme()
+	add_child(root)
+	_build_goal()
+	_build_purse()
+	_build_bench()
+	_build_said()
+	_build_keys()
+	state.money_changed.connect(_on_money)
+	state.notice.connect(note)
+	state.story_changed.connect(_on_story)
+	state.orders_changed.connect(_refresh_slow)
+	state.tool_added.connect(func(id: String) -> void:
+		note("Yeni alet: %s" % ToolData.info(id)["name"], "check")
+		_show_strip())
+	state.trust_changed.connect(func(who: String, level: int, up: bool) -> void:
+		if up:
+			note("%s: %s" % [VisitData.who(who)["name"], GameState.TRUST_NAMES[level]], "cups"))
+	state.research_done.connect(func(id: String) -> void: note(ResearchScreen.gives_text(id), "gear"))
+	state.memory_changed.connect(func(_id: String, st: String) -> void:
+		if st == "found":
+			note("Taş sustu. Sesi çok kısık, okuyucu gerek.", "page"))
+	state.order_done.connect(func(o: Dictionary, on_time: bool) -> void:
+		note("Sipariş teslim edildi: %d zerre" % (int(o["pay"]) + (int(o["bonus"]) if on_time else 0)), "check"))
+	var gb := room.geode_bench
+	gb.said.connect(say)
+	gb.geode_changed.connect(_show_geode)
+	gb.state_changed.connect(func(_s: int) -> void: _show_geode())
+	gb.geode_hit.connect(func(_i: int, _m: int, _sweet: bool, _t: String, _r: String, _p: Vector3) -> void: _show_geode.call_deferred())
+	room.tools.tool_changed.connect(func(_id: String) -> void: _show_strip())
+	room.player.mode_changed.connect(func(_m: String) -> void: show_mode())
+	_money_shown = state.money
+	_show_money()
+	_show_goal()
+	_show_strip()
+	_show_geode()
+	_refresh_slow()
+	show_mode()
+
+
+# --- the goal ----------------------------------------------------------------------------
+
+func _build_goal() -> void:
+	_goal_box = UiKit.column(0)
+	goal = UiKit.boxed(UiKit.slip_box(Vector2(18, 12)), _goal_box)
+	goal.name = "Goal"
+	goal.position = Vector2(26, 24)
+	goal.custom_minimum_size.x = 290
+	root.add_child(goal)
+
+
+func _show_goal() -> void:
+	UiKit.clear(_goal_box)
+	var s := StoryData.current(state)
+	goal.visible = not s.is_empty()
+	if s.is_empty():
+		return
+	_goal_id = s["id"]
+	var pr := StoryData.progress_text(s, state)
+	_goal_box.add_child(UiKit.row(8, [UiKit.grow(UiKit.heading(s["title"], 23)), UiKit.text(pr, 18, UiKit.ORANGE, UiKit.STRONG)]))
+	var p := UiKit.para(s["goal"], 17.5, UiKit.INK)
+	p.custom_minimum_size.x = 254
+	_goal_box.add_child(p)
+	goal.reset_size()
+
+
+func _on_story() -> void:
+	var s := StoryData.current(state)
+	if not s.is_empty() and s["id"] == _goal_id:
+		_show_goal()
+		return
+	UiSounds.play("write")
+	if not is_inside_tree():
+		_show_goal()
+		return
+	var t := create_tween()
+	t.tween_property(goal, "position:x", -340.0, 0.28).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+	t.tween_callback(_show_goal)
+	t.tween_property(goal, "position:x", 26.0, 0.34).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+
+
+# --- purse and gauges --------------------------------------------------------------------
+
+func _build_purse() -> void:
+	_money = UiKit.text("0", 27, UiKit.INK, UiKit.STRONG)
+	_energy = UiKit.gauge(1.0, 92, GameState.LOW)
+	_air = UiKit.gauge(1.0, 92, GameState.LOW)
+	var money := UiKit.row(6, [UiKit.mark("shard", 26, UiKit.PURPLE), _money])
+	money.custom_minimum_size.x = 92
+	var row := UiKit.row(18, [money, UiKit.row(5, [UiKit.mark("bolt", 21), _energy]), UiKit.row(5, [UiKit.mark("air", 21), _air])])
+	purse = UiKit.boxed(UiKit.slip_box(Vector2(18, 9)), row)
+	purse.name = "Purse"
+	purse.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	purse.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	purse.offset_right = -26
+	purse.offset_left = -26
+	purse.offset_top = 24
+	root.add_child(purse)
+	_notes = UiKit.column(10)
+	_notes.name = "Notes"
+	_notes.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_notes.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_notes.offset_right = -26
+	_notes.offset_left = -26
+	_notes.offset_top = 92
+	_notes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_notes)
+
+
+func _on_money(_value: int, delta: int) -> void:
+	if delta > 0:
+		UiSounds.play("coin")
+	if not is_inside_tree():
+		_money_shown = state.money
+		_show_money()
+
+
+func _show_money() -> void:
+	_money.text = str(roundi(_money_shown))
+
+
+## A slip that slides in, stays a while and goes.
+func note(s: String, mark := "page") -> void:
+	while _notes.get_child_count() >= 3:
+		var old := _notes.get_child(0)
+		_notes.remove_child(old)
+		old.queue_free()
+	var l := UiKit.para(s, 18)
+	l.custom_minimum_size.x = 290
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var p := UiKit.boxed(UiKit.slip_box(Vector2(16, 10)), UiKit.row(10, [UiKit.mark(mark, 22, UiKit.ORANGE), l]))
+	p.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_notes.add_child(p)
+	UiSounds.play("write")
+	if not is_inside_tree():
+		return
+	p.modulate.a = 0.0
+	var t := p.create_tween()
+	t.tween_property(p, "modulate:a", 1.0, 0.2)
+	t.tween_interval(NOTE_TIME)
+	t.tween_property(p, "modulate:a", 0.0, 0.35)
+	t.tween_callback(p.queue_free)
+
+
+# --- the bench ---------------------------------------------------------------------------
+
+func _build_bench() -> void:
+	_tools = UiKit.row(4)
+	_tool_name = UiKit.text("", 18, UiKit.INK, UiKit.STRONG)
+	_tool_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	strip = UiKit.boxed(UiKit.slip_box(Vector2(12, 8)), UiKit.column(2, [_tools, _tool_name]))
+	strip.name = "ToolStrip"
+	strip.mouse_filter = Control.MOUSE_FILTER_STOP
+	strip.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	strip.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	strip.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	strip.offset_bottom = -20
+	strip.offset_top = -20
+	root.add_child(strip)
+	_geode_box = UiKit.column(4)
+	geode = UiKit.boxed(UiKit.slip_box(Vector2(16, 11)), _geode_box)
+	geode.name = "GeodeSlip"
+	geode.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	geode.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	geode.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	geode.offset_right = -26
+	geode.offset_left = -26
+	geode.offset_bottom = -20
+	geode.offset_top = -20
+	geode.custom_minimum_size.x = 236
+	root.add_child(geode)
+
+
+func _show_strip() -> void:
+	UiKit.clear(_tools)
+	var held := room.tools.held
+	for id: String in room.tools.available():
+		_tools.add_child(_tool_button(id, id == held))
+	_tool_name.text = ToolData.info(held)["name"]
+	strip.reset_size()
+
+
+func _tool_button(id: String, on: bool) -> Button:
+	var b := Button.new()
+	b.theme_type_variation = "RowButton"
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(62, 62)
+	b.tooltip_text = ToolData.info(id)["job"]
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.pressed.connect(func() -> void: room.tools.choose(id))
+	if on:
+		b.add_theme_stylebox_override("normal", UiKit.frame_box(UiKit.ORANGE_FILL, "frame_bold", Vector2(4, 4)))
+		b.add_theme_stylebox_override("hover", UiKit.frame_box(UiKit.ORANGE_FILL, "frame_bold", Vector2(4, 4)))
+	var im := UiKit.image(UiKit.pic("tool_" + id), 50)
+	im.set_anchors_preset(Control.PRESET_FULL_RECT)
+	im.offset_left = 5
+	im.offset_right = -5
+	im.offset_top = 7
+	im.offset_bottom = -3
+	b.add_child(im)
+	var n := UiKit.text(str(ToolData.RAIL.find(id) + 1), 14, UiKit.INK_SOFT, UiKit.STRONG)
+	n.position = Vector2(6, 1)
+	b.add_child(n)
+	return b
+
+
+func _show_geode() -> void:
+	if room.geode_bench == null:
+		return
+	var gb := room.geode_bench
+	UiKit.clear(_geode_box)
+	if not gb.has_geode():
+		_geode_box.add_child(UiKit.heading("Mat boş", 23))
+		_geode_box.add_child(UiKit.para("Çekim ışınıyla kaya yakala.", 17, UiKit.INK_SOFT))
+		return
+	var memory := gb.shell == GeodeBench.MEMORY
+	_geode_box.add_child(UiKit.heading("Uğuldayan taş" if memory else GeodeBench.SHELL_NAMES.get(gb.shell, gb.shell), 24, UiKit.PURPLE if memory else UiKit.INK))
+	var tip := ""
+	if memory:
+		tip = "Çatalı gezdir, sesi tutunca bekle." if room.tools.held == "fork" else "Vurma. Dinlemek gerek."
+	elif gb.covered(ShellCover.DUST) > GeodeBench.DUST_BLOCKS:
+		tip = "Toz deseni örtüyor."
+	elif gb.covered(ShellCover.ICE) > GeodeBench.ICE_BLOCKS:
+		tip = "Buzlu. Keski kayar."
+	if tip != "":
+		_geode_box.add_child(UiKit.para(tip, 17, UiKit.INK_SOFT))
+	if not memory:
+		_geode_box.add_child(GameHud.pips(gb.hit_index, gb.max_hits))
+		_geode_box.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Sağlamlık", 16, UiKit.INK_SOFT)), UiKit.gauge(gb.integrity / 100.0, 118, 0.0)]))
+	geode.reset_size()
+
+
+## One printed mark per blow the shell needs; the done ones are filled.
+static func pips(done: int, all: int) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(all * 24.0, 18)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func() -> void:
+		for i in all:
+			var r := Rect2(i * 24.0 + 1.0, 4.0, 18.0, 10.0)
+			if i < done:
+				c.draw_rect(r, UiKit.ORANGE_FILL)
+			c.draw_rect(r, UiKit.INK, false, 1.5))
+	return c
+
+
+# --- short lines and key hints ---------------------------------------------------------------
+
+func _build_said() -> void:
+	_said_label = UiKit.text("", 23, UiKit.INK, UiKit.HAND)
+	said = UiKit.boxed(UiKit.slip_box(Vector2(20, 7)), _said_label)
+	said.name = "Said"
+	said.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	said.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	said.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	said.offset_bottom = -138
+	said.offset_top = -138
+	said.visible = false
+	root.add_child(said)
+
+
+## One short line low in the middle of the picture.
+func say(s: String) -> void:
+	_said_label.text = s
+	_said_left = SAID_TIME
+	said.visible = true
+	said.modulate.a = 1.0
+	said.reset_size()
+
+
+func _build_keys() -> void:
+	keys = UiKit.boxed(UiKit.slip_box(Vector2(14, 7)), UiKit.row(8, [UiKit.key("J", 15), UiKit.text("Defter", 17), UiKit.gap(4.0), UiKit.key("Esc", 15), UiKit.text("Mola", 17)]))
+	keys.name = "Keys"
+	keys.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	keys.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	keys.offset_left = 26
+	keys.offset_bottom = -20
+	keys.offset_top = -20
+	root.add_child(keys)
+
+
+## Which slips belong to the current mode.
+func show_mode() -> void:
+	var bench: bool = room.player.mode == WorkshopPlayer.BENCH and not room.player.is_transitioning()
+	strip.visible = bench and room.tools.available().size() > 1
+	geode.visible = bench
+	keys.visible = not bench and not room.player.busy and state.chapter() <= 1
+
+
+## Hides everything (visits, beam, menus) or brings it back.
+func set_shown(on: bool) -> void:
+	visible = on
+
+
+func _process(delta: float) -> void:
+	if state == null:
+		return
+	if absf(_money_shown - state.money) > 0.5:
+		var step := maxf(absf(state.money - _money_shown) * 5.0, 12.0) * delta
+		_money_shown = move_toward(_money_shown, state.money, step)
+		_show_money()
+	elif _money_shown != state.money:
+		_money_shown = state.money
+		_show_money()
+	if _said_left > 0.0:
+		_said_left -= delta
+		if _said_left <= 0.0:
+			said.visible = false
+		elif _said_left < 0.4:
+			said.modulate.a = _said_left / 0.4
+	_slow -= delta
+	if _slow <= 0.0:
+		_slow = 0.5
+		_refresh_slow()
+
+
+func _refresh_slow() -> void:
+	UiKit.set_gauge(_energy, state.energy)
+	UiKit.set_gauge(_air, state.air)
+	var s := StoryData.current(state)
+	if not s.is_empty() and s["id"] == _goal_id:
+		var pr := StoryData.progress_text(s, state)
+		var l := _goal_box.get_child(0).get_child(1) as Label if _goal_box.get_child_count() > 0 else null
+		if l != null and l.text != pr:
+			l.text = pr

@@ -1,0 +1,185 @@
+class_name RoomLife
+extends Node
+## What moves in the hangar by itself: the wall fan, the power unit's needle
+## and burning crystals, the beacon over the airlock when somebody waits
+## outside, the laser platform at work, and the drones passing the windows.
+
+const FAN_SPIN := 3.4                          # rad/s with clean air
+const NEEDLE := Vector2(135.0, -135.0)         # dial needle at empty and at full (degrees)
+const BEACON := Color("ffb15c")
+const LASER_SPIN := 0.55
+const LASER_AT := Vector3(0, 0.70, 0)          # where the three lasers meet (platform space)
+const FLIGHT_TIME := 9.0
+const FLIGHT := [Vector3(9.5, 3.4, -11.5), Vector3(1.6, 1.5, -7.6), Vector3(-9.5, 2.8, -10.5)]
+
+var room: WorkshopRoom
+var state: GameState
+var calling := false                           # somebody waits at the airlock
+var fan: Node3D
+var needle: Node3D
+var arms: Node3D
+var drone: Node3D
+var _crystals: StandardMaterial3D
+var _crystal_light: OmniLight3D
+var _dome: StandardMaterial3D
+var _dome_light: OmniLight3D
+var _beams: Array[MeshInstance3D] = []
+var _laser_stone: Node3D
+var _laser_shell := ""
+var _t := 0.0
+var _flight := -1.0
+var _trips := 0.0
+
+
+func setup(p_room: WorkshopRoom, p_state: GameState) -> void:
+	room = p_room
+	state = p_state
+	name = "Life"
+	var pieces := room.props.pieces
+	fan = _part(pieces["WallFan"], "props_upper", "FanBlades", Vector3(0, 0, 0.06))
+	var unit := pieces["PowerUnit"] as Node3D
+	var crystals := _part(unit, "props_machines", "PowerCrystals", Vector3.ZERO)
+	_crystals = _own_material(crystals)
+	_part(unit, "props_machines", "PowerGlass", Vector3.ZERO)
+	needle = _part(unit, "props_machines", "PowerNeedle", Vector3(0.27, 0.64, 0.4375))
+	_crystal_light = room.light.omni("Burner", Color("d9efe9"), 0.5, 1.3, Vector3(-0.24, 0.55, 0.62), unit)
+	var beacon := pieces["DockBeacon"] as Node3D
+	var dome := _part(beacon, "props_upper", "BeaconDome", Vector3(0.19, 0, 0.077))
+	_dome = _own_material(dome)
+	_dome_light = room.light.omni("Beacon", BEACON, 0.0, 5.0, Vector3(0.19, 0.0, 0.35), beacon)
+	var laser := room.machines["laser"] as Node3D
+	arms = _part(laser, "props_machines", "LaserArms", Vector3.ZERO)
+	for i in 3:
+		var a := TAU * i / 3.0
+		var head := Vector3(sin(a) * 0.25, 1.0, cos(a) * 0.25)
+		_beams.append(_beam_mesh(arms, head, LASER_AT))
+	drone = Node3D.new()
+	drone.name = "Drone"
+	room.add_child(drone)
+	_part(drone, "props_machines", "Drone", Vector3.ZERO)
+	drone.visible = false
+	_show()
+
+
+func _part(parent: Node3D, kit: String, mesh: String, at: Vector3) -> Node3D:
+	var n := GlbModels.mesh_instance("res://assets/models/hangar_props/%s.glb" % kit, mesh, mesh)
+	n.position = at
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(n)
+	return n
+
+
+## A copy of the baked material, so only its glow can change here.
+func _own_material(n: Node3D) -> StandardMaterial3D:
+	var mi := n as MeshInstance3D
+	var m := mi.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
+	mi.set_surface_override_material(0, m)
+	return m
+
+
+func _beam_mesh(parent: Node3D, from: Vector3, to: Vector3) -> MeshInstance3D:
+	var c := CylinderMesh.new()
+	c.top_radius = 0.0035
+	c.bottom_radius = 0.0035
+	c.height = 1.0
+	c.radial_segments = 8
+	c.cap_top = false
+	c.cap_bottom = false
+	var mi := MeshInstance3D.new()
+	mi.name = "Laser"
+	mi.mesh = c
+	var m := ShaderMaterial.new()
+	m.shader = load("res://assets/shaders/beam.gdshader")
+	m.set_shader_parameter("colour", Color("ff8a5a"))
+	m.set_shader_parameter("strained", Color("ff8a5a"))
+	m.set_shader_parameter("power", 9.0)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var axis := to - from
+	var b := Basis.IDENTITY
+	b.y = axis.normalized()
+	b.x = Vector3.UP.cross(b.y).normalized()
+	b.z = b.x.cross(b.y)
+	mi.transform = Transform3D(Basis(b.x, axis, b.z), (from + to) / 2.0)
+	parent.add_child(mi)
+	return mi
+
+
+func _process(delta: float) -> void:
+	step(delta)
+
+
+func step(delta: float) -> void:
+	_t += delta
+	var air := 1.0 if state == null else state.air
+	fan.rotation.z -= FAN_SPIN * lerpf(0.25, 1.0, clampf(air * 2.0, 0.0, 1.0)) * delta
+	_show()
+	_fly(delta)
+	if _laser_on():
+		arms.rotation.y += LASER_SPIN * delta
+
+
+func _show() -> void:
+	var energy := 1.0 if state == null else state.energy
+	needle.rotation.z = deg_to_rad(lerpf(NEEDLE.x, NEEDLE.y, energy) + 1.6 * sin(_t * 2.1) + 0.8 * sin(_t * 5.3))
+	var burn := (0.25 + 1.5 * energy) * (1.0 + 0.10 * sin(_t * 1.7) + 0.05 * sin(_t * 4.1))
+	_crystals.emission_energy_multiplier = burn
+	_crystal_light.light_energy = 0.28 * burn
+	# the beacon breathes, it does not flash
+	var call := 0.5 - 0.5 * cos(_t * 2.4) if calling else 0.0
+	_dome.emission_energy_multiplier = 0.15 + 2.4 * call
+	_dome_light.light_energy = 1.6 * call
+	_show_laser()
+
+
+func _laser_on() -> bool:
+	return state != null and state.has_tool("laser") and not state.bin.is_empty() and state.tray_free() > 0
+
+
+## The next rock of the bin stands on the platform while the lasers work.
+func _show_laser() -> void:
+	var on := _laser_on()
+	for b in _beams:
+		b.visible = on and fmod(_t, 3.1) < 2.5
+	var shell := ""
+	if on:
+		for g in state.bin:
+			if g["shell"] != "ani_tasi":
+				shell = g["shell"]
+				break
+	if shell == _laser_shell:
+		return
+	_laser_shell = shell
+	if _laser_stone != null:
+		_laser_stone.queue_free()
+		_laser_stone = null
+	if shell != "":
+		_laser_stone = HangarProps.whole_geode(shell, 0.082, 40)
+		_laser_stone.position = Vector3(0, 0.652, 0)
+		(room.machines["laser"] as Node3D).add_child(_laser_stone)
+
+
+## A drone crosses the windows with a rock under its belly on its way home.
+func _fly(delta: float) -> void:
+	if state == null or state.drone_count() == 0:
+		return
+	if _flight < 0.0:
+		_trips -= delta
+		if _trips <= 0.0:
+			_flight = 0.0
+			_trips = GameState.DRONE_TRIP / state.drone_count() * 0.5
+		return
+	_flight += delta / FLIGHT_TIME
+	if _flight >= 1.0:
+		_flight = -1.0
+		drone.visible = false
+		return
+	var a: Vector3 = FLIGHT[0]
+	var b: Vector3 = FLIGHT[1]
+	var c: Vector3 = FLIGHT[2]
+	var p := a.lerp(b, _flight).lerp(b.lerp(c, _flight), _flight)
+	var ahead := a.lerp(b, _flight + 0.02).lerp(b.lerp(c, _flight + 0.02), _flight + 0.02)
+	drone.visible = true
+	drone.position = p + Vector3(0, 0.08 * sin(_t * 2.0), 0)
+	var way := (ahead - p).normalized()
+	drone.basis = Basis.looking_at(-way.lerp(Vector3(0, 0, 1), 0.25), Vector3.UP).rotated(Vector3(0, 0, 1), 0.10 * sin(_t * 1.3)).scaled(Vector3.ONE * 1.7)

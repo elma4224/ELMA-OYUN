@@ -1,0 +1,158 @@
+class_name SpaceView
+extends Node3D
+## What the windows look out on (assets/space, made by tools/space/build_space.py):
+## the sky, the broken planet Zuva with the ring of its rubble, and stones
+## drifting past the station. The shaders light all of it with a sun of its own;
+## no lamp of the station reaches it.
+
+const DIR := "res://assets/space/"
+const SUN := Vector3(-0.80, 0.45, 0.40)          # toward the sun, for everything out there
+const SKY_R := 1400.0
+const ZUVA_AZ := -6.0                            # where Zuva stands from the hangar (degrees, distance)
+const ZUVA_EL := -2.0
+const ZUVA_DIST := 400.0
+const ZUVA_R := 74.0
+const BITE := Vector3(0.66, 0.10, 0.74)          # the open side (tools/space BITE)
+const RING_TILT := Vector3(17.0, 0.0, -14.0)
+const RING_SPIN := 0.0022                        # rad/s
+const LANE := 150.0                              # drifting stones wrap in a lane this wide
+
+var zuva: Node3D
+var _ring: Node3D
+var _t := 0.0
+
+
+func build(seed_value := 7) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var ball := SphereMesh.new()
+	ball.radius = SKY_R
+	ball.height = SKY_R * 2.0
+	ball.radial_segments = 32
+	ball.rings = 16
+	var sky := _part(self, "Sky", ball, _mat("space_sky", {"sky": load(DIR + "sky.png")}))
+	sky.custom_aabb = AABB(Vector3.ONE * -SKY_R, Vector3.ONE * SKY_R * 2.0)
+	zuva = Node3D.new()
+	zuva.name = "Zuva"
+	add_child(zuva)
+	zuva.position = direction(ZUVA_AZ, ZUVA_EL) * ZUVA_DIST
+	var skin := {"skin": load(DIR + "zuva_albedo.png"), "bumps": load(DIR + "zuva_bumps.png"), "sun": SUN}
+	var body := _part(zuva, "Body", _mesh("zuva.glb", "Zuva"), _mat("space_zuva", skin))
+	body.scale = Vector3.ONE * ZUVA_R
+	var shell := SphereMesh.new()
+	shell.radius = 1.0
+	shell.height = 2.0
+	shell.radial_segments = 96
+	shell.rings = 48
+	var air := _part(zuva, "Air", shell, _mat("space_air", {"sun": SUN}))
+	air.scale = Vector3.ONE * ZUVA_R * 1.045
+	_build_ring(rng)
+	_build_wound(rng)
+	_build_lane(rng)
+
+
+## Unit vector from azimuth (0 = straight out of the windows, + right) and elevation.
+static func direction(az: float, el: float) -> Vector3:
+	var a := deg_to_rad(az)
+	var e := deg_to_rad(el)
+	return Vector3(sin(a) * cos(e), sin(e), -cos(a) * cos(e))
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	if _ring != null:
+		_ring.rotate_object_local(Vector3.UP, RING_SPIN * delta)
+		zuva.get_node("Body").rotation_degrees = Vector3(0.0, 5.0 * sin(_t * 0.008), 1.5 * sin(_t * 0.005))
+
+
+## The rubble that has spread into a tilted ring round the planet.
+func _build_ring(rng: RandomNumberGenerator) -> void:
+	var tilt := Node3D.new()
+	tilt.name = "RingTilt"
+	tilt.rotation_degrees = RING_TILT
+	zuva.add_child(tilt)
+	_ring = Node3D.new()
+	_ring.name = "Ring"
+	tilt.add_child(_ring)
+	for kind in 4:
+		var places := []
+		for i in (420 if kind > 1 else 90):
+			var r := ZUVA_R * (1.42 + 0.92 * pow(rng.randf(), 1.4) + (0.09 if rng.randf() < 0.3 else 0.0))
+			var a := rng.randf() * TAU
+			var big := pow(rng.randf(), 5.0)
+			var s := lerpf(0.35, 4.2, big) if kind > 1 else lerpf(0.8, 5.5, big)
+			places.append([Vector3(cos(a) * r, rng.randfn(0.0, 2.6), sin(a) * r), s, 0.25, 0.0, rng.randf_range(0.75, 1.0)])
+		_cloud(_ring, "Ring%d" % kind, kind, places, rng, 0.0)
+
+
+## Pieces still leaving the open side.
+func _build_wound(rng: RandomNumberGenerator) -> void:
+	for kind in 2:
+		var places := []
+		for i in 46:
+			var out := pow(rng.randf(), 1.2)
+			var side := Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * lerpf(0.42, 0.75, out)
+			var dir := (BITE.normalized() + side + Vector3(0.35, 0.16, 0.0) * out).normalized()
+			var s := lerpf(4.2, 0.6, sqrt(out)) * rng.randf_range(0.3, 1.0)
+			places.append([dir * ZUVA_R * lerpf(1.02, 1.9, out), s, 0.18, 0.0, 1.0])
+		_cloud(zuva, "Wound%d" % kind, kind, places, rng, 0.0)
+
+
+## Stones that drift past the windows, from far ones down to grit near the glass.
+func _build_lane(rng: RandomNumberGenerator) -> void:
+	for kind in 4:
+		var places := []
+		for i in 24:
+			var near := rng.randf()
+			var z := -lerpf(9.0, 150.0, near * near)
+			var s := lerpf(0.05, 2.1, pow(rng.randf(), 2.5)) * clampf(-z / 32.0, 0.35, 1.6)
+			places.append([Vector3(rng.randf_range(-LANE, LANE) * 0.5, rng.randfn(1.0, 1.0) + rng.randfn() * -z * 0.16, z), s, rng.randf_range(0.05, 0.5), rng.randf_range(0.12, 0.5), 1.0])
+		for i in 40:                                              # grit
+			var z := -rng.randf_range(6.5, 26.0)
+			places.append([Vector3(rng.randf_range(-LANE, LANE) * 0.5, rng.randf_range(-5.0, 9.0), z), rng.randf_range(0.006, 0.03), rng.randf_range(0.3, 1.4), rng.randf_range(0.1, 0.35), 1.0])
+		_cloud(self, "Lane%d" % kind, kind, places, rng, LANE)
+
+
+## `places`: [position, size, spin, drift, brightness]
+func _cloud(parent: Node3D, n: String, kind: int, places: Array, rng: RandomNumberGenerator, span: float) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = _mesh("rocks.glb", "Rock%d" % kind)
+	mm.instance_count = places.size()
+	var reach := 1.0
+	for i in places.size():
+		var p: Array = places[i]
+		var b := Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU).scaled(Vector3.ONE * float(p[1]))
+		mm.set_instance_transform(i, Transform3D(b, p[0]))
+		mm.set_instance_custom_data(i, Color(rng.randf(), float(p[2]) * (1.0 if rng.randf() < 0.5 else -1.0), p[3], p[4]))
+		reach = maxf(reach, (p[0] as Vector3).length() + float(p[1]))
+	var mi := MultiMeshInstance3D.new()
+	mi.name = n
+	mi.multimesh = mm
+	mi.material_override = _mat("space_rock", {"sun": SUN, "span": span})
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.custom_aabb = AABB(Vector3.ONE * -reach, Vector3.ONE * reach * 2.0)
+	parent.add_child(mi)
+
+
+static func _mesh(file: String, mesh_name: String) -> Mesh:
+	return GlbModels.meshes(DIR + file).get(mesh_name)
+
+
+static func _mat(shader: String, values: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://assets/shaders/%s.gdshader" % shader)
+	for k in values:
+		m.set_shader_parameter(k, values[k])
+	return m
+
+
+func _part(parent: Node3D, n: String, mesh: Mesh, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = n
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
