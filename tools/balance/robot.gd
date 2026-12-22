@@ -15,7 +15,7 @@ extends SceneTree
 ## long run can be taken up again from any point.
 ##
 ## Every line starts with the game's own clock. FAIL lines are what to look at;
-## the last line counts them.
+## the last line counts them. Script errors are fails too, one for each place.
 
 const STEP := 0.24                     # walking grid, metres
 const LOOK := 90.0                     # mouse pixels a frame when turning
@@ -27,6 +27,24 @@ var fails := 0
 var mouse := Vector2(640, 360)
 var did := {}                          # what was done how often
 var until := 0.0
+var errors := Errors.new()
+
+
+## The engine only prints a script error and goes on; this one keeps count.
+class Errors extends Logger:
+	var places := {}                   # "file:line  what" -> how often
+	var _lock := Mutex.new()
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String, _editor: bool, kind: int, _traces: Array[ScriptBacktrace]) -> void:
+		if kind != ERROR_TYPE_SCRIPT:
+			return
+		_lock.lock()
+		var k := "%s:%d  %s" % [file, line, rationale if rationale != "" else code]
+		places[k] = int(places.get(k, 0)) + 1
+		_lock.unlock()
+
+	func many() -> bool:
+		return places.values().any(func(n: int) -> bool: return n > 500)
 
 
 func _initialize() -> void:
@@ -34,6 +52,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	OS.add_logger(errors)
 	var a := OS.get_cmdline_user_args()
 	until = (float(a[0]) if a.size() > 0 else 12.0) * 60.0
 	var how: String = a[1] if a.size() > 1 else "new"
@@ -69,6 +88,8 @@ func _run() -> void:
 			await _save_and_load()
 	say("money %d, stones %d, tools %s, rooms %s, story %s" % [g.state.money, g.state.stones.size(), g.state.tools, g.state.rooms.values(), g.state.story_done])
 	say("did %s" % [did])
+	for k: String in errors.places:
+		fail("script error, %d times: %s" % [errors.places[k], k])
 	print("ROBOT %s: %d fails" % [how, fails])
 	for f in SaveStore.SLOTS:
 		SaveStore.erase(f)
@@ -81,7 +102,7 @@ func _play() -> void:
 	var stuck := 0
 	var saves := OS.get_environment("ROBOT_SAVES")
 	var next_save := g.state.play_time + 600.0
-	while g.state != null and g.state.ending == "" and g.state.play_time < until and stuck < 6:
+	while g.state != null and g.state.ending == "" and g.state.play_time < until and stuck < 6 and not errors.many():
 		var t := g.state.play_time
 		if saves != "" and t >= next_save:
 			next_save = t + 600.0

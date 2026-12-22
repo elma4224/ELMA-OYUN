@@ -286,6 +286,7 @@ func _build_corners() -> void:
 func lamp(n: String, colour: Color, energy: float, reach: float, at: Vector3, parent: Node3D) -> OmniLight3D:
 	var l := omni(n, colour, energy, reach, at, parent)
 	_powered[l] = energy
+	l.tree_exiting.connect(func() -> void: _powered.erase(l))      # the glow of a crystal goes when the crystal is read
 	_dim(l)
 	return l
 

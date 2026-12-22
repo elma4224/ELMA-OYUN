@@ -209,6 +209,14 @@ func test_the_reader_opens_a_found_memory() -> bool:
 	for i in 30:
 		r.step(0.1)
 	ok = _check(got[0] == "su_canlari" and st.memories["su_canlari"] == "open" and r.waiting_crystal() == "", "the memory was not read: %s" % got[0]) and ok
+	await _tree().process_frame                                    # the read crystal is gone now, and its glow with it
+	st.memories["teras"] = "found"
+	st.memory_changed.emit("teras", "found")
+	var glow := room.find_child("CrystalGlow", true, false) as OmniLight3D
+	room.light.set_power(0.0)
+	var dim := glow.light_energy
+	room.light.set_power(1.0)
+	ok = _check(dim < glow.light_energy * 0.5, "the next crystal does not dim with the ship: %.2f of %.2f" % [dim, glow.light_energy]) and ok
 	room.free()
 	return ok
 
