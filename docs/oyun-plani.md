@@ -45,7 +45,7 @@ Süre: 8–15 saat. Sonunda eve dönebilirsin ya da kalabilirsin.
 | Rezonans çatalı | anı taşları | doğru tonu bulunca taş kırılmadan açılır |
 | Lazer platformu | otomatik kırma | oyunun geç bölümünde, pahalı ve zor |
 
-**Karar 11:** Kırma da otomatik olabilir, ama ancak ileride ve zor alınan lazer platformuyla. Elle kırmak her zaman daha kaliteli sonuç verir.
+**Karar 11:** Toplama, ayıklama ve kırma zamanla otomatikleşir. İlk dron kaya toplar. İkinci dron tepsideki taşları depoya taşır; raflar türüne göre sıralı durur (tepside son dört taş kalır, oyuncu tezgâhtayken tepsiye dokunmaz). Kırma ancak ileride ve zor alınan lazer platformuyla otomatik olur. Elle kırmak her zaman daha kaliteli sonuç verir.
 
 ## 5. Bakım: hafif bir dikkat
 

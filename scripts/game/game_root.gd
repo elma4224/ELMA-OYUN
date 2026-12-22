@@ -437,7 +437,7 @@ func _tea_text() -> String:
 
 func _drone_text() -> String:
 	if state.bin.size() >= state.bin_size():
-		return "Cevher kutusu dolu. Dronlar yuvada bekliyor."
+		return "Cevher kutusu dolu, yeni kaya aranmıyor." if state.drone_count() > 1 else "Cevher kutusu dolu. Dron yuvada bekliyor."
 	return "%s %d saniye sonra bir kaya bırakacak." % ["İki dron" if state.drone_count() > 1 else "Dron", maxi(1, ceili(state.drone_wait / (state.machine_speed() * state.drone_count())))]
 
 

@@ -257,7 +257,8 @@ func _show_geode() -> void:
 	UiKit.clear(_geode_box)
 	if not gb.has_geode():
 		_geode_box.add_child(UiKit.heading("Mat boş", 23))
-		_geode_box.add_child(UiKit.para("Çekim ışınıyla kaya yakala.", 17, UiKit.INK_SOFT))
+		_geode_box.add_child(_geode_tip("Çekim ışınıyla kaya yakala."))
+		geode.reset_size()
 		return
 	var memory := gb.shell == GeodeBench.MEMORY
 	_geode_box.add_child(UiKit.heading("Uğuldayan taş" if memory else GeodeBench.SHELL_NAMES.get(gb.shell, gb.shell), 24, UiKit.PURPLE if memory else UiKit.INK))
@@ -269,7 +270,7 @@ func _show_geode() -> void:
 	elif gb.covered(ShellCover.ICE) > GeodeBench.ICE_BLOCKS:
 		tip = "Buzlu. Keski kayar." if gb.workable() else "Buzlu. Isı tabancası ister."
 	if tip != "":
-		_geode_box.add_child(UiKit.para(tip, 17, UiKit.INK_SOFT))
+		_geode_box.add_child(_geode_tip(tip))
 	if not memory:
 		_geode_box.add_child(GameHud.pips(gb.hit_index, gb.max_hits))
 		_geode_box.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Sağlamlık", 16, UiKit.INK_SOFT)), UiKit.gauge(gb.integrity / 100.0, 118, 0.0)]))
@@ -281,6 +282,13 @@ func _show_geode() -> void:
 		_geode_box.add_child(UiKit.dotted())
 		_geode_box.add_child(UiKit.row(7, [UiKit.key("R", 15), b, UiKit.gap()]))
 	geode.reset_size()
+
+
+## Its width is set, or the slip would be measured with one word per line.
+func _geode_tip(s: String) -> Label:
+	var l := UiKit.para(s, 17, UiKit.INK_SOFT)
+	l.custom_minimum_size.x = 204
+	return l
 
 
 ## One printed mark per blow the shell needs; the done ones are filled.

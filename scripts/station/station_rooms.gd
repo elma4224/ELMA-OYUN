@@ -224,17 +224,29 @@ func show_stones() -> void:
 	var depo := room_of("depo")
 	if depo == null:
 		return
-	var shelf := state.in_place("shelf").map(func(s: Dictionary) -> Array: return [s["id"], s["mineral"]])
+	var shelf := _sorted("shelf")
 	if shelf != _shown_shelf or not depo.has_node("Shown_shelf"):
 		_shown_shelf = shelf
 		var spots := []
 		for i in mini(shelf.size(), GameState.SHELF_SIZE):
 			spots.append([StringName(shelf[i][1]), rack_spot(depo, i), STONE, int(shelf[i][0])])
 		_stones(depo, "Shown_shelf", spots)
-	var stack := state.in_place("stack").map(func(s: Dictionary) -> Array: return [s["id"], s["mineral"]])
+	var stack := _sorted("stack")
 	if stack != _shown_stack or not depo.has_node("Shown_stack"):
 		_shown_stack = stack
 		_show_cases(depo, stack)
+
+
+## The stones of a place as [id, mineral], kind by kind, the dearest kind first.
+func _sorted(place: String) -> Array:
+	var all: Array = state.in_place(place).map(func(s: Dictionary) -> Array: return [s["id"], s["mineral"]])
+	all.sort_custom(func(a: Array, b: Array) -> bool:
+		var pa: int = Economy.PRICE[StringName(a[1])]
+		var pb: int = Economy.PRICE[StringName(b[1])]
+		if pa != pb:
+			return pa > pb
+		return a[0] < b[0] if a[1] == b[1] else a[1] < b[1])
+	return all
 
 
 ## Where stone `i` of the shelf lies (room space): west rack first, eye level first.

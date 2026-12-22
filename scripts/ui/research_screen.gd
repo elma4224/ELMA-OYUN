@@ -160,7 +160,7 @@ static func gives_text(id: String) -> String:
 		"deep_bin":
 			return "Cevher kutusuna on taş sığar."
 		"drone_two":
-			return "Hangara ikinci bir dron gelir."
+			return "Hangara ikinci bir dron gelir, tepsiyi rafa dizer."
 		"careful_drone":
 			return "Dronlar uğuldayan taşları da getirir."
 		"words_1", "words_2", "words_3":

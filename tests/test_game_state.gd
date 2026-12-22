@@ -285,6 +285,41 @@ func test_drones_fill_the_bin_and_the_laser_cracks() -> bool:
 	return one and full and s.stones.size() > seen and s.stones.all(func(x: Dictionary) -> bool: return x["quality"] != "kusursuz")
 
 
+## The second drone lays the tray out on the shelf, but never under somebody's
+## hands, and the last few stones stay in the tray.
+func test_the_second_drone_tidies_the_tray() -> bool:
+	var s := GameState.new("defne", 6)
+	s.rooms = {Vector2i(-1, 0): "dron", Vector2i(-1, 1): "depo"}
+	s.flags["big_tray"] = true
+	while not s.add_stone(&"quartz").is_empty():
+		pass
+	var full := s.in_place("tray").size()
+	var told: Array[String] = []
+	s.notice.connect(func(t: String) -> void: told.append(t))
+	for i in 60:
+		s.tick(1.0)
+	var ok := s.in_place("tray").size() == full          # one drone only looks for rocks
+	s.flags["drone_two"] = true
+	s.at_bench = true
+	for i in 60:
+		s.tick(1.0)
+	ok = ok and s.in_place("tray").size() == full
+	s.at_bench = false
+	for i in 400:
+		s.tick(1.0)
+	ok = ok and s.in_place("tray").size() == GameState.CARRY_LEAVES and s.in_place("shelf").size() == full - GameState.CARRY_LEAVES
+	ok = ok and told.filter(func(t: String) -> bool: return t.begins_with("İkinci dron")).size() == 1
+	# a full shelf sends the rest to the cases
+	for x in s.stones:
+		x["place"] = "tray"
+	_fill(s, &"citrine", GameState.SHELF_SIZE)
+	for x in s.stones.slice(full):
+		x["place"] = "shelf"
+	for i in 30:
+		s.tick(1.0)
+	return ok and s.in_place("stack").size() == 2
+
+
 func test_a_saved_game_comes_back_the_same() -> bool:
 	var s := _rich(543)
 	s.build_room("depo", Vector2i(-1, 1))

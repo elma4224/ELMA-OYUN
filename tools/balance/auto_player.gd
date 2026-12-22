@@ -308,6 +308,8 @@ func _sell(all := false) -> bool:
 func _crack() -> bool:
 	if st.bin.is_empty():
 		return false
+	if st.tidies() and st.stones.size() - _kept().size() >= 8 and _sell():          # the tray never fills up any more
+		return true
 	if st.tray_free() <= 0:
 		if st.has_room("depo") and st.in_place("shelf").size() < GameState.SHELF_SIZE and not _sell():
 			_pass("store")

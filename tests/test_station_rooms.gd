@@ -175,6 +175,25 @@ func _count(g: Node) -> int:
 	return n
 
 
+## Stones of a kind lie side by side on the racks, the dearest at eye level.
+func test_the_shelf_is_sorted_by_kind() -> bool:
+	var st := GameRoot.fresh("defne", 5)
+	st.rooms = {Vector2i(-1, 0): "depo"}
+	for i in 4:
+		for m: StringName in [&"quartz", &"ruby", &"citrine"]:
+			st.stones.append({"id": st.stones.size() + 1, "mineral": String(m), "quality": "temiz", "grams": 100, "polished": false, "place": "shelf"})
+	var room := WorkshopRoom.new()
+	room.state = st
+	_tree().root.add_child(room)
+	var kinds: Array = room.rooms._sorted("shelf").map(func(a: Array) -> String: return a[1])
+	var ok := _check(kinds.slice(0, 4) == ["ruby", "ruby", "ruby", "ruby"] and kinds.slice(8) == ["quartz", "quartz", "quartz", "quartz"], "the racks are not sorted: %s" % [kinds])
+	for i in 4:
+		var y := StationRooms.rack_spot(room.rooms.room_of("depo"), i).y
+		ok = _check(y > 1.0 and y < 1.6, "the first stones lie at %.2f m, not before the eyes" % y) and ok
+	room.free()
+	return ok
+
+
 func test_the_reader_opens_a_found_memory() -> bool:
 	var room: WorkshopRoom = await _room({Vector2i(2, 0): "lab"})
 	var st := room.state

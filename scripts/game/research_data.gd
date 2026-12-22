@@ -44,7 +44,7 @@ const NODES := {
 		"cost": 220, "stones": {&"turquoise": 2, &"malachite": 1}, "needs": ["deep_bin"], "gives": {"room": "dron"}},
 	"far_map": {"branch": "collect", "at": Vector2i(3, 1), "name": "Uzak harita", "text": "Kubbeden bakınca kuşağın katları ayırt ediliyor. İstasyonu istediğin yere sürükle.",
 		"cost": 200, "stones": {&"lapis": 1}, "needs": ["dust"], "gives": {"room": "kubbe"}},
-	"drone_two": {"branch": "collect", "at": Vector2i(4, 0), "name": "İkinci dron", "text": "Biri ararken öteki döner.",
+	"drone_two": {"branch": "collect", "at": Vector2i(4, 0), "name": "İkinci dron", "text": "Biri taş ararken öteki tepsiyi depoya taşır, türüne göre rafa dizer.",
 		"cost": 380, "stones": {&"lapis": 2, &"malachite": 2}, "needs": ["drone_bay"], "gives": {"flag": "drone_two"}},
 	"careful_drone": {"branch": "collect", "at": Vector2i(5, 1), "name": "Seçici dron", "text": "Dronlar artık anı taşlarını da tanıyor.",
 		"cost": 520, "stones": {&"ruby": 1, &"lapis": 2}, "needs": ["drone_two", "far_map"], "gives": {"flag": "careful_drone"}},

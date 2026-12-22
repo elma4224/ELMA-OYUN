@@ -52,6 +52,8 @@ const TRUST_NAMES := ["Mesafe", "Alışveriş", "Merak", "Güven", "Sofra"]
 const VISITORS := ["zib", "zub", "zab"]
 const DRONE_TRIP := 95.0               # seconds a drone needs for one stone
 const LASER_TIME := 60.0               # seconds the laser needs for one stone
+const CARRY_TIME := 12.0               # seconds the second drone needs to lay one stone on the shelf
+const CARRY_LEAVES := 4                # it leaves this many in the tray
 const POLISH_POWDER := 1               # powder a polish uses up
 const ZONE_ENERGY := 0.2               # what drifting to another stretch of the belt takes
 const TEA_TIME := 330.0                # seconds the greenhouse needs for one pot of tea
@@ -96,6 +98,8 @@ var visit_wait := 0.0
 var caller := ""                       # who stands at the airlock: "story:<scene>", "talk:<who>" or ""
 var drone_wait := 0.0
 var laser_wait := 0.0
+var carry_wait := CARRY_TIME
+var at_bench := false                  # somebody sits before the tray: no drone reaches into it
 var tea := 0                           # dried pots waiting on the rack in the greenhouse
 var tea_wait := TEA_TIME
 var memory_due := 0                    # the belt brings the next humming stone after this many geodes
@@ -170,11 +174,35 @@ func _run_machines(delta: float) -> void:
 		if drone_wait <= 0.0:
 			drone_wait = DRONE_TRIP
 			add_geode(roll_geode(has_flag("careful_drone")))
+	if tidies() and not at_bench:
+		var here := in_place("tray")
+		if here.size() > CARRY_LEAVES:
+			carry_wait -= delta * machine_speed()
+			if carry_wait <= 0.0:
+				carry_wait = CARRY_TIME
+				_carry(here[0])
 	if has_tool("laser") and not bin.is_empty() and tray_free() > 0:
 		laser_wait -= delta * machine_speed()
 		if laser_wait <= 0.0:
 			laser_wait = LASER_TIME
 			laser_crack()
+
+
+## With a storage room and two drones the second one tidies up: it carries
+## stones from the tray to the shelf, and to the cases when that is full.
+func tidies() -> bool:
+	return drone_count() > 1 and has_room("depo")
+
+
+func _carry(s: Dictionary) -> void:
+	var to := "shelf" if in_place("shelf").size() < SHELF_SIZE else "stack"
+	if in_place(to).size() >= (SHELF_SIZE if to == "shelf" else STACK_SIZE):
+		return
+	s["place"] = to
+	stones_changed.emit()
+	if not flags.has("tidied"):
+		flags["tidied"] = true
+		notice.emit("İkinci dron tepsiyi topluyor. Taşların depoda, rafta.")
 
 
 ## Feeds the power unit with one quartz or one measure of powder.

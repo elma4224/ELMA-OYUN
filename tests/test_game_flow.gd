@@ -178,6 +178,31 @@ func test_the_bin_page_lets_a_rock_go() -> bool:
 	return ok
 
 
+## The slips on the picture are as big as what is printed on them.
+func test_the_geode_slip_fits_what_it_says() -> bool:
+	var g := _game()
+	await _tree().process_frame
+	var s := GameRoot.fresh("defne", 5)
+	s.bin.clear()
+	for r in ["buz_kabuk", "buz_kabuk", "buz_kabuk"]:
+		s.bin.append({"shell": r, "dusty": false, "grams": 100, "memory": ""})
+	g.start(s)
+	g.room.player.enter_mode(WorkshopPlayer.BENCH)
+	g.hud.show_mode()
+	var ok := true
+	for bare in 2:
+		for i in 4:
+			await _tree().process_frame
+		var need := g.hud.geode.get_combined_minimum_size()
+		ok = _check(g.hud.geode.visible and g.hud.geode.size.y <= need.y + 1.0 and need.y < 200.0, "the slip is %s, it needs %s" % [g.hud.geode.size, need]) and ok
+		if bare == 0:
+			ok = _check(g.hud.find_child("Aside", true, false) != null, "no button to put the ice aside") and ok
+			g.room.geode_bench.active = null
+			g.hud._show_geode()
+	_end(g)
+	return ok
+
+
 func test_settings_file_keeps_what_was_chosen() -> bool:
 	GameSettings.file = "user://test_ayarlar_%d.cfg" % OS.get_process_id()
 	GameSettings.load_file()

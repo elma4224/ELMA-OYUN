@@ -223,6 +223,8 @@ func _bind_state() -> void:
 	_show_tools()
 	_show_tray()
 	_show_bin()
+	state.at_bench = false
+	player.mode_changed.connect(func(m: String) -> void: state.at_bench = m == WorkshopPlayer.BENCH)
 	state.tool_added.connect(func(_id: String) -> void: _show_tools())
 	state.stones_changed.connect(_show_tray)
 	state.bin_changed.connect(_on_bin_changed)
