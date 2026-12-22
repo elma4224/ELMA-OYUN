@@ -1,6 +1,6 @@
 class_name MusicBox
 extends Node
-## Plays the music of Ceviz the way a tape recorder in the next room would:
+## Plays the music of the Eklips the way a tape recorder in the next room would:
 ## one piece, then a long stretch of nothing but the station, then another.
 ## A visit, the window and the end have their own pieces. Turning the mood
 ## fades; it never cuts.
@@ -8,9 +8,9 @@ extends Node
 const DIR := "res://assets/audio/music/%s.ogg"
 ## mood -> pieces, and the silence (seconds) before the next one starts
 const MOODS := {
-	"menu": {"pieces": ["ceviz"], "gap": Vector2(6, 9), "first": 0.6},
-	"walk": {"pieces": ["ceviz", "bosluk", "kusak", "tezgah"], "gap": Vector2(55, 120), "first": 14.0},
-	"bench": {"pieces": ["tezgah", "ceviz", "bosluk"], "gap": Vector2(45, 100), "first": 8.0},
+	"menu": {"pieces": ["eklips"], "gap": Vector2(6, 9), "first": 0.6},
+	"walk": {"pieces": ["eklips", "bosluk", "kusak", "tezgah"], "gap": Vector2(55, 120), "first": 14.0},
+	"bench": {"pieces": ["tezgah", "eklips", "bosluk"], "gap": Vector2(45, 100), "first": 8.0},
 	"window": {"pieces": ["kusak"], "gap": Vector2(20, 40), "first": 1.0},
 	"visit": {"pieces": ["taslarin_dili"], "gap": Vector2(8, 14), "first": 1.5},
 	"gate": {"pieces": ["kapi"], "gap": Vector2(10, 16), "first": 0.4},

@@ -1,4 +1,4 @@
-"""The music of Ceviz: six pieces and three short figures, written for this
+"""The music of the Eklips: six pieces and three short figures, written for this
 game. They share one tune (a fifth up, a step back, then the long way down),
 and the Zuva pieces use the overtone row, because on Zuva the stones sing.
 
@@ -142,7 +142,7 @@ P3 = [(0, 0), (0.5, 1), (1, 2), (2, 3), (2, 1)]
 P4 = [(0, 0), (0.5, 1), (1, 2), (1.5, 3), (2.5, 1)]
 
 
-def ceviz():
+def eklips():
     """Cover and quiet hours: the tune, first alone, then with the strings."""
     bars = 61
     c = Clock(54, 3, bars + 6, slow=((55, 61, 0.80),))
@@ -425,7 +425,7 @@ def an_teslim():
     return m.finish(wet=0.7, room=2.6, fade_out=0.9)
 
 
-PIECES = {"ceviz": (ceviz, -20.5), "bosluk": (bosluk, -22.0), "tezgah": (tezgah, -22.0), "taslarin_dili": (taslarin_dili, -22.5), "kusak": (kusak, -23.0), "kapi": (kapi, -19.5),
+PIECES = {"eklips": (eklips, -20.5), "bosluk": (bosluk, -22.0), "tezgah": (tezgah, -22.0), "taslarin_dili": (taslarin_dili, -22.5), "kusak": (kusak, -23.0), "kapi": (kapi, -19.5),
           "an_ani": (an_ani, -20.0), "an_bulgu": (an_bulgu, -20.0), "an_teslim": (an_teslim, -21.0)}
 
 if __name__ == "__main__":

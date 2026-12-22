@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dqotw402dyyho"
 path.bptc="res://.godot/imported/props_nooks_props_nooks_metallic-props_nooks_roughness.png-4ffe761d26d285d6b63a68b74549adfe.bptc.ctex"
-path.astc="res://.godot/imported/props_nooks_props_nooks_metallic-props_nooks_roughness.png-4ffe761d26d285d6b63a68b74549adfe.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "7a3434a3e6c79c218455a85810f4263c"
+"md5": "571be2fd1f17931476d920eeec318ee0"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar_props/props_nooks_props_nooks_metallic-props_nooks_roughness.png"
-dest_files=["res://.godot/imported/props_nooks_props_nooks_metallic-props_nooks_roughness.png-4ffe761d26d285d6b63a68b74549adfe.bptc.ctex", "res://.godot/imported/props_nooks_props_nooks_metallic-props_nooks_roughness.png-4ffe761d26d285d6b63a68b74549adfe.astc.ctex"]
+dest_files=["res://.godot/imported/props_nooks_props_nooks_metallic-props_nooks_roughness.png-4ffe761d26d285d6b63a68b74549adfe.bptc.ctex"]
 
 [params]
 

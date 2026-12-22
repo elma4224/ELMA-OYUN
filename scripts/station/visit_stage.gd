@@ -14,7 +14,8 @@ const FADE := 0.45
 ## Where the camera stands, what it looks at (heights are worked out from who is
 ## there, see `_shot`), its angle; marks for one, two or
 ## three visitors. "door": just inside the airlock. "window": the broken
-## planet behind them.
+## planet behind them. "sign": under the ship's name, faces lower in the
+## picture ("faces") so that the name fits above them.
 const STAGES := {
 	"door": {"cam": [Vector3(0.36, 0, 2.35), Vector3(0.0, 0, 4.8), 47.0],
 		"marks": [[Vector3(-0.12, 0, 4.75)], [Vector3(-0.62, 0, 4.85), Vector3(0.62, 0, 4.65)], [Vector3(-1.05, 0, 4.75), Vector3(0.10, 0, 5.15), Vector3(1.12, 0, 4.55)]]},
@@ -23,10 +24,11 @@ const STAGES := {
 		"marks": [[Vector3(0.36, 0, -3.02)], [Vector3(-0.45, 0, -3.25), Vector3(0.78, 0, -2.95)], [Vector3(-1.02, 0, -3.15), Vector3(0.10, 0, -3.55), Vector3(1.18, 0, -2.95)]]},
 	"table": {"cam": [Vector3(-0.34, 0, -0.62), Vector3(0.02, 0, -3.4), 54.0],
 		"marks": [[Vector3(0, 0, -3.7)], [Vector3(-0.8, 0, -3.4), Vector3(0.8, 0, -3.4)], [Vector3(-1.02, 0, -3.02), Vector3(0.02, 0, -3.92), Vector3(1.06, 0, -3.10)]]},
+	"sign": {"cam": [Vector3(-2.6, 0, 0.35), Vector3(-0.80, 0, -3.0), 60.0], "faces": 0.63, "marks": [[Vector3(-0.25, 0, -2.25)]]},
 }
 const KEY_ENERGY := 2.3
 const RIM_ENERGY := 1.3
-const FACES_AT := 0.35                   # how far down the picture the faces are
+const FACES_AT := 0.35                   # how far down the picture the faces are, unless the place says otherwise
 const LIT := 1 << 9                      # a render layer of their own: the talk's light falls on them alone
 const TABLE_AT := Vector3(0.02, 0, -2.78)
 const GATE_AT := Vector3(0, 0, 7.35)
@@ -46,6 +48,7 @@ var speaker: Visitor
 var _t := 0.0
 var _clock := 0.0
 var _stage := "door"
+var _place := "door"                     # where this visit is held once the door is behind them
 var _spoken := 0
 var _wait := 0.0
 var _line: Array = []
@@ -102,6 +105,7 @@ func begin(v: Dictionary) -> void:
 		return
 	visit = v
 	var who: Array = [v["who"]] if v["kind"] == "talk" else VisitData.SCENES[v["id"]]["who"]
+	_place = "door" if v["kind"] == "talk" else VisitData.SCENES[v["id"]].get("stage", "door")
 	steps = _talk_steps(v["who"]) if v["kind"] == "talk" else VisitData.SCENES[v["id"]]["steps"].duplicate()
 	at = -1
 	room.player.set_busy(true)
@@ -139,7 +143,8 @@ func _talk_steps(who: String) -> Array:
 	var name_: String = VisitData.who(who)["name"]
 	var owns := state.memories_with(["open"]).any(func(id: String) -> bool: return MemoryData.info(id)["owner"] == who)
 	var t := VisitData.next_talk(state, who, _rng, owns)
-	var out: Array = [{"note": t["note"]}, {"who": who, "act": "look" if lv < 2 else "nod", "say": t["say"]}]
+	_place = t.get("stage", "door")
+	var out: Array = [{"note": t["note"]}, {"who": who, "act": t.get("act", "look" if lv < 2 else "nod"), "say": t["say"]}]
 	if t.has("choice"):
 		out.append({"choice": t["choice"]})
 		return out
@@ -185,7 +190,7 @@ func _shot(stage: String) -> Array:
 	var at_: Vector3 = (c[0] as Vector3).lerp(aim, 0.24 * small)
 	var tall := 2.0 * tan(deg_to_rad(float(c[2])) * 0.5) * at_.distance_to(aim)
 	at_.y = clampf(face + 0.06, 0.95, 1.62)
-	aim.y = face - (0.5 - FACES_AT) * tall
+	aim.y = face - (0.5 - float(STAGES[stage].get("faces", FACES_AT))) * tall
 	return [at_, aim, c[2]]
 
 
@@ -271,7 +276,7 @@ func step(delta: float) -> void:
 		Phase.FADE_OUT:
 			hud.set_curtain(smoothstep(0.0, FADE, _t))
 			if _t >= FADE:
-				_set_stage(_want())
+				_set_stage(_place)
 				phase = Phase.FADE_IN
 				_t = 0.0
 		Phase.FADE_IN:
@@ -319,10 +324,6 @@ func _show_life(_delta: float) -> void:
 
 # --- the scene -------------------------------------------------------------------------------
 
-func _want() -> String:
-	return "door" if visit["kind"] == "talk" else VisitData.SCENES[visit["id"]].get("stage", "door")
-
-
 func _set_stage(stage: String) -> void:
 	var marks: Array = STAGES[stage]["marks"][people.size() - 1]
 	for i in people.size():
@@ -364,7 +365,7 @@ func _advance() -> void:
 		_leave()
 		return
 	# the first remark is made at the door; then the scene moves where it belongs
-	if at >= 1 and _stage != _want() and phase == Phase.TALK:
+	if at >= 1 and _stage != _place and phase == Phase.TALK:
 		phase = Phase.FADE_OUT
 		_t = 0.0
 		hud.hide_slip()

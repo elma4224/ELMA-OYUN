@@ -67,7 +67,7 @@ func _log_page() -> void:
 	var card := UiKit.column(8)
 	if now.is_empty():
 		card.add_child(UiKit.heading("Hikâye tamamlandı", 26))
-		card.add_child(UiKit.para("Ceviz hâlâ burada. Taşlar da."))
+		card.add_child(UiKit.para("Eklips hâlâ burada. Taşlar da."))
 	else:
 		card.add_child(UiKit.heading("Şimdi", 26))
 		card.add_child(UiKit.para(now["goal"], 20, UiKit.INK, UiKit.STRONG))
@@ -81,7 +81,7 @@ func _log_page() -> void:
 			["Satılan taş", state.stats["sold"]], ["Teslim edilen sipariş", state.stats["orders"]]]:
 		side.add_child(UiKit.row(8, [UiKit.grow(UiKit.text(e[0], 18)), UiKit.text(str(int(e[1])), 19, UiKit.INK, UiKit.STRONG)]))
 	side.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Kazanılan", 18)), UiKit.money(int(state.stats["earned"]), 19)]))
-	side.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Ceviz'de geçen süre", 18)), UiKit.text(UiKit.time_text(state.play_time), 19, UiKit.INK, UiKit.STRONG)]))
+	side.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Eklips'te geçen süre", 18)), UiKit.text(UiKit.time_text(state.play_time), 19, UiKit.INK, UiKit.STRONG)]))
 	h.add_child(side)
 
 

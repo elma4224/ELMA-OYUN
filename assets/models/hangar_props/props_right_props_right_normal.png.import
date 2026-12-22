@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1ceti0sh33so"
 path.s3tc="res://.godot/imported/props_right_props_right_normal.png-7120f38150eea4c27e26cb680fbe7b18.s3tc.ctex"
-path.etc2="res://.godot/imported/props_right_props_right_normal.png-7120f38150eea4c27e26cb680fbe7b18.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hangar_props/props_right_props_right_normal.png"
-dest_files=["res://.godot/imported/props_right_props_right_normal.png-7120f38150eea4c27e26cb680fbe7b18.s3tc.ctex", "res://.godot/imported/props_right_props_right_normal.png-7120f38150eea4c27e26cb680fbe7b18.etc2.ctex"]
+dest_files=["res://.godot/imported/props_right_props_right_normal.png-7120f38150eea4c27e26cb680fbe7b18.s3tc.ctex"]
 
 [params]
 

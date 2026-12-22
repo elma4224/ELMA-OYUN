@@ -6,8 +6,8 @@ extends RefCounted
 const KITS := ["bench", "left", "right", "nooks", "beam"]
 ## Pieces that stand on another piece or hang; everything else stands on the floor.
 const RAISED := ["ToolRail", "Radio", "Notebook", "PowderRack", "Mug", "Goggles", "CrateTop", "CrateSmall", "CartCrate", "Kettle", "PendantLamp", "SlingLoad", "HangingPlantL", "HangingPlantR",
-	"JarShelf", "TradeKiosk", "PosterStones", "PosterCeviz", "PosterRules", "Ladder", "PartsDrawers", "Whiteboard", "Extinguisher", "FirstAid", "WallClock", "WallCables", "PegBoard", "StarChart", "Rug",
-	"SignCeviz", "DuctLA", "DuctLB", "DuctLC", "DuctLD", "DuctRA", "DuctRB", "DuctRC", "DuctRD", "WallFan", "DockBeacon"]
+	"JarShelf", "TradeKiosk", "PosterStones", "PosterShip", "PosterRules", "Ladder", "PartsDrawers", "Whiteboard", "Extinguisher", "FirstAid", "WallClock", "WallCables", "PegBoard", "StarChart", "Rug",
+	"SignShip", "DuctLA", "DuctLB", "DuctLC", "DuctLD", "DuctRA", "DuctRB", "DuctRC", "DuctRD", "WallFan", "DockBeacon"]
 const STEP := 0.2
 
 

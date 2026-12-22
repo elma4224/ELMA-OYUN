@@ -67,9 +67,9 @@ func test_the_music_follows_the_moment() -> bool:
 	m.set_mood("menu")
 	for i in 40:
 		m.step(0.05)
-	ok = _check(m.playing == "ceviz", "the cover is silent") and ok
+	ok = _check(m.playing == "eklips", "the cover is silent") and ok
 	m.set_mood("walk")
-	ok = _check(m.playing == "ceviz", "a piece that still fits was cut off") and ok
+	ok = _check(m.playing == "eklips", "a piece that still fits was cut off") and ok
 	m.set_mood("visit")
 	ok = _check(m.playing == "", "the old piece goes on during a visit") and ok
 	for i in 60:

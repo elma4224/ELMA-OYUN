@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxxmt8h3q1haj"
 path.bptc="res://.godot/imported/bench_tools_bench_tools_emission.png-ccf90db4fb448426f28c12f9bc4fd18a.bptc.ctex"
-path.astc="res://.godot/imported/bench_tools_bench_tools_emission.png-ccf90db4fb448426f28c12f9bc4fd18a.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "8cb53a1aa8d13a49ddc5469f525101ba"
+"md5": "9e537e915770535ce1055ade2b6b0d00"
 }
 
 [deps]
 
 source_file="res://assets/models/tools/bench_tools_bench_tools_emission.png"
-dest_files=["res://.godot/imported/bench_tools_bench_tools_emission.png-ccf90db4fb448426f28c12f9bc4fd18a.bptc.ctex", "res://.godot/imported/bench_tools_bench_tools_emission.png-ccf90db4fb448426f28c12f9bc4fd18a.astc.ctex"]
+dest_files=["res://.godot/imported/bench_tools_bench_tools_emission.png-ccf90db4fb448426f28c12f9bc4fd18a.bptc.ctex"]
 
 [params]
 

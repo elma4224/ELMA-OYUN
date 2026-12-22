@@ -1,6 +1,6 @@
 class_name CharacterData
 extends RefCounted
-## The eight people one of whom is left alone on the Ceviz. `perk` is a small
+## The eight people one of whom is left alone on the Eklips. `perk` is a small
 ## comfort, never a must; `skin`, `sleeve`, `glove` colour the hands.
 
 const PEOPLE := {
@@ -8,7 +8,7 @@ const PEOPLE := {
 		"text": "Çocukken cebinde taş biriktirirdi, annesi çamaşır makinesinden çıkarırdı. Hâlâ biriktiriyor.",
 		"perk": "Zayıf noktalar ona biraz daha geniş gelir.", "effect": {"tolerance": 1.12}},
 	"mira": {"name": "Mira", "job": "Makine ustası", "skin": Color("8d5b3f"), "sleeve": Color("4a5a74"), "glove": Color("d9a441"),
-		"text": "Bozulan şeye önce kulağını dayar. Ceviz'in motorunu üç kez susturdu, dört kez konuşturdu.",
+		"text": "Bozulan şeye önce kulağını dayar. Eklips'in motorunu üç kez susturdu, dört kez konuşturdu.",
 		"perk": "Enerji daha yavaş azalır.", "effect": {"energy": 0.75}},
 	"asya": {"name": "Asya", "job": "Bitki bilimci", "skin": Color("e2b594"), "sleeve": Color("6d8a5a"), "glove": Color("e0d8c8"),
 		"text": "Saksısını gizlice gemiye soktu. Kayıtlarda o saksı hâlâ 'yedek süzgeç' diye geçiyor.",

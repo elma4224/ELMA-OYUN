@@ -201,8 +201,19 @@ def hazard(c1=ORANGE, c2=CREAM, n=7):
     return fn
 
 
-def walnut(col=INK, bg=None):
-    """The station's badge: a walnut half in a ring (the ship is called Ceviz)."""
+def star4(cx, cy, long, short, waist, turn=0.0):
+    """A four-pointed flare: outline points, the long arm along `turn` (radians, y down)."""
+    pts = []
+    for i in range(8):
+        r = waist if i % 2 else (long if i % 4 == 0 else short)
+        a = turn + i * math.pi / 4
+        pts.append((cx + math.cos(a) * r, cy + math.sin(a) * r))
+    return pts
+
+
+def eclipse(col=INK, bg=None):
+    """The station's badge: a darkened sun in a ring, the light coming back
+    round its upper right edge (the ship is called Eklips)."""
     def fn(d, w, h, im):
         r = min(w, h) / 2 * 0.98
         cx, cy = w / 2, h / 2
@@ -210,15 +221,12 @@ def walnut(col=INK, bg=None):
         if bg:
             d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=bg)
         d.ellipse((cx - r + lw, cy - r + lw, cx + r - lw, cy + r - lw), outline=col, width=lw)
-        rx, ry = r * 0.52, r * 0.64
-        d.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), outline=col, width=lw)
-        d.line((cx, cy - ry, cx, cy + ry), fill=col, width=int(lw * 0.8))
-        for s in (-1, 1):
-            for t in (-0.42, -0.02, 0.4):
-                y = cy + ry * t
-                span = rx * math.sqrt(max(0.05, 1 - t * t))
-                pts = [(cx + s * span * u, y + math.sin(u * 5.2 + t * 9) * r * 0.07) for u in np.linspace(0.12, 0.76, 14)]
-                d.line(pts, fill=col, width=int(lw * 0.75), joint="curve")
+        a = [math.tau * i / 96 for i in range(97)]
+        big, dark, off = r * 0.63, r * 0.50, r * 0.075
+        d.polygon([(cx + math.cos(t) * big, cy + math.sin(t) * big) for t in a]
+                  + [(cx - off + math.cos(t) * dark, cy + off + math.sin(t) * dark) for t in reversed(a)], fill=col)
+        k = r * 0.57 * math.sqrt(0.5)
+        d.polygon(star4(cx + k, cy - k, r * 0.40, r * 0.30, r * 0.07, -math.pi / 4), fill=col)
     return fn
 
 
@@ -915,13 +923,15 @@ def kit_material(obj, name, specular, emission_strength, grain, sheet_img, edge=
 LOW_PARTS = ("Bolt", "Mount", "Hidden")
 
 
-def _shrink(obj, low_idx, size, margin_px, overhead=()):
+def _shrink(obj, low_idx, size, margin_px, overhead=(), scaled=False):
     """Tiny hardware and faces that rest on the floor give their texels to the rest
-    (`overhead`: parts that hang at the ceiling, whose undersides are seen)."""
+    (`overhead`: parts that hang at the ceiling, whose undersides are seen), then
+    the islands are packed again. `scaled`: _scale_modules has moved them, so they
+    lie on top of each other until they are."""
     me = obj.data
     part = me.attributes["jk_part"].data
     uv = me.uv_layers["UVMap"].data
-    done = False
+    done = scaled
     for poly in me.polygons:
         k = 1.0
         if part[poly.index].value in low_idx:
@@ -982,7 +992,7 @@ def bake_kit(name, modules, size, out_dir, emission=1.0, ao_distance=0.1, grain=
         part = obj.data.attributes["jk_part"].data
         uv = obj.data.uv_layers["UVMap"].data
         _scale_modules(obj, part, uv, owner, density)
-    _shrink(obj, low, size, margin_px, overhead)
+    _shrink(obj, low, size, margin_px, overhead, bool(density))
     img = sheet.image(name + "_prints") if sheet.x > 6 or sheet.y > 6 else None
     kit_material(obj, name + "_mat", specular, emission, grain, img, edge, edge_r, floor_shade, height)
     # the print layer must not be mistaken for the bake target

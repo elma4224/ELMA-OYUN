@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cp1wkv2emucmp"
 path.bptc="res://.godot/imported/props_left_props_left_albedo.png-5feadafce2c4058493d3d10ebebcd370.bptc.ctex"
-path.astc="res://.godot/imported/props_left_props_left_albedo.png-5feadafce2c4058493d3d10ebebcd370.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "4f955e30d6c71b2605f87a2b0a287bd0"
+"md5": "a33fb89edc58c9f4890fd747b0617417"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar_props/props_left_props_left_albedo.png"
-dest_files=["res://.godot/imported/props_left_props_left_albedo.png-5feadafce2c4058493d3d10ebebcd370.bptc.ctex", "res://.godot/imported/props_left_props_left_albedo.png-5feadafce2c4058493d3d10ebebcd370.astc.ctex"]
+dest_files=["res://.godot/imported/props_left_props_left_albedo.png-5feadafce2c4058493d3d10ebebcd370.bptc.ctex"]
 
 [params]
 

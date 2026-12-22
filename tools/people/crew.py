@@ -1,4 +1,4 @@
-"""Heads and shoulders of the eight people one of whom lives on the Ceviz
+"""Heads and shoulders of the eight people one of whom lives on the Eklips
 (scripts/game/character_data.gd), for their portraits (tools/ui/portraits.py
 prints them).
 

@@ -158,7 +158,7 @@ const SETS := {
 		"Mug": {"kit": "bench", "at": Vector3(-1.42, 0.59, 2.08), "yaw": 60.0, "box": false},
 		"StarGlobe": {"kit": "flying", "at": Vector3(3.02, 0, 1.92), "yaw": 30.0},
 		"StarChart": {"kit": "nooks", "at": Vector3(EAST, 0, 0.9), "yaw": -90.0, "box": false},
-		"PosterCeviz": {"kit": "nooks", "at": Vector3(1.52, 0, IN), "yaw": 180.0, "box": false},
+		"PosterShip": {"kit": "nooks", "at": Vector3(1.52, 0, IN), "yaw": 180.0, "box": false},
 		"TallPlant": {"kit": "right", "at": Vector3(2.3, 0, 2.14), "yaw": 15.0, "box": AABB(Vector3(-0.2, 0, -0.2), Vector3(0.4, 0.9, 0.4))},
 		"HangingPlant": {"kit": "beam", "at": Vector3(2.94, TOP, -2.22), "yaw": 200.0, "box": false, "lamp": [WARM, 0.35, 2.0, Vector3(-0.2, -1.1, 0.3)]},
 	}},

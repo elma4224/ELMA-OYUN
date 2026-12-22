@@ -276,7 +276,7 @@ def tool_chest(k):
                 k.tube("steel_soft" if j % 2 else "brass", [(-0.2 + j * 0.085, y + h * 0.22, z - 0.03), (-0.13 + j * 0.085, y + h * 0.23, z - 0.055)], 0.007, 8, 1)
     # side handle and stickers
     k.handle("orange", (w / 2 + 0.002, 0.66, -0.13), (w / 2 + 0.002, 0.66, 0.13), (0.05, 0, 0), 0.0115)
-    k.decal(k.sheet.draw(230, 230, K.walnut(CREAM, ORANGE)), (0.15, 0.15), (-w / 2 - 0.0002, 0.55, 0.02), (-1, 0, 0), Y, "cream", r=0.0749)
+    k.decal(k.sheet.draw(230, 230, K.eclipse(CREAM, ORANGE)), (0.15, 0.15), (-w / 2 - 0.0002, 0.55, 0.02), (-1, 0, 0), Y, "cream", r=0.0749)
     k.decal(k.sheet.draw(220, 90, K.rounded(K.hazard(), 0.2)), (0.16, 0.065), (-w / 2 - 0.0002, 0.31, 0.06), (-1, 0, 0), Y, "cream")
     # on top: socket set, screwdrivers in a tin, a rag
     top = 0.806
@@ -343,7 +343,7 @@ def machine_stand(k):
         k.lathe(lid, [(0, 0), (0.0525, 0, 0.003), (0.0525, 0.018, 0.005), (0, 0.018)], (-0.28 + i * 0.115, 0.396, -0.04 + 0.02 * (i % 2)), Y, 24)
     for i, kind in enumerate(("cloth_cream", "cloth_navy", "cloth_orange")):
         k.rbox(kind, (0.17, 0.024, 0.14), (0.2, 0.324 + i * 0.025, 0.0), r=0.02, bevel=0.009, tint=1.0)
-    k.decal(k.sheet.draw(330, 60, K.stencil("CEVİZ / ATÖLYE 02")), (0.26, 0.047), (0.0, h - 0.0275, d / 2), Z, Y, "cream")
+    k.decal(k.sheet.draw(330, 60, K.stencil("EKLİPS / ATÖLYE 02")), (0.26, 0.047), (0.0, h - 0.0275, d / 2), Z, Y, "cream")
 
 
 def stool(k):
@@ -568,7 +568,7 @@ def trade_kiosk(k):
     k.cyl("glow_yellow", 0.02, 0.016, 0.03, (0.0, 2.105, 0.17), Y, 20, 0.005)
     # stickers: a trader's sign, the ship's badge
     k.decal(k.sheet.draw(200, 150, trader_sticker), (0.16, 0.12), (0.8, 1.04, d), Z, (-0.12, 1, 0), "cream")
-    k.decal(k.sheet.draw(120, 120, K.walnut(INK)), (0.09, 0.09), (0.22, 1.04, d), Z, Y, "cream")
+    k.decal(k.sheet.draw(120, 120, K.eclipse(INK)), (0.09, 0.09), (0.22, 1.04, d), Z, Y, "cream")
 
 
 def _place_last(k, p, m):
@@ -668,7 +668,7 @@ def cargo_cart(k):
     k.tube("alu", [(-0.47, 0.25, -0.24), (-0.5, 0.6, -0.24), (-0.57, 0.93, -0.235), (-0.585, 0.98, -0.15), (-0.585, 0.985, 0.0), (-0.585, 0.98, 0.15), (-0.57, 0.93, 0.235), (-0.5, 0.6, 0.24), (-0.47, 0.25, 0.24)], 0.0165, 12, 6)
     k.tube("cloth_orange", [(-0.585, 0.984, -0.115), (-0.585, 0.985, 0.0), (-0.585, 0.984, 0.115)], 0.0215, 12, 4)
     k.tube("alu", [(-0.505, 0.6, -0.24), (-0.51, 0.6, 0), (-0.505, 0.6, 0.24)], 0.011, 10, 4)
-    k.decal(k.sheet.draw(330, 60, K.stencil("CEVİZ 40 KG", CREAM)), (0.2, 0.036), (0.1, 0.235, d / 2), Z, Y, "navy")
+    k.decal(k.sheet.draw(330, 60, K.stencil("EKLİPS 40 KG", CREAM)), (0.2, 0.036), (0.1, 0.235, d / 2), Z, Y, "navy")
     # ratchet strap end hanging
     k.tube("cloth_orange", [(0.35, 0.262, 0.3), (0.35, 0.235, 0.312), (0.352, 0.16, 0.314), (0.345, 0.09, 0.325)], 0.007, 6, 4)
 
@@ -920,7 +920,7 @@ def ore_bin(k):
     lean = (0, -0.07, h - 0.05)                 # the front wall leans out toward the rim
     z = d / 2 - 0.07 * (h - 0.27) / (h - 0.05)
     k.decal(k.sheet.draw(420, 120, K.stencil("CEVHER", CREAM)), (0.42, 0.12), (-0.13, 0.27, z), lean, Y, "navy_soft")
-    k.decal(k.sheet.draw(130, 130, K.walnut(CREAM)), (0.12, 0.12), (0.26, 0.27, z), lean, Y, "navy_soft")
+    k.decal(k.sheet.draw(130, 130, K.eclipse(CREAM)), (0.12, 0.12), (0.26, 0.27, z), lean, Y, "navy_soft")
 
 
 def plant_pot(k, p, r, kind="terracotta", seed=1, leaves=11, size=1.0, leaf="leaf"):
@@ -1116,7 +1116,7 @@ def lockers(k):
         if ajar:
             k.box("gasket", (dw - 0.06, h - 0.2, 0.004), (x, h / 2 + 0.035, d + 0.001), 0.0)
             k.tube("cloth_green", [(x + 0.06, 1.62, d + 0.02), (x + 0.1, 1.4, d + 0.035), (x + 0.085, 1.1, d + 0.03), (x + 0.12, 0.86, d + 0.04)], 0.03, 8, 5)
-    stick = [(0, 1.18, 0.11, K.walnut(INK), 150, 150, 0.12), (2, 1.2, -0.06, trader_sticker, 200, 150, 0.1), (3, 1.15, 0.02, cat_sticker, 170, 170, 0.12), (2, 0.72, 0.05, K.note(41, 4), 160, 160, 0.09)]
+    stick = [(0, 1.18, 0.11, K.eclipse(INK), 150, 150, 0.12), (2, 1.2, -0.06, trader_sticker, 200, 150, 0.1), (3, 1.15, 0.02, cat_sticker, 170, 170, 0.12), (2, 0.72, 0.05, K.note(41, 4), 160, 160, 0.09)]
     for i, y, ox, fn, pw, ph, hh in stick:
         x = -w / 2 + dw * (i + 0.5) + ox
         k.decal(k.sheet.draw(pw, ph, fn), (hh * pw / ph, hh), (x, y, d + 0.0272), Z, (0.05 * (i - 1), 1, 0), ["cream_soft", "orange", "cream_soft", "navy_soft"][i], lift=0.001)
@@ -1198,7 +1198,7 @@ def suit_rack(k):
     button(k, (-0.075, 1.265, 0.18), Z, 0.016, "glow_yellow", 0.009)
     button(k, (-0.025, 1.265, 0.18), Z, 0.016, "glow_cyan", 0.009)
     knob(k, (0.07, 1.26, 0.18), Z, 0.024, 0.02, "orange", "cream")
-    k.decal(k.sheet.draw(200, 56, K.stencil("CEVİZ", CREAM)), (0.13, 0.036), (-0.03, 1.195, 0.18), Z, Y, "navy")
+    k.decal(k.sheet.draw(200, 56, K.stencil("EKLİPS", CREAM)), (0.13, 0.036), (-0.03, 1.195, 0.18), Z, Y, "navy")
 
     def limb(p0, p1, p2, r0, r1, n=0):
         def rfn(t):
@@ -1321,7 +1321,7 @@ def peg_board(k):
         k.cyl("wood", 0.007, 0.0085, 0.13, (x, cy - 0.1, z), Y, 10, 0.002)
         k.cyl("copper", 0.0095, 0.011, 0.02, (x, cy - 0.172, z), Y, 12, 0.001)
         k.lathe("bristle", [(0, 0), (0.010, 0, 0.001), (0.0085, 0.03, 0.01), (0, 0.045)], (x, cy - 0.18, z), (0, -1, 0), 12)
-    k.decal(k.sheet.draw(240, 50, K.tape("GERİ AS!", ORANGE, CREAM, 5)), (0.16, 0.033), (0.02, cy - 0.355, 0.034), Z, Y, "navy_soft", lift=0.001)
+    k.decal(k.sheet.draw(240, 50, K.tape("GERİ AS!", ORANGE, CREAM, 5)), (0.16, 0.033), (0.425, cy - 0.335, 0.034), Z, Y, "navy_soft", lift=0.001)
 
 
 def ruler(d, w, h, im):
@@ -1373,7 +1373,7 @@ def chart_art(d, w, h, im):
     x, y = pts[-1]
     d.ellipse((x - h * 0.03, y - h * 0.03, x + h * 0.03, y + h * 0.03), outline=YELLOW, width=int(h * 0.007))
     d.ellipse((x - h * 0.01, y - h * 0.01, x + h * 0.01, y + h * 0.01), fill=YELLOW)
-    K.text_fit(d, (x + h * 0.05, y - h * 0.03, x + h * 0.21, y + h * 0.03), "CEVİZ", "BarlowCondensed-SemiBold", YELLOW)
+    K.text_fit(d, (x + h * 0.05, y - h * 0.03, x + h * 0.21, y + h * 0.03), "EKLİPS", "BarlowCondensed-SemiBold", YELLOW)
     K.text_fit(d, (w * 0.04, h * 0.05, w * 0.36, h * 0.11), "TAŞ KUŞAĞI / SÜRÜKLENME", "BarlowCondensed-Medium", "#7fa3a8")
 
 
@@ -1463,7 +1463,7 @@ def whiteboard(k):
     for i, kind in enumerate(("navy", "orange", "cloth_green")):
         k.cyl(kind, 0.008, 0.008, 0.11, (-0.2 + i * 0.13, cy - h / 2 + 0.013, 0.05), (1, 0, 0.05 * i), 12, 0.002)
     k.rbox("felt", (0.11, 0.03, 0.045), (0.26, cy - h / 2 + 0.02, 0.05), r=0.01, bevel=0.005)
-    for i, (x, y) in enumerate(((-0.5, 0.3), (0.42, 0.32), (0.56, -0.2))):
+    for i, (x, y) in enumerate(((-0.575, 0.075), (0.42, 0.32), (0.56, -0.2))):
         k.cyl(["orange", "navy", "socket"][i], 0.016, 0.014, 0.012, (x, cy + y, 0.038), Z, 18, 0.003)
     k.decal(k.sheet.draw(170, 170, K.note(61, 5)), (0.13, 0.13), (0.43, cy + 0.26, 0.034), Z, (0.05, 1, 0), "cream", lift=0.0012)
 
@@ -1490,7 +1490,7 @@ def plan_art(d, w, h, im):
     K.text_fit(d, (0.58 * w, 0.345 * h, 0.69 * w, 0.41 * h), "sera!!", "PatrickHand-Regular", ORANGE)
     room(0.57, 0.49, 0.13, 0.16, "#6d7f63", True)
     K.text_fit(d, (0.585 * w, 0.535 * h, 0.685 * w, 0.6 * h), "yatak", "PatrickHand-Regular", "#6d7f63")
-    K.text_fit(d, (0.06 * w, 0.06 * h, 0.5 * w, 0.17 * h), "ceviz nasıl büyür", "PatrickHand-Regular", INK)
+    K.text_fit(d, (0.06 * w, 0.06 * h, 0.5 * w, 0.17 * h), "eklips nasıl büyür", "PatrickHand-Regular", INK)
     d.line((0.06 * w, 0.185 * h, 0.5 * w, 0.18 * h), fill=ORANGE, width=lw)
     for i in range(3):
         y = 0.75 + i * 0.075
@@ -1532,30 +1532,43 @@ def poster_crystals(d, w, h, im):
         K.text_fit(d, (cx - s * 1.3, cy + s * 0.88, cx + s * 1.3, cy + s * 1.24), names[i], "BarlowCondensed-SemiBold", INK)
 
 
-def poster_ceviz(d, w, h, im):
-    """Old mission poster: the walnut ship over an orange planet."""
-    d.rectangle((0, 0, w, h), fill="#33425c")
+def poster_ship(d, w, h, im):
+    """Old mission poster: the small ship in front of a darkened sun."""
+    d.rectangle((0, 0, w, h), fill="#2a3750")
     rnd = random.Random(6)
-    for i in range(70):
+    for i in range(80):
         x, y, s = rnd.uniform(0, w), rnd.uniform(0, h * 0.7), w * rnd.uniform(0.001, 0.0045)
         d.ellipse((x - s, y - s, x + s, y + s), fill="#e6dcc6")
-    d.ellipse((-w * 0.35, h * 0.55, w * 1.35, h * 1.75), fill="#c96f40")
-    d.ellipse((-w * 0.25, h * 0.6, w * 1.45, h * 1.8), fill="#b3592f")
-    for i in range(5):
-        y = h * (0.7 + i * 0.045)
+
+    def disc(x, y, r, col):
+        d.ellipse((x - r, y - r, x + r, y + r), fill=col)
+    cx, cy, r = w * 0.5, h * 0.335, w * 0.28
+    for k, col in ((1.52, "#36405a"), (1.34, "#5a4850"), (1.20, "#8e5340"), (1.09, "#c96f40")):      # the glow in flat steps, as a print does it
+        disc(cx + r * (k - 1) * 0.12, cy - r * (k - 1) * 0.12, r * k, col)
+    disc(cx + r * 0.018, cy - r * 0.018, r * 1.035, "#ecc76a")
+    disc(cx - r * 0.02, cy + r * 0.02, r, "#1c2436")
+    q = r * 1.01 * math.sqrt(0.5)
+    d.polygon(K.star4(cx + q, cy - q, r * 0.50, r * 0.36, r * 0.05, -math.pi / 4), fill="#f3e9d2")
+    disc(cx + q, cy - q, r * 0.075, "#f3e9d2")
+    # the orange world below
+    d.ellipse((-w * 0.35, h * 0.60, w * 1.35, h * 1.80), fill="#c96f40")
+    d.ellipse((-w * 0.25, h * 0.645, w * 1.45, h * 1.85), fill="#b3592f")
+    for i in range(4):
+        y = h * (0.725 + i * 0.04)
         d.line([(w * t / 10, y + math.sin(t * 0.9 + i) * h * 0.008) for t in range(11)], fill="#c96f40", width=int(h * 0.006))
-    cx, cy, r = w * 0.5, h * 0.33, w * 0.26
-    d.ellipse((cx - r, cy - r * 0.82, cx + r, cy + r * 0.82), fill="#e6dcc6")
-    d.pieslice((cx - r, cy - r * 0.82, cx + r, cy + r * 0.82), 0, 180, fill="#cbbd9f")
-    d.rectangle((cx - r * 1.04, cy - r * 0.06, cx + r * 1.04, cy + r * 0.06), fill="#c96f40")
-    for s in (-0.5, 0.0, 0.5):
-        d.ellipse((cx + s * r - r * 0.13, cy - r * 0.48, cx + s * r + r * 0.13, cy - r * 0.22), fill="#33425c")
-        d.ellipse((cx + s * r - r * 0.09, cy - r * 0.44, cx + s * r + r * 0.09, cy - r * 0.26), fill="#ecc76a")
-    for s in (-1, 1):
-        d.polygon([(cx + s * r * 0.5, cy + r * 0.66), (cx + s * r * 0.75, cy + r * 1.12), (cx + s * r * 0.62, cy + r * 1.12), (cx + s * r * 0.34, cy + r * 0.74)], fill="#e6dcc6")
-    d.line((cx, cy - r * 0.8, cx, cy - r * 1.12), fill="#e6dcc6", width=int(w * 0.01))
-    d.ellipse((cx - w * 0.014, cy - r * 1.18, cx + w * 0.014, cy - r * 1.07), fill="#ecc76a")
-    K.text_fit(d, (w * 0.1, h * 0.77, w * 0.9, h * 0.9), "CEVİZ", "BarlowCondensed-Bold", "#e6dcc6")
+    # the ship, small and stubborn: a round hull with three lit windows and landing legs
+    sx, sy, sr = w * 0.44, h * 0.475, w * 0.125
+    d.ellipse((sx - sr, sy - sr * 0.72, sx + sr, sy + sr * 0.72), fill="#e6dcc6")
+    d.pieslice((sx - sr, sy - sr * 0.72, sx + sr, sy + sr * 0.72), 0, 180, fill="#cbbd9f")
+    d.rectangle((sx - sr * 1.04, sy - sr * 0.07, sx + sr * 1.04, sy + sr * 0.07), fill="#c96f40")
+    for t in (-0.46, 0.0, 0.46):
+        disc(sx + t * sr, sy - sr * 0.33, sr * 0.14, "#2a3750")
+        disc(sx + t * sr, sy - sr * 0.33, sr * 0.10, "#ecc76a")
+    for t in (-1, 1):
+        d.polygon([(sx + t * sr * 0.5, sy + sr * 0.56), (sx + t * sr * 0.78, sy + sr * 1.02), (sx + t * sr * 0.62, sy + sr * 1.02), (sx + t * sr * 0.32, sy + sr * 0.64)], fill="#e6dcc6")
+    d.line((sx, sy - sr * 0.7, sx, sy - sr * 1.08), fill="#e6dcc6", width=int(w * 0.007))
+    disc(sx, sy - sr * 1.12, w * 0.009, "#ecc76a")
+    K.text_fit(d, (w * 0.08, h * 0.77, w * 0.92, h * 0.9), "EKLİPS", "BarlowCondensed-Bold", "#e6dcc6")
     K.text_fit(d, (w * 0.14, h * 0.915, w * 0.86, h * 0.955), "HARİTASI OLMAYAN YERE", "BarlowCondensed-Medium", "#e6dcc6")
 
 
@@ -1784,9 +1797,11 @@ def tall_plant(k):
 # --- the upper walls ---------------------------------------------------------------------------
 
 def letters(k, text, kind, height, centre, depth, bevel=0.006, font_name="BarlowCondensed-Bold", spacing=1.04, name="Letters"):
-    """Raised lettering: the font's outlines as solid letters, front face toward +z."""
+    """Raised lettering: the font's outlines as solid letters, front face toward +z.
+    Answers its width and, per letter, two points well inside its strokes."""
     import bmesh
     import bpy
+    from mathutils.bvhtree import BVHTree
     cu = bpy.data.curves.new(name, "FONT")
     cu.body = text
     cu.font = bpy.data.fonts.load(os.path.join(K.FONTS, font_name + ".ttf"), check_existing=True)
@@ -1809,34 +1824,53 @@ def letters(k, text, kind, height, centre, depth, bevel=0.006, font_name="Barlow
     for v in bm.verts:
         v.co = Vector(((v.co.x - (min(xs) + max(xs)) / 2) * s + centre[0], v.co.y * s + centre[1], v.co.z * depth + depth / 2 + centre[2]))
     w = (max(xs) - min(xs)) * s
+    # where a pin can hold a letter: behind a stroke, with room on every side
+    tree = BVHTree.FromBMesh(bm)
+    left, pins = set(bm.verts), []
+    while left:
+        part, todo = set(), [left.pop()]
+        while todo:
+            v = todo.pop()
+            part.add(v)
+            for e in v.link_edges:
+                o = e.other_vert(v)
+                if o in left:
+                    left.remove(o)
+                    todo.append(o)
+        px, py = [v.co.x for v in part], [v.co.y for v in part]
+        ok = []
+        for i in range(25):
+            for j in range(25):
+                x, y = min(px) + (max(px) - min(px)) * i / 24, min(py) + (max(py) - min(py)) * j / 24
+                m = height * 0.05
+                if all(tree.ray_cast(Vector((x + dx, y + dy, -9)), Vector((0, 0, 1)))[0] for dx, dy in ((-m, 0), (m, 0), (0, -m), (0, m))):
+                    ok.append((x, y))
+        if ok and max(py) - min(py) > height * 0.3:
+            pins += [max(ok, key=lambda p: p[1] - p[0] * 0.3), min(ok, key=lambda p: p[1] + p[0] * 0.3)]
     k.add(bm, kind, name, bevel, 2)
-    return w
+    return w, pins
 
 
-def sign_ceviz(k):
-    """The ship's name over the windows: navy letters on standoffs, the walnut
-    emblem beside them, a warm light line below (origin: wall plane, centre)."""
-    h = 0.66
-    w = letters(k, "CEV\u0130Z", "navy", h, (0.42, -h * 0.5, 0.05), 0.055, 0.008)
-    for i in range(9):
-        for y in (-0.2, 0.2):
-            k.cyl("steel_soft", 0.012, 0.012, 0.05, (0.42 - w / 2 + w * (i + 0.5) / 9, y, 0.026), Z, 10, 0.0)
+def sign_ship(k):
+    """The ship's name over the windows: navy letters on standoffs, its badge
+    beside them (a dark sun, the light coming back round one edge), a warm
+    light line below (origin: wall plane, centre)."""
+    ey = 0.0
+    w, pins = letters(k, "EKL\u0130PS", "navy", 0.66, (0.42, ey - 0.25, 0.05), 0.055, 0.008)          # capitals come out 0.50 m tall
+    for x, y in pins:
+        k.cyl("steel_soft", 0.012, 0.012, 0.05, (x, y, 0.026), Z, 10, 0.0)
     ex = 0.42 - w / 2 - 0.62
-    k.cyl("orange", 0.40, 0.40, 0.05, (ex, 0.02, 0.05), Z, 56, 0.012, 2, name="Plate")
-    k.torus("navy", 0.36, 0.012, (ex, 0.02, 0.078), Z, 56, 8)
-    # the walnut: two halves with a wrinkled shell
-    from mathutils import noise as N
-
-    def wrinkle(p):
-        side = min(1.0, abs(p.x) * 11)
-        ridge = abs(N.noise(Vector((p.x * 9 + 3, p.y * 6, 1.7)))) + 0.6 * abs(N.noise(Vector((p.x * 17, p.y * 12 + 5, 4.1))))
-        dip = max(0.0, 1.0 - ridge * 3.2)                    # thin furrows where the noise crosses zero
-        return Vector((p.x * (1 + 0.03 * side), p.y, p.z * (1.0 - 0.42 * dip * side) - 0.02 * (1 - side)))
-    k.blob("cream", (0.42, 0.50, 0.20), (ex, 0.02, 0.080), seg=120, rings=72, name="Nut", fn=wrinkle)
+    k.cyl("orange", 0.40, 0.40, 0.05, (ex, ey, 0.05), Z, 56, 0.012, 2, name="Plate")
+    k.torus("navy", 0.36, 0.012, (ex, ey, 0.078), Z, 56, 8)
+    # the corona glows behind the dark disc; the disc sits low and to the left of it
+    k.cyl("glow_yellow", 0.262, 0.262, 0.018, (ex, ey, 0.082), Z, 64, 0.004, 2, name="Corona")
+    k.lathe("gasket", [(0.0, 0.0), (0.232, 0.0, 0.003), (0.224, 0.018, 0.012), (0.14, 0.040, 0.05), (0.0, 0.050)], (ex - 0.024, ey - 0.024, 0.0905), Z, 64, name="DarkSun", k=5)
+    q = 0.226 * math.sqrt(0.5)
+    k.prism("glow_warm", [(x, -y) for x, y in K.star4(0, 0, 0.165, 0.130, 0.030, -math.pi / 4)], 0.0, 0.020, "z", (ex + q, ey + q, 0.114), 0.003, 2, name="Flare")
+    k.cyl("glow_warm", 0.040, 0.036, 0.026, (ex + q, ey + q, 0.125), Z, 24, 0.004, name="FlareHeart")
+    k.cyl("orange", 0.016, 0.016, 0.024, (ex + q, ey + q, 0.102), Z, 12, 0.0, name="FlarePost")
     for s in (-1, 1):
-        k.tube("cream_dark", [(ex + s * 0.012, 0.02 + 0.25 * math.sin(a), 0.078 + 0.098 * math.cos(a)) for a in [i * 0.2 - 1.4 for i in range(15)]], 0.0085, 8, 3, name="Seam")
-    for s in (-1, 1):
-        k.cyl("steel_soft", 0.013, 0.01, 0.014, (ex + s * 0.36 * 0.92, 0.02, 0.082), Z, 12, 0.002)
+        k.cyl("steel_soft", 0.013, 0.01, 0.014, (ex + s * 0.36 * 0.92, ey, 0.082), Z, 12, 0.002)
     k.box("slate", (w + 1.42, 0.05, 0.05), (0.08, -0.53, 0.03), 0.008, name="Rail")
     k.box("glow_warm", (w + 1.36, 0.022, 0.02), (0.08, -0.507, 0.058), 0.004, name="Glow")
 
@@ -1928,11 +1962,11 @@ KITS = {
                      "ResearchConsole": research_console, "DeskChair": desk_chair, "TallPlant": tall_plant}, 2048, dict(density={"ResearchConsole": 1.3}, edge_r=0.005)),
     "props_nooks": ({"Lockers": lockers, "SuitRack": suit_rack, "CornerBench": corner_bench, "SideTable": side_table, "Rug": rug, "PegBoard": peg_board, "StarChart": star_chart,
                      "WallCables": wall_cables, "Bollard": bollard, "Extinguisher": extinguisher, "FirstAid": first_aid, "WallClock": wall_clock, "Whiteboard": whiteboard,
-                     "PosterStones": poster(poster_crystals), "PosterCeviz": poster(poster_ceviz), "PosterRules": poster(poster_rules, 0.5, 0.7)}, 2048,
+                     "PosterStones": poster(poster_crystals), "PosterShip": poster(poster_ship), "PosterRules": poster(poster_rules, 0.5, 0.7)}, 2048,
                     dict(density={"SuitRack": 1.2, "PegBoard": 1.2}, edge_r=0.005, sheet_size=3072)),
     "props_beam": ({"BeamConsole": beam_console, "BeamSeat": beam_seat, "SlingLoad": sling_load, "Pallet": pallet, "Barrel": barrel, "Canister": canister,
                     "HangingPlant": hanging_plant, "PendantLamp": pendant_lamp}, 2048, dict(density={"BeamConsole": 1.3}, edge_r=0.005)),
-    "props_upper": ({"SignCeviz": sign_ceviz, "DuctRun": duct_run, "WallFan": wall_fan, "FanBlades": fan_blades, "DockBeacon": dock_beacon, "BeaconDome": beacon_dome},
+    "props_upper": ({"SignShip": sign_ship, "DuctRun": duct_run, "WallFan": wall_fan, "FanBlades": fan_blades, "DockBeacon": dock_beacon, "BeaconDome": beacon_dome},
                     2048, dict(density={"DockBeacon": 1.8, "BeaconDome": 1.5, "DuctRun": 0.8}, edge_r=0.005)),
 }
 

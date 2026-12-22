@@ -277,7 +277,7 @@ def polisher(k):
     k.lathe("glow_green", [(0.0095, 0), (0.0095, 0.005, 0.002), (0.0, 0.006)], (0.0, WHEEL_Y - 0.085, 0.0515), (0, -0.25, 1), 18)
     k.lathe("charcoal", [(0.013, 0), (0.012, 0.01, 0.002), (0.0, 0.0115)], (0.028, WHEEL_Y - 0.085, 0.0525), (0, -0.25, 1), 18, bumps=(8, 0.04))
     k.decal(k.sheet.draw(300, 56, K.stencil("PARLATMA", CREAM)), (0.12, 0.0224), (0, 0.0302, 0.076), (0, 1, 0), (0, 0, -1), "navy")
-    k.decal(k.sheet.draw(90, 90, K.walnut(INK)), (0.03, 0.03), (0.0752, WHEEL_Y, 0.0), (1, 0, 0), (0, 1, 0), "cream", r=0.0149)
+    k.decal(k.sheet.draw(90, 90, K.eclipse(INK)), (0.03, 0.03), (0.0752, WHEEL_Y, 0.0), (1, 0, 0), (0, 1, 0), "cream", r=0.0149)
 
 
 def polish_wheel(k):

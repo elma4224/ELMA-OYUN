@@ -1,6 +1,6 @@
 class_name PlanScreen
 extends UiScreen
-## The station plan: a printed ground plan of the Ceviz with room to grow.
+## The station plan: a printed ground plan of the Eklips with room to grow.
 ## Pick a room card, then a free place on the plan; the button docks it.
 
 signal picked_place(room: String, cell: Vector2i)

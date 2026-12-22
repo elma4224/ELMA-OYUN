@@ -5,9 +5,9 @@ extends RefCounted
 ## conditions [kind, key, amount] that must all hold (see is_true). `gift` is
 ## handed out when the step is done.
 
-const CHAPTERS := ["Ceviz", "Kapıdakiler", "Yarım cümleler", "Zuva", "Sofra", "Kapı"]
+const CHAPTERS := ["Eklips", "Kapıdakiler", "Yarım cümleler", "Zuva", "Sofra", "Kapı"]
 const STEPS := [
-	# --- 1 Ceviz
+	# --- 1 Eklips
 	{"id": "ilk_tas", "chapter": 1, "title": "İlk taş", "goal": "Tezgâhta bir jeot kır.",
 		"text": "Motor sustu, kuşak her yandan akıyor. Cevher kutusunda üç kaya, tezgâhta bir çekiç var. Bir yerden başlanır.",
 		"when": [["stat", "cracked", 1]], "gift": {}},
@@ -17,7 +17,7 @@ const STEPS := [
 	{"id": "terminal", "chapter": 1, "title": "Duvardaki terminal", "goal": "Ticaret terminalinde üç taş sat.",
 		"text": "Terminal dün gece kendi kendine açıldı. Kim açtı bilmiyorum. Taşa para veriyor, soru sormuyor.",
 		"when": [["stat", "sold", 3]], "gift": {}},
-	{"id": "bakim", "chapter": 1, "title": "Ceviz de yer", "goal": "Enerji ünitesine bir kuvars ver.",
+	{"id": "bakim", "chapter": 1, "title": "Eklips de acıkır", "goal": "Enerji ünitesine bir kuvars ver.",
 		"text": "Gemi kuvars yakıyor. Lumbozun altındaki ünite bir tane alınca ışıklar toparlanıyor. Hava süzgecini de arada bir silkele.",
 		"when": [["stat", "charged", 1]], "gift": {}},
 	{"id": "ise_gore", "chapter": 1, "title": "İşe göre alet", "goal": "Araştırma konsolunda bir kart aç, aletini terminalden al.",
@@ -116,7 +116,7 @@ const ENDINGS := {
 		"Sonra oturup baştan anlattın. Yedi çandan başladın."]},
 	"kal": {"title": "Kaldın", "lines": [
 		"Kapıyı kapatmadınız. Yalnızca ışığını kıstınız.",
-		"Ceviz'in kapısı o hafta sarıya boyandı. Eski boyayı kazımadın.",
+		"Eklips'in kapısı o hafta sarıya boyandı. Eski boyayı kazımadın.",
 		"Zaleya raflara on dokuz isim yazdı. Yirminci satırda seninki vardı.",
 		"Sabahları üç taş ısınıyor, su kaynıyor, biri kapıya vuruyor."]},
 }

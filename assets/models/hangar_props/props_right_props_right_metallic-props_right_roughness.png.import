@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bklem0h47btdt"
 path.bptc="res://.godot/imported/props_right_props_right_metallic-props_right_roughness.png-104aa25008627a4f946e3944d9cdd75a.bptc.ctex"
-path.astc="res://.godot/imported/props_right_props_right_metallic-props_right_roughness.png-104aa25008627a4f946e3944d9cdd75a.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hangar_props/props_right_props_right_metallic-props_right_roughness.png"
-dest_files=["res://.godot/imported/props_right_props_right_metallic-props_right_roughness.png-104aa25008627a4f946e3944d9cdd75a.bptc.ctex", "res://.godot/imported/props_right_props_right_metallic-props_right_roughness.png-104aa25008627a4f946e3944d9cdd75a.astc.ctex"]
+dest_files=["res://.godot/imported/props_right_props_right_metallic-props_right_roughness.png-104aa25008627a4f946e3944d9cdd75a.bptc.ctex"]
 
 [params]
 

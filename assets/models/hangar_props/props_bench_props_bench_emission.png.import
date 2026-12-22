@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://s4umfqmmelcd"
 path.bptc="res://.godot/imported/props_bench_props_bench_emission.png-695f3be2375d9bcb69d91f6f78dd2ddb.bptc.ctex"
-path.astc="res://.godot/imported/props_bench_props_bench_emission.png-695f3be2375d9bcb69d91f6f78dd2ddb.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hangar_props/props_bench_props_bench_emission.png"
-dest_files=["res://.godot/imported/props_bench_props_bench_emission.png-695f3be2375d9bcb69d91f6f78dd2ddb.bptc.ctex", "res://.godot/imported/props_bench_props_bench_emission.png-695f3be2375d9bcb69d91f6f78dd2ddb.astc.ctex"]
+dest_files=["res://.godot/imported/props_bench_props_bench_emission.png-695f3be2375d9bcb69d91f6f78dd2ddb.bptc.ctex"]
 
 [params]
 

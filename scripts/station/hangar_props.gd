@@ -58,7 +58,7 @@ const PLACES := {
 	"TradeKiosk": {"kit": "left", "at": Vector3(-Hangar.HALF_W, 0, Hangar.KIOSK_Z), "yaw": 90.0, "hook": "trade_kiosk"},
 	# left wall, bays C and D: above the parking places
 	"PosterStones": {"kit": "nooks", "at": Vector3(LEFT, 0, 1.72), "yaw": 90.0, "box": false, "bay": "LA"},
-	"PosterCeviz": {"kit": "nooks", "at": Vector3(LEFT, 0, 2.62), "yaw": 90.0, "box": false, "bay": "LA"},
+	"PosterShip": {"kit": "nooks", "at": Vector3(LEFT, 0, 2.62), "yaw": 90.0, "box": false, "bay": "LA"},
 	"Ladder": {"kit": "left", "at": Vector3(LEFT, 0, 5.02), "yaw": 90.0, "box": false, "bay": "LD", "alt": [Vector3(LEFT, 0, 2.16), 90.0]},
 	# right wall, bay A
 	"TallPlant": {"kit": "right", "at": Vector3(6.42, 0, -3.86), "yaw": 40.0, "box": AABB(Vector3(-0.2, 0, -0.2), Vector3(0.4, 0.9, 0.4)), "bay": "RA", "alt": [Vector3(6.84, 0, 6.08), 40.0]},
@@ -101,7 +101,7 @@ const PLACES := {
 	"SlingLoad": {"kit": "beam", "at": Vector3(Hangar.TROLLEY_X, HOOK_Y, Hangar.BRIDGE_Z), "yaw": 18.0, "box": AABB(Vector3(-0.44, -2.5, -0.42), Vector3(0.88, 1.9, 0.86))},
 	"Pallet": {"kit": "beam", "at": Vector3(Hangar.TROLLEY_X, 0, Hangar.BRIDGE_Z), "yaw": 4.0, "box": false},
 	# up high: the ship's name, air ducts under the vault, the fan, the airlock's beacon
-	"SignCeviz": {"kit": "upper", "at": Vector3(0, 3.66, FRONT), "box": false},
+	"SignShip": {"kit": "upper", "at": Vector3(0, 3.66, FRONT), "box": false},
 	"DuctLA": {"kit": "upper", "mesh": "DuctRun", "at": Vector3(-4.62, 4.22, -3.6), "box": false},
 	"DuctLB": {"kit": "upper", "mesh": "DuctRun", "at": Vector3(-4.62, 4.22, -0.72), "box": false},
 	"DuctLC": {"kit": "upper", "mesh": "DuctRun", "at": Vector3(-4.62, 4.22, 2.16), "box": false},

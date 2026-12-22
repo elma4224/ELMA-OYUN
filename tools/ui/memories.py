@@ -924,7 +924,7 @@ def end_kal_1(s):
 
 @scene
 def end_kal_2(s):
-    """The door of the Ceviz turns yellow; the old paint stays under it."""
+    """The door of the Eklips turns yellow; the old paint stays under it."""
     s.info["inks"] = {"wall": "c9bda4", "frame": "8c93a0", "door": "ecb52e", "old": "b7a68c", "old2": "8f9aa3", "stripe": "c9551f", "floor": "3f5573", "skin": "8d6fb8", "cloth": "3f7a80", "second": "c4633b", "suit": "d8cdb8", "orange": "c9551f", "can": "8c93a0", "wood": "7a4a38", "lamp": "ffdf8f"}
     s.slab([(-6, -0.2), (6, -0.2), (6, 5), (-6, 5)], 0.3, s.ink("wall", axis=(0.0, 0, 1.0), lift=0.05), (0, 1.2, 0), holes=[rounded(0, 1.45, 2.5, 3.0, 0.4)], bevel=0.02)
     s.slab(rounded(0, 1.45, 3.0, 3.5, 0.6), 0.2, s.ink("frame", axis=(0, 0, 1), line=0.7), (0, 1.02, 0), holes=[rounded(0, 1.45, 2.42, 2.92, 0.36)], bevel=0.05)

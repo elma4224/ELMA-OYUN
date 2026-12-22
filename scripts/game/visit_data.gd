@@ -11,7 +11,7 @@ extends RefCounted
 ##   {"give": {...}} / {"take": "memory"}          things change hands
 ## "{ad}" in a text is the player's own name.
 ## `act` is the visitor's gesture: look, count, wrap, nod, listen, sit, point.
-## A scene may name its place ("stage": door, bench, window, table) and what the
+## A scene may name its place ("stage": door, bench, window, table, sign) and what the
 ## visitors carry in ("hold": bundle, stone, hammer).
 
 const PEOPLE := {
@@ -207,7 +207,8 @@ const TALK := {
 }
 
 ## Something new in the station makes one of them say something about it, once.
-## `when` holds conditions like the story's (StoryData.is_true).
+## `when` holds conditions like the story's (StoryData.is_true). It may name its
+## own place and gesture ("stage", "act").
 const REMARKS := [
 	{"id": "r_depo", "who": "zub", "when": [["room", "depo", 1]], "note": "Ubzum deponun raflarını tek tek itti. Hiçbiri oynamadı.",
 		"say": [["Ziri zub,", "Küçük duvar,", 2], ["uru vire.", "çok taşır.", 1]]},
@@ -235,6 +236,8 @@ const REMARKS := [
 		"say": [["Zab timu,", "Söz verdin,", 1], ["zab vire.", "sözünü tuttun.", 1], ["Uru nema.", "Bu pahalı bir şeydir.", 1]]},
 	{"id": "r_anilar", "who": "zab", "when": [["memory_given", "", 4]], "note": "Zaleya defterinden bir sayfa gösterdi. Geri verdiğim her anıya bir çizgi çekmiş.",
 		"say": [["Uru lumi", "Çok anı", 3], ["su timu.", "geri verdin.", 1], ["Tavu.", "Sağ ol.", 2]]},
+	{"id": "r_eklips", "who": "zab", "level": 2, "when": [["visit", "cocuk", 1]], "stage": "sign", "act": "count", "note": "Zaleya pencerelerin üstündeki adı heceledi. Tutulma demek, dedim. Işığın önünden bir gölge geçer, sonra gider.",
+		"say": [["“Eklips.”", "“Eklips.”", 0], ["Uru vasa,", "Çok beklersin,", 2], ["luma vela.", "ışık gelir.", 2]]},
 	{"id": "r_yirmi", "who": "zab", "level": 3, "when": [["visit", "sofra", 1]], "note": "Zaleya parmaklarıyla bir şey saydı, başını salladı, baştan saydı.",
 		"say": [["On dokuz.", "On dokuz.", 0], ["…Nu.", "…Hayır.", 1], ["Su vela:", "Sen geldin:", 2], ["yirmi.", "yirmi.", 0]]},
 ]
@@ -263,7 +266,7 @@ static func who(id: String) -> Dictionary:
 	return PEOPLE[id]
 
 
-## What this visitor has to say when they drop by: {"note", "say", "choice"?}.
+## What this visitor has to say when they drop by: {"note", "say", "choice"?, "stage"?, "act"?}.
 ## Something new in the station comes first, then what was not heard yet.
 ## `plain` leaves the questions out (the player has something else to answer).
 static func next_talk(state: GameState, id: String, rng: RandomNumberGenerator, plain := false) -> Dictionary:
@@ -272,7 +275,7 @@ static func next_talk(state: GameState, id: String, rng: RandomNumberGenerator, 
 		if r["who"] == id and lv >= int(r.get("level", 1)) and not r["id"] in state.said \
 				and (r["when"] as Array).all(func(c: Array) -> bool: return StoryData.is_true(c, state)):
 			state.said.append(r["id"])
-			return {"note": r["note"], "say": r["say"]}
+			return r.duplicate()
 	var out := {"note": _fresh(state, "in_%s_%d_" % [id, lv], ARRIVALS[id][lv], rng)}
 	out.merge(next_line(state, id, rng, plain))
 	return out

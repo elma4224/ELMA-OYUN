@@ -1,6 +1,6 @@
 # ELMA-OYUN
 
-Godot 4.8 ile yapılan **Jeot Kırıcı** oyunu. Küçük gemin Ceviz bir taş kuşağında kaldı. Geçen kayaları çekim ışınıyla yakalar, tezgâhta elle kırar, içinden çıkan taşları saklar ya da satarsın. Sonra mor tenli yabancılar hava kilidine yanaşır. (Repo ve indirme dosyalarının adı eski "Elma Oyun" adıyla kalıyor.)
+Godot 4.8 ile yapılan **Jeot Kırıcı** oyunu. Küçük gemin Eklips bir taş kuşağında kaldı. Geçen kayaları çekim ışınıyla yakalar, tezgâhta elle kırar, içinden çıkan taşları saklar ya da satarsın. Sonra mor tenli yabancılar hava kilidine yanaşır. (Repo ve indirme dosyalarının adı eski "Elma Oyun" adıyla kalıyor.)
 
 ## Oyunu indir
 

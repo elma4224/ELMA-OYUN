@@ -9,6 +9,7 @@ Bu dosya bu repoda çalışan her Claude Code oturumu için talimattır. Sahibi 
 - Sahip işlerin sormadan, adım adım yapılmasını istedi. Büyük adımlarda resim ve kısa özet gönder.
 - Godot sürümü sabit: `4.8-stable` (`godot --version` -> `4.8.stable.official.6b1d9928d`). Değiştirme.
 - Oyun/pencere adı `Jeot Kırıcı`. Repo adı, paket adı `com.elma4224.elmaoyun` ve çıktı dosya adı `ElmaOyun` eski adla kalır.
+- Geminin adı **Eklips** (sahibin kararı; önce Ceviz'di). Amblemi `K.eclipse` (`tools/blender/kit.py`), tabelası `SignShip`, afişi `PosterShip`. Kayıt dosyaları `ceviz_*.json` adıyla kalır, eski kayıtlar açılsın diye.
 - Pencere 1280x720, `stretch/mode=canvas_items`, `aspect=expand`; renderer `forward_plus`. Dışa aktarılan oyun tam ekran açılır (`mode.template`), projeden çalışan pencerede; oyuncunun seçimi `user://ekran.cfg`'ye yazılır ve motor onu ilk kareden önce okur.
 
 ## Görünüş kuralları (sahibin birinci önceliği)
@@ -49,7 +50,7 @@ Her 3D varlık ve yüzey malzemesi betikle Blender'da (4.x `bpy`) yapılır, dok
 
 Her betiğin başında tam komutu yazar. Blender betikleri: `bash tools/blender/blender.sh <betik> -- <argümanlar>`; çoğunda `--only`, `--draft <klasör>` (bake'siz taslak resim) var. Heykel ve baskı betikleri numpy, scipy, scikit-image, pillow ister (`/opt/pyenv/bin/python`).
 
-Yeni `.glb` ya da doku gelince: `godot --headless --path . --import`, `bash tools/blender/fix-imports.sh`, sonra yine `--import`. Betik doku sıkıştırmasını ayarlar (albedo/roughness/emission BC7, normal BC5). Blok izi çıkan doku `tools/blender/lossless-textures.txt`'ye yazılır. Yeni `class_name` eklenince de önce bir kez `--import` gerekir.
+Yeni `.glb` ya da doku gelince: `godot --headless --path . --import`, `bash tools/blender/fix-imports.sh`, sonra yine `--import`. Betik doku sıkıştırmasını ayarlar (albedo/roughness/emission BC7, normal BC5). Blok izi çıkan doku `tools/blender/lossless-textures.txt`'ye yazılır. Yeni `class_name` eklenince de önce bir kez `--import` gerekir. Bake'ten sonra `/opt/pyenv/bin/python -I tools/blender/check_uv.py`: iki yüzey aynı doku parçasını paylaşıyorsa (harfin üstünde leke, lambada delik) hangi parçalar olduğunu yazar.
 
 ## Kod haritası
 

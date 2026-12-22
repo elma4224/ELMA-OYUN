@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bmlfmqwg4ncb1"
 path.bptc="res://.godot/imported/props_right_props_right_emission.png-9ebd9a7ea788e663b617ceca8bae751e.bptc.ctex"
-path.astc="res://.godot/imported/props_right_props_right_emission.png-9ebd9a7ea788e663b617ceca8bae751e.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hangar_props/props_right_props_right_emission.png"
-dest_files=["res://.godot/imported/props_right_props_right_emission.png-9ebd9a7ea788e663b617ceca8bae751e.bptc.ctex", "res://.godot/imported/props_right_props_right_emission.png-9ebd9a7ea788e663b617ceca8bae751e.astc.ctex"]
+dest_files=["res://.godot/imported/props_right_props_right_emission.png-9ebd9a7ea788e663b617ceca8bae751e.bptc.ctex"]
 
 [params]
 

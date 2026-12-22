@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://rijywym237ks"
 path.bptc="res://.godot/imported/props_right_props_right_albedo.png-e056c2318ea3b7feab5d6d9cee18b382.bptc.ctex"
-path.astc="res://.godot/imported/props_right_props_right_albedo.png-e056c2318ea3b7feab5d6d9cee18b382.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "3dc2671fb976dfae97ca3e805dbb1bf5"
+"md5": "bb1e7a4ca8d458fefd82d6119743a0e0"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar_props/props_right_props_right_albedo.png"
-dest_files=["res://.godot/imported/props_right_props_right_albedo.png-e056c2318ea3b7feab5d6d9cee18b382.bptc.ctex", "res://.godot/imported/props_right_props_right_albedo.png-e056c2318ea3b7feab5d6d9cee18b382.astc.ctex"]
+dest_files=["res://.godot/imported/props_right_props_right_albedo.png-e056c2318ea3b7feab5d6d9cee18b382.bptc.ctex"]
 
 [params]
 

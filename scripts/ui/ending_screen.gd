@@ -33,7 +33,7 @@ func _ask() -> void:
 	both.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_inner.add_child(both)
 	for c: Array in [["git", "Eve dön", "Kapıdan geç. Taşlardan üçünü ve defteri yanına al. Geri dönmek yok.", "end_git"],
-			["kal", "Kal", "Kapının ışığını kıs. Ceviz'in kapısını birlikte boyarsınız. Oyun sürer.", "end_kal"]]:
+			["kal", "Kal", "Kapının ışığını kıs. Eklips'in kapısını birlikte boyarsınız. Oyun sürer.", "end_kal"]]:
 		var v := UiKit.column(8)
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var art := UiKit.memory_pic(c[3])
@@ -82,7 +82,7 @@ func _show_page() -> void:
 	spread.add_child(words)
 	var foot := UiKit.row(14, [UiKit.text("%d / %d" % [page_at + 1, lines.size()], 18, UiKit.INK_SOFT), UiKit.gap()])
 	var done := page_at >= lines.size() - 1
-	var b := UiKit.button(("Ceviz'e dön" if how == "kal" else "Kapağa dön") if done else "Çevir", next_page)
+	var b := UiKit.button(("Eklips'e dön" if how == "kal" else "Kapağa dön") if done else "Çevir", next_page)
 	b.name = "Next"
 	foot.add_child(b)
 	_inner.add_child(foot)

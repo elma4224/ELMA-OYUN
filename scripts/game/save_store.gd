@@ -11,7 +11,7 @@ static var folder := "user://kayit"
 
 
 static func path(slot: String) -> String:
-	return folder.path_join("ceviz_%s.json" % slot)
+	return folder.path_join("ceviz_%s.json" % slot)          # the ship's first name; kept, so older saves still open
 
 
 static func exists(slot: String) -> bool:

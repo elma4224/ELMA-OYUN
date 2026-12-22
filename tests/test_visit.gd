@@ -67,6 +67,37 @@ func test_scenes_are_complete_and_can_be_staged() -> bool:
 				ok = _check(st["who"] in scene["who"], "%s: %s is not there" % [id, st["who"]]) and ok
 			if st.has("act"):
 				ok = _check(st["act"] == "sit" or Visitor.GESTURE_TIME.has(st["act"]), "%s: unknown gesture %s" % [id, st["act"]]) and ok
+	for r: Dictionary in VisitData.REMARKS:
+		ok = _check(VisitStage.STAGES.has(r.get("stage", "door")) and Visitor.GESTURE_TIME.has(r.get("act", "look")), "%s: unknown place or gesture" % r["id"]) and ok
+	return ok
+
+
+## Once they know each other, Zaleya reads the name over the windows aloud,
+## standing under it; afterwards she leaves by the door like everybody.
+func test_zaleya_asks_about_the_name_of_the_ship() -> bool:
+	var g := _game()
+	g.start(GameRoot.fresh("emir", 4))
+	await _tree().process_frame
+	g.state.visits.append("cocuk")
+	g.state.trust["zab"] = GameState.TRUST_STEPS[2]
+	var v := g.room.visit
+	v.begin({"kind": "talk", "who": "zab"})
+	var ok := _check(_play(v, 0, func() -> bool: return v.at == 1 and v.phase == VisitStage.Phase.TALK) and v.is_open(), "she never speaks")
+	ok = _check(v._stage == "sign" and "r_eklips" in g.state.said and v._line[0][0] == "“Eklips.”", "she does not read the sign: %s %s" % [v._stage, v._line]) and ok
+	# the whole name is in the picture, above her and clear of the slip
+	var sign_: Node3D = g.room.props.pieces["SignShip"]
+	var cam := g.room.camera
+	var face := cam.unproject_position(v.people[0].head_point())
+	var view := cam.get_viewport().get_visible_rect().size
+	for x in [-1.55, 1.55]:
+		for y in [-0.45, 0.45]:
+			var at := cam.unproject_position(sign_.global_transform * Vector3(x, y, 0.1))
+			ok = _check(at.x > 0.0 and at.x < view.x and at.y > 0.0 and at.y < face.y - 40.0, "the name is cut off: %s of %s" % [at, view]) and ok
+	ok = _check(_play(v), "she never leaves") and ok
+	v.begin({"kind": "talk", "who": "zab"})
+	ok = _check(_play(v, 0, func() -> bool: return v.at == 1 and v.phase == VisitStage.Phase.TALK) and v._stage == "door", "she says it twice") and ok
+	ok = _check(_play(v), "the second visit never ends") and ok
+	_end(g)
 	return ok
 
 

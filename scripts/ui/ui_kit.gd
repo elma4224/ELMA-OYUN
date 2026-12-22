@@ -1,6 +1,6 @@
 class_name UiKit
 extends RefCounted
-## The look of every menu: the printed parts catalogue of the Ceviz. Cream
+## The look of every menu: the printed parts catalogue of the Eklips. Cream
 ## stock, navy ink, brick orange as the second plate; big, calm type. Screens
 ## are put together only from the pieces made here, so they stay one family.
 

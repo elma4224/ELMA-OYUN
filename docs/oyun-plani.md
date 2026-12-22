@@ -12,9 +12,11 @@ Bu plan, sahibin 21 Aralık 2026'da verdiği cevaplardan çıkarıldı. Bundan s
 
 ## 2. Bir dakikada oyun
 
-Haritacılık görevindeki küçük gemin **Ceviz**, dağılmış bir gezegenin taş kuşağında kalır. Geçen kayaları çekim ışınıyla yakalar, tezgâhta elle kırar, içinden çıkan taşları saklar ya da satarsın. Mor tenli yabancılar bir gün hava kilidine yanaşır. Taşlarına bakarlar, az konuşurlar, soruna cevap vermezler. Neden böyle davrandıklarını anladığında artık kırdığın şeyin yalnızca taş olmadığını da biliyorsundur.
+Haritacılık görevindeki küçük gemin **Eklips**, dağılmış bir gezegenin taş kuşağında kalır. Geçen kayaları çekim ışınıyla yakalar, tezgâhta elle kırar, içinden çıkan taşları saklar ya da satarsın. Mor tenli yabancılar bir gün hava kilidine yanaşır. Taşlarına bakarlar, az konuşurlar, soruna cevap vermezler. Neden böyle davrandıklarını anladığında artık kırdığın şeyin yalnızca taş olmadığını da biliyorsundur.
 
-Süre: 8–15 saat. Sonunda eve dönebilirsin ya da kalabilirsin.
+Süre: deneme oyuncusuyla 6–7 saat, etrafına bakınan biriyle tahminen 8–10. Sonunda eve dönebilirsin ya da kalabilirsin.
+
+**Karar, geminin adı:** Eklips (22 Aralık; önce Ceviz'di). Tutulma demek: ışığın önünden bir gölge geçer, sonra gider. Amblemi turuncu halkanın içinde kararmış güneş; adın anlamını hikâyede Zaleya söyler.
 
 ## 3. Oyun döngüsü
 
@@ -97,14 +99,14 @@ Süre: 8–15 saat. Sonunda eve dönebilirsin ya da kalabilirsin.
 
 | Bölüm | Ne olur |
 |---|---|
-| 1. Ceviz | Yalnızsın. Kır, sat, istasyonu ayakta tut. Bir taş tuhaf bir ses çıkarır. |
+| 1. Eklips | Yalnızsın. Kır, sat, istasyonu ayakta tut. Bir taş tuhaf bir ses çıkarır. |
 | 2. Kapıdakiler | İlk ziyaret. Taşları sayar, konuşmaz, birini beze sarıp giderler. |
 | 3. Yarım cümleler | Çevirmen ilk cümleyi kurar: "Onları kırıyorsun." |
 | 4. Zuva | Anılar birleşir: güzel günler, sonra kapanan kapılar. |
 | 5. Sofra | Arşivi birlikte kurarsınız. Artık seradan çay içerler. |
 | 6. Kapı | Eve dönüş kapısı hazır. Çalışması için anı taşlarının bir kısmı gerekir. |
 
-**Karar 18, iki son:** *Git* (eve dönersin, hikâyelerini yanında götürürsün) ya da *Kal* (Ceviz, Zuva'nın arşivi olur). İkisi de doğru bir sondur.
+**Karar 18, iki son:** *Git* (eve dönersin, hikâyelerini yanında götürürsün) ya da *Kal* (Eklips, Zuva'nın arşivi olur). İkisi de doğru bir sondur.
 
 **Karar 14:** Anılar kısa yazılı, resimli kartlardır. Resimler ahşap baskı gibi: az renk, kalın hat.
 

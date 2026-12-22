@@ -1,6 +1,6 @@
 class_name CharacterScreen
 extends UiScreen
-## Eight personnel files; one of them is left alone on the Ceviz.
+## Eight personnel files; one of them is left alone on the Eklips.
 
 signal chosen(id: String)
 
@@ -79,6 +79,6 @@ func pick(id: String) -> void:
 	_open.add_child(UiKit.hand(d["text"], 22, UiKit.INK))
 	_open.add_child(UiKit.para(d["perk"], 18, UiKit.ORANGE, UiKit.STRONG))
 	_open.add_child(UiKit.gap())
-	var go := UiKit.button("Ceviz'de kal", func() -> void: chosen.emit(picked))
+	var go := UiKit.button("Eklips'te kal", func() -> void: chosen.emit(picked))
 	go.name = "Go"
 	_open.add_child(go)

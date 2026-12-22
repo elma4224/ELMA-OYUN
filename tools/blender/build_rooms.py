@@ -1371,7 +1371,7 @@ def sconce(k):
 
 def picture_wall(k):
     """Five framed pictures of the bedroom."""
-    frames = [(-0.36, 1.72, 0.44, 0.56, "wood", P.poster_ceviz, (300, 390)), (0.10, 1.90, 0.34, 0.26, "wood_dark", _home, (300, 220)), (0.09, 1.56, 0.32, 0.36, "cream", _planet, (270, 310)),
+    frames = [(-0.36, 1.72, 0.44, 0.56, "wood", P.poster_ship, (300, 390)), (0.10, 1.90, 0.34, 0.26, "wood_dark", _home, (300, 220)), (0.09, 1.56, 0.32, 0.36, "cream", _planet, (270, 310)),
               (0.47, 1.76, 0.30, 0.40, "wood_dark", _leafs, (240, 330)), (0.45, 1.43, 0.26, 0.20, "wood", _cat, (260, 200))]
     for i, (x, y, w, h, kind, art, px) in enumerate(frames):
         with k.at((x, y, 0.0), roll=(0.0, 0.6, -0.8, 0.0, 1.2)[i]):

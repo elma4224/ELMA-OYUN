@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://csgewpm8dv5bf"
 path.bptc="res://.godot/imported/props_nooks_props_nooks_emission.png-28a8574249aa8fdb9e8a3fbce48f3084.bptc.ctex"
-path.astc="res://.godot/imported/props_nooks_props_nooks_emission.png-28a8574249aa8fdb9e8a3fbce48f3084.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "b3e55fbfd6c7d1f5184f9df07c4bf085"
+"md5": "045c262ccb01d4fcc405735d90e58522"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar_props/props_nooks_props_nooks_emission.png"
-dest_files=["res://.godot/imported/props_nooks_props_nooks_emission.png-28a8574249aa8fdb9e8a3fbce48f3084.bptc.ctex", "res://.godot/imported/props_nooks_props_nooks_emission.png-28a8574249aa8fdb9e8a3fbce48f3084.astc.ctex"]
+dest_files=["res://.godot/imported/props_nooks_props_nooks_emission.png-28a8574249aa8fdb9e8a3fbce48f3084.bptc.ctex"]
 
 [params]
 

@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://4yhv6r5poqlq"
 path.bptc="res://.godot/imported/props_bench_props_bench_metallic-props_bench_roughness.png-36ba5ad55b664628a502fdb53f0b9b1c.bptc.ctex"
-path.astc="res://.godot/imported/props_bench_props_bench_metallic-props_bench_roughness.png-36ba5ad55b664628a502fdb53f0b9b1c.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hangar_props/props_bench_props_bench_metallic-props_bench_roughness.png"
-dest_files=["res://.godot/imported/props_bench_props_bench_metallic-props_bench_roughness.png-36ba5ad55b664628a502fdb53f0b9b1c.bptc.ctex", "res://.godot/imported/props_bench_props_bench_metallic-props_bench_roughness.png-36ba5ad55b664628a502fdb53f0b9b1c.astc.ctex"]
+dest_files=["res://.godot/imported/props_bench_props_bench_metallic-props_bench_roughness.png-36ba5ad55b664628a502fdb53f0b9b1c.bptc.ctex"]
 
 [params]
 

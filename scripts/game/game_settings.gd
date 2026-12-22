@@ -116,6 +116,7 @@ static func apply_picture() -> void:
 	var k := clampf(float(SAVER_LINES if saver else LINES[q]) / maxf(w.size.y, 1.0), 0.4, 1.0)
 	w.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if k < 0.999 else Viewport.SCALING_3D_MODE_BILINEAR
 	w.scaling_3d_scale = k
+	w.fsr_sharpness = 1.2          # at the default (0.2) every wall seam turned into a row of black dots
 	w.msaa_3d = Viewport.MSAA_DISABLED if saver else (Viewport.MSAA_2X if q == 0 else Viewport.MSAA_4X)
 	w.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if saver else Viewport.SCREEN_SPACE_AA_DISABLED
 
