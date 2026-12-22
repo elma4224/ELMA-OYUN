@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8strpycu1s7h"
 path.bptc="res://.godot/imported/hangar_walls_hangar_walls_metallic-hangar_walls_roughness.png-d951e7d3543ca089bc86b675c15e197c.bptc.ctex"
-path.astc="res://.godot/imported/hangar_walls_hangar_walls_metallic-hangar_walls_roughness.png-d951e7d3543ca089bc86b675c15e197c.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "ec63c595d6e49d1d65761ccf5c368d08"
+"md5": "a2797b7750e91981e5ca962216058c3f"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar/hangar_walls_hangar_walls_metallic-hangar_walls_roughness.png"
-dest_files=["res://.godot/imported/hangar_walls_hangar_walls_metallic-hangar_walls_roughness.png-d951e7d3543ca089bc86b675c15e197c.bptc.ctex", "res://.godot/imported/hangar_walls_hangar_walls_metallic-hangar_walls_roughness.png-d951e7d3543ca089bc86b675c15e197c.astc.ctex"]
+dest_files=["res://.godot/imported/hangar_walls_hangar_walls_metallic-hangar_walls_roughness.png-d951e7d3543ca089bc86b675c15e197c.bptc.ctex"]
 
 [params]
 

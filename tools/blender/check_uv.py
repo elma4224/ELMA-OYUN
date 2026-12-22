@@ -18,7 +18,8 @@ import numpy as np
 
 GRID = 1024                 # texels per side of the test raster
 ALLOWED = 300               # crumbs of thin coils, nobody can see them
-KNOWN = {"zub.glb": 7500, "zib.glb": 900}      # skin under the collar, the hollow of the arm: covered by cloth
+KNOWN = {"zub.glb": 7500, "zib.glb": 900,      # skin under the collar, the hollow of the arm: covered by cloth
+         "props_left.glb": 700}                # the hose on its reel: where one turn is pressed into the next
 TYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 

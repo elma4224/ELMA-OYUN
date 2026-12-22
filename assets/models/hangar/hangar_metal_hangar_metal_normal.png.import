@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5qylrhb21g1b"
 path.s3tc="res://.godot/imported/hangar_metal_hangar_metal_normal.png-6488645e992c6cd60ea776e9c9c61915.s3tc.ctex"
-path.etc2="res://.godot/imported/hangar_metal_hangar_metal_normal.png-6488645e992c6cd60ea776e9c9c61915.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "c7629a32b67c4ecbbd00eeeeb0690a9a"
+"md5": "ab36bda786425a105896d1e43156890f"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar/hangar_metal_hangar_metal_normal.png"
-dest_files=["res://.godot/imported/hangar_metal_hangar_metal_normal.png-6488645e992c6cd60ea776e9c9c61915.s3tc.ctex", "res://.godot/imported/hangar_metal_hangar_metal_normal.png-6488645e992c6cd60ea776e9c9c61915.etc2.ctex"]
+dest_files=["res://.godot/imported/hangar_metal_hangar_metal_normal.png-6488645e992c6cd60ea776e9c9c61915.s3tc.ctex"]
 
 [params]
 

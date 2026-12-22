@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bnsqk0i4l20ek"
 path.bptc="res://.godot/imported/hangar_ribs_hangar_ribs_metallic-hangar_ribs_roughness.png-b20680f9358ce2ce17e0245a99706f05.bptc.ctex"
-path.astc="res://.godot/imported/hangar_ribs_hangar_ribs_metallic-hangar_ribs_roughness.png-b20680f9358ce2ce17e0245a99706f05.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "975839af63b970a2512cb234ac57a624"
+"md5": "8fe8a2ebb0f96a794aa9014f762b4ce6"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar/hangar_ribs_hangar_ribs_metallic-hangar_ribs_roughness.png"
-dest_files=["res://.godot/imported/hangar_ribs_hangar_ribs_metallic-hangar_ribs_roughness.png-b20680f9358ce2ce17e0245a99706f05.bptc.ctex", "res://.godot/imported/hangar_ribs_hangar_ribs_metallic-hangar_ribs_roughness.png-b20680f9358ce2ce17e0245a99706f05.astc.ctex"]
+dest_files=["res://.godot/imported/hangar_ribs_hangar_ribs_metallic-hangar_ribs_roughness.png-b20680f9358ce2ce17e0245a99706f05.bptc.ctex"]
 
 [params]
 

@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cx4hh02wukvrs"
 path.bptc="res://.godot/imported/airlock_door_airlock_door_metallic-airlock_door_roughness.png-02ef949313ef6dc4a53f7a6a93476633.bptc.ctex"
-path.astc="res://.godot/imported/airlock_door_airlock_door_metallic-airlock_door_roughness.png-02ef949313ef6dc4a53f7a6a93476633.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "21fe31ffc48d7b7c51313e9c8dac4f83"
+"md5": "736541157368da174113830c2b883c14"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar/airlock_door_airlock_door_metallic-airlock_door_roughness.png"
-dest_files=["res://.godot/imported/airlock_door_airlock_door_metallic-airlock_door_roughness.png-02ef949313ef6dc4a53f7a6a93476633.bptc.ctex", "res://.godot/imported/airlock_door_airlock_door_metallic-airlock_door_roughness.png-02ef949313ef6dc4a53f7a6a93476633.astc.ctex"]
+dest_files=["res://.godot/imported/airlock_door_airlock_door_metallic-airlock_door_roughness.png-02ef949313ef6dc4a53f7a6a93476633.bptc.ctex"]
 
 [params]
 

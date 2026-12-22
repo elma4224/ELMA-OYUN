@@ -98,8 +98,8 @@ def power_unit(k):
         k.rbox("orange" if i == 0 else "cream", (0.030, 0.045, 0.028), (xx, 0.385 + (0.016 if up else -0.016), d + 0.030), r=0.006, axis="z", bevel=0.005)
         k.cyl("glow_green" if up else "glow_heat", 0.007, 0.006, 0.006, (xx, 0.448, d + 0.018), Z, 12, 0.002)
     k.decal(k.sheet.draw(420, 84, K.stencil("KUVARS YAKAR")), (0.34, 0.068), (x - 0.01, 0.215, d + 0.0007), Z, Y, "cream")
-    k.decal(k.sheet.draw(180, 180, bolt_art), (0.12, 0.12), (-0.43, 0.24, d + 0.0007), Z, Y, "cream")
-    k.grille(0.34, 0.07, (-0.20, 0.225, d), n=5)
+    k.decal(k.sheet.draw(180, 180, bolt_art), (0.10, 0.10), (-0.398, 0.226, d + 0.0007), Z, Y, "cream")
+    k.grille(0.34, 0.07, (-0.165, 0.225, d), n=5)
     # hopper on top
     k.lathe("brass", [(0.045, 0.0), (0.05, 0.03, 0.01), (0.105, 0.115, 0.015), (0.115, 0.13, 0.004), (0.108, 0.133), (0.096, 0.115), (0.04, 0.032)], (-0.24, h - 0.004, 0.2), Y, 34, name="Hopper", k=3)
     k.lathe("charcoal", [(0, 0.05), (0.06, 0.05)], (-0.24, h - 0.004, 0.2), Y, 24, name="Throat", k=1)
@@ -167,7 +167,7 @@ def bolt_art(d, w, h, im):
 def laser_base(k):
     """Round cracking platform: plinth, turntable with clamps, panel on a stalk."""
     k.lathe("navy", [(0, 0), (0.60, 0.0, 0.01), (0.60, 0.05, 0.012), (0.55, 0.075, 0.01), (0, 0.075)], (0, 0, 0), Y, 64, name="Plinth", k=3)
-    k.lathe("cream", [(0, 0.07), (0.50, 0.07), (0.47, 0.30, 0.05), (0.52, 0.47, 0.05), (0.52, 0.53, 0.02), (0.42, 0.55, 0.01), (0, 0.55)], (0, 0, 0), Y, 72, name="Body", k=5)
+    body = k.lathe("cream", [(0, 0.07), (0.50, 0.07), (0.47, 0.30, 0.05), (0.52, 0.47, 0.05), (0.52, 0.53, 0.02), (0.42, 0.55, 0.01), (0, 0.55)], (0, 0, 0), Y, 72, name="Body", k=5)
     k.lathe("orange", [(0.521, 0.475), (0.529, 0.48, 0.003), (0.529, 0.52, 0.003), (0.521, 0.525)], (0, 0, 0), Y, 72, name="Band", k=2)
     k.lathe("charcoal", [(0, 0.55), (0.36, 0.55, 0.004), (0.36, 0.572, 0.008), (0.30, 0.576, 0.006), (0.285, 0.566), (0, 0.566)], (0, 0, 0), Y, 60, name="Table", k=3)
     k.decal(k.sheet.draw(560, 560, table_art), (0.56, 0.56), (0, 0.5668, 0), Y, (0, 0, -1), "charcoal", r=0.28)
@@ -181,8 +181,7 @@ def laser_base(k):
         a = math.radians(48 + i * 7.5)
         with k.at((math.cos(a) * 0.482, 0.23, -math.sin(a) * 0.482), yaw=math.degrees(a) + 90):
             k.rbox("charcoal", (0.026, 0.16, 0.02), (0, 0, 0), r=0.01, axis="z", bevel=0.003)
-    with k.at((0, 0, 0), yaw=0):
-        k.decal(k.sheet.draw(520, 110, K.stencil("LAZER", INK)), (0.30, 0.064), (0, 0.24, 0.4795), (0, 0.13, 1), Y, "cream", lift=0.004)
+    k.drape(k.sheet.draw(520, 110, K.stencil("LAZER", INK)), (0.30, 0.064), (0, 0.22, 0.48), (0, 0.13, 1), Y, body, "cream", cells=(18, 4))
     # chute and bowl for the opened stones
     with k.at((0, 0, 0), yaw=62):
         k.prism("steel_soft", K.fillet([(-0.40, 0.52, 0.0), (-0.74, 0.36, 0.02), (-0.74, 0.345, 0.0), (-0.40, 0.50, 0.0)]), -0.10, 0.10, "x", (0, 0, 0), 0.003, 1)
@@ -216,16 +215,26 @@ def table_art(d, w, h, im):
 
 
 def laser_screen(d, w, h, im):
+    """What the laser sees: the stone in cross-hairs with the cut across it, and three gauges."""
     d.rectangle((0, 0, w, h), fill="#26303b")
-    d.ellipse((w * 0.05, h * 0.12, w * 0.05 + h * 0.76, h * 0.88), outline=CYAN, width=int(h * 0.025))
-    cx, cy = w * 0.05 + h * 0.38, h * 0.5
-    for i in range(3):
-        a = i * math.tau / 3 - math.pi / 2
-        d.line((cx + math.cos(a) * h * 0.38, cy + math.sin(a) * h * 0.38, cx + math.cos(a) * h * 0.1, cy + math.sin(a) * h * 0.1), fill=ORANGE, width=int(h * 0.03))
-    d.ellipse((cx - h * 0.1, cy - h * 0.1, cx + h * 0.1, cy + h * 0.1), fill=YELLOW)
-    for i in range(5):
-        y = h * (0.18 + i * 0.15)
-        d.rectangle((w * 0.55, y, w * (0.62 + 0.3 * abs(math.sin(i * 1.9 + 0.6))), y + h * 0.07), fill=CYAN if i != 2 else ORANGE)
+    cx, cy, r = w * 0.05 + h * 0.38, h * 0.5, h * 0.38
+    for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):                          # corners of the target
+        d.line([(cx + sx * r, cy + sy * r * 0.62), (cx + sx * r, cy + sy * r), (cx + sx * r * 0.62, cy + sy * r)], fill=CYAN, width=int(h * 0.022), joint="curve")
+    rim = [(cx + math.cos(a) * r * 0.74 * (1 + 0.05 * math.sin(2 * a + 0.8) + 0.04 * math.sin(5 * a)), cy + math.sin(a) * r * 0.66 * (1 + 0.05 * math.sin(3 * a + 2.0))) for a in [math.tau * i / 60 for i in range(61)]]
+    d.polygon(rim, fill="#3b4857")
+    d.line(rim, fill=CYAN, width=int(h * 0.022), joint="curve")
+    n = 9
+    for i in range(n):                                                           # the cut: done on the left, still to come on the right
+        x0 = cx - r * 0.62 + r * 1.24 * i / n
+        d.line((x0, cy + r * 0.04 * math.sin(i * 2.1), x0 + r * 0.085, cy + r * 0.04 * math.sin(i * 2.1 + 1)), fill=ORANGE if i < 6 else "#6d7c8c", width=int(h * 0.028))
+    x = cx - r * 0.62 + r * 1.24 * 6 / n - r * 0.03
+    d.ellipse((x - h * 0.03, cy - h * 0.03, x + h * 0.03, cy + h * 0.03), fill=YELLOW)
+    names = ["GÜÇ", "ISI", "TOZ"]
+    for i, (name, v) in enumerate(zip(names, (0.82, 0.46, 0.28))):
+        y = h * (0.17 + i * 0.25)
+        K.text_fit(d, (w * 0.47, y, w * 0.59, y + h * 0.16), name, "BarlowCondensed-SemiBold", "#dfe3e6", "lm", like=names)
+        d.rounded_rectangle((w * 0.62, y + h * 0.035, w * 0.95, y + h * 0.125), h * 0.03, fill="#3b4857")
+        d.rounded_rectangle((w * 0.62, y + h * 0.035, w * (0.62 + 0.33 * v), y + h * 0.125), h * 0.03, fill=(CYAN, ORANGE, YELLOW)[i])
 
 
 def laser_arms(k):
@@ -250,7 +259,7 @@ def laser_arms(k):
 
 def drone(k):
     """A round collector drone, 0.44 m wide; origin = its centre, the eye at +z."""
-    k.blob("cream", (0.40, 0.33, 0.40), (0, 0.015, 0), 0.92, 0.95, 48, 26, name="Shell")
+    shell = k.blob("cream", (0.40, 0.33, 0.40), (0, 0.015, 0), 0.92, 0.95, 48, 26, name="Shell")
     k.blob("navy", (0.375, 0.20, 0.375), (0, -0.075, 0), 0.9, 0.95, 44, 20, name="Belly")
     k.lathe("orange", [(0.195, -0.03), (0.213, -0.026, 0.006), (0.213, 0.01, 0.006), (0.195, 0.016)], (0, 0, 0), Y, 52, name="Belt", k=3)
     # one big eye
@@ -272,10 +281,10 @@ def drone(k):
             k.tube("steel_mid", [(0, 0, 0.075), (0, -0.045, 0.125), (0, -0.10, 0.12), (0, -0.145, 0.07)], 0.0105, 10, 5, name="Claw", rfn=lambda t: 1.1 - 0.45 * t)
             k.blob("rubber", (0.022, 0.03, 0.022), (0, -0.147, 0.066), 0.8, 0.8, 12, 8)
             k.cyl("charcoal", 0.016, 0.016, 0.03, (0, 0, 0.078), X, 14, 0.003)
-    # antenna, number, bolts
+    # antenna, the ship's badge
     k.tube("steel_mid", [(0.05, 0.165, -0.06), (0.062, 0.215, -0.075), (0.066, 0.27, -0.085)], 0.0045, 8, 4)
     k.blob("orange", (0.026, 0.026, 0.026), (0.067, 0.28, -0.087), seg=16, rings=10)
-    k.decal(k.sheet.draw(150, 110, K.stencil("01", INK)), (0.085, 0.062), (-0.128, 0.085, 0.115), (-0.70, 0.45, 0.62), Y, "cream", lift=0.010)
+    k.drape(k.sheet.draw(150, 150, K.eclipse(INK)), (0.078, 0.078), (-0.128, 0.085, 0.115), (-0.70, 0.45, 0.62), Y, shell, "cream")
     k.lathe("cream_dark", [(0, 0.012), (0.05, 0.010, 0.004), (0.055, 0.0)], (0, 0.177, 0), Y, 28, name="Cap", k=2)
 
 

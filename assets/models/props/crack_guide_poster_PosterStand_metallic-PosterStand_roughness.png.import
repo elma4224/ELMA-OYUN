@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://ieo6dqyi2rh1"
 path.bptc="res://.godot/imported/crack_guide_poster_PosterStand_metallic-PosterStand_roughness.png-47fb26586734b2bee683e87da19098d0.bptc.ctex"
-path.astc="res://.godot/imported/crack_guide_poster_PosterStand_metallic-PosterStand_roughness.png-47fb26586734b2bee683e87da19098d0.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/crack_guide_poster_PosterStand_metallic-PosterStand_roughness.png"
-dest_files=["res://.godot/imported/crack_guide_poster_PosterStand_metallic-PosterStand_roughness.png-47fb26586734b2bee683e87da19098d0.bptc.ctex", "res://.godot/imported/crack_guide_poster_PosterStand_metallic-PosterStand_roughness.png-47fb26586734b2bee683e87da19098d0.astc.ctex"]
+dest_files=["res://.godot/imported/crack_guide_poster_PosterStand_metallic-PosterStand_roughness.png-47fb26586734b2bee683e87da19098d0.bptc.ctex"]
 
 [params]
 

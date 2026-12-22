@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://beg1a3u37skl3"
 path.bptc="res://.godot/imported/airlock_door_airlock_door_emission.png-69bd83b4b9b002077f8993a4681484e7.bptc.ctex"
-path.astc="res://.godot/imported/airlock_door_airlock_door_emission.png-69bd83b4b9b002077f8993a4681484e7.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "9bddb41fd876dbc22d8ad154bb70dc39"
+"md5": "1b87ebdc00b993b212673a29898d83c1"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar/airlock_door_airlock_door_emission.png"
-dest_files=["res://.godot/imported/airlock_door_airlock_door_emission.png-69bd83b4b9b002077f8993a4681484e7.bptc.ctex", "res://.godot/imported/airlock_door_airlock_door_emission.png-69bd83b4b9b002077f8993a4681484e7.astc.ctex"]
+dest_files=["res://.godot/imported/airlock_door_airlock_door_emission.png-69bd83b4b9b002077f8993a4681484e7.bptc.ctex"]
 
 [params]
 

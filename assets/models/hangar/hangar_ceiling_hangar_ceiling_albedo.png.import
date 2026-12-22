@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://d3gylnqyoy8vx"
 path.bptc="res://.godot/imported/hangar_ceiling_hangar_ceiling_albedo.png-0ff1a6489a1e49661f8b6086c7b56c56.bptc.ctex"
-path.astc="res://.godot/imported/hangar_ceiling_hangar_ceiling_albedo.png-0ff1a6489a1e49661f8b6086c7b56c56.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "b26aec2d4c01ffba0d306b0cc976d170"
+"md5": "004175a782a9e3bfa1223ba2945a62b8"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar/hangar_ceiling_hangar_ceiling_albedo.png"
-dest_files=["res://.godot/imported/hangar_ceiling_hangar_ceiling_albedo.png-0ff1a6489a1e49661f8b6086c7b56c56.bptc.ctex", "res://.godot/imported/hangar_ceiling_hangar_ceiling_albedo.png-0ff1a6489a1e49661f8b6086c7b56c56.astc.ctex"]
+dest_files=["res://.godot/imported/hangar_ceiling_hangar_ceiling_albedo.png-0ff1a6489a1e49661f8b6086c7b56c56.bptc.ctex"]
 
 [params]
 

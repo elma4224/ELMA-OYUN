@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvfg82or1hqkf"
 path.bptc="res://.godot/imported/hangar_ceiling_hangar_ceiling_emission.png-cef0485276314939370ed5c0b8cc1d36.bptc.ctex"
-path.astc="res://.godot/imported/hangar_ceiling_hangar_ceiling_emission.png-cef0485276314939370ed5c0b8cc1d36.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "24e243fb292eec77367c61571f4bbdad"
+"md5": "602988a7c827ddd1ff3909aa1f5652fc"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar/hangar_ceiling_hangar_ceiling_emission.png"
-dest_files=["res://.godot/imported/hangar_ceiling_hangar_ceiling_emission.png-cef0485276314939370ed5c0b8cc1d36.bptc.ctex", "res://.godot/imported/hangar_ceiling_hangar_ceiling_emission.png-cef0485276314939370ed5c0b8cc1d36.astc.ctex"]
+dest_files=["res://.godot/imported/hangar_ceiling_hangar_ceiling_emission.png-cef0485276314939370ed5c0b8cc1d36.bptc.ctex"]
 
 [params]
 

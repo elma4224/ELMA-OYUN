@@ -30,6 +30,7 @@ Her 3D varlık ve yüzey malzemesi betikle Blender'da (4.x `bpy`) yapılır, dok
 - Keskin kutu yok: pah + `Weighted Normal`. Albedo 0.03–0.96 arası, AO albedoya çarpılı.
 - Godot glTF'deki specular'ı okumaz: `common.py` değeri `jk_specular` diye yazar, `GlbModels` uygular.
 - Bake tuzakları: Blender 4.0'ın `ROUGHNESS` geçişi yanlış değer verir (roughness ve metallic Emission üzerinden bake edilir, değiştirme); üst üste binen eş düzlemli yüzler siyah çıkar; delikli düz yüzler ve ince uzun üçgenler kötü bake edilir; aşağı bakan alçak yüzlere az doku ayrılır (adı `Overhead` olan parçalar hariç). Ubuntu Blender'ında gürültü giderici yok, kapalı kalmalı.
+- Basılı yüzeyler (etiket, not, afiş, ekran) gerçek söz ve gerçek veri taşır: karalama, gri çubuk, yer tutucu yok. Taş ve kabuk resmi katalogdakinin aynısıdır (`K.stone`, `K.picture`), el yazısı `K.hand` / `K.note`, bir takımın etiketleri `like=` ile aynı boydadır. Baskı düz boyadan üç kat, not ve kavanoz etiketi gibi küçükler altı kata kadar sık dokunur (`kit.py`: `PRINT`, `SMALL`, `_layout`); çizim de o sıklığa yetecek büyüklükte olmalı. Fiyat, bölge, kabuk ya da oda adı değişirse ilgili model yeniden basılır (`tests/test_prints.gd` bakar).
 
 | Ne | Betik | Çıktı |
 |---|---|---|
@@ -50,7 +51,7 @@ Her 3D varlık ve yüzey malzemesi betikle Blender'da (4.x `bpy`) yapılır, dok
 
 Her betiğin başında tam komutu yazar. Blender betikleri: `bash tools/blender/blender.sh <betik> -- <argümanlar>`; çoğunda `--only`, `--draft <klasör>` (bake'siz taslak resim) var. Heykel ve baskı betikleri numpy, scipy, scikit-image, pillow ister (`/opt/pyenv/bin/python`).
 
-Yeni `.glb` ya da doku gelince: `godot --headless --path . --import`, `bash tools/blender/fix-imports.sh`, sonra yine `--import`. Betik doku sıkıştırmasını ayarlar (albedo/roughness/emission BC7, normal BC5). Blok izi çıkan doku `tools/blender/lossless-textures.txt`'ye yazılır. Yeni `class_name` eklenince de önce bir kez `--import` gerekir. Bake'ten sonra `/opt/pyenv/bin/python -I tools/blender/check_uv.py`: iki yüzey aynı doku parçasını paylaşıyorsa (harfin üstünde leke, lambada delik) hangi parçalar olduğunu yazar.
+Yeni `.glb` ya da doku gelince: `godot --headless --path . --import`, `bash tools/blender/fix-imports.sh`, sonra yine `--import`. Betik doku sıkıştırmasını ayarlar (albedo/roughness/emission BC7, normal BC5). Blok izi çıkan doku `tools/blender/lossless-textures.txt`'ye yazılır. Yeni `class_name` eklenince de önce bir kez `--import` gerekir. Bake'ten sonra `/opt/pyenv/bin/python -I tools/blender/check_uv.py`: iki yüzey aynı doku parçasını paylaşıyorsa (harfin üstünde leke, lambada delik) hangi parçalar olduğunu yazar. Yazılı bir şey eklenince ya da yeri değişince, bake'ten önce `bash tools/blender/blender.sh tools/blender/check_prints.py` (~15 sn): üstü örtülen, kenardan taşan ya da havada duran baskıları yazar.
 
 ## Kod haritası
 
@@ -74,7 +75,7 @@ Hepsi repo kökünden.
 - `bash tools/run-tests.sh` bütün testler, dört süreçte paralel (~15 sn) + ana sahneyi 120 kare çalıştıran açılış testi + robot oyuncunun ilk dört dakikası. Betik hatası da başarısızlık sayılır. `--dir=res://tests/fixtures/failing` ile başka klasör.
 - `bash tools/export.sh "<Windows Desktop|Linux>" <debug|release>` -> `build/`. Yanına `LISANSLAR.txt` de yazar (`tools/licenses.gd`); yeni bir yazı tipi ya da kayıt eklenirse oraya ve `SettingsScreen.CREDITS`'e de eklenir.
 - `godot --headless --path . -s res://tools/balance/report.gd -- defne 1` oyunu kurallarla baştan sona oynayan deneme oyuncusu: ne ne zaman açılıyor, oyun kaç saat sürüyor (sonuna `4` eklenirse dört oyunun özeti). Fiyat, süre ya da hikâye sırası değişince çalıştır; `tests/test_balance.gd` sınırları korur.
-- `godot --headless --fixed-fps 30 --path . -s res://tools/balance/robot.gd -- 700 new 1` robot oyuncu: gerçek oyunu yalnızca tuş ve fareyle oynar, takıldığı her yeri `FAIL` diye yazar (baştan sona ~2 dakika; son satır hata sayısı). `new` yerine `late` (bütün alet ve odalar), `visits` (bütün ziyaretler ve son), `monkey` (rastgele basar) ya da bir kayıt dosyası verilebilir; `ROBOT_SAVES=<klasör>` on dakikada bir kayıt bırakır. Tezgâha, sayfalara, odalara ya da ziyaretlere dokunan her değişiklikten sonra çalıştır.
+- `godot --headless --fixed-fps 30 --path . -s res://tools/balance/robot.gd -- 700 new 1` robot oyuncu: gerçek oyunu yalnızca tuş ve fareyle oynar, takıldığı her yeri ve her betik hatasını `FAIL` diye yazar (baştan sona ~2 dakika; son satır hata sayısı). `new` yerine `late` (bütün alet ve odalar), `visits` (bütün ziyaretler ve son), `monkey` (rastgele basar) ya da bir kayıt dosyası verilebilir; `ROBOT_SAVES=<klasör>` on dakikada bir kayıt bırakır. Tezgâha, sayfalara, odalara ya da ziyaretlere dokunan her değişiklikten sonra çalıştır.
 - `python3 -I tools/mcp_smoke.py` MCP duman testi. `tools/ci-run-annotated.sh <komut>` CI'da hatanın son 40 satırını nota yazar.
 
 Test yazma: dosya `tests/test_*.gd`, `extends RefCounted`; metot `test_*() -> bool`, yalnızca tam `true` geçer; `await` kullanılabilir; 60 saniyede bitmeyen test düşer; `tests/` taraması alt klasörlere inmez.

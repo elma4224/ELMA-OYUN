@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://6w2e5oadyxlp"
 path.bptc="res://.godot/imported/hangar_ceiling_hangar_ceiling_roughness.png-57400fca962d7dcff577dc1ed6ec1e61.bptc.ctex"
-path.astc="res://.godot/imported/hangar_ceiling_hangar_ceiling_roughness.png-57400fca962d7dcff577dc1ed6ec1e61.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "0241355771537415510cac2a05e58725"
+"md5": "56b7ba69ae1825f70a9b5a7bdab78355"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar/hangar_ceiling_hangar_ceiling_roughness.png"
-dest_files=["res://.godot/imported/hangar_ceiling_hangar_ceiling_roughness.png-57400fca962d7dcff577dc1ed6ec1e61.bptc.ctex", "res://.godot/imported/hangar_ceiling_hangar_ceiling_roughness.png-57400fca962d7dcff577dc1ed6ec1e61.astc.ctex"]
+dest_files=["res://.godot/imported/hangar_ceiling_hangar_ceiling_roughness.png-57400fca962d7dcff577dc1ed6ec1e61.bptc.ctex"]
 
 [params]
 

@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2wxnydlt5pba"
 path.bptc="res://.godot/imported/hangar_floor_hangar_floor_albedo.png-fcffe3d66c154704ff5bc24967203ef7.bptc.ctex"
-path.astc="res://.godot/imported/hangar_floor_hangar_floor_albedo.png-fcffe3d66c154704ff5bc24967203ef7.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "1371ea102d0dbe3b7fa37371487733ea"
+"md5": "51820eb0c0c3810ce5e706837262fd45"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar/hangar_floor_hangar_floor_albedo.png"
-dest_files=["res://.godot/imported/hangar_floor_hangar_floor_albedo.png-fcffe3d66c154704ff5bc24967203ef7.bptc.ctex", "res://.godot/imported/hangar_floor_hangar_floor_albedo.png-fcffe3d66c154704ff5bc24967203ef7.astc.ctex"]
+dest_files=["res://.godot/imported/hangar_floor_hangar_floor_albedo.png-fcffe3d66c154704ff5bc24967203ef7.bptc.ctex"]
 
 [params]
 

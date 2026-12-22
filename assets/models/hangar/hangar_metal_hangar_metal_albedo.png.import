@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cd4e0xxuebrhb"
 path.bptc="res://.godot/imported/hangar_metal_hangar_metal_albedo.png-17b426fd8e951924ace7fb3cc49648d9.bptc.ctex"
-path.astc="res://.godot/imported/hangar_metal_hangar_metal_albedo.png-17b426fd8e951924ace7fb3cc49648d9.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "031b3406c4128070f335b37e6c7468cf"
+"md5": "7b2e2929f16c9605d6c60d795557d248"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar/hangar_metal_hangar_metal_albedo.png"
-dest_files=["res://.godot/imported/hangar_metal_hangar_metal_albedo.png-17b426fd8e951924ace7fb3cc49648d9.bptc.ctex", "res://.godot/imported/hangar_metal_hangar_metal_albedo.png-17b426fd8e951924ace7fb3cc49648d9.astc.ctex"]
+dest_files=["res://.godot/imported/hangar_metal_hangar_metal_albedo.png-17b426fd8e951924ace7fb3cc49648d9.bptc.ctex"]
 
 [params]
 

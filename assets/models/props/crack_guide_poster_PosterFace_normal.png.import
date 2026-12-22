@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cf5k6u33p61tx"
 path.s3tc="res://.godot/imported/crack_guide_poster_PosterFace_normal.png-dfd01328f55c5e30fa9d9fc87412651f.s3tc.ctex"
-path.etc2="res://.godot/imported/crack_guide_poster_PosterFace_normal.png-dfd01328f55c5e30fa9d9fc87412651f.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "2d823c17039413b539ee5d8e097f896b"
+"md5": "ff8961df28d23ce55177a5eddd6484e9"
 }
 
 [deps]
 
 source_file="res://assets/models/props/crack_guide_poster_PosterFace_normal.png"
-dest_files=["res://.godot/imported/crack_guide_poster_PosterFace_normal.png-dfd01328f55c5e30fa9d9fc87412651f.s3tc.ctex", "res://.godot/imported/crack_guide_poster_PosterFace_normal.png-dfd01328f55c5e30fa9d9fc87412651f.etc2.ctex"]
+dest_files=["res://.godot/imported/crack_guide_poster_PosterFace_normal.png-dfd01328f55c5e30fa9d9fc87412651f.s3tc.ctex"]
 
 [params]
 

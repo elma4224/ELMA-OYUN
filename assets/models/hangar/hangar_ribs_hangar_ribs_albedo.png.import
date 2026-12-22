@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bw8upnu2v30un"
 path.bptc="res://.godot/imported/hangar_ribs_hangar_ribs_albedo.png-50a5df42b58b1aebd82367d0bbd01b23.bptc.ctex"
-path.astc="res://.godot/imported/hangar_ribs_hangar_ribs_albedo.png-50a5df42b58b1aebd82367d0bbd01b23.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "61e4b02e02dd45ab412f9dd869e16c8c"
+"md5": "6998cfe0ba5cc6ce8cc0f1b356f0a1b3"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar/hangar_ribs_hangar_ribs_albedo.png"
-dest_files=["res://.godot/imported/hangar_ribs_hangar_ribs_albedo.png-50a5df42b58b1aebd82367d0bbd01b23.bptc.ctex", "res://.godot/imported/hangar_ribs_hangar_ribs_albedo.png-50a5df42b58b1aebd82367d0bbd01b23.astc.ctex"]
+dest_files=["res://.godot/imported/hangar_ribs_hangar_ribs_albedo.png-50a5df42b58b1aebd82367d0bbd01b23.bptc.ctex"]
 
 [params]
 

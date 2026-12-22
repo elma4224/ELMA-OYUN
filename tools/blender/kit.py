@@ -31,6 +31,7 @@ import bpy
 import bmesh
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -152,27 +153,30 @@ def _premultiplied_resize(big, size):
     return Image.fromarray(np.concatenate([rgb, sm[..., 3:4]], axis=-1).astype(np.uint8), "RGBA")
 
 
-def text_fit(d, box, text, name, col, align="mm", pad=0.0, squeeze=1.0):
-    """Largest text that fits `box`, centred (or left aligned with align="lm")."""
+def text_fit(d, box, text, name, col, align="mm", pad=0.0, squeeze=1.0, like=()):
+    """Largest text that fits `box`, centred (align="lm": at the left edge, "rm": at the right one).
+    `like`: texts that belong together (a row of labels, a list): all of them get
+    the size the longest one needs, and stand on the same line."""
     x0, y0, x1, y1 = box
     w, h = (x1 - x0) * (1 - pad), (y1 - y0) * (1 - pad)
     px = h * 1.4
     f = font(name, px)
-    b = d.textbbox((0, 0), text, font=f)
-    k = min(w / max(1, b[2] - b[0]), h / max(1, b[3] - b[1]))
+    bs = [d.textbbox((0, 0), t, font=f) for t in (text, *like)]
+    k = min(w / max(1, max(b[2] - b[0] for b in bs)), h / max(1, max(b[3] for b in bs) - min(b[1] for b in bs)))
     f = font(name, px * k * squeeze)
-    b = d.textbbox((0, 0), text, font=f)
-    tx = (x0 + x1) / 2 - (b[0] + b[2]) / 2 if align == "mm" else x0 - b[0]
-    ty = (y0 + y1) / 2 - (b[1] + b[3]) / 2
+    bs = [d.textbbox((0, 0), t, font=f) for t in (text, *like)]
+    b = bs[0]
+    tx = {"mm": (x0 + x1) / 2 - (b[0] + b[2]) / 2, "lm": x0 - b[0], "rm": x1 - b[2]}[align]
+    ty = (y0 + y1) / 2 - (min(q[1] for q in bs) + max(q[3] for q in bs)) / 2
     d.text((tx, ty), text, font=f, fill=col)
 
 
-def stencil(text, col=INK, name="BarlowCondensed-Bold"):
+def stencil(text, col=INK, name="BarlowCondensed-Bold", like=()):
     """Painted lettering straight on the surface."""
-    return lambda d, w, h, im: text_fit(d, (0, 0, w, h), text, name, col, pad=0.06)
+    return lambda d, w, h, im: text_fit(d, (0, 0, w, h), text, name, col, pad=0.06, like=like)
 
 
-def tape(text, bg=INK, fg=CREAM, seed=3):
+def tape(text, bg=INK, fg=CREAM, seed=3, like=()):
     """Embossed label tape: letters sit a little unevenly, ends cut by hand."""
     def fn(d, w, h, im):
         rnd = random.Random(seed)
@@ -180,7 +184,7 @@ def tape(text, bg=INK, fg=CREAM, seed=3):
                   fill=bg)
         f = font("BarlowCondensed-SemiBold", h * 0.74)
         adv = [d.textlength(ch, font=f) + h * 0.13 for ch in text]
-        k = min(1.0, (w - h * 0.5) / max(1.0, sum(adv)))
+        k = min(1.0, (w - h * 0.5) / max(1.0, *(sum(d.textlength(ch, font=f) + h * 0.13 for ch in t) for t in (text, *like))))
         if k < 1.0:
             f = font("BarlowCondensed-SemiBold", h * 0.74 * k)
             adv = [d.textlength(ch, font=f) + h * 0.13 * k for ch in text]
@@ -261,31 +265,76 @@ def rounded(fn, r=0.12):
     return out
 
 
-def scribble(d, x0, y, x1, col, lw, rnd, amp=1.0):
-    """One line of handwriting-like marks."""
-    x = x0
-    while x < x1:
-        word = rnd.uniform(3, 8) * lw * 2.2
-        pts = []
-        n = int(word / (lw * 1.1)) + 3
-        for i in range(n):
-            pts.append((x + word * i / (n - 1), y + math.sin(i * 2.4 + rnd.random()) * lw * 1.5 * amp + rnd.uniform(-0.6, 0.6) * lw))
-        d.line([p for p in pts if p[0] < x1], fill=col, width=int(lw), joint="curve")
-        x += word + lw * 3
+def hand(d, box, lines, ink=INK, step=0.0, seed=1, lift=0.012):
+    """Handwriting: `lines` in one size, as big as `box` allows, every line a
+    little off. A line that starts with "*" is underlined in orange."""
+    x0, y0, x1, y1 = box
+    rnd = random.Random(seed + len(lines) * 7)
+    step = step or (y1 - y0) / len(lines)
+    f = font("PatrickHand-Regular", step * 0.98)
+    wide = max(d.textlength(t.lstrip("*"), font=f) for t in lines) * 1.02
+    if wide > x1 - x0:
+        f = font("PatrickHand-Regular", step * 0.98 * (x1 - x0) / wide)
+    for i, t in enumerate(lines):
+        x, y = x0 + rnd.uniform(0, 0.02) * (x1 - x0), y0 + (i + 0.8) * step + rnd.uniform(-1, 1) * lift * step
+        d.text((x, y), t.lstrip("*"), font=f, fill=ink, anchor="ls")
+        if t.startswith("*"):
+            n = d.textlength(t[1:], font=f)
+            d.line((x, y + step * 0.17, x + n, y + step * 0.13), fill=ORANGE, width=max(1, int(step * 0.07)))
 
 
-def note(seed=1, lines=4, bg="#efe2ae", ink=INK, sketch=None):
-    """A sticky note with scribbles (and an optional little sketch)."""
+def note(*lines, bg="#efe2ae", ink=INK, sketch=None):
+    """A sticky note with a few written words (and a little drawing under them)."""
     def fn(d, w, h, im):
-        rnd = random.Random(seed)
         d.polygon([(0, h * 0.01), (w, 0), (w * 0.99, h * 0.97), (w * 0.02, h)], fill=bg)
-        y = h * 0.2
-        for i in range(lines):
-            scribble(d, w * 0.12, y, w * rnd.uniform(0.6, 0.88), ink, h * 0.018, rnd)
-            y += h * 0.15
+        step = min((0.44 if sketch else 0.82) * h / len(lines), h * 0.25)
+        top = h * 0.06 if sketch else (h - step * len(lines)) / 2 - h * 0.01
+        hand(d, (w * 0.1, top, w * 0.91, 0), lines, ink, step, len(lines[0]))
         if sketch:
-            sketch(d, (w * 0.2, h * 0.55, w * 0.8, h * 0.92), ink)
+            sketch(d, (w * 0.12, h * 0.52, w * 0.88, h * 0.94), ink, im)
     return fn
+
+
+PICS = os.path.join(REPO, "assets", "ui", "pics")
+STONES = {"ametist": "amethyst", "kuvars": "quartz", "sitrin": "citrine", "pembe kuvars": "rose_quartz", "turkuaz": "turquoise",
+          "malahit": "malachite", "lapis": "lapis", "yakut": "ruby"}
+
+
+def picture(im, box, name):
+    """A printed picture of the catalogue ("min_ruby", "shell_buz_kabuk"), as big as fits `box`."""
+    x0, y0, x1, y1 = box
+    p = Image.open(os.path.join(PICS, name + ".png")).convert("RGBA")
+    p = p.crop(p.getchannel("A").point(lambda a: 255 if a > 40 else 0).getbbox())
+    k = min((x1 - x0) / p.width, (y1 - y0) / p.height)
+    p = p.resize((max(1, round(p.width * k)), max(1, round(p.height * k))), Image.LANCZOS)
+    im.alpha_composite(p, (round((x0 + x1 - p.width) / 2), round((y0 + y1 - p.height) / 2)))
+
+
+def stone(im, box, name):
+    """The catalogue picture of a stone by its Turkish name."""
+    picture(im, box, "min_" + STONES[name])
+
+
+def rock_sketch(d, box, ink=INK, lw=2.0):
+    """Pencil drawing of a closed geode: a lumpy outline, dimples, the seam in
+    orange with the notch ringed. Returns the place of the notch."""
+    x0, y0, x1, y1 = box
+    cx, cy, rx, ry = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
+
+    def rim(a, k=1.0):
+        r = k * (0.93 + 0.045 * math.sin(2 * a + 0.9) + 0.035 * math.sin(3 * a + 2.1) + 0.02 * math.sin(7 * a))
+        return (cx + math.cos(a) * rx * r, cy + math.sin(a) * ry * r)
+    d.line([rim(math.tau * i / 72) for i in range(73)], fill=ink, width=int(lw), joint="curve")
+    d.line([rim(0.35 + 0.95 * i / 14, 0.88) for i in range(15)], fill=ink, width=max(1, int(lw * 0.6)), joint="curve")
+    for a, k, s in ((-2.2, 0.55, 0.13), (-1.2, 0.62, 0.1), (-0.5, 0.45, 0.12), (2.3, 0.6, 0.1), (1.5, 0.62, 0.08)):
+        px, py = rim(a, k)
+        d.arc((px - rx * s, py - ry * s, px + rx * s, py + ry * s), 200, 350, fill=ink, width=max(1, int(lw * 0.7)))
+    d.line([(rim(math.pi)[0], cy - ry * 0.02), (cx - rx * 0.45, cy + ry * 0.05), (cx - rx * 0.1, cy - ry * 0.02), (cx + rx * 0.4, cy + ry * 0.05), (rim(0.0)[0], cy)],
+           fill=ORANGE, width=int(lw * 1.3), joint="curve")
+    nx, ny = cx - rx * 0.27, cy + ry * 0.02
+    d.line([(nx - rx * 0.07, ny - ry * 0.12), (nx, ny + ry * 0.1), (nx + rx * 0.07, ny - ry * 0.12)], fill=ink, width=int(lw * 1.2), joint="curve")
+    d.ellipse((nx - rx * 0.17, ny - ry * 0.24, nx + rx * 0.17, ny + ry * 0.24), outline=ORANGE, width=int(lw * 1.1))
+    return nx, ny
 
 
 # --- shapes ------------------------------------------------------------------------------
@@ -702,6 +751,33 @@ class Kit:
         m = Matrix((up.cross(n), up, n)).transposed().to_4x4()
         return self.add(bm, under, name, 0.0, tint=tint, print_uv=uv, local=Matrix.Translation(Vector(centre)) @ m)
 
+    def drape(self, region, size, centre, normal, up, onto, under="cream", lift=0.0012, cells=(10, 8), tint=1.0, name="Print"):
+        """A printed patch that follows a curved part: every corner of a fine
+        grid is pressed along `normal` onto `onto` (a part made just before)."""
+        n = Vector(normal).normalized()
+        u = Vector(up)
+        u = (u - n * u.dot(n)).normalized()
+        w, h = size
+        bm = bmesh.new()
+        rows = [[bm.verts.new((w * (i / cells[0] - 0.5), h * (j / cells[1] - 0.5), 0.0)) for i in range(cells[0] + 1)] for j in range(cells[1] + 1)]
+        for a, b in zip(rows, rows[1:]):
+            for i in range(cells[0]):
+                bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+        x0, y0, x1, y1 = region
+        s = float(self.sheet.size)
+
+        def uv(co):
+            return ((x0 + (x1 - x0) * (co.x / w + 0.5)) / s, 1.0 - (y1 + (y0 - y1) * (co.y / h + 0.5)) / s)
+        p = self.add(bm, under, name, 0.0, tint=tint, print_uv=uv,
+                     local=Matrix.Translation(Vector(centre)) @ Matrix((u.cross(n), u, n)).transposed().to_4x4())
+        out = p.data.polygons[0].normal.copy()
+        tree = BVHTree.FromPolygons([v.co for v in onto.data.vertices], [tuple(f.vertices) for f in onto.data.polygons])
+        for v in p.data.vertices:
+            at = tree.ray_cast(v.co + out * 0.1, -out, 0.2)[0]
+            if at is not None:
+                v.co = at + out * lift
+        return p
+
     # small hardware
     def bolt(self, p, n=(0, 0, 1), r=0.009, h=0.005, kind="steel_soft"):
         q = Vector(p) + Vector(n).normalized() * h / 2
@@ -920,39 +996,76 @@ def kit_material(obj, name, specular, emission_strength, grain, sheet_img, edge=
     return mat
 
 
-LOW_PARTS = ("Bolt", "Mount", "Hidden")
+LOW_PARTS = ("Bolt", "Mount", "Hidden")          # tiny hardware: 0.45 of the texels
+PRINT = 3.0                                      # printed patches: up to 3 times the texels of the paint round them,
+SMALL = 0.02                                     # below this many square metres (a note, a jar label) up to twice that
 
 
-def _shrink(obj, low_idx, size, margin_px, overhead=(), scaled=False):
-    """Tiny hardware and faces that rest on the floor give their texels to the rest
-    (`overhead`: parts that hang at the ceiling, whose undersides are seen), then
-    the islands are packed again. `scaled`: _scale_modules has moved them, so they
-    lie on top of each other until they are."""
+def _artwork(part, sheet):
+    """Pixels per metre a printed patch was drawn with; 0.0 for plain parts."""
+    me = part.data
+    if me.color_attributes["jk_extra"].data[0].color[0] < 0.5:
+        return 0.0
+    uv = me.uv_layers["PrintUV"].data
+    px = sum(abs(sum(uv[i].uv.cross(uv[j].uv) for i, j in zip(f.loop_indices, [*f.loop_indices[1:], f.loop_indices[0]]))) / 2 for f in me.polygons)
+    return sheet.size * math.sqrt(px / max(sum(f.area for f in me.polygons), 1e-9))
+
+
+def _print_factor(art, m2):
+    """How many times denser than plain paint each printed patch may be."""
+    return np.where(art > 0.0, PRINT * np.clip(np.sqrt(SMALL / np.maximum(m2, 1e-9)), 1.0, 2.0), 1.0)
+
+
+def _layout(obj, size, margin_px, factor, art, overhead=()):
+    """Shares the atlas out. `factor` per part scales its islands; printed patches
+    (`art`: pixels per metre of their artwork) never get more than was drawn;
+    faces that rest on the floor get next to nothing (`overhead`: parts that hang
+    at the ceiling, whose undersides are seen)."""
     me = obj.data
-    part = me.attributes["jk_part"].data
-    uv = me.uv_layers["UVMap"].data
-    done = scaled
-    for poly in me.polygons:
-        k = 1.0
-        if part[poly.index].value in low_idx:
-            k = 0.45
-        if part[poly.index].value not in overhead and poly.normal.z < -0.98 and abs(min(me.vertices[v].co.z for v in poly.vertices)) < 0.012:
-            k = 0.06
-        if k == 1.0:
-            continue
-        done = True
-        li = list(poly.loop_indices)
-        c = sum((uv[i].uv for i in li), Vector((0.0, 0.0))) / len(li)
-        for i in li:
-            uv[i].uv = c + (uv[i].uv - c) * k
-    if not done:
-        return
-    C.select_only([obj])
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.select_all(action="SELECT")
-    bpy.ops.uv.pack_islands(rotate=True, margin=margin_px / float(size))
-    bpy.ops.object.mode_set(mode="OBJECT")
+    n = len(me.polygons)
+    start, total, part = (np.empty(n, np.int32) for _ in range(3))
+    me.polygons.foreach_get("loop_start", start)
+    me.polygons.foreach_get("loop_total", total)
+    me.attributes["jk_part"].data.foreach_get("value", part)
+    area, normal = np.empty(n, np.float32), np.empty(n * 3, np.float32)
+    me.polygons.foreach_get("area", area)
+    me.polygons.foreach_get("normal", normal)
+    vert, co = np.empty(len(me.loops), np.int32), np.empty(len(me.vertices) * 3, np.float32)
+    me.loops.foreach_get("vertex_index", vert)
+    me.vertices.foreach_get("co", co)
+    low = np.abs(np.minimum.reduceat(co.reshape(-1, 3)[vert, 2], start)) < 0.012
+    floor = low & (normal.reshape(-1, 3)[:, 2] < -0.98) & ~np.isin(part, list(overhead))
+    face = np.repeat(np.arange(n), total)
+    after = np.arange(len(me.loops)) + 1
+    after[start + total - 1] = start
+    m2 = np.maximum(np.bincount(part, area, len(factor)), 1e-9)
+
+    def read():
+        uv = np.empty(len(me.loops) * 2, np.float32)
+        me.uv_layers["UVMap"].data.foreach_get("uv", uv)
+        return uv.reshape(-1, 2)
+
+    def pack(uv):
+        me.uv_layers["UVMap"].data.foreach_set("uv", uv.astype(np.float32).ravel())
+        C.select_only([obj])
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.select_all(action="SELECT")
+        # the default method leaves twice the margin asked for, half the atlas went to gaps
+        bpy.ops.uv.pack_islands(rotate=True, margin=margin_px / float(size), margin_method="FRACTION")
+        bpy.ops.object.mode_set(mode="OBJECT")
+
+    uv = read() * factor[part][face, None]
+    c = np.add.reduceat(uv, start) / total[:, None]
+    uv = np.where(floor[face, None], c[face] + (uv - c[face]) * 0.06, uv)
+    pack(uv)
+    if art.any():
+        uv = read()
+        px = np.abs(np.add.reduceat(uv[:, 0] * uv[after, 1] - uv[after, 0] * uv[:, 1], start)) * 0.5 * size * size
+        got = np.sqrt(np.bincount(part, px, len(factor)) / m2)
+        fine = np.where(art > 0.0, np.clip(art / np.maximum(got, 1e-6), 1.0 / _print_factor(art, m2), 1.0), 1.0)
+        if fine.min() < 0.95:
+            pack(uv * fine[part][face, None])
 
 
 def build(modules: dict, sheet_size=2048, seed=7):
@@ -971,7 +1084,7 @@ def build(modules: dict, sheet_size=2048, seed=7):
     return sheet, groups, offsets
 
 
-def bake_kit(name, modules, size, out_dir, emission=1.0, ao_distance=0.1, grain=70.0, margin_px=5, edge=0.17, edge_r=0.006,
+def bake_kit(name, modules, size, out_dir, emission=1.0, ao_distance=0.1, grain=70.0, margin_px=3, edge=0.17, edge_r=0.006,
              specular=C.MATTE_SPECULAR, floor_shade=0.12, height=1.0, sheet_size=2048, ao_strength=0.55, ao_samples=20,
              density=None):
     """Builds every module, bakes one atlas for all of them and exports
@@ -981,18 +1094,16 @@ def bake_kit(name, modules, size, out_dir, emission=1.0, ao_distance=0.1, grain=
     parts = [p for ps in groups.values() for p in ps]
     W.mark_parts(parts)
     idx = {id(p): i for i, p in enumerate(parts)}
-    low = {idx[id(p)] for p in parts if p.name.split(".")[0] in LOW_PARTS}
-    overhead = {idx[id(p)] for p in parts if p.name.split(".")[0] == "Overhead"}
-    owner = {idx[id(p)]: n for n, ps in groups.items() for p in ps}
+    overhead = {i for i, p in enumerate(parts) if p.name.split(".")[0] == "Overhead"}
+    art = np.array([_artwork(p, sheet) for p in parts])
+    factor = np.array([(density or {}).get(n, 1.0) * (0.45 if p.name.split(".")[0] in LOW_PARTS else 1.0)
+                       for n, ps in groups.items() for p in ps])
+    factor = factor * _print_factor(art, np.array([sum(f.area for f in p.data.polygons) for p in parts]))
     obj = W.join(parts, name)
     W.shade(obj, 38)
     obj.data.uv_layers.active = obj.data.uv_layers["UVMap"]
     C.unwrap_non_overlapping_uv(obj, size=size, margin_px=margin_px)
-    if density:
-        part = obj.data.attributes["jk_part"].data
-        uv = obj.data.uv_layers["UVMap"].data
-        _scale_modules(obj, part, uv, owner, density)
-    _shrink(obj, low, size, margin_px, overhead, bool(density))
+    _layout(obj, size, margin_px, factor, art, overhead)
     img = sheet.image(name + "_prints") if sheet.x > 6 or sheet.y > 6 else None
     kit_material(obj, name + "_mat", specular, emission, grain, img, edge, edge_r, floor_shade, height)
     # the print layer must not be mistaken for the bake target
@@ -1017,21 +1128,6 @@ def _metals(obj):
     v = np.empty(len(a) * 4, dtype=np.float32)
     a.foreach_get("color", v)
     return np.unique(v.reshape(-1, 4)[:, 1])
-
-
-def _scale_modules(obj, part, uv, owner, density):
-    """Scales whole islands of chosen modules before packing."""
-    bm = bmesh.new()
-    bm.from_mesh(obj.data)
-    lay = bm.loops.layers.uv["UVMap"]
-    bm.faces.ensure_lookup_table()
-    for f in bm.faces:
-        k = density.get(owner[part[f.index].value], 1.0)
-        if k != 1.0:
-            for l in f.loops:
-                l[lay].uv *= k                 # pack_islands moves the islands back into the square
-    bm.to_mesh(obj.data)
-    bm.free()
 
 
 # --- previews --------------------------------------------------------------------------------

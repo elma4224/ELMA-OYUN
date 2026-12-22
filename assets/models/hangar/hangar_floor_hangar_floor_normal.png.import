@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dtgfij2jscvab"
 path.s3tc="res://.godot/imported/hangar_floor_hangar_floor_normal.png-824414fcd2e30964dace452e7803a5d3.s3tc.ctex"
-path.etc2="res://.godot/imported/hangar_floor_hangar_floor_normal.png-824414fcd2e30964dace452e7803a5d3.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "b187fcc5248b554c6f2c59f8c495e016"
+"md5": "68742d9e2412afb73f4777452f078d6f"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar/hangar_floor_hangar_floor_normal.png"
-dest_files=["res://.godot/imported/hangar_floor_hangar_floor_normal.png-824414fcd2e30964dace452e7803a5d3.s3tc.ctex", "res://.godot/imported/hangar_floor_hangar_floor_normal.png-824414fcd2e30964dace452e7803a5d3.etc2.ctex"]
+dest_files=["res://.godot/imported/hangar_floor_hangar_floor_normal.png-824414fcd2e30964dace452e7803a5d3.s3tc.ctex"]
 
 [params]
 

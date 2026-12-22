@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b10h4o2m1dxs7"
 path.s3tc="res://.godot/imported/hangar_ribs_hangar_ribs_normal.png-001c569cd41da6b8075695e8a6469853.s3tc.ctex"
-path.etc2="res://.godot/imported/hangar_ribs_hangar_ribs_normal.png-001c569cd41da6b8075695e8a6469853.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "5b84805dea00d4c70ae2a721ff677c7a"
+"md5": "004cf86ef215f98a934f3e2a721bb1dc"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar/hangar_ribs_hangar_ribs_normal.png"
-dest_files=["res://.godot/imported/hangar_ribs_hangar_ribs_normal.png-001c569cd41da6b8075695e8a6469853.s3tc.ctex", "res://.godot/imported/hangar_ribs_hangar_ribs_normal.png-001c569cd41da6b8075695e8a6469853.etc2.ctex"]
+dest_files=["res://.godot/imported/hangar_ribs_hangar_ribs_normal.png-001c569cd41da6b8075695e8a6469853.s3tc.ctex"]
 
 [params]
 

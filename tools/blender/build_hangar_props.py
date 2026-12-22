@@ -23,8 +23,10 @@ import os
 import random
 import sys
 
+import bmesh
+import numpy as np
 from mathutils import Matrix, Vector
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_tools as T  # noqa: E402
@@ -60,18 +62,18 @@ def jar(k, p, r, h, powder, fill=0.62, lid="orange", label=None, heap=True):
         k.lathe(lid, [(0, h * 0.94), (r * 0.86, h * 0.94, 0.003), (r * 0.9, h * 1.0, 0.004), (r * 0.84, h * 1.055, 0.006), (0, h * 1.06)], (0, 0, 0), Y, 20, name="Lid", k=3, bumps=(12, 0.012))
         if label is not None:
             k.box("paper", (r * 0.95, h * 0.24, 0.003), (0, f * 0.55, r * 0.955), 0.001, 1, name="Label")
-            k.decal(label, (r * 0.88, h * 0.21), (0, f * 0.55, r * 0.9565), Z, Y, "paper", lift=0.0004)
+            k.decal(label, (r * 0.88, h * 0.21), (0, f * 0.55, r * 0.955 + 0.0015), Z, Y, "paper", lift=0.0004)
 
 
 def jar_labels(k):
     """A few hand-written jar labels to share between jars."""
-    names = ["ametist", "kuvars", "sitrin", "lapis", "malahit", "turkuaz", "yakut tozu", "pembe k."]
+    names = ["ametist", "kuvars", "sitrin", "lapis", "malahit", "turkuaz", "yakut", "pembe"]
     out = []
     for n in names:
         def fn(d, w, h, im, n=n):
             d.rectangle((0, 0, w, h), fill="#e6dfcf")
             d.line((w * 0.06, h * 0.2, w * 0.94, h * 0.2), fill=ORANGE, width=max(1, int(h * 0.07)))
-            K.text_fit(d, (w * 0.08, h * 0.3, w * 0.92, h * 0.95), n, "PatrickHand-Regular", INK)
+            K.text_fit(d, (w * 0.08, h * 0.28, w * 0.92, h * 0.97), n, "PatrickHand-Regular", INK, like=names)
         out.append(k.sheet.draw(96, 52, fn))
     return out
 
@@ -96,27 +98,6 @@ def glyphs(text, col=CYAN, bg=None, pad=0.05):
     return fn
 
 
-def lines_of(d, x, y, w, n, step, col, rnd, thick):
-    for i in range(n):
-        ww = w * rnd.uniform(0.45, 1.0)
-        d.rounded_rectangle((x, y + i * step, x + ww, y + i * step + thick), radius=thick / 2, fill=col)
-
-
-def crystal_icon(d, cx, cy, s, col, seed=0):
-    rnd = random.Random(seed)
-    for i in range(3):
-        a = math.radians(-90 + (i - 1) * 28 + rnd.uniform(-6, 6))
-        ln = s * (1.0 if i == 1 else 0.72)
-        ux, uy = math.cos(a), math.sin(a)
-        px, py = -uy, ux
-        wd = s * 0.2
-        base = (cx + (i - 1) * s * 0.2, cy + s * 0.45)
-        tip = (base[0] + ux * ln, base[1] + uy * ln)
-        sh = (base[0] + ux * ln * 0.72, base[1] + uy * ln * 0.72)
-        d.polygon([(base[0] - px * wd, base[1] - py * wd), (sh[0] - px * wd, sh[1] - py * wd), tip, (sh[0] + px * wd, sh[1] + py * wd),
-                   (base[0] + px * wd, base[1] + py * wd)], fill=col)
-
-
 # ==========================================================================================
 # props_bench
 # ==========================================================================================
@@ -139,8 +120,10 @@ def tool_hang(name):
     return m, x, y
 
 
-def tool_shadow(name, px_per_m, grow=0.004):
-    """Outline of a tool as it hangs, as an L mask with its centre offset (m)."""
+def tool_shadow(name, px_per_m, soft=0.0035):
+    """The shadow painted behind a hanging tool, as two L masks (the line round it,
+    the darker middle) with its bounds (m) and size (pixels). Both are cut out of
+    the same blurred shape: a brush leaves round corners and one even line."""
     from kit import Kit
     kk = Kit(K.Sheet(2048))
     T.TOOLS[name](kk)
@@ -165,10 +148,10 @@ def tool_shadow(name, px_per_m, grow=0.004):
     d = ImageDraw.Draw(im)
     for t in tris:
         d.polygon([((x - x0) * px_per_m * 3, (y1 - y) * px_per_m * 3) for x, y in t], fill=255)
-    n = max(3, int(grow * px_per_m * 3) * 2 + 1)
-    big = im.filter(ImageFilter.MaxFilter(min(n, 31)))
-    inner = im.filter(ImageFilter.MinFilter(9))
-    return big, inner, (x0, x1, y0, y1), (w, h)
+    s = soft * px_per_m * 3
+    f = np.asarray(im.filter(ImageFilter.GaussianBlur(s)), np.float32) / 255.0
+    line, middle = (Image.fromarray((np.clip((f - at) * s * 1.5 + 0.5, 0.0, 1.0) * 255).astype(np.uint8)) for at in (0.08, 0.65))
+    return line, middle, (x0, x1, y0, y1), (w, h)
 
 
 def tool_rail(k):
@@ -185,12 +168,10 @@ def tool_rail(k):
         k.lathe("charcoal", [(0, 0), (0.022, 0, 0.004), (0.022, 0.012, 0.004), (0, 0.013)], (sx * 0.62, 0.832, z + 0.005), Y, 18, bumps=(6, 0.07))
     # painted shadow of every tool, a hook and a name tape
     for name, (x, y) in RAIL.items():
-        big, inner, (x0, x1, y0, y1), (pw, ph) = tool_shadow(name, 620)
-        def art(d, w_, h_, im, big=big, inner=inner):
-            b = big.resize((w_, h_))
-            i = inner.resize((w_, h_))
-            im.paste(Image.new("RGBA", (w_, h_), CREAM), (0, 0), b)
-            im.paste(Image.new("RGBA", (w_, h_), "#40516e"), (0, 0), i)
+        line, middle, (x0, x1, y0, y1), (pw, ph) = tool_shadow(name, 1000)
+        def art(d, w_, h_, im, line=line, middle=middle):
+            im.paste(Image.new("RGBA", (w_, h_), CREAM), (0, 0), line)
+            im.paste(Image.new("RGBA", (w_, h_), "#40516e"), (0, 0), middle)
         reg = k.sheet.draw(pw, ph, art)
         k.decal(reg, (x1 - x0, y1 - y0), (x + (x0 + x1) / 2, hook_offset(name) + y + (y0 + y1) / 2, z), Z, Y, "navy", lift=0.0006)
         k.cyl("steel_soft", 0.0035, 0.0035, 0.03, (x, y + 0.004, z + 0.015), Z, 10, 0.0008, 1, name="Hook")
@@ -208,13 +189,159 @@ def tool_rail(k):
             for j in range(7):
                 k.blob(["steel_soft", "brass", "copper"][(i + j) % 3], (0.018, 0.012, 0.014), (-0.033 + 0.011 * j, 0.018 + 0.006 * (j % 3), 0.026 + 0.012 * ((j * 2) % 3)),
                        seg=6, rings=4, rot=ry(j * 40))
-    k.decal(k.sheet.draw(210, 210, K.note(5, 5, sketch=lambda d, b, c: crystal_icon(d, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, (b[3] - b[1]) * 0.8, c, 3))), (0.085, 0.085),
-            (0.44, 1.25, z), Z, (0.06, 1, 0), "navy", lift=0.0012)
+    k.decal(k.sheet.draw(210, 210, K.note("çentiği bul,", "sonra vur", sketch=lambda d, b, c, im: K.rock_sketch(d, (b[0] + (b[2] - b[0]) * 0.12, b[1], b[2] - (b[2] - b[0]) * 0.12, b[3]), c, (b[3] - b[1]) * 0.035))),
+            (0.085, 0.085), (0.44, 1.25, z), Z, (0.06, 1, 0), "navy", lift=0.0012)
     k.decal(k.sheet.draw(190, 240, photo_card), (0.07, 0.088), (0.56, 1.23, z), Z, (-0.05, 1, 0), "navy", lift=0.0012)
-    k.decal(k.sheet.draw(200, 200, K.note(9, 4, "#cfdcd6")), (0.075, 0.075), (0.685, 1.255, z), Z, (0.03, 1, 0), "navy", lift=0.0012)
+    k.decal(k.sheet.draw(200, 200, K.note("kuvarsın", "hepsini satma!", "ünite aç kalır", bg="#cfdcd6")), (0.075, 0.075), (0.685, 1.255, z), Z, (0.03, 1, 0), "navy", lift=0.0012)
     # slim warm work light along the top edge
     k.rbox("charcoal", (1.2, 0.022, 0.05), (0, RAIL_Y1 + 0.006, z + 0.018), r=0.01, axis="y", bevel=0.004)
     k.box("glow_warm", (1.14, 0.004, 0.02), (0, RAIL_Y1 - 0.0065, z + 0.026), 0.0015)
+    rail_back(k, cy, z - 0.027)
+
+
+def rail_back(k, cy, z):
+    """The side of the board that looks at the windows: a framed chart, a rag on
+    its hook, a power strip with its cable. `z`: the back face of the board."""
+    k.rbox("wood", (1.13, 0.408, 0.016), (0, cy, z - 0.008), r=0.014, axis="z", bevel=0.005)
+    k.decal(k.sheet.draw(1080, 360, how_a_geode_grows), (1.09, 0.3633), (0, cy, z - 0.016), (0, 0, -1), Y, "wood", lift=0.0008)
+    # rag
+    x = 0.725
+    k.rbox("orange", (0.036, 0.05, 0.010), (x, 1.352, z - 0.005), r=0.012, axis="z", bevel=0.003)
+    k.tube("steel_soft", [(x, 1.350, z - 0.008), (x, 1.336, z - 0.036), (x, 1.352, z - 0.046)], 0.0042, 9, 4)
+    bm = bmesh.new()
+    rows = []
+    for j in range(13):
+        t = j / 12
+        half = 0.010 + 0.052 * min(1.0, t * 2.4) ** 0.7
+        row = []
+        for i in range(17):
+            u = i / 16 * 2 - 1
+            fold = math.sin(u * 7.5 + 0.8) * 0.0085 * (0.35 + 0.65 * t) - 0.012 * (1 - t) * (1 - u * u)
+            hem = (0.030 * u + 0.012 * math.sin(u * 3.1)) * t
+            row.append(bm.verts.new((x + u * half, 1.349 - 0.255 * t - hem, z - 0.026 - 0.010 * (1 - t) + fold)))
+        rows.append(row)
+    for a, b in zip(rows, rows[1:]):
+        for i in range(16):
+            bm.faces.new((a[i], b[i], b[i + 1], a[i + 1]))
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.004)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    k.add(bm, "cloth_orange", "Rag", 0.0)
+    # power strip; its cable runs down the post
+    x = -0.725
+    k.rbox("navy", (0.062, 0.27, 0.030), (x, 1.215, z - 0.015), r=0.016, axis="z", bevel=0.006)
+    for y in (1.285, 1.215, 1.145):
+        k.lathe("cream_soft", [(0.0, 0.0), (0.021, 0.0, 0.002), (0.021, 0.004, 0.002), (0.017, 0.004), (0.016, 0.001), (0.0, 0.001)], (x, y, z - 0.030), (0, 0, -1), 26)
+        for sx in (-1, 1):
+            k.cyl("gasket", 0.0032, 0.0032, 0.0012, (x + sx * 0.0072, y, z - 0.0313), Z, 10, 0.0)
+    k.box("glow_warm", (0.012, 0.006, 0.003), (x, 1.334, z - 0.0305), 0.001)
+    k.tube("charcoal", [(x, 1.082, z - 0.015), (x, 1.035, z - 0.018), (x + 0.045, 0.985, z - 0.024), (-0.632, 0.93, z - 0.034), (-0.625, 0.86, z - 0.034), (-0.625, 0.748, z - 0.034)], 0.0052, 8, 6)
+    k.lathe("charcoal", [(0.0, 0.0), (0.013, 0.0, 0.003), (0.013, 0.022, 0.003), (0.0, 0.022)], (-0.625, 0.752, z - 0.034), (0, -1, 0), 16)
+    for y in (0.90, 0.81):
+        k.box("steel_soft", (0.024, 0.010, 0.010), (-0.625, y, z - 0.032), 0.002)
+
+
+def _hollow(cx, cy, r, k=1.0, seed=0, n=96):
+    """The lumpy round outline of a hollow in the rock."""
+    out = []
+    for i in range(n):
+        a = math.tau * i / n
+        q = r * k * (1 + 0.055 * math.sin(2 * a + seed) + 0.04 * math.sin(3 * a + 2.3 * seed) + 0.015 * math.sin(7 * a + seed))
+        out.append((cx + math.cos(a) * q, cy + math.sin(a) * q * 0.92))
+    return out
+
+
+def _inward(d, cx, cy, r, seed, tones):
+    """Crystals on the wall of a hollow, all pointing to its middle."""
+    rnd = random.Random(seed)
+    for ring, (n, reach, width) in enumerate(((23, 0.40, 0.155), (19, 0.60, 0.135))):
+        for i in range(n):
+            a = math.tau * (i + 0.5 * ring) / n + rnd.uniform(-0.05, 0.05)
+            foot, tip = r * 1.02, r * (1 - reach * rnd.uniform(0.72, 1.08))
+            wide = r * width * rnd.uniform(0.8, 1.1)
+            u, v = Vector((math.cos(a), math.sin(a) * 0.92)), Vector((-math.sin(a), math.cos(a) * 0.92))
+            c = Vector((cx, cy))
+            neck = tip + (foot - tip) * 0.34
+            left, right, end = v * wide * 0.5, v * wide * -0.5, u * tip
+            tone = tones[(i * 2 + ring) % 3]
+            d.polygon([tuple(c + p) for p in (u * foot + left, u * neck + left, end, u * neck + right, u * foot + right)], fill=tone)
+            light = tones[3] if (i + ring) % 2 else tones[(i * 2 + ring + 1) % 3]
+            d.polygon([tuple(c + p) for p in (u * foot + left * 0.2, u * neck + left * 0.2, end, u * neck + right, u * foot + right)], fill=light)
+
+
+def how_a_geode_grows(d, w, h, im):
+    """Four drawings in a row: the bubble in the lava, the hot water, the crystals, the hammer."""
+    d.rectangle((0, 0, w, h), fill="#ece4d3")
+    K.text_fit(d, (w * 0.02, h * 0.035, w * 0.62, h * 0.165), "JEOT NASIL OLUR?", "BarlowCondensed-Bold", INK, "lm")
+    K.text_fit(d, (w * 0.70, h * 0.078, w * 0.982, h * 0.152), "kesit resimleri, ölçeksiz", "Barlow-Medium", "#6b7486", "rm")
+    gap, y0, y1 = w * 0.014, h * 0.20, h * 0.76
+    pw = (w - gap * 5) / 4
+    steps = (("ilk gün", "Lavda kabarcık kalır"), ("bin yıl", "Sıcak su içeri sızar"), ("milyon yıl", "Kristaller boşluğa büyür"), ("bugün", "Gerisi sana kalmış"))
+    whens, says = [s[0] for s in steps], [s[1] for s in steps]
+    for i in range(4):
+        x0 = gap + i * (pw + gap)
+        x1 = x0 + pw
+        cx, cy, r = (x0 + x1) / 2, (y0 + y1) / 2 + h * 0.012, (y1 - y0) * 0.36
+        card = Image.new("RGBA", (int(w), int(h)), (0, 0, 0, 0))
+        c = ImageDraw.Draw(card)
+        rnd = random.Random(40 + i)
+
+        def bands(tones, base, step):
+            c.rectangle((x0, y0, x1, y1), fill=base)
+            for j, tone in enumerate(tones):
+                y = y0 + (y1 - y0) * (0.10 + step * j)
+                top = [(x0 + (x1 - x0) * t / 24, y + h * 0.012 * math.sin(t * 0.55 + j * 1.9)) for t in range(25)]
+                c.polygon(top + [(p[0], p[1] + h * (0.030 + 0.012 * (j % 2))) for p in reversed(top)], fill=tone)
+        if i == 0:
+            bands(("#e2803a", "#d8662e", "#eea24c", "#dd7433", "#efb05a", "#e2803a"), "#c4512b", 0.155)
+            c.polygon([(x0, y0)] + [(x0 + (x1 - x0) * t / 20, y0 + h * (0.050 + 0.016 * math.sin(t * 1.7))) for t in range(21)] + [(x1, y0)], fill="#4b3a3a")
+            for _ in range(9):
+                bx, by, br = rnd.uniform(x0, x1), rnd.uniform(y0 + h * 0.1, y1), h * rnd.uniform(0.008, 0.020)
+                c.ellipse((bx - br, by - br, bx + br, by + br), fill="#5a3230", outline="#f3bd6c", width=max(1, int(h * 0.005)))
+            c.polygon(_hollow(cx, cy, r, 1.07, 1.0), fill="#f3bd6c")
+            c.polygon(_hollow(cx, cy, r, 1.0, 1.0), fill="#4a2c2e")
+            c.polygon(_hollow(cx + r * 0.10, cy + r * 0.10, r, 0.80, 1.0), fill="#5e3a38")
+        elif i in (1, 2):
+            bands(("#93826f", "#7f705f", "#93826f", "#85745f", "#93826f"), "#8a7a68", 0.18)
+            if i == 1:
+                for sx, lean in ((-0.55, 0.30), (0.10, -0.12), (0.62, -0.34)):          # cracks full of water
+                    a = Vector((cx + sx * r * 1.15, y0))
+                    b = Vector((cx + (sx + lean) * r * 0.95, cy - r * 0.70))
+                    pts = [a.lerp(b, t / 5) + Vector((h * 0.010 * (-1) ** t, 0)) * (0 if t in (0, 5) else 1) for t in range(6)]
+                    c.line([tuple(p) for p in pts], fill="#3f9aa0", width=int(h * 0.017), joint="curve")
+            for k_, tone in ((1.10, "#e5d6b4"), (1.02, "#c4783e"), (0.95, "#efe3c6"), (0.88, "#a9583a"), (0.82, "#e5d6b4")):
+                c.polygon(_hollow(cx, cy, r, k_, 1.0), fill=tone)
+            c.polygon(_hollow(cx, cy, r, 0.76, 1.0), fill="#2b2a44" if i == 2 else "#4c4146")
+            if i == 1:
+                pool = [(px, max(py, cy - r * 0.20 + h * 0.004 * math.sin(px * 0.05))) for px, py in _hollow(cx, cy, r, 0.76, 1.0)]
+                c.polygon(pool, fill="#4da7ab")
+                c.line([(min(p[0] for p in pool) + r * 0.05, cy - r * 0.20), (max(p[0] for p in pool) - r * 0.05, cy - r * 0.20)], fill="#a5dcd6", width=int(h * 0.009))
+                for bx, by in ((-0.34, 0.10), (-0.10, 0.34), (0.24, 0.05), (0.38, 0.30), (0.02, 0.10)):
+                    br = r * 0.055
+                    c.ellipse((cx + bx * r - br, cy + by * r - br, cx + bx * r + br, cy + by * r + br), outline="#a5dcd6", width=max(1, int(h * 0.005)))
+                for bx, by in ((-0.22, -0.44), (0.12, -0.36)):                         # drops
+                    px, py, br = cx + bx * r, cy + by * r, r * 0.06
+                    c.polygon([(px, py - br * 2.2), (px + br * 0.9, py - br * 0.2), (px - br * 0.9, py - br * 0.2)], fill="#4da7ab")
+                    c.ellipse((px - br, py - br, px + br, py + br), fill="#4da7ab")
+            else:
+                _inward(c, cx, cy, r * 0.79, 3, ("#7d59b5", "#5f4193", "#9474c9", "#b79be0"))
+        else:
+            c.rectangle((x0, y0, x1, y1), fill="#2b3a5c")
+            sx, sy = cx - r * 0.42, cy + r * 0.26
+            for t in range(9):                                                        # the blow
+                a = math.radians(-150 + t * 22)
+                c.line([(sx + math.cos(a) * r * 1.18, sy + math.sin(a) * r * 1.08), (sx + math.cos(a) * r * 1.42, sy + math.sin(a) * r * 1.30)], fill="#e6b35a", width=int(h * 0.010))
+            for k_, tone in ((1.0, "#8d8a86"), (0.90, "#6d6b6c"), (0.84, "#e5d6b4"), (0.78, "#c4783e"), (0.73, "#2b2440")):
+                c.polygon(_hollow(sx, sy, r, k_, 1.0), fill=tone)
+            _inward(c, sx, sy, r * 0.75, 8, ("#7d59b5", "#5f4193", "#9474c9", "#b79be0"))
+            K.picture(card, (cx + r * 0.10, y0 + h * 0.02, x1 - pw * 0.02, cy + r * 0.42), "tool_hammer")
+        mask = Image.new("L", (int(w), int(h)), 0)
+        ImageDraw.Draw(mask).rounded_rectangle((x0, y0, x1, y1), h * 0.035, fill=255)
+        im.paste(card, (0, 0), ImageChops.multiply(mask, card.getchannel("A")))
+        f = h * 0.070
+        d.rounded_rectangle((x0, y1 + h * 0.030, x0 + f * 1.5, y1 + h * 0.030 + f * 1.5), f * 0.35, fill=ORANGE)
+        K.text_fit(d, (x0, y1 + h * 0.030, x0 + f * 1.5, y1 + h * 0.030 + f * 1.5), str(i + 1), "BarlowCondensed-Bold", "#f3ead8", pad=0.16)
+        K.text_fit(d, (x0 + f * 1.9, y1 + h * 0.022, x1, y1 + h * 0.092), whens[i], "BarlowCondensed-Bold", "#a9542b", "lm", like=whens)
+        K.text_fit(d, (x0 + f * 1.9, y1 + h * 0.090, x1, y1 + h * 0.175), says[i], "BarlowCondensed-SemiBold", INK, "lm", like=says)
 
 
 def hook_offset(name):
@@ -269,7 +396,7 @@ def tool_chest(k):
     for i, ((y, h), lab) in enumerate(zip(ys, labs)):
         out = 0.085 if i == 2 else 0.0
         z = d / 2 + 0.006 + out
-        drawer_front(k, w - 0.13, h, y, z, "navy", "orange", k.sheet.draw(170, 46, K.tape(lab, CREAM if i < 4 else ORANGE, INK if i < 4 else CREAM, i + 2)))
+        drawer_front(k, w - 0.13, h, y, z, "navy", "orange", k.sheet.draw(170, 46, K.tape(lab, CREAM if i < 4 else ORANGE, INK if i < 4 else CREAM, i + 2, labs)))
         if out:
             k.box("charcoal", (w - 0.17, h * 0.62, out + 0.02), (0, y - h * 0.12, z - out / 2 - 0.01), 0.002)
             for j in range(5):
@@ -378,28 +505,30 @@ def mug(k):
 def notebook(k):
     """The log book: open, pencil in the fold, a pressed leaf."""
     k.rbox("cloth_navy", (0.3, 0.008, 0.21), (0, 0.004, 0), r=0.008, bevel=0.002)
-    def page(seed, sketch):
-        def fn(d, w, h, im):
-            d.rectangle((0, 0, w, h), fill="#e6dfcd")
-            rnd = random.Random(seed)
-            for i in range(9):
-                y = h * (0.12 + i * 0.085)
-                d.line((w * 0.08, y + h * 0.02, w * 0.92, y + h * 0.02), fill="#c5cbd0", width=max(1, int(h * 0.004)))
-            for i in range(4 if sketch else 8):
-                K.scribble(d, w * 0.09, h * (0.115 + i * 0.085), w * rnd.uniform(0.6, 0.9), INK, h * 0.0085, rnd)
-            if sketch:
-                cx, cy = w * 0.5, h * 0.68
-                pts = [(cx + math.cos(a) * w * (0.24 + 0.03 * math.sin(3 * a)), cy + math.sin(a) * h * (0.17 + 0.02 * math.cos(4 * a))) for a in [math.tau * i / 40 for i in range(41)]]
-                d.line(pts, fill=INK, width=int(h * 0.01), joint="curve")
-                d.line([(cx - w * 0.24, cy), (cx - w * 0.1, cy + h * 0.02), (cx + w * 0.05, cy - h * 0.015), (cx + w * 0.24, cy)], fill=ORANGE, width=int(h * 0.011), joint="curve")
-                d.ellipse((cx + w * 0.08, cy + h * 0.045, cx + w * 0.15, cy + h * 0.095), outline=ORANGE, width=int(h * 0.009))
-                d.line((cx + w * 0.15, cy + h * 0.05, cx + w * 0.32, cy - h * 0.1), fill=INK, width=int(h * 0.006))
-        return fn
+    def ruled(d, w, h):
+        d.rectangle((0, 0, w, h), fill="#e6dfcd")
+        for i in range(10):
+            d.line((w * 0.07, h * (0.135 + i * 0.088), w * 0.95, h * (0.135 + i * 0.088)), fill="#c5cbd0", width=max(1, int(h * 0.004)))
+
+    def log(d, w, h, im):
+        ruled(d, w, h)
+        K.hand(d, (w * 0.08, h * 0.049, w * 0.95, h * 0.841), ["*Kuşakta 15. gün", "Motor yine susuyor.", "Haritada burası boş,", "pencerede dolu.", "", "Çekim ışını sağlam.",
+                                                              "Üç kaya yakaladım.", "Birini açacağım,", "bakalım içinde ne var."], INK, seed=4)
+
+    def how(d, w, h, im):
+        ruled(d, w, h)
+        K.hand(d, (w * 0.08, h * 0.049, w * 0.95, h * 0.225), ["*Nereye vurmalı?", "Dikişteki çentiğe."], INK, seed=2)
+        nx, ny = K.rock_sketch(d, (w * 0.16, h * 0.30, w * 0.80, h * 0.62), INK, h * 0.009)
+        tail, bow, tip = (w * 0.445, h * 0.705), (nx - w * 0.01, h * 0.70), (nx, ny + h * 0.05)       # an arrow from the words to the notch
+        d.line([tuple(tail[j] * (1 - t) ** 2 + 2 * bow[j] * t * (1 - t) + tip[j] * t * t for j in (0, 1)) for t in [i / 12 for i in range(13)]], fill=INK, width=int(h * 0.006), joint="curve")
+        d.line([(nx - w * 0.028, ny + h * 0.072), tip, (nx + w * 0.026, ny + h * 0.074)], fill=INK, width=int(h * 0.006), joint="curve")
+        K.hand(d, (w * 0.46, h * 0.66, w * 0.95, h * 0.74), ["keski buraya"], ORANGE, seed=3)
+        K.hand(d, (w * 0.08, h * 0.75, w * 0.95, h * 0.929), ["Iskalarsam taş", "yıpranıyor. Yavaş."], INK, seed=5)
     for s in (-1, 1):
         # softly arched page blocks
         prof = [(s * 0.002, 0.008), (s * 0.002, 0.0155), (s * 0.03, 0.0205), (s * 0.075, 0.0185), (s * 0.144, 0.0165), (s * 0.144, 0.008)]
         k.prism("paper", K.fillet([(x, y, 0.02) for x, y in prof]) if s > 0 else list(reversed(K.fillet([(x, y, 0.02) for x, y in prof]))), -0.1, 0.1, "z", (0, 0, 0), 0.0008, 1, name="Pages", angle=50)
-        reg = k.sheet.draw(300, 410, page(3 + s, s > 0))
+        reg = k.sheet.draw(300, 528, how if s > 0 else log)
         with k.at((s * 0.0865, 0.01835, 0), roll=-s * 1.6):
             k.decal(reg, (0.108, 0.19), (0, 0, 0), Y, (0, 0, -1), "paper", lift=0.0012)
     k.cyl("orange", 0.0036, 0.0036, 0.15, (0.01, 0.0225, 0.01), (0.25, 0.03, 1), 6, 0.0003, 1)
@@ -460,20 +589,22 @@ def goggles(k):
 # ==========================================================================================
 
 def kiosk_screen(d, w, h, im):
-    """Quiet trade display: prices as crystal rows on the left, a curve on the right."""
+    """Quiet trade display: stones and prices on the left, a curve on the right."""
     rnd = random.Random(12)
     d.rectangle((0, 0, w, h), fill=SLATE)
     d.rounded_rectangle((w * 0.03, h * 0.06, w * 0.97, h * 0.17), radius=int(h * 0.03), fill="#3b4654")
     K.text_fit(d, (w * 0.05, h * 0.075, w * 0.3, h * 0.155), "zuva timu", "Zuva", CYAN, align="lm")
-    for i in range(3):
-        d.ellipse((w * (0.84 + i * 0.035), h * 0.095, w * (0.84 + i * 0.035) + h * 0.045, h * 0.14), fill=[YELLOW, CYAN, "#8a7bb0"][i])
-    cols = ["#a58bd0", "#e6e1d6", "#e3ab5a", "#d897a6", "#6bbdb4", "#5f8fd0"]
-    for i in range(6):
+    for i in range(4):                                                           # how well the far end is heard
+        x = w * (0.895 + i * 0.014)
+        d.rounded_rectangle((x, h * (0.128 - i * 0.014), x + w * 0.008, h * 0.148), radius=int(w * 0.002), fill=CYAN if i < 3 else "#5d6b7b")
+    # the first six stones and what one of them brings (Economy.PRICE)
+    names = [("kuvars", "Beyaz kuvars", 6), ("ametist", "Ametist", 11), ("sitrin", "Sitrin", 14), ("pembe kuvars", "Pembe kuvars", 14), ("turkuaz", "Turkuaz", 20), ("malahit", "Malahit", 26)]
+    for i, (key, name, price) in enumerate(names):
         y = h * (0.225 + i * 0.12)
         d.rounded_rectangle((w * 0.03, y, w * 0.47, y + h * 0.1), radius=int(h * 0.02), fill="#364151")
-        crystal_icon(d, w * 0.075, y + h * 0.055, h * 0.075, cols[i], i)
-        d.rounded_rectangle((w * 0.12, y + h * 0.035, w * (0.12 + rnd.uniform(0.1, 0.2)), y + h * 0.06), radius=int(h * 0.012), fill="#8b98a8")
-        K.text_fit(d, (w * 0.36, y + h * 0.02, w * 0.455, y + h * 0.08), str(rnd.choice([12, 18, 26, 40, 65, 140])), "BarlowCondensed-SemiBold", YELLOW)
+        K.stone(im, (w * 0.04, y + h * 0.008, w * 0.105, y + h * 0.092), key)
+        K.text_fit(d, (w * 0.12, y + h * 0.016, w * 0.36, y + h * 0.086), name, "BarlowCondensed-SemiBold", "#dfe3e6", "lm", like=[n[1] for n in names])
+        K.text_fit(d, (w * 0.39, y + h * 0.018, w * 0.455, y + h * 0.082), str(price), "BarlowCondensed-Bold", YELLOW, like=["26"])
     x0, y0, x1, y1 = w * 0.51, h * 0.225, w * 0.97, h * 0.62
     d.rounded_rectangle((x0, y0, x1, y1), radius=int(h * 0.02), fill="#364151")
     for i in range(1, 4):
@@ -504,13 +635,13 @@ def trade_kiosk(k):
     for i in range(7):
         k.rbox("navy_soft", (0.77, 0.056, 0.016), (-0.34, 0.49 + i * 0.0635, d + 0.024), r=0.012, axis="z", bevel=0.005)
     k.rbox("orange", (0.24, 0.032, 0.034), (-0.34, 0.492, d + 0.04), r=0.013, axis="z", bevel=0.007)
-    k.decal(k.sheet.draw(560, 44, K.hazard(n=16)), (0.78, 0.045), (-0.34, 0.395, d + 0.0172), Z, Y, "charcoal")
+    k.decal(k.sheet.draw(780, 36, K.hazard(n=22)), (0.78, 0.036), (-0.34, 0.4145, d + 0.0172), Z, Y, "charcoal")
     k.decal(k.sheet.draw(230, 56, K.stencil("TESLİMAT")), (0.24, 0.058), (-0.34, 1.035, d), Z, Y, "cream")
     # right column: money tray, slot and dials
     k.rbox("navy", (0.5, 0.62, 0.024), (0.56, 0.69, d + 0.004), r=0.06, axis="z", bevel=0.009)
     k.rbox("brass", (0.2, 0.022, 0.016), (0.56, 0.9, d + 0.02), r=0.008, axis="z", bevel=0.004)
     k.rbox("gasket", (0.15, 0.007, 0.018), (0.56, 0.9, d + 0.0215), r=0.003, axis="z", bevel=0.0)
-    k.decal(k.sheet.draw(120, 120, zerre_mark), (0.085, 0.085), (0.56, 0.965, d + 0.016), Z, Y, "navy")
+    k.decal(k.sheet.draw(120, 120, zerre_mark), (0.066, 0.066), (0.56, 0.951, d + 0.016), Z, Y, "navy")
     with k.at((0.56, 0.52, d + 0.012)):
         k.tub("brass", (0.3, 0.075, 0.13), 0.008, 0.05, (0, -0.03, 0.07), taper=0.02, bevel=0.003)
         rnd = random.Random(3)
@@ -567,7 +698,7 @@ def trade_kiosk(k):
     k.rbox("cream", (0.62, 0.07, 0.24), (0.0, 2.055, 0.14), r=0.03, bevel=0.012)
     k.cyl("glow_yellow", 0.02, 0.016, 0.03, (0.0, 2.105, 0.17), Y, 20, 0.005)
     # stickers: a trader's sign, the ship's badge
-    k.decal(k.sheet.draw(200, 150, trader_sticker), (0.16, 0.12), (0.8, 1.04, d), Z, (-0.12, 1, 0), "cream")
+    k.decal(k.sheet.draw(200, 150, trader_sticker), (0.145, 0.109), (0.215, 0.80, d), Z, (-0.12, 1, 0), "cream")
     k.decal(k.sheet.draw(120, 120, K.eclipse(INK)), (0.09, 0.09), (0.22, 1.04, d), Z, Y, "cream")
 
 
@@ -586,15 +717,14 @@ def ring_ticks(d, w, h, im):
 
 
 def zerre_mark(d, w, h, im):
-    """The visitors' money: three small crystals in a ring."""
+    """The visitors' money: one cut splinter in a ring, as the menus print it."""
     lw = int(w * 0.05)
     d.ellipse((lw, lw, w - lw, h - lw), outline=CREAM, width=lw)
-    for i in range(3):
-        a = math.radians(-90 + 120 * i)
-        cx, cy = w / 2 + math.cos(a) * w * 0.17, h / 2 + math.sin(a) * h * 0.17
-        ux, uy = math.cos(a), math.sin(a)
-        s = w * 0.15
-        d.polygon([(cx + ux * s, cy + uy * s), (cx - uy * s * 0.5, cy + ux * s * 0.5), (cx - ux * s * 0.75, cy - uy * s * 0.75), (cx + uy * s * 0.5, cy - ux * s * 0.5)], fill="#b9a3dc")
+    tip, left, right, low_l, low_r, mid = [(w * x, h * y) for x, y in ((0.51, 0.17), (0.32, 0.41), (0.68, 0.36), (0.42, 0.83), (0.61, 0.80), (0.505, 0.44))]
+    d.polygon([tip, left, mid], fill="#d9cbe9")
+    d.polygon([tip, mid, right], fill="#b9a3dc")
+    d.polygon([left, low_l, ((low_l[0] + low_r[0]) / 2, (low_l[1] + low_r[1]) / 2), mid], fill="#c5b2e2")
+    d.polygon([mid, ((low_l[0] + low_r[0]) / 2, (low_l[1] + low_r[1]) / 2), low_r, right], fill="#8a6cb4")
 
 
 def trader_sticker(d, w, h, im):
@@ -712,10 +842,11 @@ def jar_shelf(k):
 def parts_drawers(k):
     """Wall cabinet of 30 small drawers; a few pulled out."""
     w, h, d = 0.96, 0.86, 0.2
-    cy = 1.62
-    k.rbox("cream", (w, h, d), (0, cy, d / 2), r=0.05, axis="z", bevel=0.014, segs=3)
+    cy, head = 1.62, 0.034                             # head: room for the motto above the drawers
+    top = cy + h / 2 + head
+    k.rbox("cream", (w, h + head, d), (0, cy + head / 2, d / 2), r=0.05, axis="z", bevel=0.014, segs=3)
     k.rbox("charcoal", (w - 0.07, h - 0.07, 0.01), (0, cy, d - 0.002), r=0.025, axis="z", bevel=0.002)
-    icons = [k.sheet.draw(70, 34, fn) for fn in (part_icon(i) for i in range(6))]
+    icons = [k.sheet.draw(133, 51, fn) for fn in (part_icon(i) for i in range(6))]
     kinds = ["cream_soft", "cream_soft", "navy_soft", "cream_soft", "orange_soft"]
     n = 0
     for r in range(6):
@@ -725,19 +856,22 @@ def parts_drawers(k):
             kind = kinds[(n * 7 + r) % 5]
             k.rbox(kind, (0.164, 0.118, 0.03 + out), (x, y, d + 0.012 + out / 2), r=0.012, axis="z", bevel=0.004, segs=1)
             k.rbox("charcoal", (0.06, 0.014, 0.014), (x, y - 0.03, d + 0.031 + out), r=0.005, axis="z", bevel=0.002, name="Bolt")
-            k.decal(icons[(n * 5 + r) % 6], (0.075, 0.036), (x, y + 0.018, d + 0.027 + out), Z, Y, kind)
+            k.decal(icons[(n * 5 + r) % 6], (0.094, 0.036), (x, y + 0.018, d + 0.027 + out), Z, Y, kind)
             n += 1
-    k.decal(k.sheet.draw(380, 50, K.tape("VİDA . SOMUN . PUL . NE OLUR NE OLMAZ", INK, CREAM, 8)), (0.6, 0.04), (0, cy + h / 2 - 0.0175, d + 0.0001), Z, Y, "cream")
+    k.decal(k.sheet.draw(380, 50, K.tape("VİDA, SOMUN, PUL, NE OLUR NE OLMAZ", INK, CREAM, 8)), (0.6, 0.04), (0, cy + h / 2 - 0.0075, d + 0.0001), Z, Y, "cream")
     # things on top
-    k.rbox("cloth_green", (0.22, 0.09, 0.13), (-0.28, cy + h / 2 + 0.045, 0.1), r=0.02, bevel=0.008)
-    k.coil("rubber", (0.12, cy + h / 2 + 0.03, 0.1), 0.075, 0.009, 3, Y)
-    k.lathe("orange", [(0, 0), (0.055, 0, 0.005), (0.055, 0.1, 0.01), (0.02, 0.125, 0.01), (0, 0.125)], (0.33, cy + h / 2, 0.1), Y, 26)
+    k.rbox("cloth_green", (0.22, 0.09, 0.13), (-0.28, top + 0.045, 0.1), r=0.02, bevel=0.008)
+    k.coil("rubber", (0.12, top + 0.03, 0.1), 0.075, 0.009, 3, Y)
+    k.lathe("orange", [(0, 0), (0.055, 0, 0.005), (0.055, 0.1, 0.01), (0.02, 0.125, 0.01), (0, 0.125)], (0.33, top, 0.1), Y, 26)
+
+
+PARTS = ["SOMUN", "VİDA", "PUL", "YAY", "KRİSTAL", "SİGORTA"]
 
 
 def part_icon(i):
     def fn(d, w, h, im):
         d.rounded_rectangle((0, 0, w, h), radius=int(h * 0.12), fill="#e8e1d2")
-        cx, cy, s = w * 0.28, h / 2, h * 0.3
+        cx, cy, s = w * 0.21, h / 2, h * 0.3
         c = INK
         if i == 0:
             d.regular_polygon((cx, cy, s), 6, fill=c)
@@ -750,11 +884,10 @@ def part_icon(i):
         elif i == 3:
             d.line([(cx - s, cy + s * 0.5), (cx - s * 0.5, cy - s * 0.6), (cx, cy + s * 0.5), (cx + s * 0.5, cy - s * 0.6), (cx + s, cy + s * 0.5)], fill=c, width=int(s * 0.26))
         elif i == 4:
-            crystal_icon(d, cx, cy, s * 1.6, ORANGE, 2)
+            d.polygon([(cx, cy - s * 1.15), (cx + s * 0.62, cy - s * 0.35), (cx + s * 0.4, cy + s), (cx - s * 0.4, cy + s), (cx - s * 0.62, cy - s * 0.35)], fill=ORANGE)
         else:
             d.rounded_rectangle((cx - s, cy - s * 0.35, cx + s, cy + s * 0.35), radius=int(s * 0.3), fill=ORANGE)
-        rnd = random.Random(i)
-        K.scribble(d, w * 0.52, h * 0.5, w * 0.92, c, h * 0.05, rnd)
+        K.text_fit(d, (w * 0.41, h * 0.22, w * 0.93, h * 0.78), PARTS[i], "BarlowCondensed-Bold", INK, "lm", like=PARTS)
     return fn
 
 
@@ -846,9 +979,10 @@ def sample_shelf(k, variant=0):
         k.rbox("orange", (w - 0.02, 0.036, d), (0, y - 0.018, d / 2), r=0.03, bevel=0.007)
         k.rbox("felt", (w - 0.13, 0.004, d - 0.07), (0, y + 0.0005, d / 2), r=0.02, bevel=0.0012)
         k.rbox("cream", (w - 0.2, 0.034, 0.008), (0, y - 0.018, d + 0.001), r=0.01, axis="z", bevel=0.002)
-        tags = [["AMETİST", "KUVARS", "SİTRİN"], ["LAPİS", "YAKUT", "TURKUAZ"], ["MALAHİT", "PEMBE KUVARS", "KARIŞIK"], ["TOZ", "ESKİ KAYIT", "?"]][(i + variant) % 4]
+        rows = [["AMETİST", "KUVARS", "SİTRİN"], ["LAPİS", "YAKUT", "TURKUAZ"], ["MALAHİT", "PEMBE", "KARIŞIK"], ["TOZ", "ESKİ KAYIT", "?"]]
+        tags = rows[(i + variant) % 4]
         for j, t in enumerate(tags):
-            k.decal(k.sheet.draw(190, 40, K.stencil(t, INK, "BarlowCondensed-SemiBold")), (0.13, 0.0274), (-0.34 + j * 0.34, y - 0.018, d + 0.005), Z, Y, "cream")
+            k.decal(k.sheet.draw(190, 40, K.stencil(t, INK, "BarlowCondensed-SemiBold", sum(rows, []))), (0.13, 0.0274), (-0.34 + j * 0.34, y - 0.018, d + 0.005), Z, Y, "cream")
     # bottom: tilted open bins
     for j, kind in enumerate(("navy_soft", "cream", "navy_soft") if variant == 0 else ("cream", "orange_soft", "cream")):
         with k.at((-0.38 + j * 0.38, 0.05, d / 2 + 0.02), pitch=9):
@@ -878,12 +1012,18 @@ def sample_shelf(k, variant=0):
         k.rbox("cream", (0.268, 0.03, 0.228), (0.42, top + 0.135, 0.21), r=0.032, bevel=0.006)
 
 
+SPINES = ["KAYALAR", "KUŞAK", "TAMİR", "KRİSTAL", "GÖKYÜZÜ", "ŞİİR", "SES", "BİTKİ"]
+
+
 def spine(i):
+    """Back of a book: two bands and the title, read from below."""
     def fn(d, w, h, im):
-        d.rectangle((0, h * 0.1, w, h * 0.16), fill=CREAM)
-        d.rectangle((0, h * 0.8, w, h * 0.84), fill=CREAM)
-        for j in range(3):
-            d.rectangle((w * 0.3, h * (0.28 + j * 0.13), w * 0.7, h * (0.35 + j * 0.13)), fill=CREAM if (i + j) % 2 else YELLOW)
+        for y in (0.07, 0.90):
+            d.rectangle((0, h * y, w, h * (y + 0.03)), fill=YELLOW if i % 2 else CREAM)
+        side = Image.new("RGBA", (int(h * 0.74), w), (0, 0, 0, 0))
+        K.text_fit(ImageDraw.Draw(side), (0, w * 0.2, side.width, w * 0.8), SPINES[i % len(SPINES)], "BarlowCondensed-Bold", CREAM, like=SPINES)
+        side = side.rotate(90, expand=True)
+        im.alpha_composite(side, (0, int(h * 0.13)))
     return fn
 
 
@@ -990,7 +1130,7 @@ def research_screen(d, w, h, im):
         d.line(pts, fill=CYAN if i % 2 == 0 else "#5d8f98", width=int(h * 0.009), joint="curve")
     d.line((cx - r * 1.15, cy, cx + r * 1.15, cy), fill="#5b6675", width=int(h * 0.005))
     d.line((cx, cy - r * 1.15, cx, cy + r * 1.15), fill="#5b6675", width=int(h * 0.005))
-    crystal_icon(d, cx, cy + r * 0.05, r * 0.42, "#a58bd0", 4)
+    K.stone(im, (cx - r * 0.42, cy - r * 0.42, cx + r * 0.42, cy + r * 0.42), "ametist")
     x0, x1 = w * 0.55, w * 0.95
     n = 26
     for i in range(n):
@@ -998,10 +1138,13 @@ def research_screen(d, w, h, im):
         x = x0 + (x1 - x0) * i / n
         d.rectangle((x, h * 0.5 - h * 0.34 * min(1.0, v), x + (x1 - x0) / n * 0.6, h * 0.5), fill=YELLOW if 14 < i < 20 else CYAN)
     d.line((x0, h * 0.515, x1, h * 0.515), fill="#5b6675", width=int(h * 0.006))
-    for i in range(3):
-        y = h * (0.6 + i * 0.11)
-        d.rounded_rectangle((x0, y, x1, y + h * 0.05), radius=int(h * 0.02), fill="#3f4a59")
-        d.rounded_rectangle((x0, y, x0 + (x1 - x0) * [0.72, 0.4, 0.55][i], y + h * 0.05), radius=int(h * 0.02), fill=[CYAN, YELLOW, "#a58bd0"][i])
+    names = ["SERTLİK", "PARLAKLIK", "YOĞUNLUK"]
+    xb = x0 + (x1 - x0) * 0.42
+    for i, name in enumerate(names):
+        y = h * (0.6 + i * 0.105)
+        K.text_fit(d, (x0, y, xb - w * 0.02, y + h * 0.07), name, "BarlowCondensed-SemiBold", "#c3cad2", "lm", like=names)
+        d.rounded_rectangle((xb, y + h * 0.014, x1, y + h * 0.058), radius=int(h * 0.02), fill="#3f4a59")
+        d.rounded_rectangle((xb, y + h * 0.014, xb + (x1 - xb) * [0.72, 0.4, 0.55][i], y + h * 0.058), radius=int(h * 0.02), fill=[CYAN, YELLOW, "#a58bd0"][i])
 
 
 def research_console(k):
@@ -1046,7 +1189,7 @@ def research_console(k):
         k.rbox("cream", (0.78, 0.48, 0.07), (0, 0, 0), r=0.07, axis="z", bevel=0.014, segs=3)
         k.decal(k.sheet.draw(760, 440, research_screen), (0.68, 0.39), (0, 0.006, 0.035), Z, Y, "screen", r=0.03)
         k.cyl("glow_cyan", 0.006, 0.005, 0.004, (0.34, -0.212, 0.036), Z, 12, 0.001)
-        k.decal(k.sheet.draw(170, 170, K.note(17, 4)), (0.085, 0.085), (0.33, 0.2, 0.0362), Z, (0.08, 1, 0), "cream", lift=0.0012)
+        k.decal(k.sheet.draw(170, 170, K.note("merceği", "silmeyi", "unutma")), (0.085, 0.085), (0.316, 0.18, 0.0362), Z, (0.08, 1, 0), "cream", lift=0.0012)
     with k.at((0.36, 1.32, 0.16), yaw=-22, pitch=-4):
         k.rbox("navy", (0.36, 0.32, 0.06), (0, 0, 0), r=0.05, axis="z", bevel=0.012)
         k.decal(k.sheet.draw(300, 250, tree_screen), (0.3, 0.25), (0, 0.004, 0.03), Z, Y, "screen", r=0.02)
@@ -1054,7 +1197,7 @@ def research_console(k):
     # papers and a pencil
     for i, a in enumerate((8, -5, 14)):
         k.box("paper", (0.15, 0.0014, 0.2), (-0.53, 0.8 + 0.0016 * i, 0.22), 0.0, rot=ry(a))
-    k.decal(k.sheet.draw(210, 280, K.note(23, 6, "#e6dfcd", sketch=lambda dd, b, cc: crystal_icon(dd, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, (b[3] - b[1]) * 0.8, cc, 1))), (0.145, 0.195),
+    k.decal(k.sheet.draw(210, 280, K.note("Numune 12", "40 gr, sert", "ışıkta mor", bg="#e6dfcd", sketch=lambda dd, b, cc, im: K.stone(im, b, "ametist"))), (0.145, 0.195),
             (-0.53, 0.804, 0.22), Y, (math.sin(math.radians(-14)), 0, -math.cos(math.radians(14))), "paper", lift=0.001)
     k.cable([(-0.2, 0.86, 0.06), (-0.3, 0.7, 0.03), (-0.32, 0.4, 0.05), (-0.42, 0.05, 0.02)], 0.009)
 
@@ -1116,7 +1259,7 @@ def lockers(k):
         if ajar:
             k.box("gasket", (dw - 0.06, h - 0.2, 0.004), (x, h / 2 + 0.035, d + 0.001), 0.0)
             k.tube("cloth_green", [(x + 0.06, 1.62, d + 0.02), (x + 0.1, 1.4, d + 0.035), (x + 0.085, 1.1, d + 0.03), (x + 0.12, 0.86, d + 0.04)], 0.03, 8, 5)
-    stick = [(0, 1.18, 0.11, K.eclipse(INK), 150, 150, 0.12), (2, 1.2, -0.06, trader_sticker, 200, 150, 0.1), (3, 1.15, 0.02, cat_sticker, 170, 170, 0.12), (2, 0.72, 0.05, K.note(41, 4), 160, 160, 0.09)]
+    stick = [(0, 1.18, 0.11, K.eclipse(INK), 150, 150, 0.12), (2, 1.2, -0.06, trader_sticker, 200, 150, 0.1), (3, 1.15, 0.02, cat_sticker, 170, 170, 0.12), (2, 0.72, 0.05, K.note("2. dolap", "kapanmıyor,", "zorlama"), 160, 160, 0.09)]
     for i, y, ox, fn, pw, ph, hh in stick:
         x = -w / 2 + dw * (i + 0.5) + ox
         k.decal(k.sheet.draw(pw, ph, fn), (hh * pw / ph, hh), (x, y, d + 0.0272), Z, (0.05 * (i - 1), 1, 0), ["cream_soft", "orange", "cream_soft", "navy_soft"][i], lift=0.001)
@@ -1157,7 +1300,6 @@ def helmet(k, p, r, visor="screen_off"):
 
 def _curved_patch(k, kind, outline, fz, centre, th):
     """Patch with rounded outline laid over a dome z = fz(x, y)."""
-    import bmesh
     bm = bmesh.new()
     c = bm.verts.new((0, 0, fz(0, 0)))
     rings = []
@@ -1341,7 +1483,7 @@ def star_chart(k):
     for sx in (-1, 1):
         for sy in (-1, 1):
             k.screw((sx * (w / 2 - 0.028), cy + sy * (h / 2 - 0.028), 0.0465), Z, 0.009)
-    k.decal(k.sheet.draw(150, 150, K.note(51, 4)), (0.1, 0.1), (0.47, cy - 0.33, 0.0475), Z, (-0.1, 1, 0), "cream", lift=0.0012)
+    k.decal(k.sheet.draw(150, 150, K.note("burada mıyız?", "bence biraz", "daha solda")), (0.1, 0.1), (0.47, cy - 0.33, 0.0515), Z, (-0.1, 1, 0), "cream", lift=0.0012)      # in front of the glass, not under its corner
 
 
 def chart_art(d, w, h, im):
@@ -1374,7 +1516,8 @@ def chart_art(d, w, h, im):
     d.ellipse((x - h * 0.03, y - h * 0.03, x + h * 0.03, y + h * 0.03), outline=YELLOW, width=int(h * 0.007))
     d.ellipse((x - h * 0.01, y - h * 0.01, x + h * 0.01, y + h * 0.01), fill=YELLOW)
     K.text_fit(d, (x + h * 0.05, y - h * 0.03, x + h * 0.21, y + h * 0.03), "EKLİPS", "BarlowCondensed-SemiBold", YELLOW)
-    K.text_fit(d, (w * 0.04, h * 0.05, w * 0.36, h * 0.11), "TAŞ KUŞAĞI / SÜRÜKLENME", "BarlowCondensed-Medium", "#7fa3a8")
+    d.rectangle((w * 0.03, h * 0.035, w * 0.24, h * 0.135), fill=SLATE)           # the orbits do not run through the title
+    K.text_fit(d, (w * 0.045, h * 0.05, w * 0.23, h * 0.12), "TAŞ KUŞAĞI", "BarlowCondensed-SemiBold", "#9fc0c4", "lm")
 
 
 def wall_cables(k):
@@ -1465,7 +1608,7 @@ def whiteboard(k):
     k.rbox("felt", (0.11, 0.03, 0.045), (0.26, cy - h / 2 + 0.02, 0.05), r=0.01, bevel=0.005)
     for i, (x, y) in enumerate(((-0.575, 0.075), (0.42, 0.32), (0.56, -0.2))):
         k.cyl(["orange", "navy", "socket"][i], 0.016, 0.014, 0.012, (x, cy + y, 0.038), Z, 18, 0.003)
-    k.decal(k.sheet.draw(170, 170, K.note(61, 5)), (0.13, 0.13), (0.43, cy + 0.26, 0.034), Z, (0.05, 1, 0), "cream", lift=0.0012)
+    k.decal(k.sheet.draw(170, 170, K.note("bulaşık sırası", "pzt: ben", "sal: ben", "çar: yine ben")), (0.13, 0.13), (0.43, cy + 0.26, 0.034), Z, (0.05, 1, 0), "cream", lift=0.0012)
 
 
 def plan_art(d, w, h, im):
@@ -1485,19 +1628,20 @@ def plan_art(d, w, h, im):
     room(0.3, 0.3, 0.24, 0.34)
     K.text_fit(d, (0.33 * w, 0.42 * h, 0.51 * w, 0.5 * h), "atölye", "PatrickHand-Regular", INK)
     room(0.14, 0.3, 0.13, 0.16, ORANGE, True)
-    K.text_fit(d, (0.155 * w, 0.345 * h, 0.255 * w, 0.41 * h), "depo?", "PatrickHand-Regular", ORANGE)
+    K.text_fit(d, (0.155 * w, 0.345 * h, 0.255 * w, 0.41 * h), "depo?", "PatrickHand-Regular", ORANGE, like=["sera!!", "yatak"])
     room(0.57, 0.3, 0.13, 0.16, ORANGE, True)
-    K.text_fit(d, (0.58 * w, 0.345 * h, 0.69 * w, 0.41 * h), "sera!!", "PatrickHand-Regular", ORANGE)
+    K.text_fit(d, (0.585 * w, 0.345 * h, 0.685 * w, 0.41 * h), "sera!!", "PatrickHand-Regular", ORANGE, like=["depo?", "yatak"])
     room(0.57, 0.49, 0.13, 0.16, "#6d7f63", True)
-    K.text_fit(d, (0.585 * w, 0.535 * h, 0.685 * w, 0.6 * h), "yatak", "PatrickHand-Regular", "#6d7f63")
+    K.text_fit(d, (0.585 * w, 0.535 * h, 0.685 * w, 0.6 * h), "yatak", "PatrickHand-Regular", "#6d7f63", like=["sera!!", "depo?"])
     K.text_fit(d, (0.06 * w, 0.06 * h, 0.5 * w, 0.17 * h), "eklips nasıl büyür", "PatrickHand-Regular", INK)
     d.line((0.06 * w, 0.185 * h, 0.5 * w, 0.18 * h), fill=ORANGE, width=lw)
+    todo = ["filtreyi temizle", "ışını ayarla", "eve haber ver"]
     for i in range(3):
         y = 0.75 + i * 0.075
         d.rectangle((0.07 * w, y * h, 0.07 * w + h * 0.035, y * h + h * 0.035), outline=INK, width=int(lw * 0.8))
         if i < 2:
             d.line([(0.072 * w, (y + 0.018) * h), (0.079 * w, (y + 0.032) * h), (0.1 * w, (y - 0.008) * h)], fill=ORANGE, width=lw, joint="curve")
-        K.text_fit(d, (0.12 * w, (y - 0.012) * h, (0.38 + 0.04 * i) * w, (y + 0.048) * h), ["filtreyi temizle", "matkap ucunu bile", "eve haber ver"][i], "PatrickHand-Regular", INK, align="lm")
+        K.text_fit(d, (0.12 * w, (y - 0.016) * h, 0.5 * w, (y + 0.052) * h), todo[i], "PatrickHand-Regular", INK, "lm", like=todo)
     for i in range(3):
         x0 = 0.62 + i * 0.08
         for j in range(4):
@@ -1509,7 +1653,7 @@ def plan_art(d, w, h, im):
 def poster(art, w=0.6, h=0.84, cy=1.62):
     def fn(k):
         k.rbox("paper", (w, h, 0.004), (0, cy, 0.004), r=0.004, axis="z", bevel=0.001, segs=1)
-        k.decal(k.sheet.draw(480, int(480 * h / w), art), (w, h), (0, cy, 0.006), Z, Y, "paper")
+        k.decal(k.sheet.draw(600, int(600 * h / w), art), (w, h), (0, cy, 0.006), Z, Y, "paper")
         for sx in (-1, 1):
             for sy in (-1, 1):
                 k.decal(k.sheet.draw(24, 14, lambda d, a, b, im: d.rectangle((0, 0, a, b), fill="#cdbb8f")), (0.055, 0.03), (sx * (w / 2 - 0.012), cy + sy * (h / 2 - 0.012), 0.0066), Z, (sx * sy, 1, 0), "paper", lift=0.0012)
@@ -1517,19 +1661,18 @@ def poster(art, w=0.6, h=0.84, cy=1.62):
 
 
 def poster_crystals(d, w, h, im):
-    """'Bu taşı tanı': the eight stones, printed in few flat inks."""
+    """'Bu taşı tanı': the eight stones as the catalogue prints them."""
     d.rectangle((0, 0, w, h), fill="#e6dcc6")
-    d.rectangle((0, 0, w, h * 0.15), fill="#33425c")
-    K.text_fit(d, (w * 0.08, h * 0.03, w * 0.92, h * 0.12), "BU TAŞI TANI", "BarlowCondensed-Bold", "#e6dcc6")
-    names = ["AMETİST", "KUVARS", "SİTRİN", "PEMBE K.", "TURKUAZ", "MALAHİT", "LAPİS", "YAKUT"]
-    cols = ["#7a58ad", "#f1ede2", "#d9923c", "#d48a9b", "#4ca79f", "#3c8a5c", "#3b56a5", "#a93349"]
-    for i in range(8):
-        cx, cy = w * (0.28 + 0.44 * (i % 2)), h * (0.238 + 0.197 * (i // 2))
-        s = w * 0.135
-        d.ellipse((cx - s, cy - s * 0.82, cx + s, cy + s * 0.82), fill="#d6c8ab")
-        crystal_icon(d, cx, cy, s * 1.3, "#33425c", i)
-        crystal_icon(d, cx - s * 0.05, cy - s * 0.04, s * 1.22, cols[i], i)
-        K.text_fit(d, (cx - s * 1.3, cy + s * 0.88, cx + s * 1.3, cy + s * 1.24), names[i], "BarlowCondensed-SemiBold", INK)
+    d.rectangle((0, 0, w, h * 0.12), fill="#33425c")
+    K.text_fit(d, (w * 0.08, h * 0.022, w * 0.92, h * 0.098), "BU TAŞI TANI", "BarlowCondensed-Bold", "#e6dcc6")
+    known = [("kuvars", "BEYAZ KUVARS", "ince uzun, soluk"), ("ametist", "AMETİST", "sivri uçlu, mor"), ("sitrin", "SİTRİN", "kalın, bal rengi"), ("pembe kuvars", "PEMBE KUVARS", "iri parça, pembe"),
+             ("turkuaz", "TURKUAZ", "ağ gibi damarlı"), ("malahit", "MALAHİT", "boğum boğum, yeşil"), ("lapis", "LAPİS LAZULİ", "altın benekli"), ("yakut", "HAM YAKUT", "altı köşe, kızıl")]
+    for i, (key, name, how) in enumerate(known):
+        cx, y = w * (0.265 + 0.47 * (i % 2)), h * (0.137 + 0.214 * (i // 2))
+        d.ellipse((cx - w * 0.155, y + h * 0.012, cx + w * 0.155, y + h * 0.118), fill="#d6c8ab")
+        K.stone(im, (cx - w * 0.14, y, cx + w * 0.14, y + h * 0.114), key)
+        K.text_fit(d, (cx - w * 0.21, y + h * 0.126, cx + w * 0.21, y + h * 0.158), name, "BarlowCondensed-Bold", INK, like=[k[1] for k in known])
+        K.text_fit(d, (cx - w * 0.21, y + h * 0.166, cx + w * 0.21, y + h * 0.192), how, "Barlow-Medium", "#53617a", like=[k[2] for k in known])
 
 
 def poster_ship(d, w, h, im):
@@ -1582,7 +1725,7 @@ def poster_rules(d, w, h, im):
         y = h * (0.2 + i * 0.155)
         d.ellipse((w * 0.07, y, w * 0.07 + h * 0.085, y + h * 0.085), fill=ORANGE)
         K.text_fit(d, (w * 0.07, y + h * 0.014, w * 0.07 + h * 0.085, y + h * 0.071), str(i + 1), "BarlowCondensed-Bold", "#f0e8d8")
-        K.text_fit(d, (w * 0.26, y + h * 0.014, w * 0.95, y + h * 0.074), t, "PatrickHand-Regular", INK, align="lm")
+        K.text_fit(d, (w * 0.26, y + h * 0.014, w * 0.95, y + h * 0.074), t, "PatrickHand-Regular", INK, "lm", like=rules)
         d.line((w * 0.26, y + h * 0.1, w * 0.94, y + h * 0.1), fill="#b9bfae", width=int(h * 0.003))
 
 
@@ -1624,7 +1767,7 @@ def beam_console(k):
     k.blob("orange", (0.075, 0.032, 0.036), on(0.53, 0.42) + n * 0.1 + Vector((0, 0, 0.02)), 0.6, 0.6, 18, 10)
     k.decal(k.sheet.draw(60, 330, charge_scale), (0.04, 0.22), on(0.575, 0.55), n, up, "cream")
     k.decal(k.sheet.draw(330, 60, K.stencil("ÇEKİM IŞINI")), (0.27, 0.049), on(-0.36, 0.09), n, up, "cream")
-    k.decal(k.sheet.draw(200, 200, K.note(71, 4, sketch=None)), (0.085, 0.085), on(-0.53, 0.55), n, up + Vector((0.15, 0, 0)), "cream", lift=0.0012)
+    k.decal(k.sheet.draw(200, 200, K.note("kızarırsa", "bir nefes", "bırak")), (0.085, 0.085), on(-0.53, 0.55), n, up + Vector((0.15, 0, 0)), "cream", lift=0.0012)
     # emitter on the window side: a finned horn aimed out
     with k.at((0, 0.93, -0.24), pitch=8):
         k.lathe("navy", [(0, 0.1), (0.07, 0.1, 0.02), (0.085, 0.0, 0.03), (0.055, -0.1, 0.02), (0.08, -0.17, 0.01), (0.072, -0.17), (0.04, -0.1), (0, -0.09)], (0, 0, 0), (0, 0, 1), 34)
@@ -1697,14 +1840,21 @@ def sling_load(k):
         k.tube("cloth_orange", pts, 0.0125, 8, 6)
     for y, rr in ((-0.8, 0.9), (-1.14, 0.98)):
         k.tube("cloth_orange", [(math.cos(a) * r * rr, y + 0.01 * math.sin(a * 3), math.sin(a) * r * rr * 0.92) for a in [math.tau * i / 14 for i in range(14)]], 0.0115, 8, 3, True)
-    k.decal(k.sheet.draw(200, 130, tag_art), (0.16, 0.104), (0.12, -0.72, 0.42), (0.25, 0.1, 1), (0.1, 1, 0), "paper")
+    # a card tied to the upper rope
+    with k.at((0.125, -0.905, 0.402), yaw=16):
+        k.rbox("paper", (0.128, 0.158, 0.003), (0, 0, 0), r=0.014, axis="z", bevel=0.0008, segs=1)
+        k.decal(k.sheet.draw(200, 248, tag_art), (0.122, 0.152), (0, 0, 0.0015), Z, Y, "paper", r=0.011, lift=0.0004)
+        k.torus("brass", 0.0075, 0.0022, (0, 0.063, 0.0022), Z, 18, 6)
+        k.tube("cloth_cream", [(0, 0.060, 0.004), (0.002, 0.082, 0.006), (0.004, 0.112, -0.022), (-0.002, 0.122, -0.052)], 0.0021, 6, 4)
 
 
 def tag_art(d, w, h, im):
-    d.polygon([(w * 0.1, 0), (w, 0), (w, h), (w * 0.1, h), (0, h * 0.5)], fill="#e2d4a8")
-    d.ellipse((w * 0.07, h * 0.42, w * 0.14, h * 0.56), fill="#7a6a4a")
-    K.text_fit(d, (w * 0.22, h * 0.14, w * 0.94, h * 0.5), "BUNA", "PatrickHand-Regular", INK)
-    K.text_fit(d, (w * 0.22, h * 0.52, w * 0.94, h * 0.88), "DOKUNMA", "PatrickHand-Regular", ORANGE)
+    d.rectangle((0, 0, w, h), fill="#e2d4a8")
+    d.ellipse((w * 0.44, h * 0.035, w * 0.56, h * 0.13), fill="#7a6a4a")
+    d.line((w * 0.1, h * 0.2, w * 0.9, h * 0.2), fill=ORANGE, width=max(1, int(h * 0.012)))
+    K.text_fit(d, (w * 0.08, h * 0.24, w * 0.92, h * 0.46), "BUNA", "PatrickHand-Regular", INK, like=["DOKUNMA"])
+    K.text_fit(d, (w * 0.08, h * 0.46, w * 0.92, h * 0.68), "DOKUNMA", "PatrickHand-Regular", ORANGE, like=["BUNA"])
+    K.text_fit(d, (w * 0.08, h * 0.74, w * 0.92, h * 0.88), "kendi geldi", "PatrickHand-Regular", INK)
 
 
 def pallet(k):
@@ -1727,7 +1877,7 @@ def barrel(k):
         d.rectangle((0, 0, w, h), fill=CREAM)
         K.text_fit(d, (w * 0.08, h * 0.14, w * 0.6, h * 0.86), "SU", "BarlowCondensed-Bold", INK)
         cx, cy, r = w * 0.79, h * 0.56, h * 0.2
-        d.polygon([(cx, cy - r * 2.0)] + [(cx + r * math.cos(a), cy + r * math.sin(a)) for a in [math.radians(-28 + 236 * i / 14) for i in range(15)]], fill=ORANGE)
+        d.polygon([(cx, cy - r * 2.0)] + [(cx + r * math.cos(a), cy + r * math.sin(a)) for a in [math.radians(-28 + 236 * i / 14) for i in range(15)]], fill="#4a8791")
     k.wrap(k.sheet.draw(300, 160, label), (0.26, 0.139), 0.24, (0, 0.35, 0), Y, Z, "cream", segs=14)
 
 
@@ -1799,7 +1949,6 @@ def tall_plant(k):
 def letters(k, text, kind, height, centre, depth, bevel=0.006, font_name="BarlowCondensed-Bold", spacing=1.04, name="Letters"):
     """Raised lettering: the font's outlines as solid letters, front face toward +z.
     Answers its width and, per letter, two points well inside its strokes."""
-    import bmesh
     import bpy
     from mathutils.bvhtree import BVHTree
     cu = bpy.data.curves.new(name, "FONT")
@@ -1947,8 +2096,8 @@ def dock_art(d, w, h, im):
     d.rectangle((0, 0, w, h), fill="#2e3540")
     d.rounded_rectangle((w * 0.04, h * 0.12, w * 0.38, h * 0.88), h * 0.1, outline="#7fd3d6", width=int(h * 0.05))
     d.line((w * 0.21, h * 0.12, w * 0.21, h * 0.88), fill="#7fd3d6", width=int(h * 0.04))
-    K.text_fit(d, (w * 0.44, h * 0.14, w * 0.96, h * 0.52), "HAVA", "BarlowCondensed-Bold", CREAM, "lm")
-    K.text_fit(d, (w * 0.44, h * 0.5, w * 0.96, h * 0.88), "KİLİDİ", "BarlowCondensed-Bold", CREAM, "lm")
+    K.text_fit(d, (w * 0.44, h * 0.14, w * 0.96, h * 0.52), "HAVA", "BarlowCondensed-Bold", CREAM, "lm", like=["KİLİDİ"])
+    K.text_fit(d, (w * 0.44, h * 0.5, w * 0.96, h * 0.88), "KİLİDİ", "BarlowCondensed-Bold", CREAM, "lm", like=["HAVA"])
 
 
 KITS = {

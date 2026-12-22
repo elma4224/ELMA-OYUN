@@ -21,8 +21,8 @@ parts carry their palette colour and PBR values as colour attributes. One
 Principled material reads them, adds micro grain, brushed streaks on metal,
 the mat's grid channels and the LED / bulb emission mask, and is baked to one
 texture set: albedo (sRGB, AO multiplied in), roughness, metallic, OpenGL
-normal and emission. The poster's printed face is drawn here (numpy) and baked
-on its own 1024 px set.
+normal and emission. The poster's printed face is drawn here and baked on its
+own 1024 px set.
 """
 
 from __future__ import annotations
@@ -30,6 +30,7 @@ from __future__ import annotations
 import math
 import os
 import sys
+from contextlib import contextmanager
 
 import bpy
 import bmesh
@@ -366,6 +367,24 @@ def atlas_material(obj, name: str, specular: float, emission_strength: float = 0
     return mat
 
 
+@contextmanager
+def bump_only(mat, bsdf):
+    """Shade and normals ask only for the bump. A plain diffuse stand-in with the
+    same bump spares them the paint above it (rounded edges, noise, prints)."""
+    nt = mat.node_tree
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    full = out.inputs["Surface"].links[0].from_socket
+    plain = nt.nodes.new("ShaderNodeBsdfDiffuse")
+    if C._socket(bsdf, "Normal").is_linked:
+        nt.links.new(C._socket(bsdf, "Normal").links[0].from_socket, plain.inputs["Normal"])
+    nt.links.new(plain.outputs[0], out.inputs["Surface"])
+    try:
+        yield
+    finally:
+        nt.links.new(full, out.inputs["Surface"])
+        nt.nodes.remove(plain)
+
+
 def bake_set(obj, size: int, emission: bool, metallic: bool, ao_strength=0.5, ao_distance=0.04, ao_samples=48):
     """Bakes the source material of `obj` into albedo / roughness / normal
     (+ metallic, emission) and rebuilds it textured (common._rebuild_textured).
@@ -389,7 +408,8 @@ def bake_set(obj, size: int, emission: bool, metallic: bool, ao_strength=0.5, ao
             scene.world = bpy.data.worlds.new("World")
         scene.world.light_settings.distance = ao_distance
         ao = C._bake_image(f"{tag_}_ao", size, non_color=True)
-        C._bake(obj, mat, ao, "AO", margin)
+        with bump_only(mat, bsdf):
+            C._bake(obj, mat, ao, "AO", margin)
         scene.cycles.samples = 8
         node = nt.nodes.new("ShaderNodeTexImage")
         node.image = ao
@@ -401,14 +421,19 @@ def bake_set(obj, size: int, emission: bool, metallic: bool, ao_strength=0.5, ao
     imgs["roughness"] = C._bake_image(f"{tag_}_roughness", size, non_color=True)
     C._bake_through_emission(obj, mat, bsdf, "Roughness", imgs["roughness"], margin)
     imgs["normal"] = C._bake_image(f"{tag_}_normal", size, non_color=True)
-    C._bake(obj, mat, imgs["normal"], "NORMAL", margin, normal_space="TANGENT",
-            normal_r="POS_X", normal_g="POS_Y", normal_b="POS_Z")
+    with bump_only(mat, bsdf):
+        C._bake(obj, mat, imgs["normal"], "NORMAL", margin, normal_space="TANGENT",
+                normal_r="POS_X", normal_g="POS_Y", normal_b="POS_Z")
     if metallic:
         imgs["metallic"] = C._bake_image(f"{tag_}_metallic", size, non_color=True)
         C._bake_through_emission(obj, mat, bsdf, "Metallic", imgs["metallic"], margin)
     if emission:
         imgs["emission"] = C._bake_image(f"{tag_}_emission", size, non_color=False)
-        C._bake(obj, mat, imgs["emission"], "EMIT", margin)
+        strength = C._socket(bsdf, "Emission Strength")
+        if not strength.is_linked and strength.default_value == 1.0 and C._socket(bsdf, "Emission Color", "Emission").is_linked:
+            C._bake_through_emission(obj, mat, bsdf, "Emission Color" if "Emission Color" in bsdf.inputs else "Emission", imgs["emission"], margin)
+        else:
+            C._bake(obj, mat, imgs["emission"], "EMIT", margin)
     C._albedo_guard(imgs["albedo"])
     for img in imgs.values():
         img.pack()
@@ -878,149 +903,64 @@ def build_poster_face(m: Matrix):
     return obj
 
 
-# --- poster artwork (numpy, linear colour) ------------------------------------------------------
+# --- poster artwork ------------------------------------------------------------------------------
+
+## What the guide says: catalogue picture, name, what to do, where the mark sits (parts of the picture).
+GUIDE = (
+    ("shell_standart_gri", "GRİ TAŞ", "Çentiğe vur.", (0.33, 0.675)),
+    ("shell_kumtasi_kehribar", "KUMTAŞI", "Düğüme vur.", (0.435, 0.52)),
+    ("shell_arduvaz_mavi", "ARDUVAZ", "Parıltıya vur.", (0.61, 0.595)),
+    ("shell_demir_murdum", "DEMİR DAMARLI", "Damarı dinle.", (0.265, 0.545)),
+)
+
 
 def poster_art(px: int):
-    """The four crack tricks as clean icons on matte paper. Rows top to bottom:
-    standart_gri (seam notch), kumtasi_kehribar (crossing vein knot),
-    arduvaz_mavi (wandering warm spot), demir_murdum (hidden vein: listen for the click)."""
+    """The shell guide: the four shells as the catalogue prints them, a ring on
+    the weak spot and one line of advice. Linear colour, row 0 = bottom."""
     import numpy as np
-    W, H = PAPER_W, PAPER_H
-    ys, xs = np.mgrid[0:px, 0:px].astype(np.float32)
-    X = (xs + 0.5) / px * W                     # metres from the left
-    Y = H - (ys + 0.5) / px * H                 # metres from the top (row 0 = bottom of the image)
-    aa = W / px * 0.9
-
-    def lin(h):
-        return np.array(C.hex_rgba(h)[:3], dtype=np.float32)
-
-    paper, ink, orange = lin("d6d0c4"), lin("383e46"), lin("c96f40")
-    img = np.empty((px, px, 3), np.float32)
-    img[:] = paper
-    # soft vignette of the paper
-    img *= (1.0 - 0.05 * (((X - W / 2) / W) ** 2 + ((Y - H / 2) / H) ** 2))[..., None]
-
-    def put(mask, col, alpha=1.0):
-        m = np.clip(mask, 0.0, 1.0)[..., None] * alpha
-        img[:] = img * (1.0 - m) + col * m
-
-    def sm(e0, e1, x):
-        t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
-        return t * t * (3.0 - 2.0 * t)
-
-    def disc(cx, cy, r):
-        return 1.0 - sm(r - aa, r + aa, np.hypot(X - cx, Y - cy))
-
-    def ring(cx, cy, r, w):
-        return 1.0 - sm(w / 2 - aa, w / 2 + aa, np.abs(np.hypot(X - cx, Y - cy) - r))
-
-    def seg_d(ax, ay, bx, by):
-        dx, dy = bx - ax, by - ay
-        t = np.clip(((X - ax) * dx + (Y - ay) * dy) / (dx * dx + dy * dy), 0.0, 1.0)
-        return np.hypot(X - ax - t * dx, Y - ay - t * dy), t
-
-    def seg(ax, ay, bx, by, w, dash=0.0):
-        d, t = seg_d(ax, ay, bx, by)
-        m = 1.0 - sm(w / 2 - aa, w / 2 + aa, d)
-        if dash > 0.0:
-            length = math.hypot(bx - ax, by - ay)
-            m *= (np.mod(t * length / dash, 1.0) < 0.55)
-        return m
-
-    def rrect(x0, y0, x1, y1, r, w):
-        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-        hx, hy = (x1 - x0) / 2 - r, (y1 - y0) / 2 - r
-        qx, qy = np.abs(X - cx) - hx, np.abs(Y - cy) - hy
-        d = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r
-        return 1.0 - sm(w / 2 - aa, w / 2 + aa, np.abs(d)), d
-
-    def arc(cx, cy, r, a0, a1, w):
-        ang = np.degrees(np.arctan2(Y - cy, X - cx))
-        inside = ((ang - a0) % 360.0) <= ((a1 - a0) % 360.0)
-        return ring(cx, cy, r, w) * inside
-
-    def arrow(ax, ay, bx, by, w, col):
-        put(seg(ax, ay, bx, by, w), col)
-        ang = math.atan2(by - ay, bx - ax)
-        for s in (-1, 1):
-            a = ang + math.pi + s * 0.55
-            put(seg(bx, by, bx + 0.008 * math.cos(a), by + 0.008 * math.sin(a), w), col)
-
-    # header band: orange strip with a hammer pictogram and a crack zigzag in paper colour
-    _, d = rrect(0.008, 0.006, W - 0.008, 0.04, 0.006, 0.0)
-    put(1.0 - sm(-aa, aa, d), orange)
-    hx0, hy0 = 0.03, 0.023
-    put(seg(hx0 - 0.01, hy0 - 0.008, hx0 + 0.01, hy0 - 0.008, 0.007), paper)          # head
-    put(seg(hx0, hy0 - 0.008, hx0, hy0 + 0.011, 0.0035), paper)                       # handle
-    pts = [(0.06, 0.017), (0.075, 0.029), (0.09, 0.016), (0.105, 0.03), (0.12, 0.018), (0.135, 0.028)]
-    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
-        put(seg(ax, ay, bx, by, 0.0024), paper)
-    for i in range(4):                                                                # four tip pips
-        put(disc(0.165 + i * 0.016, 0.023, 0.0035), paper)
-    # four rows
-    shells = [C.SHELLS[k] for k in ("standart_gri", "kumtasi_kehribar", "arduvaz_mavi", "demir_murdum")]
-    row_h = 0.066
-    for i, sh in enumerate(shells):
-        y0 = 0.05 + i * (row_h + 0.002)
-        y1 = y0 + row_h
-        cy = (y0 + y1) / 2
-        frame, _ = rrect(0.008, y0, W - 0.008, y1, 0.006, 0.0014)
-        put(frame, ink, 0.85)
-        for k in range(i + 1):                                                        # row number pips
-            put(disc(0.016, y0 + 0.011 + k * 0.0085, 0.0026), orange)
-        # the shell icon
-        gx, r = 0.058, 0.024
-        put(disc(gx, cy, r), lin(sh["outer"]))
-        put(ring(gx, cy, r, 0.0016), ink, 0.7)
-        if i == 0:      # standart_gri: the seam line with a notch to set the chisel in
-            put(seg(gx - r, cy, gx + r, cy, 0.0022) * disc(gx, cy, r), lin(sh["rim"]))
-            nx = gx + r * 0.45
-            put(seg(nx - 0.004, cy - 0.004, nx, cy + 0.0005, 0.002), ink)
-            put(seg(nx, cy + 0.0005, nx + 0.004, cy - 0.004, 0.002), ink)
-            put(ring(nx, cy - 0.001, 0.0065, 0.0016), orange)
-        elif i == 1:    # kumtasi_kehribar: two veins crossing in a knot
-            for s in (-1, 1):
-                put(seg(gx - r * 0.75, cy - s * r * 0.7, gx + r * 0.75, cy + s * r * 0.7, 0.0026) * disc(gx, cy, r), lin(sh["pattern"]))
-            put(disc(gx + 0.0, cy, 0.0028), ink)
-            put(ring(gx, cy, 0.0075, 0.0016), orange)
-        elif i == 2:    # arduvaz_mavi: specks, and a warm spot that wanders
-            for (ox, oy) in ((-0.012, 0.01), (0.009, 0.013), (-0.015, -0.007), (0.004, -0.014), (0.014, -0.002), (-0.003, 0.003)):
-                put(disc(gx + ox, cy + oy, 0.0018), lin(sh["pattern"]))
-            glow = np.exp(-(((X - gx - 0.008) ** 2 + (Y - cy + 0.006) ** 2) / (2 * 0.004 ** 2))) * disc(gx, cy, r)
-            put(glow, orange, 0.9)
-        else:           # demir_murdum: the vein is hidden (faint dashes)
-            put(seg(gx - r * 0.8, cy + r * 0.45, gx + r * 0.8, cy - r * 0.35, 0.0018, dash=0.004) * disc(gx, cy, r), lin(sh["pattern"]), 0.55)
-        # the hint pictogram on the right half of the row
-        px0 = 0.1
-        if i == 0:      # chisel wedge pointing down at a seam notch
-            put(seg(px0, cy, px0 + 0.12, cy, 0.0024), ink)
-            nx = px0 + 0.07
-            put(seg(nx - 0.006, cy, nx, cy + 0.006, 0.0022), ink)
-            put(seg(nx, cy + 0.006, nx + 0.006, cy, 0.0022), ink)
-            put(seg(nx + 0.008, cy - 0.024, nx + 0.001, cy - 0.003, 0.005), lin(C.PALETTE["ALU"]))
-            put(seg(nx + 0.008, cy - 0.024, nx + 0.013, cy - 0.032, 0.007), orange)
-        elif i == 1:    # X with a target ring on the crossing
-            put(seg(px0 + 0.03, cy - 0.02, px0 + 0.09, cy + 0.02, 0.0028), lin(sh["pattern"]))
-            put(seg(px0 + 0.03, cy + 0.02, px0 + 0.09, cy - 0.02, 0.0028), lin(sh["pattern"]))
-            put(ring(px0 + 0.06, cy, 0.009, 0.0022), orange)
-            put(disc(px0 + 0.06, cy, 0.0025), ink)
-        elif i == 2:    # dashed wandering path ending at a warm spot
-            path = [(px0 + 0.01, cy - 0.012), (px0 + 0.035, cy + 0.012), (px0 + 0.06, cy - 0.008), (px0 + 0.085, cy + 0.01)]
-            for (ax, ay), (bx, by) in zip(path, path[1:]):
-                put(seg(ax, ay, bx, by, 0.0022, dash=0.005), ink)
-            glow = np.exp(-(((X - px0 - 0.1) ** 2 + (Y - cy - 0.004) ** 2) / (2 * 0.006 ** 2)))
-            put(glow, orange, 0.95)
-            put(ring(px0 + 0.1, cy + 0.004, 0.011, 0.0014), orange, 0.7)
-        else:           # an ear and the click: listen for the hidden vein
-            ex, ey = px0 + 0.03, cy
-            put(arc(ex, ey + 0.004, 0.011, -100.0, 180.0, 0.0035), ink)
-            put(seg(ex - 0.011, ey + 0.004, ex - 0.004, ey - 0.014, 0.0035), ink)
-            put(arc(ex, ey + 0.003, 0.004, 180.0, 0.0, 0.0022), ink)
-            for k, rr in enumerate((0.012, 0.019, 0.026)):
-                put(arc(ex + 0.03, ey, rr, -40.0, 40.0, 0.0024), orange, 1.0 - 0.2 * k)
-            put(seg(ex + 0.062, ey, ex + 0.1, ey, 0.0018, dash=0.005), lin(sh["pattern"]))
-    np.clip(img, C.srgb_to_linear(C.ALBEDO_MIN), C.srgb_to_linear(C.ALBEDO_MAX), out=img)
-    return img
+    from PIL import Image, ImageDraw, ImageFilter
+    import kit as K                                     # (kit imports this file, so not at the top)
+    m = 8000.0                                          # drawn pixels per metre
+    w, h = int(PAPER_W * m), int(PAPER_H * m)
+    paper, ink, orange, soft = "#dcd4c3", K.INK, K.ORANGE, "#53617a"
+    im = Image.new("RGBA", (w, h), paper)
+    d = ImageDraw.Draw(im)
+    e = 0.009 * m
+    d.rounded_rectangle((e, 0.008 * m, w - e, 0.043 * m), 0.005 * m, fill=orange)
+    K.text_fit(d, (2 * e, 0.0125 * m, w - 2 * e, 0.0385 * m), "KABUK REHBERİ", "BarlowCondensed-Bold", "#f0e8d8")
+    row, top = 0.0615 * m, 0.0475 * m
+    names, hints = [g[1] for g in GUIDE], [g[2] for g in GUIDE]
+    for i, (pic, name, hint, (sx, sy)) in enumerate(GUIDE):
+        y = top + i * row
+        size = 0.056 * m
+        x0, y0 = 0.013 * m, y + (row - size) / 2
+        shell = Image.open(os.path.join(K.PICS, pic + ".png")).convert("RGBA").resize((int(size), int(size)), Image.LANCZOS)
+        im.alpha_composite(shell, (int(x0), int(y0)))
+        cx, cy, r = x0 + sx * size, y0 + sy * size, 0.0088 * m
+        if i == 0:                                      # the pale notch across the seam
+            d.line((cx, cy - r * 0.62, cx, cy + r * 0.62), fill="#f0e8d8", width=int(0.0026 * m))
+        elif i == 2:                                    # the warm glint that wanders
+            glow = Image.new("RGBA", im.size, (0, 0, 0, 0))
+            ImageDraw.Draw(glow).ellipse((cx - r * 0.75, cy - r * 0.75, cx + r * 0.75, cy + r * 0.75), fill=(255, 205, 120, 255))
+            im.alpha_composite(glow.filter(ImageFilter.GaussianBlur(r * 0.28)))
+        for col, wd in (("#f0e8d8", 0.0040), (orange, 0.0022)):
+            rr = r + wd * m / 2
+            box = (cx - rr, cy - rr, cx + rr, cy + rr)
+            if i < 3:
+                d.ellipse(box, outline=col, width=int(wd * m))
+            else:                                       # hidden: a broken ring
+                for q in range(8):
+                    d.arc(box, q * 45 + 6, q * 45 + 34, fill=col, width=int(wd * m))
+        tx = 0.079 * m
+        K.text_fit(d, (tx, y + row * 0.13, w - 1.3 * e, y + row * 0.50), name, "BarlowCondensed-Bold", ink, "lm", like=names)
+        K.text_fit(d, (tx, y + row * 0.53, w - 1.3 * e, y + row * 0.86), hint, "Barlow-Medium", soft, "lm", like=hints)
+        if i < 3:
+            d.line((e * 1.3, y + row, w - e * 1.3, y + row), fill="#b9ae98", width=int(0.0009 * m))
+    d.rounded_rectangle((e, h - 0.0245 * m, w - e, h - 0.006 * m), 0.004 * m, fill=ink)
+    K.text_fit(d, (1.8 * e, h - 0.0225 * m, w - 1.8 * e, h - 0.008 * m), "Tozu fırçala, buzu erit.", "Barlow-Medium", "#f0e8d8")
+    a = np.asarray(im.convert("RGB").resize((px, px), Image.LANCZOS), dtype=np.float32)[::-1] / 255.0
+    a = np.clip(a, C.ALBEDO_MIN, C.ALBEDO_MAX)
+    return np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4).astype(np.float32)
 
 
 # --- main ---------------------------------------------------------------------------------------

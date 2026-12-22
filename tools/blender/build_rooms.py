@@ -30,6 +30,7 @@ import kit as K  # noqa: E402
 from build_hangar_props import SLATE, X, Y, Z, rx, ry, rz  # noqa: E402
 from build_machines import shard  # noqa: E402
 from kit import CREAM, CYAN, INK, ORANGE, YELLOW  # noqa: E402
+from PIL import Image, ImageDraw  # noqa: E402
 
 C = K.C
 K.W.KINDS.update({
@@ -152,17 +153,24 @@ SIGNS = {"depo": "DEPO", "yatak": "YATAK ODASI", "sera": "SERA", "lab": "LABORAT
 
 
 def sign(rid):
-    """Enamel plate over a door (wall plane z = 0, origin: its middle)."""
+    """Enamel plate over a door (wall plane z = 0, origin: its middle). All plates
+    share one letter height; a plate is as long as its word."""
+    px, high, cap = 580, 0.21, 0.092                     # print pixels per metre, plate height, letter height
+
     def fn(k):
         text = SIGNS[rid]
+        f = K.font("BarlowCondensed-Bold", 400)
+        q = f.getbbox("H")
+        name = K.font("BarlowCondensed-Bold", 400 * cap * px * k.sheet.SS / (q[3] - q[1]))
+        wide = max(0.44, name.getlength(text) / px / k.sheet.SS + 0.19)
 
         def art(d, w, h, im):
             d.rounded_rectangle((h * 0.09, h * 0.09, w - h * 0.09, h * 0.91), h * 0.16, outline=CREAM, width=int(h * 0.035))
-            K.text_fit(d, (h * 0.34, h * 0.16, w - h * 0.34, h * 0.86), text, "BarlowCondensed-Bold", CREAM, "mm")
-        k.rbox("sign_" + rid, (0.86, 0.21, 0.022), (0, 0, 0.016), r=0.035, axis="z", bevel=0.006, segs=3)
-        k.decal(k.sheet.draw(500, 122, art), (0.86, 0.21), (0, 0, 0.0275), Z, Y, "sign_" + rid)
+            d.text((w / 2, h / 2 + cap * px * k.sheet.SS / 2), text, font=name, fill=CREAM, anchor="ms")
+        k.rbox("sign_" + rid, (wide, high, 0.022), (0, 0, 0.016), r=0.035, axis="z", bevel=0.006, segs=3)
+        k.decal(k.sheet.draw(int(wide * px), int(high * px), art), (wide, high), (0, 0, 0.0275), Z, Y, "sign_" + rid)
         for sx in (-1, 1):
-            k.screw((sx * 0.402, 0.0, 0.0275), Z, 0.008)
+            k.screw((sx * (wide / 2 - 0.028), 0.0, 0.0275), Z, 0.008)
     return fn
 
 
@@ -210,6 +218,7 @@ def dome(k):
 # --- storage room ----------------------------------------------------------------------------------
 
 RACK_W, RACK_D = 1.92, 0.40
+BOXES = ("KIRINTI", "PAMUK", "ETİKET")
 RACK_ROWS = (0.62, 1.00, 1.38, 1.76)
 RACK_X = tuple(-0.725 + 0.29 * i for i in range(6))
 
@@ -224,7 +233,7 @@ def stone_rack(k):
         x = -0.61 + i * 0.61
         k.rbox("cream_soft" if i != 1 else "orange_soft", (0.575, 0.36, 0.026), (x, 0.30, d + 0.006), r=0.03, axis="z", bevel=0.007)
         k.handle("charcoal", (x - 0.08, 0.40, d + 0.018), (x + 0.08, 0.40, d + 0.018), (0, 0, 0.03), 0.008)
-        k.decal(k.sheet.draw(210, 60, K.stencil(("KIRINTI", "PAMUK", "ETİKET")[i], INK)), (0.20, 0.057), (x, 0.25, d + 0.0195), Z, Y, "cream_soft" if i != 1 else "orange_soft")
+        k.decal(k.sheet.draw(210, 60, K.stencil(BOXES[i], INK, like=BOXES)), (0.20, 0.057), (x, 0.25, d + 0.0195), Z, Y, "cream_soft" if i != 1 else "orange_soft")
     # back and sides
     k.rbox("navy", (w - 0.05, 1.56, 0.03), (0, 1.30, 0.016), r=0.03, axis="z", bevel=0.006)
     for sx in (-1, 1):
@@ -232,22 +241,23 @@ def stone_rack(k):
         k.box("orange", (0.012, 1.44, 0.012), (sx * (w / 2 - 0.0275), 1.32, d + 0.002), 0.003)
     k.rbox("cream", (w + 0.022, 0.085, d + 0.022), (0, 2.150, (d + 0.022) / 2), r=0.05, bevel=0.018, segs=3)
     k.decal(k.sheet.draw(520, 64, K.stencil("KUŞAKTAN GELENLER", INK)), (0.52, 0.064), (0, 2.150, d + 0.0225), Z, Y, "cream")
-    tag = k.sheet.draw(64, 30, _tag_art)
     for i, y in enumerate(RACK_ROWS):
         k.rbox("wood", (w - 0.115, 0.030, d - 0.05), (0, y - 0.015, d / 2), r=0.012, bevel=0.006)
         k.box("steel_mid", (w - 0.13, 0.024, 0.008), (0, y + 0.016, d - 0.034), 0.002)
         k.box("glow_warm", (w - 0.24, 0.007, 0.03), (0, y + 0.335 if i < 3 else 2.103, 0.075), 0.002)
         k.box("slate", (w - 0.20, 0.014, 0.045), (0, (y + 0.346) if i < 3 else 2.108, 0.075), 0.003)
-        for x in RACK_X:
+        for j, x in enumerate(RACK_X):
             k.lathe("felt", [(0.0, 0.004), (0.046, 0.004), (0.060, 0.016, 0.006), (0.068, 0.010, 0.004), (0.070, 0.0)], (x, y, 0.20), Y, 24, name="Nest", k=2)
             k.rbox("brass", (0.066, 0.030, 0.004), (x, y - 0.015, d - 0.0225), r=0.005, axis="z", bevel=0.001, name="Bolt")
-            k.decal(tag, (0.054, 0.0225), (x, y - 0.015, d - 0.0200), Z, Y, "brass")
+            k.decal(k.sheet.draw(64, 27, _tag_art("DCBA"[i] + str(j + 1))), (0.054, 0.0225), (x, y - 0.015, d - 0.0200), Z, Y, "brass")
 
 
-def _tag_art(d, w, h, im):
-    d.rounded_rectangle((w * 0.04, h * 0.1, w * 0.96, h * 0.9), h * 0.12, fill="#e9dfc9")
-    d.rectangle((w * 0.16, h * 0.32, w * 0.82, h * 0.42), fill=INK)
-    d.rectangle((w * 0.16, h * 0.60, w * 0.58, h * 0.68), fill="#8b7f70")
+def _tag_art(place):
+    """The little card in a brass holder: which place on the rack this is."""
+    def fn(d, w, h, im):
+        d.rounded_rectangle((w * 0.02, h * 0.04, w * 0.98, h * 0.96), h * 0.12, fill="#e9dfc9")
+        K.text_fit(d, (w * 0.1, h * 0.17, w * 0.9, h * 0.83), place, "BarlowCondensed-Bold", INK, like=["A4"])
+    return fn
 
 
 CRATE = (0.60, 0.235, 0.42)
@@ -267,13 +277,13 @@ def stack_crate(k):
             z = d / 2 - 0.004
             k.rbox("charcoal", (0.17, 0.040, 0.012), (0, h - 0.068, z), r=0.016, axis="z", bevel=0.004)
             k.rbox("cream", (0.20, 0.075, 0.006), (-0.09, h * 0.36, z - 0.010), r=0.010, axis="z", bevel=0.002)
-            k.decal(k.sheet.draw(160, 60, _crate_label if sz > 0 else K.stencil("10'LUK", INK)), (0.185, 0.066), (-0.09, h * 0.36, z - 0.0068), Z, Y, "cream")
+            k.decal(k.sheet.draw(160, 60, _crate_label if sz > 0 else K.stencil("ÜST ÜSTE DİZ", INK)), (0.185, 0.066), (-0.09, h * 0.36, z - 0.0068), Z, Y, "cream")
 
 
 def _crate_label(d, w, h, im):
-    P.crystal_icon(d, w * 0.16, h * 0.52, h * 0.34, "#8a6cb4", 3)
-    K.text_fit(d, (w * 0.32, h * 0.12, w * 0.97, h * 0.62), "İSTİF", "BarlowCondensed-Bold", INK, "lm")
-    d.rectangle((w * 0.33, h * 0.74, w * 0.84, h * 0.80), fill="#8b7f70")
+    K.stone(im, (w * 0.02, h * 0.06, w * 0.32, h * 0.94), "ametist")
+    K.text_fit(d, (w * 0.38, h * 0.10, w * 0.97, h * 0.60), "İSTİF", "BarlowCondensed-Bold", INK, "lm")
+    K.text_fit(d, (w * 0.38, h * 0.66, w * 0.97, h * 0.92), "10 taş alır", "Barlow-Medium", "#53617a", "lm")
 
 
 def hand_truck(k):
@@ -289,7 +299,7 @@ def hand_truck(k):
             k.tube("steel_soft", [(-0.17, y, 0.0), (0, y, 0.022), (0.17, y, 0.0)], 0.010, 9, 6)
         k.tube("rubber", [(-0.07, 1.228, -0.128), (0.07, 1.228, -0.128)], 0.021, 12, 1, smooth=False)
         k.rbox("cream", (0.22, 0.11, 0.008), (0, 0.55, 0.014), r=0.015, axis="z", bevel=0.002)
-        k.decal(k.sheet.draw(200, 96, K.stencil("AĞIR KALDIR", INK)), (0.20, 0.09), (0, 0.55, 0.0185), Z, Y, "cream")
+        k.decal(k.sheet.draw(200, 96, K.stencil("YAVAŞ KALDIR", INK)), (0.20, 0.09), (0, 0.55, 0.0185), Z, Y, "cream")
     for sx in (-1, 1):
         k.tube("steel_mid", [(sx * 0.17, 0.42, -0.03), (sx * 0.19, 0.25, -0.07), (sx * 0.20, 0.115, -0.05)], 0.009, 8, 4)
 
@@ -342,16 +352,22 @@ def tag_desk(k):
 
 
 def _stock_page(side):
+    """The stock book: a stone, its name, how many, counted in strokes."""
     def fn(d, w, h, im):
-        rnd = random.Random(11 + side)
-        d.line((w * 0.10, h * 0.11, w * 0.90, h * 0.11), fill=ORANGE, width=max(2, int(h * 0.008)))
-        for i in range(9):
-            y = h * (0.17 + i * 0.085)
-            P.crystal_icon(d, w * 0.15, y + h * 0.02, h * 0.024, ("#8a6cb4", "#5fb3ac", "#dc9c50", "#a93349")[i % 4], i)
-            K.scribble(d, w * 0.25, y + h * 0.02, w * rnd.uniform(0.45, 0.66), INK, 2, rnd, h * 0.006)
-            for q in range(rnd.randint(1, 5)):
-                x = w * (0.74 + q * 0.035)
-                d.line((x, y, x, y + h * 0.04), fill=INK, width=2)
+        rows = [("ametist", 7), ("kuvars", 12), ("sitrin", 4), ("lapis", 2)] if side < 0 else [("turkuaz", 5), ("malahit", 3), ("yakut", 1), ("pembe kuvars", 6)]
+        K.hand(d, (w * 0.09, h * 0.03, w * 0.9, h * 0.15), ["*Rafta" if side < 0 else "*İstifte"], INK, seed=side + 3)
+        for i, (name, n) in enumerate(rows):
+            y = h * (0.20 + i * 0.195)
+            K.stone(im, (w * 0.06, y, w * 0.25, y + h * 0.15), name)
+            K.hand(d, (w * 0.30, y - h * 0.004, w * 0.66, y + h * 0.07), [name.replace("pembe kuvars", "pembe")], INK, seed=i)
+            for q in range(n):
+                g, j = divmod(q, 5)
+                x = w * (0.31 + g * 0.21) + j * w * 0.032
+                if j < 4:
+                    d.line((x, y + h * 0.085, x - w * 0.004, y + h * 0.142), fill=INK, width=int(h * 0.007))
+                else:
+                    d.line((x - w * 0.148, y + h * 0.134, x - w * 0.008, y + h * 0.092), fill=INK, width=int(h * 0.007))
+            d.line((w * 0.06, y + h * 0.17, w * 0.94, y + h * 0.17), fill="#cdbfa3", width=max(1, int(h * 0.004)))
     return fn
 
 
@@ -391,7 +407,7 @@ def bunk(k):
         x, y, z = p
         edge = z1 - 0.055
         over = max(0.0, z - edge)
-        wave = 0.010 * math.sin(x * 9.0 + 1.3) + 0.008 * math.sin(z * 13.0 + x * 5.0)
+        wave = 0.021 + 0.010 * math.sin(x * 9.0 + 1.3) + 0.008 * math.sin(z * 13.0 + x * 5.0)      # never lower than the mattress
         if over > 0.0:
             return Vector((x + 0.006 * math.sin(x * 21), 0.602 + wave - over * 0.98 + y, edge + 0.018 + min(over, 0.03) + 0.006 * math.sin(x * 16)))
         return Vector((x, 0.612 + wave + y - 0.012 * max(0.0, (x - 0.78) / 0.15), z))
@@ -444,8 +460,11 @@ def bunk(k):
     k.torus("cloth_orange", 0.062, 0.010, (0.945, 1.075, d - 0.035), Y, 24, 8)
 
 
+SNAPS = {1: "deniz, ağustos", 2: "Kömür", 3: "bizim sokak", 4: "iki çay"}
+
+
 def _snap(n):
-    """Instant photos: a sea, a cat on a chair, a street, two mugs."""
+    """Instant photos with a word under them: a sea, a cat on a chair, a street, two mugs."""
     def fn(d, w, h, im):
         d.rectangle((0, 0, w, h), fill="#efe7d6")
         a, b, c, e = w * 0.08, h * 0.07, w * 0.92, h * 0.78
@@ -457,11 +476,10 @@ def _snap(n):
             d.polygon([(w * 0.38, h * 0.18), (w * 0.38, h * 0.42), (w * 0.53, h * 0.42)], fill="#f3ecdc")
         elif n == 2:
             d.rectangle((a, b, c, e), fill="#d9a86c")
-            d.rectangle((w * 0.24, h * 0.50, w * 0.78, h * 0.56), fill="#7d583c")
-            d.ellipse((w * 0.32, h * 0.32, w * 0.66, h * 0.52), fill="#33425c")
-            d.ellipse((w * 0.55, h * 0.22, w * 0.74, h * 0.38), fill="#33425c")
-            d.polygon([(w * 0.57, h * 0.27), (w * 0.59, h * 0.17), (w * 0.64, h * 0.24)], fill="#33425c")
-            d.polygon([(w * 0.66, h * 0.24), (w * 0.71, h * 0.17), (w * 0.73, h * 0.27)], fill="#33425c")
+            d.rectangle((w * 0.17, h * 0.50, w * 0.83, h * 0.56), fill="#7d583c")
+            for x in (0.22, 0.74):
+                d.rectangle((w * x, h * 0.56, w * (x + 0.04), e), fill="#6a4a34")
+            _draw_cat(d, w * 0.25, h * 0.16, w * 0.79, h * 0.505, "#33425c")
         elif n == 3:
             d.rectangle((a, b, c, e), fill="#e8cfa6")
             for i, col in enumerate(("#c96f40", "#6d7f63", "#4a7f86", "#a97a50")):
@@ -474,6 +492,7 @@ def _snap(n):
             for x, col in ((0.24, "#c96f40"), (0.54, "#f3ecdc")):
                 d.rounded_rectangle((w * x, h * 0.38, w * (x + 0.2), h * 0.62), w * 0.03, fill=col)
                 d.arc((w * (x + 0.16), h * 0.43, w * (x + 0.27), h * 0.56), -90, 90, fill=col, width=int(w * 0.03))
+        K.text_fit(d, (w * 0.1, h * 0.80, w * 0.9, h * 0.96), SNAPS[n], "PatrickHand-Regular", INK, like=list(SNAPS.values()))
     return fn
 
 
@@ -571,11 +590,20 @@ def write_desk(k):
 
 
 def _envelope(d, w, h, im):
-    d.line((0, 0, w * 0.5, h * 0.56, w, 0), fill="#b9ae9a", width=2)
-    d.rectangle((w * 0.80, h * 0.08, w * 0.94, h * 0.34), fill=ORANGE)
-    rnd = random.Random(2)
-    for i in range(3):
-        K.scribble(d, w * 0.30, h * (0.62 + i * 0.11), w * (0.70 - i * 0.07), INK, 2, rnd, 1.6)
+    d.line((0, 0, w * 0.5, h * 0.50, w, 0), fill="#b9ae9a", width=max(2, int(h * 0.012)))
+    x0, y0, x1, y1 = w * 0.79, h * 0.08, w * 0.94, h * 0.37                     # the stamp: toothed edge, the ship's badge
+    n = 7
+    for i in range(n):
+        q = (i + 0.5) / n
+        for x, y in ((x0 + (x1 - x0) * q, y0), (x0 + (x1 - x0) * q, y1), (x0, y0 + (y1 - y0) * q), (x1, y0 + (y1 - y0) * q)):
+            d.ellipse((x - h * 0.014, y - h * 0.014, x + h * 0.014, y + h * 0.014), fill="#f0e7d3")
+    d.rectangle((x0, y0, x1, y1), fill="#f0e7d3")
+    d.rectangle((x0 + h * 0.022, y0 + h * 0.022, x1 - h * 0.022, y1 - h * 0.022), fill=ORANGE)
+    r = (x1 - x0) * 0.27
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=CREAM)
+    d.ellipse((cx - r * 0.62, cy - r * 0.86, cx + r * 1.1, cy + r * 0.86), fill=INK)
+    K.hand(d, (w * 0.16, h * 0.54, w * 0.70, h * 0.92), ["Eve,", "ilk gemiyle"], INK, seed=2)
 
 
 # --- greenhouse -----------------------------------------------------------------------------------------
@@ -633,7 +661,7 @@ def plant_bed(k):
             a = j * 2.1 + i * 1.3
             y = h + 0.16 + top * 0.24 * j
             k.blob("tomato" if (i + j) % 4 else "powder_green", (0.046, 0.042, 0.046), (x + math.cos(a) * 0.045, y, -0.27 + abs(math.sin(a)) * 0.05), seg=14, rings=9, name="Fruit")
-    k.decal(k.sheet.draw(300, 72, K.stencil("ÇAY VE DOMATES", "#5f7d4d")), (0.42, 0.10), (-0.52, 0.34, d / 2 - 0.0085), (0, -0.06, 1), Y, "cream")
+    k.decal(k.sheet.draw(300, 72, K.stencil("ÇAY VE DOMATES", "#5f7d4d")), (0.42, 0.10), (-0.52, 0.34, d / 2 - 0.0155), (0, -0.0555, 1), Y, "cream")
     k.cyl("cream_soft", 0.045, 0.045, 0.016, (0.66, 0.36, d / 2 - 0.004), Z, 26, 0.004)
     k.decal(k.sheet.draw(90, 90, K.gauge(0.62, "#5f7d4d")), (0.076, 0.076), (0.66, 0.36, d / 2 + 0.0042), Z, Y, "cream", r=0.0379)
 
@@ -651,7 +679,7 @@ def water_tank(k):
     k.tube("water", [(0, 0.36, r + 0.026), (0, 0.92, r + 0.026)], 0.0165, 12, 1, smooth=False)
     for y in (0.34, 1.16):
         k.rbox("brass", (0.05, 0.045, 0.06), (0, y, r + 0.014), r=0.012, bevel=0.005)
-    k.decal(k.sheet.draw(60, 260, _levels), (0.075, 0.325), (0.075, 0.75, r - 0.0065), (0.22, 0, 1), Y, "cream")
+    k.wrap(k.sheet.draw(60, 260, _levels), (0.075, 0.325), r, (0, 0.75, 0), Y, (0.268, 0, 1), "cream", segs=6)
     # pump
     with k.at((0.40, 0, 0.12)):
         k.rbox("slate", (0.20, 0.05, 0.30), (0, 0.025, 0), r=0.03, bevel=0.008)
@@ -736,10 +764,10 @@ def crystal_reader(k):
 
     def rim(t, r=R, up=0.0):
         return Vector((0, cy, 0)) + b @ Vector((math.cos(t) * r, up, math.sin(t) * r))
-    k.lathe("cream", [(R - 0.040, -0.030, 0.012), (R + 0.030, -0.030, 0.012), (R + 0.036, 0.030, 0.012), (R - 0.034, 0.030, 0.012), (R - 0.040, -0.030)], (0, cy, 0), tuple(ax), 72, name="Ring", k=4)
-    k.torus("brass", R + 0.034, 0.007, (0, cy, 0), tuple(ax), 72, 8)
+    k.lathe("cream", [(R - 0.040, -0.030, 0.012), (R + 0.033, -0.030, 0.006), (R + 0.033, 0.030, 0.006), (R - 0.034, 0.030, 0.012), (R - 0.040, -0.030)], (0, cy, 0), tuple(ax), 72, name="Ring", k=4)
+    k.torus("brass", R + 0.030, 0.007, tuple(Vector((0, cy, 0)) - ax * 0.031), tuple(ax), 72, 8)
     k.torus("glow_cyan", R - 0.041, 0.006, (0, cy, 0), tuple(ax), 72, 6)
-    k.wrap(k.sheet.draw(1000, 36, P.ring_ticks), (1.40, 0.050), R + 0.034, (0, cy, 0), tuple(ax), (0, -0.2, 1), "cream", segs=30)
+    k.wrap(k.sheet.draw(1200, 39, _tone_ring), (1.40, 0.046), R + 0.0335, (0, cy, 0), tuple(ax), (0, -0.2, 1), "cream", segs=60)
     k.tube("slate", [(0, 0.30, -0.30), (0, 0.62, -0.50), (0, 0.98, -0.585), tuple(rim(math.pi / 2, R + 0.05))], 0.040, 16, 8, name="Arm", rfn=lambda t: 1.25 - 0.35 * t)
     k.rbox("slate", (0.20, 0.16, 0.13), tuple(rim(math.pi / 2, R + 0.03)), r=0.04, bevel=0.014)
     k.rbox("charcoal", (0.26, 0.20, 0.18), (0, 0.27, -0.33), r=0.05, bevel=0.014)
@@ -769,12 +797,24 @@ def crystal_reader(k):
         k.decal(k.sheet.draw(360, 84, K.stencil("KRİSTAL OKUYUCU", CREAM)), (0.28, 0.065), (0, 0, 0.0175), Z, Y, "navy")
 
 
+def _tone_ring(d, w, h, im):
+    """Round the reader: the notes a stone may hum, half steps between them."""
+    names = ["DO", "RE", "Mİ", "FA", "SOL", "LA", "Sİ", "DO"]
+    step = w * 0.13
+    for i, name in enumerate(names):
+        x = w * 0.045 + step * i
+        K.text_fit(d, (x - step * 0.3, h * 0.10, x + step * 0.3, h * 0.90), name, "BarlowCondensed-Bold", INK, like=names)
+        for q in range(1, 6 if i < 7 else 1):
+            tx = x + step * (0.23 + 0.09 * q)
+            d.line((tx, h * (0.22 if q == 3 else 0.40), tx, h * 0.80), fill=ORANGE if q == 3 else INK, width=int(h * 0.075))
+
+
 def _trace_art(d, w, h, im):
     d.rectangle((0, 0, w, h), fill=SLATE)
     for i in range(1, 8):
-        d.line((w * i / 8, h * 0.08, w * i / 8, h * 0.92), fill="#3d4756", width=1)
+        d.line((w * i / 8, h * 0.08, w * i / 8, h * 0.92), fill="#46515f", width=int(h * 0.005))
     for i in range(1, 5):
-        d.line((w * 0.03, h * i / 5, w * 0.97, h * i / 5), fill="#3d4756", width=1)
+        d.line((w * 0.03, h * i / 5, w * 0.97, h * i / 5), fill="#46515f", width=int(h * 0.005))
     pts = []
     for i in range(300):
         t = i / 299
@@ -860,7 +900,7 @@ def lab_bench(k):
     # open notes
     with k.at((-0.16, h + 0.002, 0.53), yaw=-14):
         k.rbox("paper", (0.19, 0.006, 0.14), (0, 0.003, 0), r=0.004, bevel=0.001)
-        k.decal(k.sheet.draw(220, 160, K.note(4, 5, "#e9dfc9")), (0.185, 0.135), (0, 0.0066, 0), Y, (0, 0, -1), "paper")
+        k.decal(k.sheet.draw(220, 160, K.note("3. taş: su sesi.", "Kısık. Yarın", "bir daha dinle.", bg="#e9dfc9")), (0.185, 0.135), (0, 0.0066, 0), Y, (0, 0, -1), "paper")
 
 
 def glass_cabinet(k):
@@ -1036,7 +1076,7 @@ def drone_bench(k):
         x = 0.44 + i * 0.055
         k.tube("steel_soft", [(x, h + 0.62, 0.05), (x, h + 0.62 - ln * 0.55, 0.05)], 0.0055, 8, 1, smooth=False)
         k.tube(kind, [(x, h + 0.62, 0.05), (x, h + 0.62 + ln * 0.42, 0.05)], 0.013, 10, 1, smooth=False)
-    k.decal(k.sheet.draw(240, 170, K.note(9, 5)), (0.17, 0.12), (0.22, h + 0.34, 0.038), Z, Y, "cloth_orange")
+    k.decal(k.sheet.draw(240, 170, K.note("2 numara sola", "çekiyor. Pervane", "yamuk olabilir.")), (0.17, 0.12), (0.22, h + 0.34, 0.038), Z, Y, "cloth_orange")
     k.decal(k.sheet.draw(300, 40, K.stencil("ONARIM", INK)), (0.26, 0.035), (-0.02, h + 0.785, 0.0315), Z, Y, "cream")
 
 
@@ -1091,7 +1131,7 @@ def chart_table(k):
     k.lathe("wood", [(0.52, h - 0.055), (r, h - 0.055, 0.012), (r, h, 0.014), (0.575, h, 0.006), (0.565, h - 0.018), (0.0, h - 0.018)], (0, 0, 0), Y, 72, name="Rim", k=4)
     k.torus("brass", 0.572, 0.007, (0, h - 0.002, 0), Y, 72, 8)
     k.decal(k.sheet.draw(900, 900, _belt_art), (1.13, 1.13), (0, h - 0.0172, 0), Y, (0, 0, -1), "screen", r=0.5649, k=18)
-    for i, (x, z, kind) in enumerate(((0.21, -0.17, "brass"), (-0.28, 0.08, "orange"), (0.08, 0.31, "alien_violet"))):
+    for i, (x, z, kind) in enumerate(((0.40, -0.17, "brass"), (-0.31, -0.29, "orange"), (0.20, 0.38, "alien_violet"))):
         k.lathe(kind, [(0, 0), (0.026, 0, 0.003), (0.020, 0.012, 0.004), (0.006, 0.022, 0.004), (0.005, 0.060), (0.014, 0.070, 0.006), (0, 0.082)], (x, h - 0.0165, z), Y, 22, k=3)
     for i in range(3):
         a = math.radians(60 + i * 28)
@@ -1099,38 +1139,62 @@ def chart_table(k):
     k.torus("orange", 0.302, 0.010, (0, 0.070, 0), Y, 56, 8)
 
 
+BELT = {"Kehribar\nKıyı": (315, "#d9a05c"), "Mavi\nSayfalar": (45, "#7fb0d8"), "Demir\nBoğaz": (135, "#c17c6a"), "Gri\nAkıntı": (225, "#aab6c5")}
+
+
 def _belt_art(d, w, h, im):
-    """The belt seen from above: four regions in their own colours."""
+    """The belt seen from above, as DriftScreen draws it: four stretches with
+    their names, a printed scale, Zuva in the middle with its open side."""
+    c, r = w / 2, w / 2
     d.rectangle((0, 0, w, h), fill="#263042")
-    c = w / 2
     rnd = random.Random(9)
-    for i in range(420):
-        x, y = rnd.uniform(0, w), rnd.uniform(0, h)
-        s = rnd.choice((1, 1, 1, 2))
-        d.ellipse((x, y, x + s, y + s), fill=rnd.choice(("#55627a", "#7c89a0", "#46536a")))
-    for r in (0.12, 0.45):
-        d.ellipse((c - w * r, c - w * r, c + w * r, c + w * r), outline="#4c5a72", width=2)
-    for i, col in enumerate(("#c98a5a", "#7d9ab8", "#a07ac0", "#7fb8a6")):
-        for j in range(330):
-            a = math.radians(i * 90 + rnd.gauss(45, 21))
-            r = rnd.gauss(0.285, 0.055)
-            s = max(1.5, rnd.gauss(3.4, 2.2)) * w / 900
-            x, y = c + math.cos(a) * r * w, c + math.sin(a) * r * w
-            d.ellipse((x - s, y - s, x + s, y + s), fill=col)
-    d.ellipse((c - w * 0.062, c - w * 0.062, c + w * 0.062, c + w * 0.062), fill="#c96f40")
-    d.pieslice((c - w * 0.062, c - w * 0.062, c + w * 0.062, c + w * 0.062), 300, 60, fill="#263042")
-    for r in range(4):
-        q = w * (0.050 - 0.012 * r)
-        d.arc((c - q, c - q, c + q, c + q), 60, 300, fill=("#d99a6a", "#e8cfa6", "#8a6cb4", "#e4dccb")[r], width=int(w * 0.006))
-    for i in range(24):
-        a = TAU * i / 24
-        r0, r1 = 0.455, 0.485 if i % 6 else 0.495
-        d.line((c + math.cos(a) * r0 * w, c + math.sin(a) * r0 * w, c + math.cos(a) * r1 * w, c + math.sin(a) * r1 * w), fill="#8d9bb2", width=3)
-    pts = [(c + math.cos(math.radians(20 + t * 5)) * w * (0.36 - 0.0012 * t), c + math.sin(math.radians(20 + t * 5)) * w * (0.36 - 0.0012 * t)) for t in range(34)]
-    for i in range(0, 33, 2):
-        d.line((pts[i], pts[i + 1]), fill=CYAN, width=4)
-    x, y = pts[-1]
-    d.ellipse((x - 11, y - 11, x + 11, y + 11), outline=CYAN, width=4)
+    for i in range(300):
+        x, y, q = rnd.uniform(0, w), rnd.uniform(0, h), rnd.choice((1, 1, 2)) * w / 1800
+        d.ellipse((x - q, y - q, x + q, y + q), fill=rnd.choice(("#55627a", "#7c89a0", "#46536a")))
+    d.ellipse((c - r * 0.955, c - r * 0.955, c + r * 0.955, c + r * 0.955), outline="#8d9bb2", width=int(w * 0.003))
+    for i in range(72):
+        a = TAU * i / 72
+        r1 = 0.975 if i % 6 else 0.99
+        d.line((c + math.cos(a) * r * 0.955, c + math.sin(a) * r * 0.955, c + math.cos(a) * r * r1, c + math.sin(a) * r * r1), fill="#8d9bb2", width=int(w * 0.003))
+    for name, (turn, col) in BELT.items():
+        tint = tuple(int(col[i:i + 2], 16) for i in (1, 3, 5))
+        band = [(0.92, turn - 41 + i * 82 / 24) for i in range(25)] + [(0.60, turn + 41 - i * 82 / 24) for i in range(25)]
+        pts = [(c + math.cos(math.radians(a)) * r * q, c + math.sin(math.radians(a)) * r * q) for q, a in band]
+        d.polygon(pts, fill=tuple(int(0.16 * t + 0.84 * g) for t, g in zip(tint, (38, 48, 66))))
+        d.line(pts + pts[:1], fill=tuple(int(0.55 * t + 0.45 * g) for t, g in zip(tint, (38, 48, 66))), width=int(w * 0.0025), joint="curve")
+        for _ in range(230):
+            a = math.radians(turn + max(-39.5, min(39.5, rnd.gauss(0, 19))))
+            q = rnd.uniform(0.625, 0.895)
+            s = (1.6 + 6.2 * rnd.random() ** 3) * w / 1100
+            k = rnd.uniform(0.72, 1.0)
+            x, y = c + math.cos(a) * r * q, c + math.sin(a) * r * q
+            d.ellipse((x - s, y - s, x + s, y + s), fill=tuple(int(t * k) for t in tint))
+        x, y = c + math.cos(math.radians(turn)) * r * 0.435, c + math.sin(math.radians(turn)) * r * 0.435
+        d.multiline_text((x, y), name, font=K.font("BarlowCondensed-Bold", w * 0.036), fill="#e4dccb", anchor="mm", align="center", spacing=w * 0.004)
+    _zuva(im, c, c, r * 0.17)
+    d.text((c, c + r * 0.235), "Zuva", font=K.font("BarlowCondensed-Bold", w * 0.036), fill="#e4dccb", anchor="mm")
+
+
+def _zuva(im, cx, cy, r):
+    """The planet as the windows show it: green sea and land, and the open side
+    with its layers round a violet heart."""
+    ball = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(ball)
+    d.rectangle((cx - r, cy - r, cx + r, cy + r), fill="#4f908c")
+    rnd = random.Random(5)
+    for x, y, s in ((-0.62, -0.42, 0.30), (-0.30, -0.80, 0.26), (-0.82, 0.18, 0.24), (-0.42, 0.62, 0.32), (0.05, 0.92, 0.22)):
+        pts = [(cx + r * (x + s * (1 + rnd.uniform(-0.3, 0.3)) * math.cos(TAU * i / 11)), cy + r * (y + s * (0.8 + rnd.uniform(-0.25, 0.25)) * math.sin(TAU * i / 11))) for i in range(11)]
+        d.polygon(pts, fill="#8aa468")
+    ox, oy = cx + r * 0.62, cy + r * 0.10
+    for q, col in ((1.00, "#e9d9b4"), (0.90, "#c4673a"), (0.76, "#3b2b30"), (0.69, "#dd9a5c"), (0.56, "#7a3f35"), (0.44, "#4a3a63"), (0.33, "#8a6cb4"), (0.18, "#d9c8f2")):
+        pts = [(ox + r * q * (1 + 0.035 * math.sin(7 * a + q * 9) + 0.02 * math.sin(13 * a)) * math.cos(a), oy + r * q * (1 + 0.035 * math.sin(6 * a + q * 5)) * math.sin(a)) for a in [TAU * i / 80 for i in range(80)]]
+        d.polygon(pts, fill=col)
+    mask = Image.new("L", im.size, 0)
+    ImageDraw.Draw(mask).ellipse((cx - r, cy - r, cx + r, cy + r), fill=255)
+    im.paste(ball, (0, 0), mask)
+    d = ImageDraw.Draw(im)
+    for x, y, s in ((1.14, -0.30, 0.055), (1.22, 0.05, 0.075), (1.10, 0.36, 0.05), (1.36, -0.12, 0.04), (1.33, 0.27, 0.045), (1.02, 0.62, 0.035)):
+        d.regular_polygon((cx + r * x, cy + r * y, r * s), 6, rotation=int(x * 100), fill="#c4673a" if s > 0.05 else "#e9d9b4")
 
 
 def recliner(k):
@@ -1201,11 +1265,14 @@ def _brackets(k, xs, y, depth):
         k.bolt((x, y - 0.20, 0.011), Z, 0.008)
 
 
+ARCHIVE = ("KAYIT 1", "KAYIT 2", "YEDEK")
+
+
 def _archive_box(k, x, y, w, h, d, kind, label, lid="cream", z=0.17):
     k.rbox(kind, (w, h, d), (x, y + h / 2, z), r=0.018, bevel=0.008)
     k.rbox(lid, (w + 0.012, h * 0.26, d + 0.012), (x, y + h * 0.88, z), r=0.022, bevel=0.007)
     k.rbox("cream", (w * 0.62, h * 0.30, 0.006), (x, y + h * 0.40, z + d / 2 + 0.001), r=0.008, axis="z", bevel=0.002)
-    k.decal(k.sheet.draw(200, 76, K.stencil(label, INK)), (w * 0.56, h * 0.25), (x, y + h * 0.40, z + d / 2 + 0.0045), Z, Y, "cream")
+    k.decal(k.sheet.draw(200, 76, K.stencil(label, INK, like=ARCHIVE)), (w * 0.56, h * 0.25), (x, y + h * 0.40, z + d / 2 + 0.0045), Z, Y, "cream")
 
 
 def high_shelf_a(k):
@@ -1335,7 +1402,7 @@ def wall_garden(k):
                 for q in range(9):
                     a = q * 2.4
                     k.leaf("cloth_rose" if q % 3 == 0 else "tomato", (x + 0.03 * math.cos(a), base[1], 0.105), (math.cos(a) * 0.9, 1.0, 0.45 * math.sin(a) + 0.4), rnd.uniform(0.11, 0.15), 0.060, 0.9, 5)
-    k.decal(k.sheet.draw(260, 60, K.stencil("SALATALIK", "#5f7d4d")), (0.26, 0.06), (-0.44, y1 - 0.030, 0.0382), Z, Y, "cream")
+    k.decal(k.sheet.draw(200, 46, K.stencil("SALATALIK", "#5f7d4d")), (0.156, 0.036), (-0.60, y1 - 0.030, 0.0375), Z, Y, "cream")
 
 
 def light_string(k):
@@ -1381,40 +1448,103 @@ def picture_wall(k):
 
 
 def _planet(d, w, h, im):
+    """A striped planet with its ring, on a night sky."""
     d.rectangle((0, 0, w, h), fill="#26344a")
     rnd = random.Random(2)
     for _ in range(46):
         x, y, r = rnd.uniform(0, w), rnd.uniform(0, h), rnd.uniform(0.6, 2.0) * w / 270
         d.ellipse((x - r, y - r, x + r, y + r), fill="#ede4d3")
-    c, r = (w * 0.5, h * 0.52), w * 0.27
-    d.ellipse((c[0] - r, c[1] - r, c[0] + r, c[1] + r), fill="#c9824b")
-    for i, col in enumerate(("#e0a86a", "#b06a3c", "#e7bd86")):
-        y = c[1] - r * 0.45 + i * r * 0.42
-        q = math.sqrt(max(0, r * r - (y - c[1]) ** 2))
-        d.line((c[0] - q, y, c[0] + q, y), fill=col, width=int(r * 0.17))
-    d.arc((c[0] - r * 1.75, c[1] - r * 0.5, c[0] + r * 1.75, c[1] + r * 0.5), -20, 200, fill="#ede4d3", width=max(3, int(w * 0.016)))
+    cx, cy, r = w * 0.5, h * 0.52, w * 0.27
+    ring = (cx - r * 1.62, cy - r * 0.44, cx + r * 1.62, cy + r * 0.44)
+    d.arc(ring, 180, 360, fill="#b9ab90", width=int(r * 0.13))
+    ball = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    b = ImageDraw.Draw(ball)
+    b.rectangle((cx - r, cy - r, cx + r, cy + r), fill="#c9824b")
+    for y, t, col in ((-0.74, 0.20, "#e0a86a"), (-0.30, 0.13, "#b06a3c"), (0.02, 0.24, "#e7bd86"), (0.52, 0.12, "#b06a3c"), (0.80, 0.20, "#a35c33")):
+        b.line([(cx - r * 1.1 + 2.2 * r * i / 24, cy + r * (y + 0.07 * (1 - ((i - 12) / 12) ** 2))) for i in range(25)], fill=col, width=int(r * t), joint="curve")
+    shade = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    q = ImageDraw.Draw(shade)
+    q.ellipse((cx - r * 1.1, cy - r * 1.1, cx + r * 1.1, cy + r * 1.1), fill=(38, 52, 74, 120))
+    q.ellipse((cx - r * 1.32, cy - r * 1.25, cx + r * 0.72, cy + r * 0.95), fill=(0, 0, 0, 0))
+    ball.alpha_composite(shade)
+    mask = Image.new("L", im.size, 0)
+    ImageDraw.Draw(mask).ellipse((cx - r, cy - r, cx + r, cy + r), fill=255)
+    im.paste(ball, (0, 0), mask)
+    d.arc(ring, 0, 180, fill="#ede4d3", width=int(r * 0.13))
+
+
+def _leaf_pts(x, y, ang, ln, wd):
+    """Outline of a leaf from its stalk (x, y), pointing along `ang`."""
+    ux, uy = math.cos(ang), math.sin(ang)
+    side = [(t, wd * math.sin(math.pi * t ** 0.72) * (1 - 0.25 * t)) for t in [i / 14 for i in range(15)]]
+    return [(x + ux * ln * t - uy * q, y + uy * ln * t + ux * q) for t, q in side] + [(x + ux * ln * t + uy * q, y + uy * ln * t - ux * q) for t, q in reversed(side)]
 
 
 def _leafs(d, w, h, im):
+    """A pressed tea sprig, as in a plant book."""
     d.rectangle((0, 0, w, h), fill="#ece2cd")
-    d.line((w * 0.5, h * 0.94, w * 0.5, h * 0.12), fill="#55713f", width=max(3, int(w * 0.016)))
-    for i in range(7):
-        y = h * (0.80 - 0.10 * i)
-        s = w * (0.36 - 0.028 * i)
-        for sx in (-1, 1):
-            d.polygon([(w * 0.5, y), (w * 0.5 + sx * s * 0.55, y - h * 0.080), (w * 0.5 + sx * s, y - h * 0.065), (w * 0.5 + sx * s * 0.6, y - h * 0.012)], fill="#6f8a4e" if (i + (sx > 0)) % 2 else "#55713f")
+
+    def stem(t):                                                                 # 0 at the foot, 1 at the tip
+        return w * (0.47 + 0.05 * math.sin(t * 2.6)), h * (0.84 - 0.70 * t)
+    d.line([stem(i / 30) for i in range(31)], fill="#55713f", width=max(3, int(w * 0.014)), joint="curve")
+    for i in range(9):
+        t = 0.06 + 0.105 * i
+        x, y = stem(t)
+        sx = -1 if i % 2 else 1
+        ln = w * (0.40 - 0.026 * i)
+        a = -math.pi / 2 + sx * (1.12 - 0.05 * i)
+        d.polygon(_leaf_pts(x, y, a, ln, ln * 0.21), fill=("#6f8a4e", "#55713f", "#7d9a58")[i % 3])
+        d.line((x, y, x + math.cos(a) * ln * 0.9, y + math.sin(a) * ln * 0.9), fill="#b9c795", width=max(2, int(w * 0.006)))
+        for q in range(1, 5):                                                    # veins
+            vx, vy = x + math.cos(a) * ln * q * 0.19, y + math.sin(a) * ln * q * 0.19
+            for s in (-1, 1):
+                d.line((vx, vy, vx + math.cos(a + s * 0.75) * ln * 0.13, vy + math.sin(a + s * 0.75) * ln * 0.13), fill="#b9c795", width=max(1, int(w * 0.004)))
+    x, y = stem(1.0)
+    d.polygon(_leaf_pts(x, y, -math.pi / 2 - 0.12, w * 0.17, w * 0.028), fill="#8fae66")
+    K.text_fit(d, (w * 0.2, h * 0.875, w * 0.8, h * 0.955), "çay, ilk sürgün", "PatrickHand-Regular", INK)
+
+
+def _smooth(pts, n=10):
+    """Closed curve through the points."""
+    out = []
+    m = len(pts)
+    for i in range(m):
+        a, b, c, e = pts[i - 1], pts[i], pts[(i + 1) % m], pts[(i + 2) % m]
+        for j in range(n):
+            t = j / n
+            out.append(tuple(0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - e[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + e[q]) * t ** 3) for q in (0, 1)))
+    return out
+
+
+def _draw_cat(d, x0, y0, x1, y1, ink="#26344a", eye="#e7c25e", nose="#c96f40"):
+    """A dark cat lying down with its paws tucked in, looking at us."""
+    w, h = x1 - x0, y1 - y0
+
+    def at(*q):
+        return [(x0 + w * x, y0 + h * y) for x, y in q]
+    d.polygon(_smooth(at((0.55, 0.36), (0.40, 0.28), (0.22, 0.37), (0.10, 0.60), (0.09, 0.84), (0.18, 0.96), (0.50, 0.97), (0.82, 0.97), (0.93, 0.92), (0.90, 0.80), (0.86, 0.62), (0.80, 0.42))), fill=ink)
+    tail = _smooth(at((0.24, 0.74), (0.14, 0.79), (0.01, 0.86), (0.06, 0.985), (0.28, 1.015), (0.53, 0.985)))[10:51]
+    d.line(tail, fill=ink, width=int(w * 0.055), joint="curve")
+    for x, y in (tail[0], tail[-1]):                                             # round ends
+        d.ellipse((x - w * 0.027, y - w * 0.027, x + w * 0.027, y + w * 0.027), fill=ink)
+    d.polygon(_smooth(at((0.56, 0.42), (0.545, 0.26), (0.62, 0.16), (0.72, 0.145), (0.82, 0.16), (0.895, 0.26), (0.88, 0.42), (0.80, 0.52), (0.72, 0.54), (0.64, 0.52))), fill=ink)
+    d.polygon(at((0.547, 0.27), (0.555, 0.02), (0.68, 0.15)), fill=ink)
+    d.polygon(at((0.893, 0.27), (0.885, 0.02), (0.76, 0.15)), fill=ink)
+    for sx in (-1, 1):
+        cx, cy = x0 + w * (0.72 + sx * 0.072), y0 + h * 0.315
+        d.polygon([(cx - w * 0.040, cy - sx * h * 0.012), (cx, cy - h * 0.045), (cx + w * 0.040, cy + sx * h * 0.012), (cx, cy + h * 0.036)], fill=eye)
+        d.ellipse((cx - w * 0.009, cy - h * 0.036, cx + w * 0.009, cy + h * 0.030), fill=ink)
+        for j in (-1, 1):
+            d.line((x0 + w * (0.72 + sx * 0.05), y0 + h * (0.425 + 0.012 * j), x0 + w * (0.72 + sx * 0.23), y0 + h * (0.415 + 0.05 * j)), fill="#8d9bb2", width=max(1, int(w * 0.005)))
+    d.polygon(at((0.700, 0.395), (0.740, 0.395), (0.72, 0.425)), fill=nose)
 
 
 def _cat(d, w, h, im):
+    """The cat at home on its rug."""
     d.rectangle((0, 0, w, h), fill="#d9b27c")
-    ink = "#26344a"
-    d.ellipse((w * 0.24, h * 0.44, w * 0.74, h * 0.92), fill=ink)
-    d.ellipse((w * 0.58, h * 0.26, w * 0.82, h * 0.60), fill=ink)
-    d.polygon([(w * 0.60, h * 0.36), (w * 0.61, h * 0.14), (w * 0.69, h * 0.29)], fill=ink)
-    d.polygon([(w * 0.72, h * 0.29), (w * 0.80, h * 0.14), (w * 0.81, h * 0.38)], fill=ink)
-    d.arc((w * 0.08, h * 0.50, w * 0.40, h * 0.96), 60, 200, fill=ink, width=max(4, int(w * 0.045)))
-    for x in (0.65, 0.75):
-        d.ellipse((w * x - 4, h * 0.40, w * x + 4, h * 0.40 + 8), fill="#e7c25e")
+    d.rectangle((0, h * 0.74, w, h), fill="#b9714a")
+    d.line((0, h * 0.80, w, h * 0.80), fill="#e4c9a0", width=max(2, int(h * 0.012)))
+    _draw_cat(d, w * 0.15, h * 0.13, w * 0.87, h * 0.86)
 
 
 # floor paint: flat shapes 2 mm high

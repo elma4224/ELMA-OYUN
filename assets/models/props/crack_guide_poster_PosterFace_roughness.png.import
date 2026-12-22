@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4frk7fhwd3j0"
 path.bptc="res://.godot/imported/crack_guide_poster_PosterFace_roughness.png-0e04f4cb1b04b276c4dcc51efecd5cea.bptc.ctex"
-path.astc="res://.godot/imported/crack_guide_poster_PosterFace_roughness.png-0e04f4cb1b04b276c4dcc51efecd5cea.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/crack_guide_poster_PosterFace_roughness.png"
-dest_files=["res://.godot/imported/crack_guide_poster_PosterFace_roughness.png-0e04f4cb1b04b276c4dcc51efecd5cea.bptc.ctex", "res://.godot/imported/crack_guide_poster_PosterFace_roughness.png-0e04f4cb1b04b276c4dcc51efecd5cea.astc.ctex"]
+dest_files=["res://.godot/imported/crack_guide_poster_PosterFace_roughness.png-0e04f4cb1b04b276c4dcc51efecd5cea.bptc.ctex"]
 
 [params]
 

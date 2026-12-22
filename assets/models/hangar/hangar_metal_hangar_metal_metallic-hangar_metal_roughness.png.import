@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bb5d4dntgybyf"
 path.bptc="res://.godot/imported/hangar_metal_hangar_metal_metallic-hangar_metal_roughness.png-5668b30b0bb3067909003a976aa54e25.bptc.ctex"
-path.astc="res://.godot/imported/hangar_metal_hangar_metal_metallic-hangar_metal_roughness.png-5668b30b0bb3067909003a976aa54e25.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "5a5e2b4383e10665479904ee305a9120"
+"md5": "a98e274e34be634a51011fd7ab942335"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar/hangar_metal_hangar_metal_metallic-hangar_metal_roughness.png"
-dest_files=["res://.godot/imported/hangar_metal_hangar_metal_metallic-hangar_metal_roughness.png-5668b30b0bb3067909003a976aa54e25.bptc.ctex", "res://.godot/imported/hangar_metal_hangar_metal_metallic-hangar_metal_roughness.png-5668b30b0bb3067909003a976aa54e25.astc.ctex"]
+dest_files=["res://.godot/imported/hangar_metal_hangar_metal_metallic-hangar_metal_roughness.png-5668b30b0bb3067909003a976aa54e25.bptc.ctex"]
 
 [params]
 

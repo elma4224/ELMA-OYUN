@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cicn2ef2idi7i"
 path.bptc="res://.godot/imported/hangar_walls_hangar_walls_albedo.png-67a7629e59e5e0b66c1429c4c59dca94.bptc.ctex"
-path.astc="res://.godot/imported/hangar_walls_hangar_walls_albedo.png-67a7629e59e5e0b66c1429c4c59dca94.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "ea6ab15a340430071600db8c8e2b6766"
+"md5": "0711b02e70185b0e000b1fec7c06dcdc"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar/hangar_walls_hangar_walls_albedo.png"
-dest_files=["res://.godot/imported/hangar_walls_hangar_walls_albedo.png-67a7629e59e5e0b66c1429c4c59dca94.bptc.ctex", "res://.godot/imported/hangar_walls_hangar_walls_albedo.png-67a7629e59e5e0b66c1429c4c59dca94.astc.ctex"]
+dest_files=["res://.godot/imported/hangar_walls_hangar_walls_albedo.png-67a7629e59e5e0b66c1429c4c59dca94.bptc.ctex"]
 
 [params]
 

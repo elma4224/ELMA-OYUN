@@ -4,19 +4,18 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6y7h1hudwekj"
 path.bptc="res://.godot/imported/hangar_openings_hangar_openings_emission.png-c73a7c03a5db03ceeafdf105869b821c.bptc.ctex"
-path.astc="res://.godot/imported/hangar_openings_hangar_openings_emission.png-c73a7c03a5db03ceeafdf105869b821c.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "3c1972b5d9311699dee5c47f91e67432"
+"md5": "b71fa2ea659a142659d53b7698aace2d"
 }
 
 [deps]
 
 source_file="res://assets/models/hangar/hangar_openings_hangar_openings_emission.png"
-dest_files=["res://.godot/imported/hangar_openings_hangar_openings_emission.png-c73a7c03a5db03ceeafdf105869b821c.bptc.ctex", "res://.godot/imported/hangar_openings_hangar_openings_emission.png-c73a7c03a5db03ceeafdf105869b821c.astc.ctex"]
+dest_files=["res://.godot/imported/hangar_openings_hangar_openings_emission.png-c73a7c03a5db03ceeafdf105869b821c.bptc.ctex"]
 
 [params]
 

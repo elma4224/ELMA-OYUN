@@ -36,6 +36,7 @@ import math
 import os
 import sys
 
+import numpy as np
 import bpy
 import bmesh
 from mathutils import Matrix, Vector
@@ -747,31 +748,90 @@ LOW_PARTS = ("Backing", "DoorBacking", "Pit", "ChannelTop")
 
 
 def shrink_hidden(obj, part_dirs, low, size):
-    """Scales the UVs of hidden faces to 4 % (each face becomes its own tiny
-    island) and packs the atlas again, so visible faces get the texels."""
+    """Scales what can never be seen to 4 % and packs the atlas again, so the
+    visible faces get the texels. Hidden faces that hang together stay one
+    island: thousands of single ones would eat the room with their margins."""
     me = obj.data
     part = me.attributes["jk_part"].data
-    uv = me.uv_layers.active.data
+    data = me.uv_layers.active.data
+    uv = np.empty(len(data) * 2, np.float32)
+    data.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 2)
+    own = {}                                            # corner in the atlas -> its island (union-find)
+
+    def root(k):
+        while own[k] != k:
+            own[k] = own[own[k]]
+            k = own[k]
+        return k
+    hidden = []
     for poly in me.polygons:
         pi = part[poly.index].value
-        n = poly.normal
-        hide = pi in low or any(n.dot(d) > 0.9 for d in part_dirs.get(pi, ()))
-        if not hide:
+        if pi not in low and not any(poly.normal.dot(d) > 0.9 for d in part_dirs.get(pi, ())):
             continue
-        li = list(poly.loop_indices)
-        c = sum((uv[i].uv for i in li), Vector((0.0, 0.0))) / len(li)
-        for i in li:
-            uv[i].uv = c + (uv[i].uv - c) * 0.04
+        keys = [(int(round(uv[i, 0] * 65536)), int(round(uv[i, 1] * 65536))) for i in poly.loop_indices]
+        hidden.append((list(poly.loop_indices), keys[0]))
+        for q in keys:
+            own.setdefault(q, q)
+            own[root(q)] = root(keys[0])
+    islands = {}
+    for loops, q in hidden:
+        islands.setdefault(root(q), []).extend(loops)
+    for loops in islands.values():
+        c = uv[loops].mean(axis=0)
+        uv[loops] = c + (uv[loops] - c) * 0.04
+    data.foreach_set("uv", uv.ravel())
     C.select_only([obj])
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.select_all(action="SELECT")
-    bpy.ops.uv.pack_islands(rotate=True, margin=C.BAKE_MARGIN_PX / float(size))
+    bpy.ops.uv.pack_islands(rotate=True, margin=3.0 / size)          # comes out as 4 to 6 pixels between the islands
     bpy.ops.object.mode_set(mode="OBJECT")
 
-def build_kit(name, modules, size, out_dir, emission=0.0, ao_distance=0.12, grain=40.0):
+
+def cut_long(parts, step):
+    """Cuts parts longer than 1.5 steps across, every `step` metres or less.
+    Returns, per part, where the cells begin and how long they are."""
+    cells = []
+    for p in parts:
+        me = p.data
+        co = np.empty(len(me.vertices) * 3, np.float32)
+        me.vertices.foreach_get("co", co)
+        lo, hi = co.reshape(-1, 3).min(axis=0), co.reshape(-1, 3).max(axis=0)
+        n = np.where(hi - lo > 1.5 * step, np.ceil((hi - lo) / step), 1).astype(int)
+        cells.append((lo, (hi - lo) / n + 1e-9))
+        if n.max() == 1:
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        for axis in range(3):
+            for i in range(1, n[axis]):
+                at, normal = Vector((0, 0, 0)), Vector((0, 0, 0))
+                at[axis], normal[axis] = float(lo[axis] + (hi[axis] - lo[axis]) * i / n[axis]), 1.0
+                bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=at, plane_no=normal)
+        bm.to_mesh(me)
+        bm.free()
+    return cells
+
+
+def split_islands(obj, cells):
+    """An 8 m strip in one piece decides how small everything in the atlas gets.
+    Moves the UVs of every cell apart, so the packer sees short pieces."""
+    me = obj.data
+    part, data = me.attributes["jk_part"].data, me.uv_layers.active.data
+    for poly in me.polygons:
+        lo, step = cells[part[poly.index].value]
+        ix = [int((c - a) / s) for c, a, s in zip(poly.center, lo, step)]
+        move = Vector((3.0 * (ix[0] + 12 * ix[2]), 3.0 * ix[1]))
+        if move.length_squared > 0.0:
+            for i in poly.loop_indices:
+                data[i].uv += move
+
+
+def build_kit(name, modules, size, out_dir, emission=0.0, ao_distance=0.12, grain=40.0, cut=0.0):
     """Builds every module (mesh name -> builder(parts)) side by side, bakes one
-    atlas for all of them, splits them into named meshes back at their pivots."""
+    atlas for all of them, splits them into named meshes back at their pivots.
+    cut: parts much longer than this (metres) get cut up for the atlas."""
     all_parts, groups, offsets = [], {}, {}
     for i, (mname, fn) in enumerate(modules):
         parts = []
@@ -782,6 +842,7 @@ def build_kit(name, modules, size, out_dir, emission=0.0, ao_distance=0.12, grai
         groups[mname] = parts
         offsets[mname] = off
         all_parts += parts
+    cells = cut_long(all_parts, cut) if cut > 0.0 else []
     W.mark_parts(all_parts)
     metal = any(p.data.color_attributes["jk_pbr"].data[0].color[1] > 0.0 for p in all_parts)
     idx = {id(p): i for i, p in enumerate(all_parts)}
@@ -795,6 +856,8 @@ def build_kit(name, modules, size, out_dir, emission=0.0, ao_distance=0.12, grai
     obj = W.join(all_parts, name)
     W.shade(obj, 35)
     C.unwrap_non_overlapping_uv(obj, size=size)
+    if cells:
+        split_islands(obj, cells)
     shrink_hidden(obj, part_dirs, low, size)
     W.atlas_material(obj, f"{name}_mat", C.MATTE_SPECULAR, emission, grain=grain)
     W.bake_set(obj, size, emission > 0.0, metal, ao_strength=0.5, ao_distance=ao_distance, ao_samples=24)
@@ -827,14 +890,14 @@ def build_ceiling(out_dir):
 
 
 def build_ribs(out_dir):
-    return build_kit("hangar_ribs", [("RibSide", rib_side), ("RibBeam", rib_beam)], 1024, out_dir, ao_distance=0.2)
+    return build_kit("hangar_ribs", [("RibSide", rib_side), ("RibBeam", rib_beam)], 1024, out_dir, ao_distance=0.2, cut=1.44)
 
 
 def build_metal(out_dir):
     return build_kit("hangar_metal", [
         ("PipeRun", pipe_run), ("GantryRail", gantry_rail), ("GantryHanger", gantry_hanger),
         ("GantryBridge", gantry_bridge), ("GantryTrolley", gantry_trolley),
-    ], 1024, out_dir, ao_distance=0.08)
+    ], 1024, out_dir, ao_distance=0.08, cut=1.44)
 
 
 def build_openings(out_dir):

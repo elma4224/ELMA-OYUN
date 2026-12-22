@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dn0yrtoh7e7v3"
 path.bptc="res://.godot/imported/crack_guide_poster_PosterStand_albedo.png-106739415290748b4d564827cd7ed0a6.bptc.ctex"
-path.astc="res://.godot/imported/crack_guide_poster_PosterStand_albedo.png-106739415290748b4d564827cd7ed0a6.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/crack_guide_poster_PosterStand_albedo.png"
-dest_files=["res://.godot/imported/crack_guide_poster_PosterStand_albedo.png-106739415290748b4d564827cd7ed0a6.bptc.ctex", "res://.godot/imported/crack_guide_poster_PosterStand_albedo.png-106739415290748b4d564827cd7ed0a6.astc.ctex"]
+dest_files=["res://.godot/imported/crack_guide_poster_PosterStand_albedo.png-106739415290748b4d564827cd7ed0a6.bptc.ctex"]
 
 [params]
 
