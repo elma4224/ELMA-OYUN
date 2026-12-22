@@ -1,0 +1,773 @@
+class_name GameState
+extends RefCounted
+## Everything one playthrough remembers, and every rule that changes it. Pure
+## data and logic: no nodes, no files (SaveStore writes to_dict() to disk).
+## The rooms, the bench and the screens only call these methods and listen to
+## the signals.
+
+signal money_changed(value: int, delta: int)
+signal stones_changed
+signal bin_changed
+signal tool_added(id: String)
+signal research_done(id: String)
+signal room_added(id: String, cell: Vector2i)
+signal orders_changed
+signal order_done(order: Dictionary, on_time: bool)
+signal trust_changed(who: String, level: int, went_up: bool)
+signal memory_changed(id: String, status: String)
+signal upkeep_changed(kind: String, low: bool)
+signal story_changed
+signal notice(text: String)
+
+const VERSION := 1
+const START_MONEY := 12
+const TRAY_SIZE := 8
+const TRAY_BIG := 6
+const SHELF_SIZE := 48
+const STACK_SIZE := 160
+const BIN_SIZE := 5
+const BIN_DEEP := 5
+const MAX_ORDERS := 3
+const ORDER_EVERY := 210.0             # seconds between new orders
+## Upkeep: the station loses this share of a full charge per second, and what
+## refills it. Nothing breaks at zero, it only gets dim and slow.
+const ENERGY_DRAIN := 1.0 / 2100.0
+const AIR_DRAIN := 1.0 / 2700.0
+const QUARTZ_CHARGE := 0.22
+const POWDER_CHARGE := 0.05
+const LOW := 0.25
+const TRUST_STEPS := [0, 4, 10, 19, 32]        # points for Mesafe, Alışveriş, Merak, Güven, Sofra
+const TRUST_NAMES := ["Mesafe", "Alışveriş", "Merak", "Güven", "Sofra"]
+const VISITORS := ["zib", "zub", "zab"]
+const DRONE_TRIP := 95.0               # seconds a drone needs for one stone
+const LASER_TIME := 60.0               # seconds the laser needs for one stone
+const POLISH_POWDER := 1               # powder a polish uses up
+
+## Shells that drift past, by how many geodes were opened: [from, shell, weight].
+const DRIFT := [
+	[0, "standart_gri", 60], [0, "kumtasi_kehribar", 22], [6, "arduvaz_mavi", 18], [14, "demir_murdum", 14], [18, "buz_kabuk", 14],
+]
+## Where the station drifts (chosen in the dome): shell -> weight multiplier.
+const ZONES := {
+	"akinti": {"name": "Gri Akıntı", "text": "Her şeyden biraz.", "mult": {}},
+	"kiyi": {"name": "Kehribar Kıyı", "text": "Kumtaşı bol. Sitrin ve pembe kuvars çıkar.", "mult": {"kumtasi_kehribar": 4.0}},
+	"sayfa": {"name": "Mavi Sayfalar", "text": "Arduvaz ve buz. Lapis arayanların yeri.", "mult": {"arduvaz_mavi": 4.0, "buz_kabuk": 3.0, "standart_gri": 0.4}},
+	"bogaz": {"name": "Demir Boğaz", "text": "Ağır, paslı, inatçı kabuklar. Yakut burada.", "mult": {"demir_murdum": 5.0, "standart_gri": 0.3}},
+}
+
+var character := "defne"
+var money := START_MONEY
+var powder := 0
+var play_time := 0.0
+var stones: Array[Dictionary] = []     # {id, mineral, quality, grams, polished, place}
+var bin: Array[Dictionary] = []        # uncracked: {shell, dusty, grams, memory}
+var on_bench: Array[Dictionary] = []   # taken out of the bin, not opened yet (saved back into it)
+var tools: Array[String] = ["hammer"]
+var research: Array[String] = []
+var rooms := {}                        # Vector2i -> room id
+var flags := {}
+var orders: Array[Dictionary] = []
+var order_wait := 60.0
+var demand := {}                       # mineral -> 0.55 .. 1
+var energy := 1.0
+var air := 1.0
+var trust := {"zib": 0, "zub": 0, "zab": 0}
+var memories := {}                     # memory id -> "found" | "open" | "given"
+var zone := "akinti"
+var stats := {"cracked": 0, "perfect": 0, "sold": 0, "earned": 0, "orders": 0, "caught": 0, "visits": 0, "polished": 0, "charged": 0, "cleaned": 0}
+var visits: Array[String] = []         # visit scenes already played
+var visit_wait := 0.0
+var drone_wait := 0.0
+var laser_wait := 0.0
+var story_done: Array[String] = []     # finished story steps
+var ending := ""
+
+var rng := RandomNumberGenerator.new()
+var _next_id := 1
+var _next_order := 1
+
+
+func _init(p_character := "defne", seed_value := 0) -> void:
+	character = p_character
+	rng.seed = seed_value if seed_value != 0 else randi()
+	for id in Economy.PRICE:
+		demand[id] = 1.0
+
+
+# --- time -------------------------------------------------------------------------
+
+## Moves the station's clock on. Called every frame while the game runs.
+func tick(delta: float) -> void:
+	play_time += delta
+	_drain("energy", ENERGY_DRAIN * CharacterData.effect(character, "energy", 1.0) * delta)
+	_drain("air", AIR_DRAIN * CharacterData.effect(character, "air", 1.0) * (0.45 if has_room("sera") else 1.0) * delta)
+	for id in demand:
+		demand[id] = minf(1.0, float(demand[id]) + Economy.DEMAND_BACK * delta / 60.0)
+	order_wait -= delta
+	if order_wait <= 0.0:
+		order_wait = ORDER_EVERY * CharacterData.effect(character, "orders", 1.0) * rng.randf_range(0.8, 1.2)
+		if can_take_orders() and orders.size() < MAX_ORDERS:
+			add_order(OrderBook.make(self, rng))
+	if visit_wait > 0.0:
+		visit_wait = maxf(0.0, visit_wait - delta)
+	_run_machines(delta)
+
+
+func _drain(kind: String, amount: float) -> void:
+	var before: float = get(kind)
+	var now := maxf(0.0, before - amount)
+	set(kind, now)
+	if before >= LOW and now < LOW:
+		upkeep_changed.emit(kind, true)
+		notice.emit("Enerji azaldı. Dolaptaki üniteye kuvars ver." if kind == "energy" else "Hava süzgeci tıkanıyor. Bakım kapağından temizle.")
+
+
+## Machines slow down when the station runs low; they never stop.
+func machine_speed() -> float:
+	return 0.5 if energy < LOW else 1.0
+
+
+func drone_count() -> int:
+	if not has_room("dron"):
+		return 0
+	return 2 if has_flag("drone_two") else 1
+
+
+func _run_machines(delta: float) -> void:
+	if drone_count() > 0 and bin.size() < bin_size():
+		drone_wait -= delta * machine_speed() * drone_count()
+		if drone_wait <= 0.0:
+			drone_wait = DRONE_TRIP
+			add_geode(roll_geode(has_flag("careful_drone")))
+	if has_tool("laser") and not bin.is_empty() and tray_free() > 0:
+		laser_wait -= delta * machine_speed()
+		if laser_wait <= 0.0:
+			laser_wait = LASER_TIME
+			laser_crack()
+
+
+## Feeds the power unit with one quartz or one measure of powder.
+func charge(with: String) -> bool:
+	if energy >= 0.995:
+		return false
+	if with == "powder":
+		if powder < 1:
+			return false
+		powder -= 1
+		energy = minf(1.0, energy + POWDER_CHARGE)
+	else:
+		var q := cheapest(&"quartz")
+		if q.is_empty():
+			return false
+		stones.erase(q)
+		energy = minf(1.0, energy + QUARTZ_CHARGE)
+		stones_changed.emit()
+	stats["charged"] += 1
+	upkeep_changed.emit("energy", energy < LOW)
+	check_story()
+	return true
+
+
+func clean_air() -> bool:
+	if air >= 0.97:
+		return false
+	air = 1.0
+	stats["cleaned"] += 1
+	upkeep_changed.emit("air", false)
+	return true
+
+
+# --- geodes ------------------------------------------------------------------------
+
+func bin_size() -> int:
+	return BIN_SIZE + (BIN_DEEP if has_flag("deep_bin") else 0)
+
+
+func shell_weights() -> Dictionary:
+	var out := {}
+	var mult: Dictionary = ZONES[zone]["mult"]
+	for row in DRIFT:
+		if int(stats["cracked"]) >= int(row[0]):
+			out[row[1]] = float(row[2]) * float(mult.get(row[1], 1.0))
+	return out
+
+
+## A stone from the belt. Memory stones never come by chance alone: the story
+## hands them out (StoryData), a careful drone may bring one more.
+func roll_geode(with_memory := false) -> Dictionary:
+	var w := shell_weights()
+	var total := 0.0
+	for id in w:
+		total += w[id]
+	var pick := rng.randf() * total
+	var shell: String = w.keys()[0]
+	for id in w:
+		pick -= w[id]
+		if pick <= 0.0:
+			shell = id
+			break
+	if with_memory and rng.randf() < 0.12 and StoryData.next_memory(self) != "":
+		return {"shell": "ani_tasi", "dusty": false, "grams": 120, "memory": StoryData.next_memory(self)}
+	return {"shell": shell, "dusty": int(stats["cracked"]) >= 4 and rng.randf() < 0.35, "grams": rng.randi_range(60, 170), "memory": ""}
+
+
+func add_geode(g: Dictionary) -> bool:
+	if bin.size() >= bin_size():
+		return false
+	bin.append(g)
+	bin_changed.emit()
+	return true
+
+
+## A humming stone goes on top and always finds room.
+func add_memory_geode(id: String) -> void:
+	bin.push_front({"shell": "ani_tasi", "dusty": false, "grams": 120, "memory": id})
+	bin_changed.emit()
+
+
+func has_memory_geode() -> bool:
+	return bin.any(func(g: Dictionary) -> bool: return g["memory"] != "") or on_bench.any(func(g: Dictionary) -> bool: return g["memory"] != "")
+
+
+## Takes the humming stone away (a visitor wrapped it up).
+func drop_memory_geode() -> void:
+	for list: Array in [bin, on_bench]:
+		for g in list.duplicate():
+			if g["memory"] != "":
+				list.erase(g)
+	bin_changed.emit()
+
+
+## The belt gave a rock (the beam caught it).
+func caught(g: Dictionary) -> bool:
+	if g["memory"] != "":
+		add_memory_geode(g["memory"])
+	elif not add_geode(g):
+		return false
+	stats["caught"] += 1
+	check_story()
+	return true
+
+
+## The next geode for the bench, or {} when the bin is empty.
+func take_geode() -> Dictionary:
+	if bin.is_empty():
+		return {}
+	var g: Dictionary = bin.pop_front()
+	on_bench.append(g)
+	bin_changed.emit()
+	return g
+
+
+## The bench is done with a geode (opened), or puts it back into the bin.
+func geode_done(g: Dictionary, put_back := false) -> void:
+	on_bench.erase(g)
+	if put_back:
+		bin.append(g)
+	bin_changed.emit()
+
+
+# --- stones ------------------------------------------------------------------------
+
+func tray_size() -> int:
+	return TRAY_SIZE + (TRAY_BIG if has_flag("big_tray") else 0) + int(CharacterData.effect(character, "tray", 0.0))
+
+
+func in_place(place: String) -> Array[Dictionary]:
+	return stones.filter(func(s: Dictionary) -> bool: return s["place"] == place)
+
+
+func tray_free() -> int:
+	return tray_size() - in_place("tray").size()
+
+
+func count(mineral: StringName) -> int:
+	return stones.filter(func(s: Dictionary) -> bool: return StringName(s["mineral"]) == mineral).size()
+
+
+func stone(id: int) -> Dictionary:
+	for s in stones:
+		if s["id"] == id:
+			return s
+	return {}
+
+
+## The least valuable stone of a kind (for fuel, samples and orders), or {}.
+func cheapest(mineral: StringName) -> Dictionary:
+	var best := {}
+	for s in stones:
+		if StringName(s["mineral"]) == mineral and (best.is_empty() or Economy.value(s) < Economy.value(best)):
+			best = s
+	return best
+
+
+## A stone out of an opened geode goes to the tray. Returns {} when it is full.
+func add_stone(mineral: StringName, quality := "temiz", grams := 100) -> Dictionary:
+	if tray_free() <= 0:
+		return {}
+	var s := {"id": _next_id, "mineral": String(mineral), "quality": quality, "grams": grams, "polished": false, "place": "tray"}
+	_next_id += 1
+	stones.append(s)
+	stones_changed.emit()
+	return s
+
+
+## The bench reports an opened geode.
+func record_crack(quality: String) -> void:
+	stats["cracked"] += 1
+	if quality == "kusursuz":
+		stats["perfect"] += 1
+	check_story()
+
+
+## Carries stones from the tray to the storage room: "shelf" shows them,
+## "stack" packs them into cases. Returns how many found a place.
+func store_tray(place: String) -> int:
+	if not has_room("depo"):
+		return 0
+	var room: int = (SHELF_SIZE if place == "shelf" else STACK_SIZE) - in_place(place).size()
+	var moved := 0
+	for s in in_place("tray"):
+		if moved >= room:
+			break
+		s["place"] = place
+		moved += 1
+	if moved > 0:
+		stones_changed.emit()
+	return moved
+
+
+## The laser platform opens the first waiting geode by itself: never flawless.
+func laser_crack() -> Dictionary:
+	for i in bin.size():
+		if bin[i]["shell"] == "ani_tasi":
+			continue
+		var g: Dictionary = bin.pop_at(i)
+		bin_changed.emit()
+		var mineral := GeodeBench.roll_pool(GeodeBench.SHELLS[g["shell"]]["pool"], rng)
+		stats["cracked"] += 1
+		return add_stone(mineral, "temiz" if rng.randf() < 0.55 else "catlak", int(g["grams"]))
+	return {}
+
+
+func polish(id: int) -> bool:
+	var s := stone(id)
+	if s.is_empty() or s["polished"] or not has_tool("polisher"):
+		return false
+	s["polished"] = true
+	stats["polished"] += 1
+	stones_changed.emit()
+	return true
+
+
+func add_powder(n: int) -> void:
+	powder += n
+
+
+func add_money(n: int) -> void:
+	money += n
+	if n > 0:
+		stats["earned"] += n
+	money_changed.emit(money, n)
+
+
+func price_of(s: Dictionary) -> int:
+	return Economy.value(s, float(demand.get(StringName(s["mineral"]), 1.0)))
+
+
+## What a whole list would bring, each sale lowering the next one's demand.
+func quote(ids: Array) -> int:
+	var left := {}
+	var sum := 0
+	for id in ids:
+		var s := stone(id)
+		if s.is_empty():
+			continue
+		var m := StringName(s["mineral"])
+		var d: float = left.get(m, demand.get(m, 1.0))
+		sum += Economy.value(s, d)
+		left[m] = maxf(Economy.DEMAND_MIN, d - Economy.SOLD_DROP)
+	return sum
+
+
+func sell(ids: Array) -> int:
+	var sum := quote(ids)
+	var n := 0
+	for id in ids:
+		var s := stone(id)
+		if s.is_empty():
+			continue
+		var m := StringName(s["mineral"])
+		demand[m] = maxf(Economy.DEMAND_MIN, float(demand.get(m, 1.0)) - Economy.SOLD_DROP)
+		stones.erase(s)
+		n += 1
+	if n == 0:
+		return 0
+	stats["sold"] += n
+	stones_changed.emit()
+	add_money(sum)
+	check_story()
+	return sum
+
+
+# --- tools, research, rooms ----------------------------------------------------------
+
+func has_tool(id: String) -> bool:
+	return id in tools
+
+
+func has_flag(id: String) -> bool:
+	return flags.get(id, false)
+
+
+func has_room(id: String) -> bool:
+	return id in rooms.values()
+
+
+## Whether the terminal offers this tool: its research card is open.
+func sells_tool(id: String) -> bool:
+	if has_tool(id) or int(ToolData.info(id)["price"]) == 0:
+		return false
+	for r in research:
+		if (ResearchData.info(r)["gives"] as Dictionary).get("tool", "") == id:
+			return true
+	return false
+
+
+func buy_tool(id: String) -> bool:
+	var price: int = ToolData.info(id)["price"]
+	if not sells_tool(id) or money < price:
+		return false
+	add_money(-price)
+	give_tool(id)
+	return true
+
+
+func give_tool(id: String) -> void:
+	if has_tool(id):
+		return
+	tools.append(id)
+	tool_added.emit(id)
+	check_story()
+
+
+## "" when the card can be opened now, otherwise why not (for the screen).
+func research_block(id: String) -> String:
+	if id in research:
+		return "Açık"
+	var d := ResearchData.info(id)
+	for n in d["needs"]:
+		if not n in research:
+			return "Önce: %s" % ResearchData.info(n)["name"]
+	if money < int(d["cost"]):
+		return "%d zerre eksik" % (int(d["cost"]) - money)
+	for m in d["stones"]:
+		if count(m) < int(d["stones"][m]):
+			return "Örnek eksik: %s" % Minerals.info(m)["tr"]
+	return ""
+
+
+func do_research(id: String) -> bool:
+	if research_block(id) != "":
+		return false
+	var d := ResearchData.info(id)
+	for m in d["stones"]:
+		for i in int(d["stones"][m]):
+			stones.erase(cheapest(m))
+	research.append(id)
+	var gives: Dictionary = d["gives"]
+	if gives.has("flag"):
+		flags[gives["flag"]] = true
+	stones_changed.emit()
+	add_money(-int(d["cost"]))
+	research_done.emit(id)
+	check_story()
+	return true
+
+
+## The rooms the plan offers now.
+func buildable_rooms() -> Array:
+	return RoomData.ROOMS.keys().filter(func(id: String) -> bool:
+		return not has_room(id) and (RoomData.info(id)["open"] or _room_researched(id)))
+
+
+func _room_researched(id: String) -> bool:
+	for r in research:
+		if (ResearchData.info(r)["gives"] as Dictionary).get("room", "") == id:
+			return true
+	return false
+
+
+## A room needs a free cell that touches the hangar or another room.
+func can_place(cell: Vector2i) -> bool:
+	if not RoomData.on_grid(cell) or rooms.has(cell):
+		return false
+	for n in RoomData.neighbours(cell):
+		if n in RoomData.HANGAR or rooms.has(n):
+			return true
+	return false
+
+
+func room_block(id: String, cell: Vector2i) -> String:
+	if not id in buildable_rooms():
+		return "Bu oda için araştırma gerekiyor"
+	if not can_place(cell):
+		return "Buraya kenetlenemez"
+	var price: int = RoomData.info(id)["price"]
+	if money < price:
+		return "%d zerre eksik" % (price - money)
+	return ""
+
+
+func build_room(id: String, cell: Vector2i) -> bool:
+	if room_block(id, cell) != "":
+		return false
+	rooms[cell] = id
+	add_money(-int(RoomData.info(id)["price"]))
+	if id == "dron":
+		drone_wait = DRONE_TRIP * 0.4
+	room_added.emit(id, cell)
+	check_story()
+	return true
+
+
+# --- orders --------------------------------------------------------------------------
+
+func can_take_orders() -> bool:
+	return int(stats["visits"]) > 0
+
+
+func add_order(o: Dictionary) -> void:
+	if o.is_empty():
+		return
+	o["id"] = _next_order
+	_next_order += 1
+	orders.append(o)
+	orders_changed.emit()
+	notice.emit("Yeni sipariş: %s" % OrderBook.summary(o))
+
+
+func order(id: int) -> Dictionary:
+	for o in orders:
+		if o["id"] == id:
+			return o
+	return {}
+
+
+## The stones that would fill the order (cheapest first), or [] when some are missing.
+func stones_for(o: Dictionary) -> Array:
+	var used := []
+	for want in o["wants"]:
+		var fit := stones.filter(func(s: Dictionary) -> bool: return not s["id"] in used and OrderBook.fits(s, want))
+		fit.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Economy.value(a) < Economy.value(b))
+		if fit.size() < int(want["count"]):
+			return []
+		for i in int(want["count"]):
+			used.append(fit[i]["id"])
+	return used
+
+
+## Fills an order. A missed time bonus only loses the bonus.
+func deliver(id: int) -> bool:
+	var o := order(id)
+	if o.is_empty():
+		return false
+	var ids := stones_for(o)
+	if ids.is_empty():
+		return false
+	for sid in ids:
+		stones.erase(stone(sid))
+	var on_time: bool = play_time <= float(o["bonus_until"])
+	orders.erase(o)
+	stats["orders"] += 1
+	stones_changed.emit()
+	orders_changed.emit()
+	add_money(int(o["pay"]) + (int(o["bonus"]) if on_time else 0))
+	add_trust(o["who"], 2 if on_time else 1)
+	order_done.emit(o, on_time)
+	check_story()
+	return true
+
+
+func drop_order(id: int) -> void:
+	orders.erase(order(id))
+	orders_changed.emit()
+
+
+# --- visitors ----------------------------------------------------------------------------
+
+func trust_level(who: String) -> int:
+	var p: int = trust[who]
+	var lv := 0
+	for i in TRUST_STEPS.size():
+		if p >= TRUST_STEPS[i]:
+			lv = i
+	return lv
+
+
+## The warmest of the three: what the story looks at.
+func best_trust() -> int:
+	return VISITORS.map(func(w: String) -> int: return trust_level(w)).max()
+
+
+func add_trust(who: String, points: int) -> void:
+	var before := trust_level(who)
+	trust[who] = maxi(0, int(trust[who]) + points)
+	var now := trust_level(who)
+	if now != before:
+		trust_changed.emit(who, now, now > before)
+
+
+## How much of their speech the translator turns into Turkish (0 .. 4).
+func word_level() -> int:
+	var lv := int(CharacterData.effect(character, "words", 0.0))
+	for f in ["words_1", "words_2", "words_3"]:
+		if has_flag(f):
+			lv += 1
+	return mini(lv, 4)
+
+
+# --- memories ------------------------------------------------------------------------------
+
+## A humming stone was opened. The first one speaks right away; the later ones
+## are quieter and wait for the reader in the laboratory.
+func find_memory(id: String) -> void:
+	if id == "" or memories.has(id):
+		return
+	memories[id] = "open" if memories.is_empty() else "found"
+	memory_changed.emit(id, memories[id])
+	check_story()
+
+
+func open_memory(id: String) -> bool:
+	if memories.get(id, "") != "found" or not has_room("lab"):
+		return false
+	memories[id] = "open"
+	memory_changed.emit(id, "open")
+	check_story()
+	return true
+
+
+## Gives an opened memory back to its people: the largest step toward trust.
+func give_memory(id: String, who: String) -> bool:
+	if memories.get(id, "") != "open":
+		return false
+	memories[id] = "given"
+	add_trust(who, 4)
+	memory_changed.emit(id, "given")
+	check_story()
+	return true
+
+
+func memories_with(status: Array) -> Array:
+	return memories.keys().filter(func(id: String) -> bool: return memories[id] in status)
+
+
+# --- story --------------------------------------------------------------------------------
+
+## Finishes every step whose condition holds, in order, and hands out its gift.
+func check_story() -> void:
+	var changed := false
+	while true:
+		var step := StoryData.current(self)
+		if step.is_empty() or not StoryData.is_done(step, self):
+			break
+		story_done.append(step["id"])
+		StoryData.reward(step, self)
+		changed = true
+	if changed:
+		story_changed.emit()
+
+
+func chapter() -> int:
+	return StoryData.chapter(self)
+
+
+func mark_visit(id: String) -> void:
+	if not id in visits:
+		visits.append(id)
+	stats["visits"] += 1
+	check_story()
+
+
+## What changes hands in a step of a visit (VisitData).
+func apply_visit_step(step: Dictionary) -> void:
+	if step.get("take", "") == "memory":
+		drop_memory_geode()
+	var give: Dictionary = step.get("give", {})
+	if give.has("money"):
+		add_money(int(give["money"]))
+	if give.has("tool"):
+		give_tool(give["tool"])
+	if give.has("memory_geode"):
+		add_memory_geode(give["memory_geode"])
+
+
+## The player's answer in a visit: a promise kept or missed counts for
+## everyone who heard it.
+func answer(choice: Dictionary, listeners: Array) -> void:
+	for w in listeners:
+		add_trust(w, int(choice["trust"]))
+
+
+func finish(how: String) -> void:
+	ending = how
+	check_story()
+
+
+# --- saving ---------------------------------------------------------------------------------
+
+const PLAIN := ["character", "money", "powder", "play_time", "stones", "bin", "tools", "research", "flags", "orders", "order_wait", "demand",
+	"energy", "air", "trust", "memories", "zone", "stats", "visits", "visit_wait", "drone_wait", "laser_wait", "story_done", "ending"]
+
+
+func to_dict() -> Dictionary:
+	var d := {"version": VERSION, "next_id": _next_id, "next_order": _next_order, "rng": str(rng.state)}
+	for k in PLAIN:
+		d[k] = get(k)
+	d["bin"] = on_bench + bin
+	d["rooms"] = rooms.keys().map(func(c: Vector2i) -> Array: return [c.x, c.y, rooms[c]])
+	return d
+
+
+## Reads a saved dictionary back (JSON turns whole numbers into floats and
+## StringNames into Strings; both are put right here). Unknown keys are ignored
+## and missing ones keep their start value, so older saves still open.
+static func from_dict(d: Dictionary) -> GameState:
+	var s := GameState.new(String(d.get("character", "defne")))
+	s.money = int(d.get("money", START_MONEY))
+	for k in ["powder"]:
+		s.set(k, int(d.get(k, s.get(k))))
+	for k in ["play_time", "order_wait", "energy", "air", "visit_wait", "drone_wait", "laser_wait"]:
+		s.set(k, float(d.get(k, s.get(k))))
+	for k in ["zone", "ending"]:
+		s.set(k, String(d.get(k, s.get(k))))
+	for k in ["tools", "research", "visits", "story_done"]:
+		var list: Array[String] = []
+		for v in d.get(k, s.get(k)):
+			list.append(String(v))
+		s.set(k, list)
+	for st in d.get("stones", []):
+		s.stones.append({"id": int(st["id"]), "mineral": String(st["mineral"]), "quality": String(st["quality"]), "grams": int(st["grams"]),
+			"polished": bool(st["polished"]), "place": String(st["place"])})
+	for g in d.get("bin", []):
+		s.bin.append({"shell": String(g["shell"]), "dusty": bool(g["dusty"]), "grams": int(g["grams"]), "memory": String(g.get("memory", ""))})
+	for o in d.get("orders", []):
+		s.orders.append(OrderBook.from_dict(o))
+	for m in d.get("demand", {}):
+		s.demand[StringName(m)] = float(d["demand"][m])
+	for f in d.get("flags", {}):
+		s.flags[String(f)] = bool(d["flags"][f])
+	for w in d.get("trust", {}):
+		s.trust[String(w)] = int(d["trust"][w])
+	for m in d.get("memories", {}):
+		s.memories[String(m)] = String(d["memories"][m])
+	for k in d.get("stats", {}):
+		s.stats[String(k)] = int(d["stats"][k])
+	for r in d.get("rooms", []):
+		s.rooms[Vector2i(int(r[0]), int(r[1]))] = String(r[2])
+	s._next_id = int(d.get("next_id", 1))
+	s._next_order = int(d.get("next_order", 1))
+	if d.has("rng"):
+		s.rng.state = String(d["rng"]).to_int()
+	return s

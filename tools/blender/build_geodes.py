@@ -1,4 +1,5 @@
-"""The four geode shells of Jeot Kırıcı as .glb files (Paket 1).
+"""The geode shells of Jeot Kırıcı as .glb files (four from Paket 1, the frozen
+rock and the humming memory stone added later, and the ice crust `Ice`).
 
 Each shell is one closed geode split cleanly at the equator into two meshes,
 `UpperHalf` and `LowerHalf`, pivot at the centre of the equator (Blender z = 0,
@@ -22,7 +23,7 @@ import sys
 
 import bpy
 import bmesh
-from mathutils import Vector, noise
+from mathutils import Matrix, Vector, noise
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common as C  # noqa: E402
@@ -44,6 +45,7 @@ TEX = C.TEX_HERO
 SEAM_SPOT = (-20.0, 0.0)
 KNOT_SPOT = (15.0, 25.0)
 VEIN_SPOT = (-12.0, 14.0)
+FROST_SPOT = (-16.0, 24.0)
 
 # per shell: noise offset (its own silhouette), lump and dimple amounts, and the
 # rock facets: `facets` cutting planes (seeded), cut depth `cut` (planes sit at
@@ -58,6 +60,11 @@ SHAPES = {
                      "seed": 4303, "facets": 14, "cut": 0.93, "facet": 1.0, "ridge": 0.045},
     "demir_murdum": {"off": (-1.7, -9.9, -6.1), "lump": 0.07, "dimple": 0.1, "squash": 0.94,
                      "seed": 4404, "facets": 12, "cut": 0.925, "facet": 1.0, "ridge": 0.055},
+    "buz_kabuk": {"off": (4.4, 7.1, -5.2), "lump": 0.055, "dimple": 0.07, "squash": 0.93,
+                  "seed": 4505, "facets": 11, "cut": 0.935, "facet": 1.0, "ridge": 0.04},
+    # river-smooth: hardly any facets, no pits
+    "ani_tasi": {"off": (-8.8, 3.9, 2.6), "lump": 0.03, "dimple": 0.0, "squash": 0.9,
+                 "seed": 4606, "facets": 9, "cut": 0.985, "facet": 0.45, "ridge": 0.02},
 }
 MIN_WALL = 0.075       # outer radius factor never comes closer than this to the hollow
 
@@ -378,6 +385,62 @@ def pattern_maps(shell_id: str, maps):
         col = col * (1.0 - m[..., None]) + pat * m[..., None]
         rough = rough * (1.0 - m) + 0.79 * m
         height -= 0.00016 * m
+    elif shell_id == "buz_kabuk":
+        # rime: pale crystals grown over the crown, five fine cracks meeting in a star
+        star = godot_dir(FROST_SPOT)
+        east = Vector((0.0, 1.0, 0.0)).cross(star).normalized()
+        north = star.cross(east).normalized()
+        u, v = n @ np.array(east), n @ np.array(north)
+        ang, dk = np.arctan2(v, u), _spot_dist(n, r, star)
+        q = n * 5.0 + np.array((3.1, -1.7, 0.4))
+        cloud = 0.5 + 0.25 * (np.sin(q[..., 0] * 2.1 + np.sin(q[..., 1] * 1.7) * 1.6) + np.sin(q[..., 2] * 2.6 + np.sin(q[..., 0] * 3.1)))
+        rime = _smooth(0.52, 0.86, cloud * 0.55 + n[:, :, 1] * 0.55) * skin
+        col = col * (1.0 - 0.72 * rime[..., None]) + pat * 0.72 * rime[..., None]
+        rough = rough * (1.0 - rime) + 0.8 * rime
+        height += 0.00012 * rime
+        for i, a in enumerate((0.35, 1.55, 2.75, 4.05, 5.3)):
+            d = np.abs(np.sin(ang - a + 0.22 * np.sin(dk * 260.0 + i * 1.7))) * dk
+            along = np.cos(ang - a) > 0.0
+            w = 0.0011 * (1.0 - _smooth(0.004, 0.034, dk))
+            m = (1.0 - _smooth(w, w + aa * 1.6, d)) * along * skin * (dk < 0.036)
+            col = col * (1.0 - m[..., None]) + pat * m[..., None]
+            height -= 0.00035 * m
+        core = (1.0 - _smooth(0.002, 0.0031, dk)) * skin
+        col = col * (1.0 - core[..., None]) + (outer * 0.5) * core[..., None]
+        height -= 0.0006 * np.exp(-(dk / 0.003) ** 2) * skin
+    elif shell_id == "ani_tasi":
+        # engraved by hand: three crossing orbits, a ring of marks round the seam, small stars
+        lines = np.zeros_like(r)
+        for ax, wd in (((0.36, 0.86, 0.36), 0.0012), ((-0.52, 0.8, 0.3), 0.0012), ((0.12, 0.95, -0.28), 0.0009)):
+            a = np.array(Vector(ax).normalized())
+            lines = np.maximum(lines, 1.0 - _smooth(wd * 0.5, wd * 0.5 + aa * 1.4, np.abs(n @ a) * r))
+        az = np.arctan2(n[:, :, 0], n[:, :, 2])
+        marks = np.zeros_like(r)
+        rng = random.Random(77)
+        for i in range(26):
+            a0 = -math.pi + (i + 0.5) * math.tau / 26
+            x = ((az - a0 + math.pi) % math.tau - math.pi) * r
+            y = (n[:, :, 1] - 0.2) * r
+            hgt = rng.choice([0.0022, 0.0034, 0.0045])
+            stroke = (np.abs(x) < 0.00055) & (np.abs(y) < hgt)
+            kind = rng.randrange(3)
+            if kind == 0:
+                stroke |= np.abs(np.hypot(x, y - hgt - 0.0012) - 0.0012) < 0.0004
+            elif kind == 1:
+                stroke |= (np.abs(y - hgt * 0.4) < 0.0005) & (np.abs(x - 0.0011) < 0.0014)
+            else:
+                stroke |= (np.abs(y + hgt * 0.5) < 0.0005) & (np.abs(x + 0.0011) < 0.0014)
+            marks = np.maximum(marks, stroke.astype(np.float32))
+        lines = np.maximum(lines, marks)
+        for i in range(9):
+            y = rng.uniform(0.42, 0.95)
+            ph = rng.uniform(0.0, math.tau)
+            d = Vector((math.sqrt(1 - y * y) * math.cos(ph), y, math.sqrt(1 - y * y) * math.sin(ph)))
+            lines = np.maximum(lines, 1.0 - _smooth(0.0007, 0.0012, _spot_dist(n, r, d)))
+        m = lines * skin
+        col = col * (1.0 - m[..., None]) + pat * m[..., None]
+        rough = rough * 0.86 * (1.0 - m) + 0.7 * m
+        height -= 0.0004 * m
     aux = np.stack([rough, height / 0.001 * 0.5 + 0.5, w_out + w_lip * 0.5], axis=-1)
     return col.astype(np.float32), aux.astype(np.float32)
 
@@ -556,6 +619,223 @@ def build(shell_id: str, out_dir: str, preview_dir: str | None) -> dict:
     return info
 
 
+def build_ice(out_dir: str, preview_dir: str | None) -> None:
+    """The ice crust that sits over buz_kabuk: one lumpy closed skin with flat
+    chisel-like facets, thick on the crown and creeping down in tongues. The
+    game draws it glassy and melts it away (scripts/station/shell_cover.gd)."""
+    C.clear_scene()
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=5, radius=1.0)
+    rng = random.Random(52)
+    cuts = []
+    for i in range(20):
+        v = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1) + 0.3)).normalized()
+        cuts.append((v, rng.uniform(1.09, 1.17)))
+    off = Vector((2.7, -3.3, 8.1))
+    for v in bm.verts:
+        d = v.co.normalized()
+        k = 1.13 + 0.05 * noise.noise(d * 1.6 + off) + 0.035 * max(0.0, d.z)
+        for c, h in cuts:
+            dc = d.dot(c)
+            if dc > 0.3:
+                k = min(k, h / dc)
+        k += 0.012 * noise.noise(d * 5.2 + off)
+        if d.z < -0.62:                       # flat where it stands
+            k = min(k, 1.03)
+        v.co = d * R0 * max(k, 1.045)
+        v.co.z *= 0.97
+    me = bpy.data.meshes.new("Ice")
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new("Ice", me)
+    bpy.context.scene.collection.objects.link(obj)
+    dec = obj.modifiers.new("Decimate", "DECIMATE")
+    dec.ratio = 0.16
+    C.apply_modifiers(obj)
+    for p in obj.data.polygons:
+        p.use_smooth = True
+    C.unwrap_non_overlapping_uv(obj, size=TEX, angle_deg=60.0)
+    mat = bpy.data.materials.new("ice_src")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    N, L = nt.nodes.new, nt.links.new
+    out, bsdf, tc = N("ShaderNodeOutputMaterial"), N("ShaderNodeBsdfPrincipled"), N("ShaderNodeTexCoord")
+    L(bsdf.outputs[0], out.inputs["Surface"])
+    fog = N("ShaderNodeTexNoise")
+    fog.inputs["Scale"].default_value = 26.0
+    fog.inputs["Detail"].default_value = 6.0
+    fog.inputs["Distortion"].default_value = 1.2
+    L(tc.outputs["Object"], fog.inputs["Vector"])
+    crack = N("ShaderNodeTexVoronoi")
+    crack.feature = "DISTANCE_TO_EDGE"
+    crack.inputs["Scale"].default_value = 30.0
+    L(tc.outputs["Object"], crack.inputs["Vector"])
+    ramp = N("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.35
+    ramp.color_ramp.elements[0].color = C.hex_rgba("8fb1c2")
+    ramp.color_ramp.elements[1].position = 0.7
+    ramp.color_ramp.elements[1].color = C.hex_rgba("dcebf0")
+    L(fog.outputs["Fac"], ramp.inputs["Fac"])
+    line = N("ShaderNodeMapRange")
+    line.inputs["From Min"].default_value = 0.0
+    line.inputs["From Max"].default_value = 0.035
+    line.inputs["To Min"].default_value = 0.75
+    line.inputs["To Max"].default_value = 0.0
+    L(crack.outputs["Distance"], line.inputs["Value"])
+    mix = N("ShaderNodeMixRGB")
+    mix.inputs["Color2"].default_value = C.hex_rgba("eef4f5")
+    L(line.outputs["Result"], mix.inputs["Fac"])
+    L(ramp.outputs["Color"], mix.inputs["Color1"])
+    ao = N("ShaderNodeMixRGB")
+    ao.name = "AO_MULTIPLY"
+    ao.blend_type = "MULTIPLY"
+    ao.inputs["Fac"].default_value = 0.0
+    ao.inputs["Color2"].default_value = (1, 1, 1, 1)
+    L(mix.outputs["Color"], ao.inputs["Color1"])
+    L(ao.outputs["Color"], C._socket(bsdf, "Base Color"))
+    rr = N("ShaderNodeMapRange")
+    rr.inputs["To Min"].default_value = 0.1
+    rr.inputs["To Max"].default_value = 0.34
+    L(fog.outputs["Fac"], rr.inputs["Value"])
+    L(rr.outputs["Result"], C._socket(bsdf, "Roughness"))
+    b1 = N("ShaderNodeBump")
+    b1.inputs["Strength"].default_value = 0.5
+    b1.inputs["Distance"].default_value = 0.0016
+    L(fog.outputs["Fac"], b1.inputs["Height"])
+    b2 = N("ShaderNodeBump")
+    b2.inputs["Strength"].default_value = 0.6
+    b2.inputs["Distance"].default_value = 0.0007
+    b2.invert = True
+    L(line.outputs["Result"], b2.inputs["Height"])
+    L(b1.outputs["Normal"], b2.inputs["Normal"])
+    L(b2.outputs["Normal"], C._socket(bsdf, "Normal"))
+    mat["jk_spec"] = '{"specular": 0.5}'
+    obj.data.materials.append(mat)
+    C.bake_pbr(obj, size=TEX, ao_strength=0.0)
+    C.export_glb(os.path.join(out_dir, "buz_ortu.glb"), [obj])
+    if preview_dir:
+        os.makedirs(preview_dir, exist_ok=True)
+        C.render_preview(os.path.join(preview_dir, "buz_ortu.png"), [obj], size=320, samples=24)
+    print("ICE tris", tri_count(obj))
+
+
+def build_memory_crystal(out_dir: str, preview_dir: str | None) -> None:
+    """What a memory stone holds: a slim six-sided crystal, cut flat, with three
+    engraved rings that keep a little light (emission map). About 0.04 m in
+    radius like the minerals, base at z = 0."""
+    C.clear_scene()
+    bm = bmesh.new()
+    prof = [(0.0, 0.0), (0.0145, 0.009), (0.0205, 0.024), (0.0215, 0.05), (0.0165, 0.066), (0.0, 0.084)]
+    rings = []
+    for i, (rr, z) in enumerate(prof):
+        if rr == 0.0:
+            rings.append([bm.verts.new((0, 0, z))])
+        else:
+            rings.append([bm.verts.new((math.cos(math.tau * j / 6 + 0.12 * i) * rr * (1.0 if j % 2 else 0.9), math.sin(math.tau * j / 6 + 0.12 * i) * rr, z)) for j in range(6)])
+    for a, b in zip(rings, rings[1:]):
+        for j in range(6):
+            q = (j + 1) % 6
+            if len(a) == 1:
+                bm.faces.new((a[0], b[q], b[j]))
+            elif len(b) == 1:
+                bm.faces.new((a[j], a[q], b[0]))
+            else:
+                bm.faces.new((a[j], a[q], b[q], b[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # lying in the shell like something put away with care: tipped on its side
+    bmesh.ops.rotate(bm, cent=(0, 0, 0.042), matrix=Matrix.Rotation(math.radians(64), 3, "Y"), verts=bm.verts)
+    low = min(v.co.z for v in bm.verts)
+    cx = sum(v.co.x for v in bm.verts) / len(bm.verts)
+    bmesh.ops.translate(bm, vec=(-cx, 0, -low), verts=bm.verts)
+    bmesh.ops.bevel(bm, geom=bm.edges[:], offset=0.0011, segments=2, affect="EDGES", profile=0.6)
+    me = bpy.data.meshes.new("MemoryCrystal")
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new("MemoryCrystal", me)
+    bpy.context.scene.collection.objects.link(obj)
+    for p in me.polygons:
+        p.use_smooth = True
+    if hasattr(me, "use_auto_smooth"):
+        me.use_auto_smooth = True
+        me.auto_smooth_angle = math.radians(28.0)
+    C.unwrap_non_overlapping_uv(obj, size=TEX // 2, angle_deg=50.0)
+    mat = bpy.data.materials.new("memory_src")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    N, L = nt.nodes.new, nt.links.new
+    out, bsdf, tc = N("ShaderNodeOutputMaterial"), N("ShaderNodeBsdfPrincipled"), N("ShaderNodeTexCoord")
+    L(bsdf.outputs[0], out.inputs["Surface"])
+    axis = Matrix.Rotation(math.radians(64), 3, "Y") @ Vector((0, 0, 1))
+    dot = N("ShaderNodeVectorMath")
+    dot.operation = "DOT_PRODUCT"
+    dot.inputs[1].default_value = axis
+    L(tc.outputs["Object"], dot.inputs[0])
+    mist = N("ShaderNodeTexNoise")
+    mist.inputs["Scale"].default_value = 60.0
+    mist.inputs["Detail"].default_value = 5.0
+    mist.inputs["Distortion"].default_value = 1.5
+    L(tc.outputs["Object"], mist.inputs["Vector"])
+    ramp = N("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.3
+    ramp.color_ramp.elements[0].color = C.hex_rgba("5d4a92")
+    ramp.color_ramp.elements[1].position = 0.72
+    ramp.color_ramp.elements[1].color = C.hex_rgba("c3b0ee")
+    L(mist.outputs["Fac"], ramp.inputs["Fac"])
+    # rings: thin bands along the crystal's axis
+    ring_sum = None
+    base = min(axis @ v.co for v in me.vertices)
+    for at in (0.026, 0.04, 0.054):
+        sub = N("ShaderNodeMath")
+        sub.operation = "SUBTRACT"
+        L(dot.outputs["Value"], sub.inputs[0])
+        sub.inputs[1].default_value = base + at
+        ab = N("ShaderNodeMath")
+        ab.operation = "ABSOLUTE"
+        L(sub.outputs[0], ab.inputs[0])
+        mr = N("ShaderNodeMapRange")
+        mr.inputs["From Min"].default_value = 0.0005
+        mr.inputs["From Max"].default_value = 0.0009
+        mr.inputs["To Min"].default_value = 1.0
+        mr.inputs["To Max"].default_value = 0.0
+        L(ab.outputs[0], mr.inputs["Value"])
+        if ring_sum is None:
+            ring_sum = mr.outputs["Result"]
+        else:
+            ad = N("ShaderNodeMath")
+            ad.operation = "MAXIMUM"
+            L(ring_sum, ad.inputs[0])
+            L(mr.outputs["Result"], ad.inputs[1])
+            ring_sum = ad.outputs[0]
+    mix = N("ShaderNodeMixRGB")
+    mix.inputs["Color2"].default_value = C.hex_rgba("e6dcf7")
+    L(ring_sum, mix.inputs["Fac"])
+    L(ramp.outputs["Color"], mix.inputs["Color1"])
+    ao = N("ShaderNodeMixRGB")
+    ao.name = "AO_MULTIPLY"
+    ao.blend_type = "MULTIPLY"
+    ao.inputs["Fac"].default_value = 0.0
+    ao.inputs["Color2"].default_value = (1, 1, 1, 1)
+    L(mix.outputs["Color"], ao.inputs["Color1"])
+    L(ao.outputs["Color"], C._socket(bsdf, "Base Color"))
+    C._socket(bsdf, "Roughness").default_value = 0.2
+    em = N("ShaderNodeMixRGB")
+    em.inputs["Color1"].default_value = C.hex_rgba("3b2f63")
+    em.inputs["Color2"].default_value = C.hex_rgba("d9c8ff")
+    L(ring_sum, em.inputs["Fac"])
+    L(em.outputs["Color"], C._socket(bsdf, "Emission Color", "Emission"))
+    C._socket(bsdf, "Emission Strength").default_value = 1.0
+    mat["jk_spec"] = '{"specular": 0.7, "emission": true, "emission_strength": 0.9}'
+    obj.data.materials.append(mat)
+    C.bake_pbr(obj, size=TEX // 2, ao_strength=0.0, emission_map=True)
+    path = os.path.join(os.path.dirname(out_dir), "minerals", "memory_crystal.glb") if out_dir == OUT_DIR else os.path.join(out_dir, "memory_crystal.glb")
+    C.export_glb(path, [obj])
+    if preview_dir:
+        C.render_preview(os.path.join(preview_dir, "memory_crystal.png"), [obj], size=320, samples=24)
+    print("CRYSTAL tris", tri_count(obj))
+
+
 def main(argv) -> int:
     out_dir = OUT_DIR
     only = None
@@ -566,8 +846,12 @@ def main(argv) -> int:
         only = argv[argv.index("--only") + 1]
     if "--preview" in argv:
         preview = argv[argv.index("--preview") + 1]
+    if only is None or "buz_ortu" in only.split(","):
+        build_ice(out_dir, preview)
+    if only is None or "memory_crystal" in only.split(","):
+        build_memory_crystal(out_dir, preview)
     for shell_id in C.SHELLS:
-        if only and shell_id != only:
+        if only and shell_id not in only.split(","):
             continue
         info = build(shell_id, out_dir, preview)
         total = sum(info["tris"].values())

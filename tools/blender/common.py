@@ -79,6 +79,8 @@ SHELLS = {
     "kumtasi_kehribar": {"outer": "9c8d78", "inner": "695c4c", "rim": "beb09a", "pattern": "c29b5b"},
     "arduvaz_mavi": {"outer": "4e5c6e", "inner": "3d4652", "rim": "8d99a6", "pattern": "7fa3b0"},
     "demir_murdum": {"outer": "5c494e", "inner": "46393d", "rim": "9b8a8e", "pattern": "9e4b49"},
+    "buz_kabuk": {"outer": "6d7f8d", "inner": "4b5966", "rim": "b4c6d0", "pattern": "d6e3e8"},
+    "ani_tasi": {"outer": "544d66", "inner": "3a3450", "rim": "9d8fbe", "pattern": "c8b6ea"},
 }
 
 # Minerals: crystal base / tip colours and roughness (scripts/station/minerals.gd DATA).

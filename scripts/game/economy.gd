@@ -1,0 +1,30 @@
+class_name Economy
+extends RefCounted
+## What a stone is worth (in zerre, the visitors' crystal money) and how the
+## market moves: every sold stone makes its kind a little cheaper, time makes
+## it dear again.
+
+const PRICE := {
+	&"quartz": 6, &"amethyst": 11, &"citrine": 14, &"rose_quartz": 14, &"turquoise": 20, &"malachite": 26, &"lapis": 38, &"ruby": 70,
+}
+const QUALITY_MULT := {"kusursuz": 1.2, "temiz": 1.0, "catlak": 0.75}
+const QUALITY_NAME := {"kusursuz": "Kusursuz", "temiz": "Temiz", "catlak": "Çatlak"}
+const POLISH_MULT := 1.35
+const SOLD_DROP := 0.05                # demand lost per stone sold
+const DEMAND_MIN := 0.55
+const DEMAND_BACK := 0.05              # demand won back per minute
+
+
+## Price of a stone {mineral, quality, grams, polished} at `demand` (0.55 - 1).
+static func value(stone: Dictionary, demand := 1.0) -> int:
+	var v := float(PRICE.get(StringName(stone["mineral"]), 1))
+	v *= float(QUALITY_MULT.get(stone.get("quality", "temiz"), 1.0))
+	v *= size_mult(int(stone.get("grams", 100)))
+	if stone.get("polished", false):
+		v *= POLISH_MULT
+	return maxi(1, roundi(v * demand))
+
+
+## 60 g -> 0.8, 100 g -> 1.0, 180 g -> 1.4.
+static func size_mult(grams: int) -> float:
+	return clampf(1.0 + (grams - 100) * 0.005, 0.7, 1.5)

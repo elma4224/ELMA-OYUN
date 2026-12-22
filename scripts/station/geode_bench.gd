@@ -17,12 +17,21 @@ extends Node3D
 ## half leans left with its inside toward the viewer and the whole stone rests
 ## in it. One more press sends the stone into the sorting tray, the empty
 ## halves shrink away and the next closed geode rolls in from the queue.
+## Which geode comes next is asked from `supply`: a dictionary {shell, dusty,
+## grams, memory} from the ore bin, or {} when it is empty (then the mat stays
+## bare until refill()). Without a supply the shells are rolled by weight.
+## Some geodes need another tool first (BenchTools): belt dust hides the weak
+## spot, an ice crust turns the chisel away, a memory stone must not be struck.
 ## This node must sit at the room origin: it works in the room's coordinates.
 
 signal geode_hit(hit_index: int, max_hits: int, is_sweet_spot: bool, geode_tier: String, rarity_tier: String, world_pos: Vector3)
 signal geode_opened(mineral_id: String, geode_tier: String, rarity_tier: String, integrity: int, quality_tier: String, value_multiplier: float, world_pos: Vector3)
 signal mineral_collected(mineral_id: String, geode_tier: String, rarity_tier: String, integrity: int, quality_tier: String, value_multiplier: float)
 signal state_changed(new_state: int)
+signal geode_changed                                  ## another geode lies on the mat, or its cover changed
+signal said(text: String)                             ## one short line for the player
+signal memory_opened(memory_id: String, world_pos: Vector3)
+signal memory_taken(memory_id: String)
 
 enum State { IDLE, CRACKING, OPENING, REVEALED, COLLECTING }
 
@@ -56,6 +65,23 @@ const SHELLS := {
 		"max_hits": 5, "weight": 10, "sweet": "on_vein", "sweet_mult": 0.9,
 		"pool": {&"malachite": 30, &"lapis": 40, &"ruby": 30},
 	},
+	"buz_kabuk": {
+		"outer": Color("6d7f8d"), "inner": Color("4b5966"), "rim": Color("b4c6d0"),
+		"pattern": "frost", "pattern_col": Color("d6e3e8"),
+		"max_hits": 4, "weight": 0, "sweet": "frost", "sweet_mult": 1.0,
+		"pool": {&"quartz": 18, &"rose_quartz": 26, &"turquoise": 28, &"lapis": 28},
+	},
+}
+## The humming stone: never struck, it opens to the tuning fork (three notes).
+const MEMORY := "ani_tasi"
+const MEMORY_SHELL := {
+	"outer": Color("544d66"), "inner": Color("3a3450"), "rim": Color("9d8fbe"),
+	"pattern": "engraved", "pattern_col": Color("c8b6ea"),
+	"max_hits": 3, "weight": 0, "sweet": "tone", "sweet_mult": 1.0, "pool": {},
+}
+const SHELL_NAMES := {
+	"standart_gri": "Gri taş", "kumtasi_kehribar": "Kumtaşı", "arduvaz_mavi": "Arduvaz", "demir_murdum": "Demir damarlı",
+	"buz_kabuk": "Buzlu taş", "ani_tasi": "Uğuldayan taş",
 }
 ## Opening quality from integrity: [lowest integrity, quality tier, value multiplier].
 const QUALITY := [
@@ -67,6 +93,7 @@ const QUALITY := [
 const SEAM_SPOT := Vector2(-20.0, 0.0)
 const KNOT_SPOT := Vector2(15.0, 25.0)
 const VEIN_SPOT := Vector2(-12.0, 14.0)
+const FROST_SPOT := Vector2(-16.0, 24.0)
 
 # --- miss mark (HIT_MISS): a small matte two-layer chisel scuff ------------------
 # It lies on the shell along the hit normal: an outer dusty ring and an inner
@@ -231,6 +258,22 @@ var _last_probe := -1000.0
 var input_enabled := true
 var _scuff_mat: StandardMaterial3D
 
+## Next geode from the ore bin: func() -> Dictionary ({} = none). Unset: rolled.
+var supply := Callable()
+## Free places on the sorting tray: func() -> int. Unset: always room.
+var tray_room := Callable()
+## Where the next stone lands: func() -> Vector3 in tray space. Unset: any compartment.
+var tray_target := Callable()
+var tools: BenchTools                    # tool rail and the held tool, when the room has one
+var tolerance_mult := 1.0                # the player's own knack (CharacterData)
+var miss_mult := 1.0
+const DUST_BLOCKS := 0.3                 # with more dust than this the weak spot stays hidden
+const ICE_BLOCKS := 0.12                 # with more ice than this the chisel slips
+
+
+static func shell_data(id: String) -> Dictionary:
+	return MEMORY_SHELL if id == MEMORY else SHELLS[id]
+
 
 func setup(p_hammer: Node3D, p_chisel: Node3D, p_tray: Node3D, p_surface_y: float, p_bench_y: float, p_slot: Vector3, p_queue: Array, seed_value := 1) -> void:
 	hammer = p_hammer
@@ -260,10 +303,7 @@ func setup(p_hammer: Node3D, p_chisel: Node3D, p_tray: Node3D, p_surface_y: floa
 	_click.add_child(shape)
 	_click.position = Vector3(slot.x, surface_y + 0.07, slot.z)
 	add_child(_click)
-	active = _new_geode(Vector3(slot.x, 0, slot.z), surface_y)
-	_activate(active)
-	for q in queue_slots:
-		queue.append(_new_geode(q, bench_y))
+	refill(false)
 
 
 ## The workshop turns hand input on only at the bench (BENCH mode). Turning it
@@ -278,6 +318,177 @@ func set_input_enabled(on: bool) -> void:
 		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 		if cam:
 			cam.transform = _cam_base
+
+
+func has_geode() -> bool:
+	return active != null
+
+
+## Fills the empty places on the mat and behind it from the supply. New ones
+## drop in when `animate`. Called when the ore bin gets another geode.
+func refill(animate := true) -> void:
+	if _busy:
+		return
+	if active == null:
+		if not queue.is_empty():
+			active = queue.pop_front()
+			active.position = Vector3(slot.x, active.position.y + surface_y - bench_y, slot.z)
+			for i in queue.size():
+				queue[i].position = Vector3(queue_slots[i].x, queue[i].position.y, queue_slots[i].z)
+		else:
+			active = _next_geode(Vector3(slot.x, 0, slot.z), surface_y)
+			_drop_in(active, animate)
+		if active != null:
+			_activate(active)
+	while active != null and queue.size() < queue_slots.size():
+		var g := _next_geode(queue_slots[queue.size()], bench_y)
+		if g == null:
+			break
+		queue.append(g)
+		_drop_in(g, animate)
+
+
+func _next_geode(pos: Vector3, rest_y: float) -> Node3D:
+	if not supply.is_valid():
+		return _new_geode(pos, rest_y)
+	var info: Dictionary = supply.call()
+	return null if info.is_empty() else _new_geode(pos, rest_y, info["shell"], info)
+
+
+func _drop_in(g: Node3D, animate: bool) -> void:
+	if g == null or not animate or instant:
+		return
+	var y := g.position.y
+	var fall := func(t: float) -> void:
+		if is_instance_valid(g):
+			g.position.y = y + 0.12 * (1.0 - _bounce(t))
+	fall.call(0.0)
+	create_tween().tween_method(fall, 0.0, 1.0, drop_time)
+
+
+## What the ore bin said about a geode: {shell, dusty, grams, memory}.
+func info_of(g: Node3D) -> Dictionary:
+	return g.get_meta("info", {}) if g != null else {}
+
+
+## Geodes lying here that came from the supply (the game saves them with the bin).
+func waiting() -> Array:
+	var out := []
+	for g: Node3D in ([active] if active != null else []) + queue:
+		if not info_of(g).is_empty() and not (g == active and state in [State.REVEALED, State.COLLECTING, State.OPENING]):
+			out.append(info_of(g))
+	return out
+
+
+## Takes the untouched geode off the mat and sends it to the end of the queue
+## (a frozen one without the heat gun, a humming stone without the fork).
+func set_aside() -> bool:
+	if _busy or active == null or state != State.IDLE or queue.is_empty():
+		return false
+	var g := active
+	_remove_marker(g, false)
+	active = queue.pop_front()
+	active.position = Vector3(slot.x, active.position.y + surface_y - bench_y, slot.z)
+	queue.append(g)
+	for i in queue.size():
+		queue[i].position = Vector3(queue_slots[i].x, queue[i].position.y - (surface_y - bench_y if queue[i] == g else 0.0), queue_slots[i].z)
+	_activate(active)
+	return true
+
+
+## Lifts a geode away without opening it (a visitor took the humming stone).
+func take_away(memory_id: String) -> void:
+	for g: Node3D in queue.duplicate():
+		if info_of(g).get("memory", "") == memory_id:
+			queue.erase(g)
+			_dispose(g)
+	if active != null and info_of(active).get("memory", "") == memory_id and state == State.IDLE:
+		_dispose(active)
+		active = null
+	for i in queue.size():
+		queue[i].position = Vector3(queue_slots[i].x, queue[i].position.y, queue_slots[i].z)
+	refill()
+
+
+func cover_of(g: Node3D) -> ShellCover:
+	return g.get_meta("cover") if g != null and g.has_meta("cover") else null
+
+
+## 1 = the dust or ice still lies thick on the side facing the player.
+func covered(kind: String) -> float:
+	var c := cover_of(active)
+	return c.remaining() if c != null and c.kind == kind else 0.0
+
+
+## The brush or the heat gun worked at `dir`. When little is left the rest goes
+## by itself: then the weak spot shows, or the geode settles out of its ice.
+func work_cover(dir: Vector3, amount: float, reach_deg := 34.0) -> void:
+	var c := cover_of(active)
+	if c == null:
+		return
+	c.rub(dir, amount, reach_deg)
+	if c.remaining() > 0.1:
+		geode_changed.emit()
+		return
+	var g := active
+	g.remove_meta("cover")
+	var ice := g.get_node_or_null("Ice") as Node3D
+	var y0 := g.position.y
+	var y1 := y0
+	if ice:
+		ice.name = "IceMelting"
+		ice.visible = false
+		MeshKit.rest_on(g, surface_y)
+		y1 = g.position.y
+		g.position.y = y0
+		ice.visible = true
+	var end := func() -> void:
+		for h in ["Bottom/Shell", "Top/Shell"]:
+			(g.get_node(h) as MeshInstance3D).material_overlay = null
+		if ice:
+			_dispose(ice)
+		g.position.y = y1
+	if instant:
+		end.call()
+	else:
+		var tw := create_tween()
+		tw.tween_method(func(t: float) -> void:
+			c.fade(t)
+			g.position.y = lerpf(y0, y1, smoothstep(0.0, 1.0, t)), 0.0, 1.0, 0.35)
+		tw.tween_callback(end)
+	_remove_marker(g, false)
+	_place_marker(g, sweet_dir(), true)
+	said.emit("Desen ortaya çıktı." if c.kind == ShellCover.DUST else "Buz çözüldü. Artık keski tutar.")
+	geode_changed.emit()
+
+
+## Moves the crack on without a blow (the drill's pilot hole); never opens it.
+func push_crack(steps: int, dir: Vector3) -> void:
+	if active == null or not (state in [State.IDLE, State.CRACKING]):
+		return
+	if state == State.IDLE:
+		_start_cracking()
+		_set_state(State.CRACKING)
+	hit_index = mini(hit_index + steps, max_hits - 1)
+	_branch(active, dir)
+	_crack_progress(active)
+	geode_changed.emit()
+
+
+## The three notes are found: the memory stone opens like a locket.
+func open_memory_stone() -> void:
+	if active == null or shell != MEMORY or _busy:
+		return
+	var g := active
+	hit_index = max_hits
+	integrity = integrity_start
+	mineral = &"amethyst"
+	specimen = GeodeModels.memory_crystal(float(g.get_meta("radius")) * 0.72)
+	_half(g, "Bottom").add_child(specimen)
+	_rest_in_shell(specimen, g.get_meta("inner_tree"))
+	_set_state(State.OPENING)
+	_sfx.play_split()
+	_open(g)
 
 
 func is_busy() -> bool:
@@ -304,11 +515,12 @@ func press_hit(sweet: bool) -> void:
 
 
 ## Swaps the waiting geode on the mat for a fresh one of `shell_id` (tests, tools).
-func set_active_shell(shell_id: String) -> void:
-	if _busy or state != State.IDLE or not SHELLS.has(shell_id):
+func set_active_shell(shell_id: String, info := {}) -> void:
+	if _busy or state != State.IDLE or not (SHELLS.has(shell_id) or shell_id == MEMORY):
 		return
-	_dispose(active)
-	active = _new_geode(Vector3(slot.x, 0, slot.z), surface_y, shell_id)
+	if active != null:
+		_dispose(active)
+	active = _new_geode(Vector3(slot.x, 0, slot.z), surface_y, shell_id, info)
 	_activate(active)
 
 
@@ -318,7 +530,12 @@ func sweet_dir() -> Vector3:
 
 
 func sweet_tolerance_deg() -> float:
-	return sweet_spot_angle_deg * float(SHELLS[shell]["sweet_mult"])
+	var t := sweet_spot_angle_deg * float(shell_data(shell)["sweet_mult"]) * tolerance_mult
+	if tools != null and tools.head() == "mallet" and shell == "kumtasi_kehribar":
+		t *= 1.2
+	if covered(ShellCover.DUST) > DUST_BLOCKS:
+		t *= 0.5                       # striking blind through the dust
+	return t
 
 
 func is_sweet_dir(dir: Vector3) -> bool:
@@ -329,7 +546,7 @@ func is_sweet_dir(dir: Vector3) -> bool:
 ## (hover_probe_mult x tolerance) a little dust trembles and a quiet tick
 ## sounds, at most once per probe_cooldown. Returns whether it answered.
 func probe_at(world_pos: Vector3, now := -1.0) -> bool:
-	if not input_enabled or _busy or not (state in [State.IDLE, State.CRACKING]) or SHELLS[shell]["sweet"] != "on_vein":
+	if not input_enabled or _busy or active == null or not (state in [State.IDLE, State.CRACKING]) or shell_data(shell)["sweet"] != "on_vein":
 		return false
 	var dir := (_from_world(world_pos) - active.position).normalized()
 	if rad_to_deg(dir.angle_to(sweet_dir())) > hover_probe_mult * sweet_tolerance_deg():
@@ -346,18 +563,46 @@ func probe_at(world_pos: Vector3, now := -1.0) -> bool:
 func _request(action: Dictionary) -> void:
 	if not input_enabled:
 		return
+	if active == null:
+		said.emit("Cevher kutusu boş. Çekim ışınıyla kaya yakala.")
+		return
 	if _busy:
 		_pending = action           # at most one press waits; newer replaces older
 		return
 	match state:
 		State.IDLE, State.CRACKING:
-			_blow(action)
+			if _may_strike():
+				_blow(action)
 		State.REVEALED:
+			if tray_room.is_valid() and int(tray_room.call()) <= 0 and info_of(active).get("memory", "") == "":
+				said.emit("Tepsi dolu. Taşları depoya kaldır ya da sat.")
+				return
 			_collect()
+
+
+## Whether the hammer may come down on this geode now; says why not.
+func _may_strike() -> bool:
+	if shell == MEMORY:
+		said.emit("Bu taşa vurulmaz. Önce dinle.")
+		return false
+	if covered(ShellCover.ICE) > ICE_BLOCKS:
+		said.emit("Buz keskiyi kaydırıyor. Önce erit.")
+		return false
+	return true
+
+
+## A tool made for another shell bounces off: no harm, no progress.
+func _is_dud() -> bool:
+	if tools == null:
+		return false
+	return not (ToolData.fits(tools.head(), shell) and ToolData.fits(tools.blade(), shell))
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not input_enabled:
+		return
+	if tools != null and tools.handle_input(event):
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var cam := get_viewport().get_camera_3d()
@@ -376,7 +621,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			press_at(on_geode)
 	elif event is InputEventMouseMotion:
-		if shell == "" or SHELLS[shell]["sweet"] != "on_vein" or _busy:
+		if active == null or shell == "" or shell_data(shell)["sweet"] != "on_vein" or _busy:
 			return
 		var cam := get_viewport().get_camera_3d()
 		if cam == null:
@@ -428,12 +673,13 @@ static func roll_pool(pool: Dictionary, rng: RandomNumberGenerator) -> StringNam
 
 ## A closed geode: the two halves of its Blender shell meeting at the seam
 ## plane (the node origin). Colour and pattern are baked into the model.
-func _new_geode(pos: Vector3, rest_y: float, shell_id := "") -> Node3D:
+func _new_geode(pos: Vector3, rest_y: float, shell_id := "", info := {}) -> Node3D:
 	_seed += 1
 	if shell_id == "":
 		shell_id = _roll_shell()
-	var d: Dictionary = SHELLS[shell_id]
 	var radius := _rng.randf_range(0.058, 0.068)
+	if info.has("grams"):
+		radius = lerpf(0.057, 0.07, clampf((float(info["grams"]) - 60.0) / 110.0, 0.0, 1.0))
 	var g := Node3D.new()
 	g.name = "Geode"
 	g.set_meta("radius", radius)
@@ -456,6 +702,15 @@ func _new_geode(pos: Vector3, rest_y: float, shell_id := "") -> Node3D:
 	top.name = "Top"
 	g.add_child(top)
 	top.add_child(GeodeModels.shell_half(shell_id, GeodeModels.UPPER, radius))
+	if not info.is_empty():
+		g.set_meta("info", info)
+		if info.get("dusty", false) or shell_id == "buz_kabuk":
+			var cover := ShellCover.new(ShellCover.ICE if shell_id == "buz_kabuk" else ShellCover.DUST, FRONT)
+			if cover.kind == ShellCover.ICE:
+				cover.lay_ice(g, radius)
+			else:
+				cover.lay_dust([bottom.get_node("Shell"), top.get_node("Shell")])
+			g.set_meta("cover", cover)
 	add_child(g)
 	g.position = pos
 	MeshKit.rest_on(g, rest_y)
@@ -465,12 +720,16 @@ func _new_geode(pos: Vector3, rest_y: float, shell_id := "") -> Node3D:
 ## The geode on the mat becomes the one being worked: its sweet spot is set.
 func _activate(g: Node3D) -> void:
 	shell = g.get_meta("shell")
-	max_hits = int(SHELLS[shell]["max_hits"])
+	max_hits = int(shell_data(shell)["max_hits"])
 	hit_index = 0
 	integrity = integrity_start
 	misses_in_row = 0
 	var dir: Vector3
-	match SHELLS[shell]["sweet"]:
+	match shell_data(shell)["sweet"]:
+		"tone":
+			dir = FRONT
+		"frost":
+			dir = _dir(FROST_SPOT)
 		"seam":
 			dir = _dir(SEAM_SPOT)
 		"vein_knot":
@@ -481,6 +740,7 @@ func _activate(g: Node3D) -> void:
 			dir = _wander_dir(Vector3.ZERO)
 	g.set_meta("sweet", dir)
 	_place_marker(g, dir, false)
+	geode_changed.emit()
 
 
 func _half(g: Node3D, which: String) -> Node3D:
@@ -637,8 +897,8 @@ func _matte(col: Color, rough := 0.92, specular := StationMats.MATTE_SPECULAR) -
 ## Blender shell itself, and the thin red vein of demir_murdum has none: the
 ## cursor has to feel for it.
 func _place_marker(g: Node3D, dir: Vector3, fade_in: bool) -> void:
-	var d: Dictionary = SHELLS[g.get_meta("shell")]
-	if d["sweet"] == "on_vein" or d["sweet"] == "vein_knot":
+	var d := shell_data(g.get_meta("shell"))
+	if not (d["sweet"] in ["seam", "wandering"]) or cover_of(g) != null:
 		return
 	var sp := _seam_point(g, dir) if d["sweet"] == "seam" else _surface(g, dir)
 	var p: Vector3 = sp[0]
@@ -753,10 +1013,11 @@ func _remove(g: Node3D, path: String) -> void:
 ## in a row move it on anyway.
 func _score(sweet: bool) -> void:
 	if sweet:
-		hit_index += 1
+		hit_index += 2 if tools != null and tools.blade() == "wedge" and shell == "arduvaz_mavi" else 1
 		misses_in_row = 0
 		return
-	integrity = maxi(integrity_floor, integrity - miss_damage)
+	var soft := 0.4 if tools != null and tools.head() == "mallet" else 1.0
+	integrity = maxi(integrity_floor, integrity - roundi(miss_damage * miss_mult * soft))
 	misses_in_row += 1
 	if miss_advances_stage or misses_in_row >= max_consecutive_misses_before_advance:
 		hit_index += 1
@@ -777,8 +1038,12 @@ func _blow(action: Dictionary) -> void:
 		dir = sweet_dir() if sweet else _miss_dir()
 	var surf := _surface(g, dir)
 	var before := hit_index
-	_score(sweet)
-	_strike({"sweet": sweet, "dir": dir, "p": surf[0], "n": surf[1],
+	var dud := _is_dud()
+	if dud:
+		sweet = false
+	else:
+		_score(sweet)
+	_strike({"sweet": sweet, "dir": dir, "p": surf[0], "n": surf[1], "dud": dud,
 		"advanced": hit_index > before, "opens": hit_index >= max_hits})
 
 
@@ -884,9 +1149,15 @@ func _impact(blow: Dictionary, plan: Dictionary) -> void:
 	var g := active
 	var contact: Vector3 = plan["contact"]
 	var side: Vector3 = plan["side"]
-	var d: Dictionary = SHELLS[shell]
+	var d := shell_data(shell)
 	var f := float(hit_index) / max_hits
 	_set_state(State.OPENING if blow["opens"] else State.CRACKING)
+	if blow.get("dud", false):
+		_sfx.play_strike(false)
+		_vibrate(g)
+		var wrong: String = tools.head() if not ToolData.fits(tools.head(), shell) else tools.blade()
+		said.emit("Tokmak bu kabuğa yumuşak geldi." if wrong == "mallet" else "Kama burada tutunmuyor, katman yok.")
+		return
 	if blow["sweet"]:
 		_sfx.play_strike(true, f)
 		_chips(contact, side, _rng.randi_range(6, 10), 0.004 + 0.002 * f, 0.008 + 0.003 * f, [d["outer"], d["rim"]])
@@ -1042,6 +1313,46 @@ func _on_shell(g: Node3D, p: Vector3, n: Vector3, q: Vector3, lift: float) -> Ve
 	return (sp[0] as Vector3) + n * lift
 
 
+## A chalk ring round the hidden spot: the listener has found it.
+func mark_found() -> void:
+	var g := active
+	var sp := _surface(g, sweet_dir())
+	var n: Vector3 = (sp[1] as Vector3).normalized()
+	_ring_mark(g, sp[0], n, 0.0088, 0.0112, Color("e4dccb"), 0.0010, "ChalkRing", 0.22)
+
+
+## The drill's pilot hole: a dark round hole with a bright metal edge.
+func mark_drilled(dir: Vector3) -> void:
+	var g := active
+	var sp := _surface(g, dir)
+	var n: Vector3 = (sp[1] as Vector3).normalized()
+	_ring_mark(g, sp[0], n, 0.0026, 0.0040, Color("a08a80"), 0.0012, "DrillRim", 0.1)
+	_ring_mark(g, sp[0], n, 0.0, 0.0028, Color("262129"), 0.0014, "DrillHole", 0.0)
+
+
+## A flat ring (or disc, r0 = 0) laid on the shell, its edge a little uneven.
+func _ring_mark(g: Node3D, p: Vector3, n: Vector3, r0: float, r1: float, col: Color, lift: float, node_name: String, ragged: float) -> void:
+	var u := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
+	var v := n.cross(u).normalized()
+	var sides := 22
+	var inner := []
+	var outer := []
+	for i in sides:
+		var a := TAU * i / sides
+		var w := u * cos(a) + v * sin(a)
+		var j := 1.0 + ragged * (float(posmod(hash(i * 17 + 5), 1000)) / 999.0 - 0.5)
+		inner.append(_on_shell(g, p, n, p + w * r0 / j, lift))
+		outer.append(_on_shell(g, p, n, p + w * r1 * j, lift))
+	var st := _surface_tool()
+	if r0 <= 0.0:
+		MeshKit._poly(st, outer, col, n)
+	else:
+		for i in sides:
+			var k := (i + 1) % sides
+			MeshKit._poly(st, [inner[i], outer[i], outer[k], inner[k]], col, n)
+	MeshKit.add_mesh(_half_for(g, p.normalized()), st.commit(), _scuff_material(), Vector3.ZERO, node_name)
+
+
 func _scuff_material() -> StandardMaterial3D:
 	if _scuff_mat == null:
 		_scuff_mat = _matte(Color.WHITE, SCUFF_ROUGH, SCUFF_SPECULAR)
@@ -1159,6 +1470,11 @@ func _apply_quality_look(sp: Node3D) -> void:
 
 
 func _opened(stone_at: Vector3) -> void:
+	if shell == MEMORY:
+		_sfx.play_chime("very_rare")
+		_rarity_fx(stone_at, "uncommon")
+		memory_opened.emit(info_of(active).get("memory", ""), _world(stone_at))
+		return
 	var rare := _rarity()
 	_sfx.play_chime(rare)
 	_rarity_fx(stone_at, rare)
@@ -1173,13 +1489,14 @@ func _collect() -> void:
 	var g := active
 	var sp := specimen
 	var result := [String(mineral), shell, _rarity(), integrity, quality, value_multiplier]
+	var memory: String = info_of(g).get("memory", "") if shell == MEMORY else ""
 	# the stone moves out of the shell, keeping its place
 	var xf := _local(sp)
 	sp.get_parent().remove_child(sp)
 	add_child(sp)
 	sp.transform = xf
-	var k := _rng.randi_range(0, 3)
-	var target := tray.transform * (BenchProps.tray_slot(k) + Vector3(0, 0.027, 0))
+	var spot: Vector3 = tray_target.call() if tray_target.is_valid() else BenchProps.tray_slot(_rng.randi_range(0, 3))
+	var target := tray.transform * (spot + Vector3(0, 0.027, 0))
 	var sp_start := sp.position
 	var arc := func(t: float) -> void:
 		var e := ease(t, -1.6)
@@ -1195,12 +1512,14 @@ func _collect() -> void:
 			h.position = p + Vector3(signf(p.x) if p.x != 0.0 else 1.0, 0, 0) * 0.04 * t
 			h.scale = Vector3.ONE * maxf(0.01, 1.0 - t)
 	# the next closed geode rolls from the queue onto the mat
-	var next: Node3D = queue.pop_front()
-	var n_start := next.position
-	var n_end := Vector3(slot.x, next.position.y + (surface_y - bench_y), slot.z)
+	var next: Node3D = queue.pop_front() if not queue.is_empty() else null
+	var n_start := next.position if next else Vector3(slot.x, bench_y, slot.z - 0.01)
+	var n_end := Vector3(slot.x, n_start.y + (surface_y - bench_y), slot.z)
 	var move := Vector3(n_end.x - n_start.x, 0, n_end.z - n_start.z)
 	var roll_axis := Vector3.UP.cross(move.normalized())
 	var roll := func(t: float) -> void:
+		if next == null:
+			return
 		var e := smoothstep(0.0, 1.0, t)
 		next.position = n_start.lerp(n_end, e) + Vector3(0, sin(PI * e) * 0.035, 0)
 		next.basis = Basis(roll_axis, TAU * e)
@@ -1208,31 +1527,42 @@ func _collect() -> void:
 	var q_start := []
 	for q in queue:
 		q_start.append(q.position)
-	var fresh := _new_geode(queue_slots[queue_slots.size() - 1], bench_y)
-	var fresh_y := fresh.position.y
-	fresh.scale = Vector3.ONE * 0.01
+	var fresh := _next_geode(queue_slots[mini(queue.size(), queue_slots.size() - 1)], bench_y)
+	var fresh_y := fresh.position.y if fresh else 0.0
+	if fresh:
+		fresh.scale = Vector3.ONE * 0.01
 	var shift := func(t: float) -> void:
 		var e := smoothstep(0.0, 1.0, t)
 		for i in queue.size():
 			var p: Vector3 = q_start[i]
 			queue[i].position = p.lerp(Vector3(queue_slots[i].x, p.y, queue_slots[i].z), e) + Vector3(0, sin(PI * e) * 0.02, 0)
 	var drop := func(t: float) -> void:
+		if fresh == null:
+			return
 		fresh.scale = Vector3.ONE
 		fresh.position.y = fresh_y + 0.12 * (1.0 - _bounce(t))
 	var done := func() -> void:
-		mineral_collected.emit(result[0], result[1], result[2], result[3], result[4], result[5])
+		if memory != "":
+			memory_taken.emit(memory)
+		else:
+			mineral_collected.emit(result[0], result[1], result[2], result[3], result[4], result[5])
 		_dispose(sp)
 		_dispose(g)
-		queue.append(fresh)
-		next.basis = Basis()
+		if fresh:
+			queue.append(fresh)
 		active = next
 		specimen = null
 		mineral = &""
 		quality = ""
 		value_multiplier = 1.0
-		_activate(next)
+		if next:
+			next.basis = Basis()
+			_activate(next)
+		else:
+			geode_changed.emit()
 		_set_state(State.IDLE)
 		_end()
+		refill()
 	if instant:
 		for f in [arc, fade, roll, shift, drop]:
 			f.call(1.0)
@@ -1343,7 +1673,7 @@ func _rarity_fx(stone: Vector3, rare: String) -> void:
 	var r: float = active.get_meta("radius")
 	var foot := Vector3(stone.x, surface_y, stone.z)      # under the open shell
 	var plain := quality == "catlak"
-	var dust := [SHELLS[shell]["outer"], SHELLS[shell]["rim"]]
+	var dust := [shell_data(shell)["outer"], shell_data(shell)["rim"]]
 	var n := 10
 	for i in n:
 		# around the shell's left, front and back: the lid lies on the right

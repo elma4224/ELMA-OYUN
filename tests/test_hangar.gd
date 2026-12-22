@@ -91,17 +91,26 @@ func test_spawn_is_open_and_the_bench_island_has_room_all_round() -> bool:
 	var eye := p.eye_transform()
 	var to_bench := (Vector3(0, Workbench.TOP_Y, 0) - eye.origin).normalized()
 	ok = _check((-eye.basis.z).dot(to_bench) > 0.95, "the first view does not face the bench") and ok
-	# at least 2.5 m of free floor on all four sides of the bench
+	# at least 2.5 m from the bench to every wall
 	var bench: AABB = room.blockers["WorkbenchBody/Box0"]
 	var free := AABB(bench.position - Vector3(2.5, 0, 2.5), bench.size + Vector3(5.0, 0, 5.0))
 	ok = _check(free.position.x >= -Hangar.HALF_W + Hangar.SIDE_CLEAR and free.end.x <= Hangar.HALF_W - Hangar.SIDE_CLEAR, "the island is too close to a long wall") and ok
 	ok = _check(free.position.z >= Hangar.WIN_Z + Hangar.WIN_CLEAR and free.end.z <= Hangar.DOOR_Z - Hangar.DOOR_CLEAR - 0.04, "the island is too close to an end wall") and ok
+	# the island (bench, tool chest, machine stand, stool) keeps at least 1 m of
+	# open floor to everything else
+	var island := bench
+	var own := ["WorkbenchBody", "ToolChestBody", "MachineStandBody", "StoolBody"]
 	for b in room.blockers:
-		if String(b).begins_with("WorkbenchBody"):
+		if String(b).get_slice("/", 0) in own:
+			island = island.merge(room.blockers[b])
+	ok = _check(island.size.x < 4.0 and island.size.z < 2.0, "the bench island has grown to %s" % island.size) and ok
+	var ring := AABB(island.position - Vector3(1.0, 0, 1.0), island.size + Vector3(2.0, 0, 2.0))
+	for b in room.blockers:
+		if String(b).get_slice("/", 0) in own:
 			continue
 		var box: AABB = room.blockers[b]
-		var flat := AABB(Vector3(box.position.x, free.position.y, box.position.z), Vector3(box.size.x, free.size.y, box.size.z))
-		ok = _check(not free.intersects(flat), "%s stands within 2.5 m of the bench" % b) and ok
+		var flat := AABB(Vector3(box.position.x, ring.position.y, box.position.z), Vector3(box.size.x, ring.size.y, box.size.z))
+		ok = _check(not ring.intersects(flat), "%s stands within 1 m of the bench island" % b) and ok
 	room.free()
 	return ok
 

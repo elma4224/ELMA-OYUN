@@ -1,0 +1,80 @@
+class_name ResearchData
+extends RefCounted
+## The research tree: 24 cards in three branches (tools, collecting, visitors)
+## that meet in the gate home. A card costs money and sample stones; `needs`
+## lists the cards before it. `gives` is what it opens:
+##   tool   the shop starts to sell this tool      room  the plan offers this room
+##   flag   a rule of the game changes (GameState.has_flag)
+## `at` is the card's place on the chart (column 0-7, row inside the branch).
+
+const BRANCHES := {
+	"tools": {"name": "Aletler", "colour": Color("c96f40")},
+	"collect": {"name": "Toplama", "colour": Color("4a7f86")},
+	"visitors": {"name": "Yabancılar", "colour": Color("8a6cb4")},
+}
+
+const NODES := {
+	# --- tools
+	"soft_blow": {"branch": "tools", "at": Vector2i(0, 0), "name": "Yumuşak vuruş", "text": "Kumtaşı sert vuruşta dağılıyor. Ucuna kauçuk geçirilmiş bir tokmak dene.",
+		"cost": 20, "stones": {}, "needs": [], "gives": {"tool": "mallet"}},
+	"brushing": {"branch": "tools", "at": Vector2i(0, 1), "name": "Önce temizle", "text": "Kuşaktan gelen taşların yarısı toz içinde. Desen tozun altında kalıyor.",
+		"cost": 20, "stones": {&"quartz": 1}, "needs": [], "gives": {"tool": "brush"}},
+	"splitting": {"branch": "tools", "at": Vector2i(1, 0), "name": "Katman ayırma", "text": "Arduvaz sayfa sayfa açılıyor. Geniş ağızlı bir kama iki sayfayı birden ayırır.",
+		"cost": 60, "stones": {&"citrine": 1, &"rose_quartz": 1}, "needs": ["soft_blow"], "gives": {"tool": "wedge"}},
+	"listening": {"branch": "tools", "at": Vector2i(2, 0), "name": "Taşı dinlemek", "text": "Demir damarlı kabukta zayıf nokta görünmüyor, ama duyuluyor.",
+		"cost": 110, "stones": {&"turquoise": 2}, "needs": ["splitting"], "gives": {"tool": "probe"}},
+	"warming": {"branch": "tools", "at": Vector2i(2, 1), "name": "Isıl işlem", "text": "Buz kabuklu taşlar keskiyi kaydırıyor. Önce ısıt, sonra vur.",
+		"cost": 120, "stones": {&"rose_quartz": 2, &"quartz": 3}, "needs": ["brushing"], "gives": {"tool": "heat_gun"}},
+	"polishing": {"branch": "tools", "at": Vector2i(3, 1), "name": "Parlatma", "text": "Yabancılar mat taşa az, parlak taşa çok veriyor.",
+		"cost": 190, "stones": {&"citrine": 2, &"turquoise": 1}, "needs": ["warming"], "gives": {"tool": "polisher"}},
+	"diamond_tip": {"branch": "tools", "at": Vector2i(3, 0), "name": "Elmas uç", "text": "Doğru noktaya küçük bir delik. Kabuk iki vuruş erken açılıyor.",
+		"cost": 230, "stones": {&"malachite": 2, &"lapis": 1}, "needs": ["listening"], "gives": {"tool": "drill"}},
+	"laser": {"branch": "tools", "at": Vector2i(5, 0), "name": "Lazer platformu", "text": "Sen uyurken bile kıran bir makine. Sabırsız, ama yorulmuyor.",
+		"cost": 900, "stones": {&"ruby": 3, &"lapis": 3}, "needs": ["diamond_tip", "polishing", "drone_two"], "gives": {"tool": "laser"}},
+	# --- collecting
+	"big_tray": {"branch": "collect", "at": Vector2i(0, 0), "name": "Geniş tepsi", "text": "Sekiz göz yetmiyor. Tepsiye bir kat daha çık.",
+		"cost": 30, "stones": {}, "needs": [], "gives": {"flag": "big_tray"}},
+	"strong_beam": {"branch": "collect", "at": Vector2i(1, 0), "name": "Güçlü çekim", "text": "Işının halkası genişler, kaya daha çabuk gelir.",
+		"cost": 70, "stones": {&"amethyst": 2}, "needs": ["big_tray"], "gives": {"flag": "strong_beam"}},
+	"dust": {"branch": "collect", "at": Vector2i(1, 1), "name": "Toz da taştır", "text": "Kırıntı çöpe gitmesin. Kristal tozu enerji ünitesini besler.",
+		"cost": 40, "stones": {&"quartz": 2}, "needs": ["big_tray"], "gives": {"tool": "vacuum"}},
+	"deep_bin": {"branch": "collect", "at": Vector2i(2, 0), "name": "Derin kasa", "text": "Cevher kutusuna on taş sığar.",
+		"cost": 110, "stones": {&"citrine": 2}, "needs": ["strong_beam"], "gives": {"flag": "deep_bin"}},
+	"drone_bay": {"branch": "collect", "at": Vector2i(3, 0), "name": "Dron hangarı", "text": "Küçük bir dron, sen tezgâhtayken taş arar.",
+		"cost": 220, "stones": {&"turquoise": 2, &"malachite": 1}, "needs": ["deep_bin"], "gives": {"room": "dron"}},
+	"far_map": {"branch": "collect", "at": Vector2i(3, 1), "name": "Uzak harita", "text": "Kubbeden bakınca kuşağın katları ayırt ediliyor. İstasyonu istediğin yere sürükle.",
+		"cost": 200, "stones": {&"lapis": 1}, "needs": ["dust"], "gives": {"room": "kubbe"}},
+	"drone_two": {"branch": "collect", "at": Vector2i(4, 0), "name": "İkinci dron", "text": "Biri ararken öteki döner.",
+		"cost": 380, "stones": {&"lapis": 2, &"malachite": 2}, "needs": ["drone_bay"], "gives": {"flag": "drone_two"}},
+	"careful_drone": {"branch": "collect", "at": Vector2i(5, 1), "name": "Seçici dron", "text": "Dronlar artık anı taşlarını da tanıyor.",
+		"cost": 520, "stones": {&"ruby": 1, &"lapis": 2}, "needs": ["drone_two", "far_map"], "gives": {"flag": "careful_drone"}},
+	# --- visitors
+	"word_book": {"branch": "visitors", "at": Vector2i(0, 0), "name": "Kelime defteri", "text": "Hep aynı sesler. Yazdıkça anlam çıkıyor.",
+		"cost": 30, "stones": {}, "needs": [], "gives": {"flag": "words_1"}},
+	"greenhouse": {"branch": "visitors", "at": Vector2i(1, 1), "name": "Yeşil köşe", "text": "Bitkilere uzun uzun baktılar. Bir sera kursam?",
+		"cost": 90, "stones": {&"quartz": 3}, "needs": ["word_book"], "gives": {"room": "sera"}},
+	"weighing": {"branch": "visitors", "at": Vector2i(1, 0), "name": "Terazi dili", "text": "Sayıları parmakla değil ağırlıkla gösteriyorlar.",
+		"cost": 80, "stones": {&"rose_quartz": 2}, "needs": ["word_book"], "gives": {"tool": "scale"}},
+	"voices": {"branch": "visitors", "at": Vector2i(2, 0), "name": "Ses kalıpları", "text": "Aynı kelime, başka tonda başka şey demekmiş.",
+		"cost": 140, "stones": {&"turquoise": 2, &"amethyst": 2}, "needs": ["weighing"], "gives": {"flag": "words_2"}},
+	"reader": {"branch": "visitors", "at": Vector2i(3, 0), "name": "Kristal okuyucu", "text": "Uğuldayan taşın içinde bir desen var. Bir laboratuvar gerek.",
+		"cost": 220, "stones": {&"amethyst": 3, &"malachite": 1}, "needs": ["voices"], "gives": {"room": "lab"}},
+	"tea": {"branch": "visitors", "at": Vector2i(3, 1), "name": "Çay", "text": "Kokusunu alınca durdular. Demek ki çay ortak dil.",
+		"cost": 130, "stones": {&"rose_quartz": 2, &"citrine": 2}, "needs": ["greenhouse"], "gives": {"flag": "tea"}},
+	"archive": {"branch": "visitors", "at": Vector2i(5, 0), "name": "Arşiv", "text": "Anıları sıraya koyduk. Artık bir ülkenin hikâyesi bu.",
+		"cost": 480, "stones": {&"ruby": 1, &"lapis": 2, &"amethyst": 4}, "needs": ["reader", "tea"], "gives": {"flag": "words_3"}},
+	"gate": {"branch": "visitors", "at": Vector2i(7, 0), "name": "Eve dönüş kapısı", "text": "Üç bilgi bir araya geldi: kesmek, toplamak, dinlemek.",
+		"cost": 1500, "stones": {&"ruby": 3, &"lapis": 4, &"malachite": 4}, "needs": ["laser", "careful_drone", "archive"], "gives": {"flag": "gate"}},
+}
+
+
+static func info(id: String) -> Dictionary:
+	return NODES[id]
+
+
+static func ids() -> Array:
+	return NODES.keys()
+
+
+static func in_branch(branch: String) -> Array:
+	return NODES.keys().filter(func(id: String) -> bool: return NODES[id]["branch"] == branch)

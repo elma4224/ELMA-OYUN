@@ -1,0 +1,187 @@
+class_name ToolSfx
+extends Node
+## Sounds of the bench tools, synthesised once in code like GeodeSfx: a wooden
+## click when a tool is taken, the listener's tick, three working loops
+## (bristles, burner, drill) and the two tones of the tuning fork.
+
+const RATE := 22050
+const LOOP_DB := {"brush": -20.0, "heat": -21.0, "drill": -19.0}
+const TONE_LOW := 196.0                 # Hz at the left edge of the stone
+const TONE_SPAN := 1.0                  # octaves across it
+
+static var _cache := {}
+
+var enabled := true
+var _hits: Array[AudioStreamPlayer] = []
+var _next := 0
+var _loops := {}
+var _stone: AudioStreamPlayer
+var _fork: AudioStreamPlayer
+var _quiet := 0
+
+
+func _ready() -> void:
+	for i in 3:
+		_hits.append(_player("Hit%d" % i))
+	for id in LOOP_DB:
+		_loops[id] = _player("Loop_" + id)
+	_stone = _player("StoneTone")
+	_fork = _player("ForkTone")
+
+
+func _player(node_name: String) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.name = node_name
+	p.bus = &"Sfx" if AudioServer.get_bus_index(&"Sfx") >= 0 else &"Master"
+	add_child(p)
+	return p
+
+
+func _hit(stream: AudioStream, pitch: float, db: float) -> void:
+	if not enabled or not is_inside_tree() or _hits.is_empty():
+		return
+	var p := _hits[_next]
+	_next = (_next + 1) % _hits.size()
+	p.stream = stream
+	p.pitch_scale = pitch
+	p.volume_db = db
+	p.play()
+
+
+func pick() -> void:
+	_hit(_wood(), randf_range(0.94, 1.06), -16.0)
+
+
+func tick(pitch: float) -> void:
+	_hit(_tap(), pitch, -17.0)
+
+
+func found() -> void:
+	_hit(GeodeSfx.chime_stream("common"), 1.5, -16.0)
+
+
+## Keeps a working loop going; it stops by itself when no longer called.
+func loop(id: String, pitch: float) -> void:
+	if not enabled or not is_inside_tree():
+		return
+	var p: AudioStreamPlayer = _loops[id]
+	if not p.playing:
+		p.stream = _loop_stream(id)
+		p.volume_db = LOOP_DB[id]
+		p.play()
+	p.pitch_scale = pitch
+	_quiet = 3
+
+
+## Both tones at once: the nearer the fork, the slower they beat.
+func sing(tone: float, target: float) -> void:
+	if not enabled or not is_inside_tree():
+		return
+	for pair: Array in [[_stone, target, -19.0], [_fork, tone, -17.0]]:
+		var p: AudioStreamPlayer = pair[0]
+		if not p.playing:
+			p.stream = _hum()
+			p.volume_db = pair[2]
+			p.play()
+		p.pitch_scale = pow(2.0, TONE_SPAN * float(pair[1]))
+	_quiet = 3
+
+
+func stop_all() -> void:
+	for id in _loops:
+		(_loops[id] as AudioStreamPlayer).stop()
+	if _stone:
+		_stone.stop()
+		_fork.stop()
+
+
+func _process(_delta: float) -> void:
+	if _quiet > 0:
+		_quiet -= 1
+		if _quiet == 0:
+			stop_all()
+
+
+# --- synthesis ------------------------------------------------------------------------
+
+static func _looped(w: AudioStreamWAV) -> AudioStreamWAV:
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_begin = 0
+	w.loop_end = w.data.size() / 2
+	return w
+
+
+static func _wood() -> AudioStreamWAV:
+	if not _cache.has("wood"):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 11
+		var out := PackedFloat32Array()
+		out.resize(int(RATE * 0.12))
+		var lp := 0.0
+		for i in out.size():
+			var t := float(i) / RATE
+			lp += 0.25 * (rng.randf_range(-1.0, 1.0) - lp)
+			out[i] = lp * exp(-t * 120.0) + (sin(TAU * 410.0 * t) + 0.5 * sin(TAU * 983.0 * t)) * exp(-t * 62.0) * 0.6
+		_cache["wood"] = GeodeSfx._wav(out)
+	return _cache["wood"]
+
+
+static func _tap() -> AudioStreamWAV:
+	if not _cache.has("tap"):
+		var out := PackedFloat32Array()
+		out.resize(int(RATE * 0.05))
+		for i in out.size():
+			var t := float(i) / RATE
+			out[i] = (sin(TAU * 1250.0 * t) + 0.4 * sin(TAU * 2610.0 * t)) * minf(t / 0.001, 1.0) * exp(-t * 110.0)
+		_cache["tap"] = GeodeSfx._wav(out)
+	return _cache["tap"]
+
+
+## Seamless loops: the end is cross-faded into the start.
+static func _loop_stream(id: String) -> AudioStreamWAV:
+	if _cache.has(id):
+		return _cache[id]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(id)
+	var n := int(RATE * 1.2)
+	var fade := int(RATE * 0.15)
+	var raw := PackedFloat32Array()
+	raw.resize(n + fade)
+	var lp := 0.0
+	var lp2 := 0.0
+	var hp := 0.0
+	var ph := 0.0
+	for i in raw.size():
+		var t := float(i) / RATE
+		var x := rng.randf_range(-1.0, 1.0)
+		match id:
+			"brush":
+				lp += 0.55 * (x - lp)
+				hp += 0.18 * (lp - hp)
+				raw[i] = (lp - hp) * (0.55 + 0.45 * sin(TAU * 5.0 * t))
+			"heat":
+				lp += 0.09 * (x - lp)
+				lp2 += 0.02 * (x - lp2)
+				raw[i] = lp * 1.3 + lp2 * 2.2
+			_:
+				ph += TAU * (212.0 + 3.0 * sin(TAU * 3.0 * t)) / RATE
+				lp += 0.35 * (x - lp)
+				raw[i] = (0.5 * sin(ph) + 0.28 * sin(ph * 2.0 + 0.6) + 0.2 * sin(ph * 5.0)) * 0.55 + lp * 0.22
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		out[i] = raw[i] if i >= fade else raw[i] * (float(i) / fade) + raw[n + i] * (1.0 - float(i) / fade)
+	_cache[id] = _looped(GeodeSfx._wav(out))
+	return _cache[id]
+
+
+## One second of a soft glassy hum; whole periods, so it loops without a click.
+static func _hum() -> AudioStreamWAV:
+	if not _cache.has("hum"):
+		var out := PackedFloat32Array()
+		out.resize(RATE)
+		for i in RATE:
+			var t := float(i) / RATE
+			out[i] = sin(TAU * TONE_LOW * t) + 0.32 * sin(TAU * TONE_LOW * 2.0 * t) + 0.1 * sin(TAU * TONE_LOW * 3.0 * t)
+		_cache["hum"] = _looped(GeodeSfx._wav(out))
+	return _cache["hum"]

@@ -1,7 +1,7 @@
 class_name MeshKit
 extends RefCounted
-## Procedural low-to-mid-poly building blocks: chamfered boxes, faceted rocks,
-## geode halves, crystals, batched bolts, and helpers to seat props on surfaces.
+## Small mesh helpers for what the running game draws itself (crack lines,
+## marks, chips) and for seating props: rays and heights on triangles, bounds.
 ## Godot treats clockwise winding as the front face; _poly() orders every face so.
 
 
@@ -28,91 +28,6 @@ static func _poly(st: SurfaceTool, pts: Array, col: Color, outward: Vector3) -> 
 
 static func _tint(col: Color, k: float) -> Color:
 	return Color(clampf(col.r * k, 0, 1), clampf(col.g * k, 0, 1), clampf(col.b * k, 0, 1), col.a)
-
-
-## Box with flat 45-degree chamfers on every edge and small corner facets.
-## Chamfer faces get a lighter tint so edges catch light like worn plastic.
-static func chamfer_box(size: Vector3, chamfer: float, col: Color, edge_tint := 1.08) -> ArrayMesh:
-	var h := size * 0.5
-	var c := minf(chamfer, minf(h.x, minf(h.y, h.z)) * 0.9)
-	var edge_col := _tint(col, edge_tint)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var pt := func(s: Vector3, axis: int) -> Vector3:
-		var p := Vector3(s.x * (h.x - c), s.y * (h.y - c), s.z * (h.z - c))
-		p[axis] = s[axis] * h[axis]
-		return p
-	var cyc := [Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1), Vector2(-1, 1)]
-	# 6 main faces
-	for axis in 3:
-		var u := (axis + 1) % 3
-		var v := (axis + 2) % 3
-		for sgn in [-1.0, 1.0]:
-			var pts := []
-			for q in cyc:
-				var s := Vector3.ZERO
-				s[axis] = sgn
-				s[u] = q.x
-				s[v] = q.y
-				pts.append(pt.call(s, axis))
-			var out := Vector3.ZERO
-			out[axis] = sgn
-			_poly(st, pts, col, out)
-	# 12 edge chamfers
-	for a3 in 3:
-		var a1 := (a3 + 1) % 3
-		var a2 := (a3 + 2) % 3
-		for s1 in [-1.0, 1.0]:
-			for s2 in [-1.0, 1.0]:
-				var sp := Vector3.ZERO
-				sp[a1] = s1
-				sp[a2] = s2
-				sp[a3] = 1.0
-				var sm := sp
-				sm[a3] = -1.0
-				var pts := [pt.call(sp, a1), pt.call(sm, a1), pt.call(sm, a2), pt.call(sp, a2)]
-				var out := Vector3.ZERO
-				out[a1] = s1
-				out[a2] = s2
-				_poly(st, pts, edge_col, out)
-	# 8 corner facets
-	for sx in [-1.0, 1.0]:
-		for sy in [-1.0, 1.0]:
-			for sz in [-1.0, 1.0]:
-				var s := Vector3(sx, sy, sz)
-				_poly(st, [pt.call(s, 0), pt.call(s, 1), pt.call(s, 2)], edge_col, s)
-	return st.commit()
-
-
-## Chunky faceted rock (flat shaded), slightly squashed so it sits on a surface.
-static func faceted_rock(radius: float, seed_value: int, col: Color, squash := 0.8, n_lat := 5, n_lon := 8, roughness_amt := 0.2) -> ArrayMesh:
-	var noise := FastNoiseLite.new()
-	noise.seed = seed_value
-	noise.frequency = 1.3
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value
-	var rows := []
-	for i in n_lat + 1:
-		var th := -PI / 2.0 + PI * float(i) / n_lat
-		var row := []
-		for j in n_lon:
-			var ph := TAU * (float(j) + (0.5 if i % 2 == 1 else 0.0)) / n_lon
-			var d := Vector3(cos(th) * cos(ph), sin(th), cos(th) * sin(ph))
-			var k := 1.0 + roughness_amt * noise.get_noise_3dv(d)
-			row.append(Vector3(d.x * k, d.y * k * squash, d.z * k) * radius)
-		rows.append(row)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in n_lat:
-		for j in n_lon:
-			var j2 := (j + 1) % n_lon
-			var a: Vector3 = rows[i][j]
-			var b: Vector3 = rows[i][j2]
-			var c: Vector3 = rows[i + 1][j]
-			var d: Vector3 = rows[i + 1][j2]
-			_poly(st, [a, b, c], _tint(col, rng.randf_range(0.93, 1.06)), (a + b + c) / 3.0)
-			_poly(st, [b, d, c], _tint(col, rng.randf_range(0.93, 1.06)), (b + c + d) / 3.0)
-	return st.commit()
 
 
 ## Nearest hit of a ray on the triangles `tris`: {"point", "normal" (facing the
@@ -216,47 +131,6 @@ static func add_mesh(parent: Node, mesh: Mesh, mat: Material, pos := Vector3.ZER
 		mi.name = node_name
 	parent.add_child(mi)
 	return mi
-
-
-## A chamfered box in one call.
-static func add_box(parent: Node, size: Vector3, pos: Vector3, col: Color, mat: Material, chamfer := 0.01, node_name := "") -> MeshInstance3D:
-	return add_mesh(parent, chamfer_box(size, chamfer, col), mat, pos, node_name)
-
-
-static func cylinder(r_top: float, r_bottom: float, height: float, segments := 16) -> CylinderMesh:
-	var c := CylinderMesh.new()
-	c.top_radius = r_top
-	c.bottom_radius = r_bottom
-	c.height = height
-	c.radial_segments = segments
-	c.rings = 1
-	return c
-
-
-## Chamfered bar spanning from a to b (lamp arms, brackets, wrench shafts).
-static func add_bar(parent: Node, a: Vector3, b: Vector3, width: float, thick: float, col: Color, mat: Material) -> MeshInstance3D:
-	var mi := add_mesh(parent, chamfer_box(Vector3(width, a.distance_to(b), thick), minf(width, thick) * 0.25, col), mat)
-	mi.transform = Transform3D(basis_y(b - a), (a + b) * 0.5)
-	return mi
-
-
-## All bolts of one part in a single draw call: low-poly hex heads.
-## Each entry of `spots` is [position, normal] in the parent's space.
-static func add_bolts(parent: Node, spots: Array, radius := 0.008, height := 0.006, col := StationMats.CHARCOAL) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = cylinder(radius * 0.85, radius, height, 6)
-	mm.instance_count = spots.size()
-	for i in spots.size():
-		var p: Vector3 = spots[i][0]
-		var n: Vector3 = spots[i][1]
-		mm.set_instance_transform(i, Transform3D(basis_y(n), p + n.normalized() * height * 0.5))
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = "Bolts"
-	mmi.multimesh = mm
-	mmi.material_override = StationMats.solid(col, 0.45, 0.6)
-	parent.add_child(mmi)
-	return mmi
 
 
 ## Lowest Y of every visible mesh vertex under `node`, measured in the space of

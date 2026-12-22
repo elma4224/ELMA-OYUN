@@ -1,0 +1,177 @@
+extends RefCounted
+## The story can be played from the first stone to both endings, and the
+## translator grows sentence by sentence.
+
+
+## Plays the steps in order the way a player would, with whatever each asks for.
+func _play(s: GameState, until := "") -> Array[String]:
+	var seen: Array[String] = []
+	for guard in 400:
+		var step := StoryData.current(s)
+		if step.is_empty() or step["id"] == until:
+			break
+		if seen.is_empty() or seen[-1] != step["id"]:
+			seen.append(step["id"])
+		var visit: String = step.get("visit", "")
+		if visit != "":
+			for v in VisitData.SCENES[visit]["steps"]:
+				s.apply_visit_step(v)
+				if v.has("choice"):
+					s.answer(v["choice"][0], VisitData.SCENES[visit]["who"])
+				if v.has("ending"):
+					s.finish("kal")
+			s.mark_visit(visit)
+			continue
+		for c in step["when"]:
+			match String(c[0]):
+				"stat":
+					match String(c[1]):
+						"cracked":
+							s.record_crack("temiz")
+						"caught":
+							s.bin.clear()
+							s.caught(s.roll_geode())
+						"sold":
+							var st := s.add_stone(&"quartz")
+							s.sell([st["id"]])
+						"charged":
+							s.energy = 0.5
+							s.add_powder(1)
+							s.charge("powder")
+						"orders":
+							var o := OrderBook.make(s, s.rng)
+							s.add_order(o)
+							for w in o["wants"]:
+								for i in int(w["count"]):
+									s.stones.append({"id": 9000 + s.stones.size(), "mineral": w["mineral"], "quality": "kusursuz", "grams": 200, "polished": true, "place": "stack"})
+							s.deliver(o["id"])
+				"tools":
+					s.do_research("soft_blow")
+					s.buy_tool("mallet")
+				"research", "flag":
+					for id in ResearchData.ids():
+						if s.do_research(id):
+							break
+				"room":
+					for id in s.buildable_rooms():
+						for cell in [Vector2i(-1, 0), Vector2i(-1, 1), Vector2i(2, 0), Vector2i(2, 1), Vector2i(-2, 0), Vector2i(-2, 1)]:
+							if s.build_room(id, cell):
+								break
+					if not s.has_room(c[1]):
+						for id in ResearchData.ids():
+							if s.do_research(id):
+								break
+				"memory_open":
+					if s.has_memory_geode():
+						for g in s.bin.duplicate():
+							if g["memory"] != "":
+								s.find_memory(g["memory"])
+								s.bin.erase(g)
+					elif StoryData.next_memory(s) != "":
+						s.caught({"shell": "ani_tasi", "dusty": false, "grams": 120, "memory": StoryData.next_memory(s)})
+					for id in s.memories_with(["found"]):
+						s.open_memory(id)
+				"memory_given":
+					s.give_memory(s.memories_with(["open"])[0], "zib")
+	return seen
+
+
+func _state() -> GameState:
+	var s := GameState.new("teo", 5)
+	s.money = 100000
+	for m in Economy.PRICE:
+		for i in 40:
+			s.stones.append({"id": s._next_id, "mineral": String(m), "quality": "temiz", "grams": 100, "polished": false, "place": "stack"})
+			s._next_id += 1
+	return s
+
+
+func test_the_story_can_be_played_to_the_end() -> bool:
+	var s := _state()
+	var seen := _play(s)
+	if s.story_done.size() != StoryData.STEPS.size():
+		print("stuck at ", seen[-1])
+		return false
+	return StoryData.current(s).is_empty() and s.ending == "kal" and s.memories.size() == MemoryData.ORDER.size() and StoryData.ENDINGS.has("git")
+
+
+func test_the_first_visitor_takes_the_humming_stone_and_the_third_brings_it_back() -> bool:
+	var s := _state()
+	_play(s, "ziyaret")      # up to the first visit, which is still open
+	var hums := s.has_memory_geode()
+	for v in VisitData.SCENES["kapida"]["steps"]:
+		s.apply_visit_step(v)
+	var gone := not s.has_memory_geode() and not s.has_tool("fork")
+	for v in VisitData.SCENES["dinle"]["steps"]:
+		s.apply_visit_step(v)
+	return hums and gone and s.has_memory_geode() and s.has_tool("fork")
+
+
+func test_story_data_points_at_things_that_exist() -> bool:
+	var ids := {}
+	var last := 1
+	for st in StoryData.STEPS:
+		if ids.has(st["id"]) or int(st["chapter"]) < last or String(st["goal"]).length() > 70:
+			print("bad step ", st["id"])
+			return false
+		ids[st["id"]] = true
+		last = st["chapter"]
+		if st.has("visit") and not VisitData.SCENES.has(st["visit"]):
+			return false
+		if st["gift"].has("memory_geode") and not MemoryData.CARDS.has(st["gift"]["memory_geode"]):
+			return false
+	for v in VisitData.SCENES:
+		for w in VisitData.SCENES[v]["who"]:
+			if not VisitData.PEOPLE.has(w):
+				return false
+		if v not in StoryData.STEPS.map(func(st: Dictionary) -> String: return st.get("visit", "")):
+			return false
+	return last == StoryData.CHAPTERS.size() and MemoryData.CARDS.size() == 12 \
+		and MemoryData.ORDER.all(func(id: String) -> bool: return MemoryData.CARDS.has(id))
+
+
+func test_sentences_grow_whole_as_the_translator_learns() -> bool:
+	var line := [["Zuva ba", "Evimizi mi", 3], ["zubiri?", "kırıyorsun?", 2]]
+	var ok := ZuvaTongue.spoken(line) == "Zuva ba zubiri?" and ZuvaTongue.heard(line, 0) == "…?" and ZuvaTongue.heard(line, 2) == "… kırıyorsun?" \
+		and ZuvaTongue.heard(line, 3) == "Evimizi mi kırıyorsun?"
+	return ok and ZuvaTongue.clarity(line, 0) == 0.0 and ZuvaTongue.clarity(line, 3) == 1.0
+
+
+## Every spoken line grows monotonically and is whole at the highest level the
+## player can reach (3), except the name nobody says.
+func test_every_line_is_understood_in_the_end() -> bool:
+	var lines := []
+	for v in VisitData.SCENES:
+		for st in VisitData.SCENES[v]["steps"]:
+			if st.has("say"):
+				lines.append(st["say"])
+			for c in st.get("choice", []):
+				lines.append(c["say"])
+	for w in VisitData.TALK:
+		if VisitData.TALK[w].size() != 5:
+			return false
+		for lv in VisitData.TALK[w]:
+			lines.append_array(lv)
+	for l in lines:
+		var last := -1.0
+		for lv in 4:
+			var c := ZuvaTongue.clarity(l, lv)
+			if c < last:
+				return false
+			last = c
+		if last < 1.0 and not l.any(func(p: Array) -> bool: return p[1] == "———"):
+			print(l)
+			return false
+	return lines.size() > 60
+
+
+func test_trust_climbs_slowly_and_never_with_money() -> bool:
+	var s := _state()
+	var before := s.best_trust()
+	s.add_money(5000)
+	var same := s.best_trust() == before
+	var steps := 0
+	while s.trust_level("zab") < 4:
+		s.add_trust("zab", 2)
+		steps += 1
+	return before == 0 and same and steps >= 12 and GameState.TRUST_NAMES.size() == GameState.TRUST_STEPS.size()

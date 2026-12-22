@@ -5,8 +5,8 @@ extends CharacterBody3D
 ##
 ## WALK: WASD or the arrow keys walk, Shift walks a little faster, the mouse
 ## looks around. E uses what the centre dot points at: the bench (sits down at
-## it), the ore bin, the supply crates or the locked airlock door (hooks for
-## later, they only signal).
+## it), the consoles, the ore bin, the crates or the airlock door (they signal
+## what was used; the game opens the matching screen).
 ## Esc frees the mouse, a click captures it again.
 ## BENCH: the camera rests over the mat and the mouse is free for the geode.
 ## Q stands up again.
@@ -28,6 +28,10 @@ const HINTS := {
 	"workbench": "Tezgâh [E]",
 	"geode_crate": "Cevher Kutusu [E]",
 	"storage_crates": "Malzeme Kasası [E]",
+	"trade_kiosk": "Ticaret Terminali [E]",
+	"research_desk": "Araştırma Konsolu [E]",
+	"beam_console": "Çekim Işını [E]",
+	"station_plan": "İstasyon Planı [E]",
 	"airlock_door": "Hava Kilidi (Kilitli)",
 }
 ## Key bindings, added to the input map when missing (physical keys, so they

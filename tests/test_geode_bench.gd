@@ -10,7 +10,7 @@ const SLOT := Vector3(-0.04, 0.0, 0.03)
 const QUEUE := [Vector3(0.1, 0.0, -0.3), Vector3(0.24, 0.0, -0.3), Vector3(0.38, 0.0, -0.3)]
 ## Work mat footprint (x, z) as placed in the workshop.
 const MAT_RECT := Rect2(-0.38, -0.16, 0.72, 0.44)
-const SHELL_HITS := {"standart_gri": 3, "kumtasi_kehribar": 4, "arduvaz_mavi": 5, "demir_murdum": 5}
+const SHELL_HITS := {"standart_gri": 3, "kumtasi_kehribar": 4, "arduvaz_mavi": 5, "demir_murdum": 5, "buz_kabuk": 4}
 
 
 func _bench(seed_value := 7, shell_id := "") -> GeodeBench:
@@ -412,10 +412,10 @@ func test_demir_probe_answers_near_the_hidden_spot_without_spamming() -> bool:
 
 func test_shells_are_told_apart_by_colour_and_pattern() -> bool:
 	var ok := true
-	var outers: Array = []
+	var looks: Array = []
 	for shell_id in GeodeBench.SHELLS:
 		var d: Dictionary = GeodeBench.SHELLS[shell_id]
-		outers.append(d["outer"])
+		looks.append([d["outer"], d["rim"] if d["pattern"] == "seam" else d["pattern_col"], d["pattern"]])
 		var gb := _bench(12, shell_id)
 		var g := gb.active
 		# both halves are the shell's own Blender model, its look baked in
@@ -431,12 +431,16 @@ func test_shells_are_told_apart_by_colour_and_pattern() -> bool:
 		for q in gb.queue:
 			ok = ok and _is_shell(q, q.get_meta("shell"))
 		_done(gb)
-	for i in outers.size():
-		for j in range(i + 1, outers.size()):
-			var a: Color = outers[i]
-			var b: Color = outers[j]
-			ok = ok and Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length() > 0.1
+	# another body colour, or (the frosted grey rock) a clearly other pattern
+	for i in looks.size():
+		for j in range(i + 1, looks.size()):
+			var apart := _far(looks[i][0], looks[j][0]) > 0.1
+			ok = ok and (apart or (looks[i][2] != looks[j][2] and _far(looks[i][1], looks[j][1]) > 0.3))
 	return ok
+
+
+func _far(a: Color, b: Color) -> float:
+	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
 
 
 func _is_shell(g: Node3D, shell_id: String) -> bool:

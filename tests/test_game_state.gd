@@ -1,0 +1,269 @@
+extends RefCounted
+## The rules of the game without any scene: stones, money, tools, research,
+## rooms, orders, upkeep, visitors and saving.
+
+
+func _rich(money := 100000) -> GameState:
+	var s := GameState.new("defne", 7)
+	s.money = money
+	s.flags["big_tray"] = true
+	return s
+
+
+func _fill(s: GameState, mineral: StringName, n: int, quality := "temiz", grams := 100) -> void:
+	for i in n:
+		s.stones.append({"id": s._next_id, "mineral": String(mineral), "quality": quality, "grams": grams, "polished": false, "place": "stack"})
+		s._next_id += 1
+
+
+func test_a_new_game_starts_small_but_can_go_on() -> bool:
+	var s := GameState.new("defne", 1)
+	return s.money == GameState.START_MONEY and s.tools == ["hammer"] and s.stones.is_empty() and s.bin.is_empty() \
+		and s.research.is_empty() and s.rooms.is_empty() and s.chapter() == 1 and s.energy == 1.0
+
+
+func test_the_tray_holds_only_so_many() -> bool:
+	var s := GameState.new("defne", 1)
+	var n := 0
+	while not s.add_stone(&"quartz").is_empty():
+		n += 1
+		if n > 100:
+			return false
+	var plain := n == GameState.TRAY_SIZE and s.tray_free() == 0
+	var b := GameState.new("baran", 1)
+	s.flags["big_tray"] = true
+	return plain and b.tray_size() == GameState.TRAY_SIZE + 2 and s.tray_size() == GameState.TRAY_SIZE + GameState.TRAY_BIG
+
+
+func test_better_stones_cost_more() -> bool:
+	var base := {"mineral": "lapis", "quality": "temiz", "grams": 100, "polished": false}
+	var flawless := base.duplicate()
+	flawless["quality"] = "kusursuz"
+	var cracked := base.duplicate()
+	cracked["quality"] = "catlak"
+	var shiny := base.duplicate()
+	shiny["polished"] = true
+	var heavy := base.duplicate()
+	heavy["grams"] = 170
+	var v := Economy.value(base)
+	return Economy.value(flawless) > v and Economy.value(cracked) < v and Economy.value(shiny) > v and Economy.value(heavy) > v \
+		and Economy.value(base, 0.6) < v and Economy.PRICE.size() == Minerals.DATA.size()
+
+
+func test_selling_the_same_stone_lowers_its_price_and_time_brings_it_back() -> bool:
+	var s := GameState.new("defne", 1)
+	_fill(s, &"turquoise", 6)
+	var ids := s.stones.map(func(x: Dictionary) -> int: return x["id"])
+	var first := s.price_of(s.stone(ids[0]))
+	var quoted := s.quote(ids.slice(0, 3))
+	var got := s.sell(ids.slice(0, 3))
+	var after := s.price_of(s.stone(ids[3]))
+	var ok := quoted == got and got < first * 3 and after < first and s.count(&"turquoise") == 3 and s.money == GameState.START_MONEY + got
+	for i in 60:
+		s.tick(10.0)
+	return ok and s.price_of(s.stone(ids[3])) == first and s.stats["sold"] == 3 and s.sell([999]) == 0
+
+
+func test_a_tool_needs_its_research_card_first() -> bool:
+	var s := _rich()
+	var early := s.sells_tool("mallet") or s.buy_tool("mallet")
+	s.do_research("soft_blow")
+	var before := s.money
+	return not early and s.sells_tool("mallet") and s.buy_tool("mallet") and s.has_tool("mallet") \
+		and before - s.money == ToolData.info("mallet")["price"] and not s.buy_tool("mallet") and not s.sells_tool("fork")
+
+
+func test_research_takes_money_and_sample_stones() -> bool:
+	var s := _rich(20)
+	var poor := s.research_block("soft_blow") == "" and s.do_research("soft_blow") and s.money == 0
+	var no_money := s.research_block("splitting") != ""
+	s.money = 60
+	var no_stone := s.research_block("splitting").begins_with("Örnek")
+	_fill(s, &"citrine", 1, "kusursuz")
+	_fill(s, &"citrine", 1, "catlak")
+	_fill(s, &"rose_quartz", 1)
+	var done := s.do_research("splitting")
+	# the poorest stone goes, the good one stays
+	return poor and no_money and no_stone and done and s.count(&"citrine") == 1 and s.cheapest(&"citrine")["quality"] == "kusursuz" \
+		and s.count(&"rose_quartz") == 0 and s.money == 0
+
+
+func test_every_research_card_can_be_reached_and_gives_something_real() -> bool:
+	var s := _rich()
+	for m in Economy.PRICE:
+		_fill(s, m, 40)
+	var ok := ResearchData.NODES.size() == 24
+	var left := ResearchData.ids()
+	var places := {}
+	for round_i in 24:
+		for id in left.duplicate():
+			if s.do_research(id):
+				left.erase(id)
+	for id in ResearchData.ids():
+		var d := ResearchData.info(id)
+		var g: Dictionary = d["gives"]
+		ok = ok and (g.has("flag") or ToolData.has(g.get("tool", "?")) or RoomData.ROOMS.has(g.get("room", "?")))
+		ok = ok and ResearchData.BRANCHES.has(d["branch"]) and String(d["text"]).length() < 130
+		var key := [d["branch"], d["at"]]
+		ok = ok and not places.has(key)
+		places[key] = id
+		for n in d["needs"]:
+			ok = ok and ResearchData.info(n)["at"].x < d["at"].x
+	return ok and left.is_empty() and s.has_flag("gate")
+
+
+func test_every_tool_can_be_had() -> bool:
+	# a tool is sold after a card, or somebody gives it (the fork), or it is there from the start
+	var from_cards := ResearchData.ids().map(func(id: String) -> String: return (ResearchData.info(id)["gives"] as Dictionary).get("tool", ""))
+	for id in ToolData.TOOLS:
+		var t := ToolData.info(id)
+		if t["price"] == 0:
+			if id != "hammer" and id != "fork":
+				return false
+		elif not id in from_cards:
+			return false
+	return ToolData.fits("hammer", "arduvaz_mavi") and ToolData.fits("wedge", "arduvaz_mavi") and not ToolData.fits("wedge", "standart_gri")
+
+
+func test_rooms_dock_only_where_they_touch() -> bool:
+	var s := _rich()
+	var ok := s.can_place(Vector2i(-1, 0)) and s.can_place(Vector2i(2, 1)) and not s.can_place(Vector2i(-2, 0)) and not s.can_place(Vector2i(0, 0)) \
+		and not s.can_place(Vector2i(9, 0))
+	ok = ok and not s.build_room("sera", Vector2i(-1, 0))          # needs research
+	ok = ok and s.build_room("depo", Vector2i(-1, 0)) and s.has_room("depo") and not s.build_room("depo", Vector2i(2, 0))
+	ok = ok and not s.build_room("yatak", Vector2i(-1, 0)) and s.build_room("yatak", Vector2i(-2, 0))
+	return ok and s.rooms.size() == 2 and s.rooms[Vector2i(-2, 0)] == "yatak"
+
+
+func test_the_storage_room_takes_the_tray() -> bool:
+	var s := _rich()
+	for i in 5:
+		s.add_stone(&"quartz")
+	var early := s.store_tray("shelf")
+	s.build_room("depo", Vector2i(-1, 0))
+	return early == 0 and s.store_tray("shelf") == 5 and s.in_place("shelf").size() == 5 and s.tray_free() == s.tray_size()
+
+
+func test_orders_can_be_filled_and_a_late_one_only_loses_the_bonus() -> bool:
+	var ok := true
+	for i in 40:
+		var s := _rich()
+		s.rng.seed = 100 + i
+		s.stats["visits"] = 1
+		s.stats["cracked"] = 30
+		if i % 2:
+			s.tools.append_array(["polisher", "scale"])
+		var o := OrderBook.make(s, s.rng)
+		s.add_order(o)
+		for w in o["wants"]:
+			_fill(s, StringName(w["mineral"]), int(w["count"]), "kusursuz", 180)
+			for st in s.stones:
+				st["polished"] = true
+		ok = ok and s.stones_for(o).size() == o["wants"].reduce(func(a: int, w: Dictionary) -> int: return a + int(w["count"]), 0)
+		var late := i % 3 == 0
+		if late:
+			s.play_time = float(o["bonus_until"]) + 1.0
+		var before := s.money
+		ok = ok and s.deliver(o["id"]) and s.money - before == int(o["pay"]) + (0 if late else int(o["bonus"])) and s.stones.is_empty()
+		# an order always pays better than the terminal
+		var plain := 0
+		for w in o["wants"]:
+			plain += Economy.PRICE[StringName(w["mineral"])] * int(w["count"])
+		ok = ok and int(o["pay"]) > plain and OrderBook.summary(o) != ""
+	return ok
+
+
+func test_an_order_does_not_take_stones_that_miss_its_wishes() -> bool:
+	var s := _rich()
+	var o := {"id": 0, "who": "zab", "wants": [{"mineral": "ruby", "count": 2, "quality": "temiz", "polished": false, "grams": 110}], "pay": 200, "bonus": 20, "bonus_until": 50.0, "note": ""}
+	s.add_order(o)
+	_fill(s, &"ruby", 1, "temiz", 150)
+	_fill(s, &"ruby", 1, "catlak", 150)
+	_fill(s, &"ruby", 1, "temiz", 80)
+	var no := s.stones_for(o).is_empty() and not s.deliver(o["id"])
+	_fill(s, &"ruby", 1, "kusursuz", 120)
+	return no and s.deliver(o["id"]) and s.stones.size() == 2
+
+
+func test_the_station_gets_dim_but_never_stops() -> bool:
+	var s := GameState.new("teo", 3)
+	var low: Array[String] = []
+	s.upkeep_changed.connect(func(kind: String, is_low: bool) -> void:
+		if is_low:
+			low.append(kind))
+	for i in 4000:
+		s.tick(1.0)
+	var ok := s.energy == 0.0 and s.air == 0.0 and low.size() == 2 and s.machine_speed() > 0.0
+	ok = ok and not s.charge("quartz") and s.clean_air() and s.air == 1.0
+	s.add_stone(&"quartz")
+	ok = ok and s.charge("quartz") and is_equal_approx(s.energy, GameState.QUARTZ_CHARGE) and s.stones.is_empty()
+	s.add_powder(1)
+	return ok and s.charge("powder") and s.powder == 0 and not s.charge("powder")
+
+
+func test_people_make_the_small_differences_they_promise() -> bool:
+	var a := GameState.new("mira", 1)
+	var b := GameState.new("asya", 1)
+	var c := GameState.new("leyla", 1)
+	for s: GameState in [a, b, c]:
+		s.tick(100.0)
+	return CharacterData.PEOPLE.size() == 8 and a.energy > b.energy and b.air > a.air and c.word_level() == 1 and a.word_level() == 0 \
+		and CharacterData.ORDER.size() == 8 and CharacterData.ORDER.all(func(id: String) -> bool: return CharacterData.PEOPLE.has(id))
+
+
+func test_drones_fill_the_bin_and_the_laser_cracks() -> bool:
+	var s := _rich()
+	s.rooms[Vector2i(-1, 0)] = "dron"
+	s.tick(GameState.DRONE_TRIP + 1.0)
+	var one := s.bin.size() == 1
+	for i in 30:
+		s.energy = 1.0
+		s.tick(GameState.DRONE_TRIP)
+	var full := s.bin.size() == s.bin_size()
+	s.give_tool("laser")
+	var seen := s.stones.size()
+	for i in 5:
+		s.energy = 1.0
+		s.tick(GameState.LASER_TIME + 1.0)
+	return one and full and s.stones.size() > seen and s.stones.all(func(x: Dictionary) -> bool: return x["quality"] != "kusursuz")
+
+
+func test_a_saved_game_comes_back_the_same() -> bool:
+	var s := _rich(543)
+	s.build_room("depo", Vector2i(-1, 1))
+	s.stats["visits"] = 2
+	s.stats["cracked"] = 20
+	_fill(s, &"lapis", 3, "kusursuz", 133)
+	s.add_order(OrderBook.make(s, s.rng))
+	s.add_geode({"shell": "arduvaz_mavi", "dusty": true, "grams": 90, "memory": ""})
+	s.add_memory_geode("su_canlari")
+	s.take_geode()                              # one lies on the bench: it must not be lost
+	s.memories["teras"] = "open"
+	s.trust["zub"] = 11
+	s.energy = 0.42
+	s.flags["words_1"] = true
+	s.play_time = 1234.5
+	var text := JSON.stringify(s.to_dict())
+	var t := GameState.from_dict(JSON.parse_string(text))
+	var a := JSON.stringify(s.to_dict())
+	var b := JSON.stringify(t.to_dict())
+	return a == b and t.bin.size() == 2 and t.has_memory_geode() and t.rooms[Vector2i(-1, 1)] == "depo" and t.count(&"lapis") == 3 \
+		and t.trust_level("zub") == 2 and t.stone(s.stones[0]["id"])["grams"] == 133 and t.rng.randi() == s.rng.randi()
+
+
+func test_save_files_are_written_listed_and_survive_rubbish() -> bool:
+	var keep := SaveStore.folder
+	SaveStore.folder = "user://test_kayit_%d" % OS.get_process_id()
+	var s := _rich(77)
+	var ok := SaveStore.latest() == "" and SaveStore.load_state("1") == null and SaveStore.summary("2").is_empty()
+	ok = ok and SaveStore.write("1", s) and SaveStore.exists("1") and SaveStore.load_state("1").money == 77 and SaveStore.latest() == "1"
+	ok = ok and SaveStore.summary("1")["character"] == "defne"
+	var f := FileAccess.open(SaveStore.path("2"), FileAccess.WRITE)
+	f.store_string("{ not json")
+	f.close()
+	ok = ok and SaveStore.load_state("2") == null and SaveStore.latest() == "1"
+	for slot in SaveStore.SLOTS:
+		SaveStore.erase(slot)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveStore.folder))
+	SaveStore.folder = keep
+	return ok

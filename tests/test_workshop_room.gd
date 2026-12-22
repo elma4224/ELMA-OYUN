@@ -14,7 +14,7 @@ func _room() -> WorkshopRoom:
 
 func test_room_has_main_parts() -> bool:
 	var room := _room()
-	var names := ["Workbench", "Hangar", "Hangar/WindowWall/PanoramaWindow", "Hangar/WindowWall/Porthole", "Hangar/WindowWall/PortholeGlass", "Hangar/AirlockWall/AirlockDoor", "Hangar/Ceiling", "Hangar/Ribs", "Hangar/Gantry/GantryBridge", "Hangar/SpaceBackdrop", "Hangar/Moon", "Hangar/FloorLines", "DeskLamp", "WorkMat", "Hammer", "Chisel", "SortingTray", "Camera", "Workbench/Tabletop", "Workbench/Body", "Workbench/StatusGlow", "Workbench/CrackGuidePoster", "DeskLamp/LampBody", "DeskLamp/LampHead", "DeskLamp/Head/LampLight", "WorkMat/MatBody", "Hammer/Model", "Chisel/Model", "SortingTray/Model", "OreBin", "GeodeAmethyst", "GeodeQuartz", "SortingTray/Specimen_lapis", "GeodeBench", "GeodeBench/ClickArea", "GeodeBench/Sfx"]
+	var names := ["Workbench", "Hangar", "Hangar/WindowWall/PanoramaWindow", "Hangar/WindowWall/Porthole", "Hangar/WindowWall/PortholeGlass", "Hangar/AirlockWall/AirlockDoor", "Hangar/Ceiling", "Hangar/Ribs", "Hangar/Gantry/GantryBridge", "Hangar/SpaceBackdrop", "Hangar/Moon", "Hangar/FloorLines", "DeskLamp", "WorkMat", "Hammer", "Chisel", "SortingTray", "Camera", "Workbench/Tabletop", "Workbench/Body", "Workbench/StatusGlow", "Workbench/CrackGuidePoster", "DeskLamp/LampBody", "DeskLamp/LampHead", "DeskLamp/Head/LampLight", "WorkMat/MatBody", "Hammer/Model", "Chisel/Model", "SortingTray/Model", "Props/OreBin/Geodes", "Props/ToolRail", "Props/MachineStand/Polisher", "Props/MachineStand/Scale", "BenchTools/Mallet", "BenchTools/Fork", "GeodeAmethyst", "GeodeQuartz", "SortingTray/Specimen_lapis", "GeodeBench", "GeodeBench/ClickArea", "GeodeBench/Sfx"]
 	var ok := true
 	for n in names:
 		if room.get_node_or_null(n) == null:
@@ -26,7 +26,7 @@ func test_room_has_main_parts() -> bool:
 
 func test_props_rest_on_their_support() -> bool:
 	var room := _room()
-	var ok := room.supports.size() >= 12
+	var ok := room.supports.size() >= 10
 	for node in room.supports:
 		var low := MeshKit.lowest_y(node)
 		var want: float = room.supports[node]

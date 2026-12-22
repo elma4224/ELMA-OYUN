@@ -167,7 +167,7 @@ func test_room_is_closed_and_holds_the_player() -> bool:
 	var room: WorkshopRoom = await _room()
 	var p := room.player
 	var ok := true
-	var names := ["RoomBounds/Floor", "RoomBounds/Ceiling", "RoomBounds/WindowWall", "RoomBounds/SideWallL", "RoomBounds/SideWallR", "RoomBounds/VaultL", "RoomBounds/VaultR", "RoomBounds/AirlockWall0", "RoomBounds/AirlockWall1", "RoomBounds/AirlockWall2", "WorkbenchBody/Box0", "StorageCratesBody/Box0", "StorageCratesBody/Box1", "OreBinBody/Box0", "SideCrateBody/Box0", "AirlockDoorBody/Box0"]
+	var names := ["RoomBounds/Floor", "RoomBounds/Ceiling", "RoomBounds/WindowWall", "RoomBounds/SideWallL", "RoomBounds/SideWallR", "RoomBounds/VaultL", "RoomBounds/VaultR", "RoomBounds/AirlockWall0", "RoomBounds/AirlockWall1", "RoomBounds/AirlockWall2", "WorkbenchBody/Box0", "Props/CrateLarge/CrateLargeBody/Box0", "Props/TradeKiosk/TradeKioskBody/Box0", "Props/OreBin/OreBinBody/Box0", "Props/ResearchConsole/ResearchConsoleBody/Box0", "AirlockDoorBody/Box0"]
 	for s in ["L", "R"]:
 		for part in ["SideA", "SideB", "Back", "Top"]:
 			names.append("RoomBounds/Alcove%s%s" % [s, part])
@@ -177,7 +177,7 @@ func test_room_is_closed_and_holds_the_player() -> bool:
 			push_error("missing collision: %s" % n)
 			ok = false
 	ok = ok and (room.get_node("RoomBounds") as StaticBody3D).collision_layer == WorkshopPlayer.LAYER_WORLD
-	for b in ["WorkbenchBody", "StorageCratesBody", "OreBinBody", "SideCrateBody", "AirlockDoorBody"]:
+	for b in ["WorkbenchBody", "Props/CrateLarge/CrateLargeBody", "Props/OreBin/OreBinBody", "Props/BeamConsole/BeamConsoleBody", "AirlockDoorBody"]:
 		ok = ok and (room.get_node(b) as StaticBody3D).collision_layer == WorkshopPlayer.LAYER_PROPS
 	ok = ok and p.collision_mask == WorkshopPlayer.LAYER_WORLD | WorkshopPlayer.LAYER_PROPS
 	var r := p.body_radius
@@ -187,8 +187,6 @@ func test_room_is_closed_and_holds_the_player() -> bool:
 	var z_min := Hangar.WIN_Z + Hangar.WIN_CLEAR + r
 	var z_max := Hangar.DOOR_Z - Hangar.DOOR_CLEAR - r
 	var alcove_end := Hangar.DOOR_Z + Hangar.ALCOVE_D - Hangar.ALCOVE_CLEAR - r
-	var cp := WorkshopRoom.CRATES_POS
-	var ob := WorkshopRoom.ORE_BIN_POS
 	# walk into every wall, corner, alcove, the bench and the floor props: always stopped in time
 	var runs := [
 		[WorkshopRoom.SPAWN, Vector2(0, -1), "bench"],
@@ -206,10 +204,12 @@ func test_room_is_closed_and_holds_the_player() -> bool:
 		[Vector3(-5.04, 0, 7.0), Vector2(1, 1), "left alcove corner"],
 		[Vector3(5.04, 0, 7.0), Vector2(1, 1), "right alcove corner"],
 		[Vector3(-4.6, 0, 7.0), Vector2(1, 0), "out of the alcove sideways"],
-		[Vector3(cp.x - 0.05, 0, cp.z + 1.9), Vector2(0, -1), "crate stack"],
-		[Vector3(cp.x + 0.65, 0, cp.z + 1.9), Vector2(0, -1), "single crate"],
-		[Vector3(ob.x, 0, ob.z + 1.9), Vector2(0, -1), "ore bin"],
-		[Vector3(ob.x + 0.7, 0, ob.z + 1.9), Vector2(0, -1), "side crate"],
+		[Vector3(-5.6, 0, -3.6), Vector2(-1, 0), "crate stack"],
+		[Vector3(-5.4, 0, -0.7), Vector2(-1, 0), "trade kiosk"],
+		[Vector3(-2.16, 0, -2.6), Vector2(0, -1), "ore bin"],
+		[Vector3(-4.3, 0, -1.6), Vector2(0, -1), "beam seat"],
+		[Vector3(4.6, 0, -1.2), Vector2(1, 0), "research desk"],
+		[Vector3(5.6, 0, -2.6), Vector2(0, -1), "sample shelf"],
 		[Vector3(1.25, 0, 1.4), Vector2(0, -1), "beside the bench"],
 	]
 	for run in runs:
@@ -228,12 +228,8 @@ func test_room_is_closed_and_holds_the_player() -> bool:
 				if pos.x >= a.x + Hangar.ALCOVE_CLEAR + r - 0.01 and pos.x <= a.y - Hangar.ALCOVE_CLEAR - r + 0.01 and pos.z <= alcove_end + 0.01:
 					nook = true
 			var inside := (hall or nook) and pos.y > -0.02 and pos.y < 0.05
-			for b in room.blockers:
-				var box: AABB = room.blockers[b]
-				var dx := maxf(maxf(box.position.x - pos.x, pos.x - box.end.x), 0.0)
-				var dz := maxf(maxf(box.position.z - pos.z, pos.z - box.end.z), 0.0)
-				if Vector2(dx, dz).length() < r - 0.02:
-					inside = false
+			if _in_a_blocker(room, pos, r - 0.02):
+				inside = false
 			if not inside:
 				push_error("%s: the player got through at %s" % [run[2], pos])
 				ok = false
@@ -248,13 +244,34 @@ func test_room_is_closed_and_holds_the_player() -> bool:
 		p.move_step(STEP, Vector2(0, 1))
 	var door_face := Hangar.DOOR_Z - Hangar.DOOR_CLEAR - 0.04
 	ok = ok and absf(p.position.z - (door_face - r)) < 0.03
-	p.position = Vector3(-5.04, 0, 4.5)
+	p.position = Vector3(4.6, 0, 4.5)            # between the tea crate and the side table
 	p.velocity = Vector3.ZERO
 	for s in 200:
 		p.move_step(STEP, Vector2(0, 1))
 	ok = ok and absf(p.position.z - alcove_end) < 0.03
 	room.free()
 	return ok
+
+
+## Whether a body of radius `r` at `pos` overlaps a solid box. Turned pieces
+## are measured in their own space.
+func _in_a_blocker(room: WorkshopRoom, pos: Vector3, r: float) -> bool:
+	var props := room.props
+	for b: String in room.blockers:
+		var n := b.get_slice("/", 0).trim_suffix("Body")
+		var box: AABB = room.blockers[b]
+		var p := pos
+		if props.bodies.has(n):
+			var cs := (props.bodies[n] as StaticBody3D).get_node("Box0") as CollisionShape3D
+			box = AABB(cs.position - (cs.shape as BoxShape3D).size / 2.0, (cs.shape as BoxShape3D).size)
+			p = (props.pieces[n] as Node3D).transform.affine_inverse() * pos
+		if box.position.y > p.y + 1.72 or box.end.y < p.y:
+			continue
+		var dx := maxf(maxf(box.position.x - p.x, p.x - box.end.x), 0.0)
+		var dz := maxf(maxf(box.position.z - p.z, p.z - box.end.z), 0.0)
+		if Vector2(dx, dz).length() < r:
+			return true
+	return false
 
 
 func test_walking_feels_soft_and_the_view_is_clamped() -> bool:
@@ -319,14 +336,17 @@ func test_e_hooks_report_what_the_player_uses() -> bool:
 	var used: Array = []
 	p.player_interacted.connect(func(id: String) -> void: used.append(id))
 	var ok := true
-	var cp := WorkshopRoom.CRATES_POS
-	var ob := WorkshopRoom.ORE_BIN_POS
+	var at := func(n: String) -> Vector3: return room.props.room_box(n).get_center()
 	var spots := [
 		[Vector3(0.1, 0, 1.15), Vector3(0.0, Workbench.TOP_Y, 0.05), "workbench"],
-		[Vector3(cp.x + 0.2, 0, cp.z + 1.2), (room.get_node("StorageCratesBody/Box0") as Node3D).position, "storage_crates"],
-		[Vector3(cp.x + 0.65, 0, cp.z + 1.1), (room.get_node("StorageCratesBody/Box1") as Node3D).position, "storage_crates"],
-		[Vector3(ob.x, 0, ob.z + 1.2), (room.get_node("OreBinBody/Box0") as Node3D).position, "geode_crate"],
-		[Vector3(ob.x + 0.7, 0, ob.z + 1.2), (room.get_node("SideCrateBody/Box0") as Node3D).position, ""],
+		[Vector3(-5.7, 0, -3.9), at.call("CrateLarge"), "storage_crates"],
+		[Vector3(-5.7, 0, -3.3), at.call("CrateSmall"), "storage_crates"],
+		[Vector3(-2.16, 0, -3.2), at.call("OreBin"), "geode_crate"],
+		[Vector3(-5.6, 0, -0.72), at.call("TradeKiosk"), "trade_kiosk"],
+		[Vector3(5.4, 0, -0.4), at.call("ResearchConsole"), "research_desk"],
+		[Vector3(-3.4, 0, -3.5), at.call("BeamConsole"), "beam_console"],
+		[Vector3(5.7, 0, 4.9), at.call("Whiteboard"), "station_plan"],
+		[Vector3(3.6, 0, -3.8), at.call("HydroPlanter"), ""],
 		[Vector3(0.4, 0, 5.0), Vector3(0.4, 1.4, Hangar.DOOR_Z), "airlock_door"],
 		[Vector3(-5.04, 0, 6.6), Vector3(-5.04, 1.2, Hangar.DOOR_Z + Hangar.ALCOVE_D), ""],
 		[Vector3(-4.5, 0, 2.0), Vector3(-7.0, 1.2, 2.0), ""],
@@ -345,8 +365,7 @@ func test_e_hooks_report_what_the_player_uses() -> bool:
 		if seen != id or did != (id != "") or used != ([id] if id != "" else []) or not hint_ok:
 			push_error("looking at %s from %s: got '%s', used %s, hint '%s'" % [s[1], s[0], seen, used, p.hud.hint.text])
 			ok = false
-		# only the bench starts the glide; the crates, the ore bin and the
-		# locked airlock just report
+		# only the bench starts the glide; everything else just reports
 		ok = ok and p.is_transitioning() == (id == "workbench")
 		_finish_glide(p)
 	# at the bench, E uses nothing

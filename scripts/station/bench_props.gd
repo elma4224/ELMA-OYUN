@@ -12,6 +12,8 @@ const MAT_THICK := 0.012
 const TRAY_SIZE := Vector2(0.32, 0.21)
 const TRAY_FLOOR := 0.018
 const TRAY_MINERALS := [&"amethyst", &"lapis", &"turquoise", &"citrine"]
+const TRAY_SPOTS := 16                 # stones shown in it: four in each compartment
+const TRAY_STONE := 0.02               # their size (radius, m)
 
 
 ## Dark slate rubber work mat, 0.72 x 0.44 m: grid channels and a raised soft
@@ -47,15 +49,23 @@ static func tray_slot(k: int) -> Vector3:
 	return Vector3((posmod(k, 2) - 0.5) * TRAY_SIZE.x / 2.0, TRAY_FLOOR, (int(posmod(k, 4) / 2) - 0.5) * TRAY_SIZE.y / 2.0)
 
 
-## The separate sorting tray (a purchasable upgrade, its own model): four
-## compartments, one natural specimen in each.
-static func sorting_tray(seed_value := 4) -> Node3D:
+## Where stone `i` (0 .. TRAY_SPOTS - 1) lies, in tray space: one per
+## compartment first, then the next round.
+static func tray_spot(i: int) -> Vector3:
+	var round_no := int(posmod(i, TRAY_SPOTS) / 4.0)
+	var off: Vector2 = [Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1)][round_no]
+	return tray_slot(i) + Vector3(off.x * 0.034, 0, off.y * 0.022)
+
+
+## The separate sorting tray (its own model): four compartments, with one
+## natural specimen in each when `filled`.
+static func sorting_tray(seed_value := 4, filled := true) -> Node3D:
 	var root := Node3D.new()
 	root.name = "SortingTray"
 	root.add_child(GlbModels.mesh_instance(PROP_MODELS % "sorting_tray", "sorting_tray", "Model"))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var kinds: Array = TRAY_MINERALS
+	var kinds: Array = TRAY_MINERALS if filled else []
 	for k in kinds.size():
 		var sp := Minerals.specimen(kinds[k], 0.026, seed_value * 10 + k)
 		root.add_child(sp)
@@ -83,7 +93,7 @@ static func geode_half(radius: float, seed_value: int, mineral: StringName) -> N
 	var root := Node3D.new()
 	root.name = "GeodeHalf"
 	root.set_meta("mineral", mineral)
-	var shells: Array = GeodeBench.SHELLS.keys()
+	var shells: Array = GeodeBench.SHELLS.keys().slice(0, 4)      # the everyday shells
 	var shell_id: String = shells[posmod(seed_value, shells.size())]
 	root.set_meta("shell", shell_id)
 	root.add_child(GeodeModels.shell_half(shell_id, GeodeModels.LOWER, radius))

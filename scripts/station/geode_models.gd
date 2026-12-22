@@ -10,6 +10,7 @@ extends RefCounted
 const SHELL_PATH := "res://assets/models/geodes/%s.glb"
 const MINERAL_PATH := "res://assets/models/minerals/%s.glb"
 const CHIP_PATH := "res://assets/models/chips/rock_chips.glb"
+const MEMORY_PATH := "res://assets/models/minerals/memory_crystal.glb"
 const SHELL_R0 := 0.063          # outer radius the shells are modelled at (build_geodes.py R0)
 const MINERAL_R0 := 0.04         # horizontal radius the minerals are modelled at (build_minerals.py)
 const CHIP_R0 := 0.01            # chip size the chips are modelled at (build_minerals.py)
@@ -150,6 +151,18 @@ static func mineral_stone(id: StringName, size: float) -> MeshInstance3D:
 	mi.mesh = m.get(String(id), m.values()[0] if not m.is_empty() else null)
 	mi.scale = Vector3.ONE * (size / MINERAL_R0)
 	return mi
+
+
+## The crystal inside a memory stone, `size` metres in radius, base at y = 0.
+static func memory_crystal(size: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "MemoryCrystal"
+	var mi := MeshInstance3D.new()
+	mi.name = "Stone"
+	mi.mesh = meshes(MEMORY_PATH).get("MemoryCrystal")
+	mi.scale = Vector3.ONE * (size / MINERAL_R0)
+	root.add_child(mi)
+	return root
 
 
 ## One of the Blender rock chips, sized `size`, tinted `col` (a duplicated

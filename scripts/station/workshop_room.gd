@@ -3,9 +3,13 @@ extends Node3D
 ## The workshop: a large closed hangar (Hangar, Paket 3: 14.40 x 11.52 x 4.80 m,
 ## window wall with two panorama windows and the porthole, airlock wall with
 ## the closed double door and two alcoves, ribbed vault, gantry crane) with the
-## workbench as an island in the middle and the stones on it, supply crates on
-## the left and an ore bin on the right (both temporary, until Paket 4), lit by
-## a soft warm lamp, cream-amber ceiling strips and cool light from the windows.
+## workbench as an island in the middle, its tool rail (BenchTools) and the
+## stones on it, everything around it placed by HangarProps, lit by a soft warm
+## lamp, cream-amber ceiling strips and cool light from the windows.
+## With a GameState (`state`, set before build) the bench takes its geodes from
+## the ore bin, stones land in the tray and only the owned tools hang on the
+## rail. Without one the room stands alone: every tool, random geodes (tests,
+## pictures).
 ## The player walks the hangar in first person (WorkshopPlayer) and sits down
 ## at the bench with E; geode cracking then happens on the work mat (GeodeBench).
 ## The walls, alcoves, floor, ceiling, the bench and the floor props collide.
@@ -31,10 +35,12 @@ const BENCH_VIEW := [Vector3(0.05, 1.5, 0.98), Vector3(0.0, 0.93, -0.06), 52.0]
 ## across the hangar at the bench and the window wall. (yaw, pitch) in degrees.
 const SPAWN := Vector3(0.0, 0.0, 4.3)
 const SPAWN_LOOK := Vector2(0.0, -7.0)
-## Temporary floor props (Paket 4 replaces them): supply crates at the front
-## left by the windows, the ore bin and a crate on the right.
-const CRATES_POS := Vector3(-6.2, 0.0, -3.7)
-const ORE_BIN_POS := Vector3(5.7, 0.0, -2.5)
+## Machines on the stand beside the bench (stand space) once they are bought.
+const POLISHER_AT := Vector3(-0.2, 0.0, 0.01)
+const SCALE_AT := Vector3(0.27, 0.0, 0.0)
+const STAND_TOP := 0.866
+const VACUUM_AT := Vector3(0.64, 0.0, 0.345)     # on the bench, front right
+const BENCH_TOOLS := "res://assets/models/tools/bench_tools.glb"
 ## Lights: cream-amber fills under the ceiling strips, cool light at the windows.
 const STRIP_FILLS := [Vector3(-2.88, 4.2, -2.16), Vector3(2.88, 4.2, -2.16), Vector3(-2.88, 4.2, 3.6), Vector3(2.88, 4.2, 3.6)]
 const STRIP_COLOUR := Color("f3dfc0")
@@ -52,9 +58,13 @@ var geode_bench: GeodeBench
 var camera: Camera3D
 var player: WorkshopPlayer
 var hangar: Hangar
-var _storage: Array = []                  # left supply crates, as stacks: [[crate, ...], ...]
-var _ore_bin: Node3D
-var _side_crate: Node3D
+var props: HangarProps
+var tools: BenchTools
+var state: GameState
+var tray: Node3D
+var machines := {}                        # tool id -> Node3D on the stand
+var _tray_stones := {}                    # stone id -> [spot index, node]
+var _refilling := false
 var _built := false
 
 
@@ -78,12 +88,17 @@ func build() -> void:
 	bench.name = "Workbench"
 	add_child(bench)
 	bench.build()
-	_build_floor_props()
+	props = HangarProps.new()
+	props.name = "Props"
+	add_child(props)
+	props.build()
 	_build_desk_props()
+	_build_machines()
 	_build_lights()
 	_build_camera()
 	_build_collisions()
 	_build_player()
+	_bind_state()
 
 
 func _read_args() -> void:
@@ -141,19 +156,6 @@ func _build_environment() -> void:
 	add_child(we)
 
 
-func _build_floor_props() -> void:
-	# left, by the windows: stacked supply crates; right: ore bin full of
-	# uncracked geodes + a crate (temporary until the Paket 4 models)
-	var c := CRATES_POS
-	var low_crate := place(RoomParts.crate(), c + Vector3(-0.05, 0, 0.06), 0.0, 4.0)
-	var top_crate := place(RoomParts.crate(Vector3(0.5, 0.36, 0.4)), c + Vector3(-0.03, 0.6, 0.06), 0.42, -7.0)
-	top_crate.name = "CrateTop"
-	var single := place(RoomParts.crate(Vector3(0.48, 0.34, 0.4)), c + Vector3(0.65, 0, 0.0), 0.0, 12.0)
-	_storage = [[low_crate, top_crate], [single]]
-	_ore_bin = place(RoomParts.ore_bin(), ORE_BIN_POS, 0.0, -8.0)
-	_side_crate = place(RoomParts.crate(Vector3(0.52, 0.4, 0.42)), ORE_BIN_POS + Vector3(0.7, 0, -0.15), 0.0, 3.0)
-
-
 func _build_desk_props() -> void:
 	var top := Workbench.TOP_Y
 	var mat := place(BenchProps.work_mat(), Vector3(MAT_POS.x, top, MAT_POS.y), top)
@@ -171,12 +173,22 @@ func _build_desk_props() -> void:
 		var sp := Minerals.specimen(row[i], SPECIMEN_SIZE, 30 + i)
 		place(sp, Vector3(-0.14 + i * 0.12, top, 0.185), mat_top, -20.0 + i * 25.0)
 	var hammer := place(BenchProps.hammer(), Vector3(0.53, top, 0.12), top, -60.0)
-	var tray := place(BenchProps.sorting_tray(), Vector3(-0.56, top, -0.17), top, 4.0)
+	tray = place(BenchProps.sorting_tray(4, state == null), Vector3(-0.56, top, -0.17), top, 4.0)
 	# the geode on the mat and the closed ones waiting behind it
 	geode_bench = GeodeBench.new()
 	geode_bench.name = "GeodeBench"
 	add_child(geode_bench)
+	if state != null:
+		geode_bench.supply = state.take_geode
+		geode_bench.tray_room = state.tray_free
+		geode_bench.tray_target = func() -> Vector3: return BenchProps.tray_spot(_free_tray_spot())
+		geode_bench.tolerance_mult = CharacterData.effect(state.character, "tolerance", 1.0)
+		geode_bench.miss_mult = CharacterData.effect(state.character, "miss", 1.0)
 	geode_bench.setup(hammer, chisel, tray, mat_top, top, ACTIVE_SLOT, QUEUE_SLOTS, randi() % 100000 + 1)
+	tools = BenchTools.new()
+	tools.name = "BenchTools"
+	add_child(tools)
+	tools.setup(geode_bench)
 	var lamp_dir := (MAT_POS + Vector2(0.03, -0.07)) - LAMP_POS
 	var yaw := rad_to_deg(atan2(lamp_dir.y, -lamp_dir.x))
 	place(RoomParts.desk_lamp(), Vector3(LAMP_POS.x, top, LAMP_POS.y), top, yaw)
@@ -185,6 +197,110 @@ func _build_desk_props() -> void:
 	poster = BenchProps.crack_guide_poster()
 	bench.add_child(poster)
 	poster.position = Vector3(POSTER_POS.x, top, POSTER_POS.y)
+
+
+## The machines wait for their buyer: built once, shown when owned.
+func _build_machines() -> void:
+	var stand := props.pieces["MachineStand"] as Node3D
+	var polisher := Node3D.new()
+	polisher.name = "Polisher"
+	polisher.add_child(GlbModels.mesh_instance(BENCH_TOOLS, "Polisher", "Model"))
+	var wheel := GlbModels.mesh_instance(BENCH_TOOLS, "PolishWheel", "Wheel")
+	wheel.position = Vector3(0.15, 0.19, 0.0)
+	polisher.add_child(wheel)
+	stand.add_child(polisher)
+	polisher.position = POLISHER_AT + Vector3(0, STAND_TOP, 0)
+	var scale_node := Node3D.new()
+	scale_node.name = "Scale"
+	scale_node.add_child(GlbModels.mesh_instance(BENCH_TOOLS, "Scale", "Model"))
+	stand.add_child(scale_node)
+	scale_node.position = SCALE_AT + Vector3(0, STAND_TOP, 0)
+	var vacuum := Node3D.new()
+	vacuum.name = "Vacuum"
+	vacuum.add_child(GlbModels.mesh_instance(BENCH_TOOLS, "Vacuum", "Model"))
+	add_child(vacuum)
+	vacuum.position = VACUUM_AT + Vector3(0, Workbench.TOP_Y + 0.002, 0)
+	vacuum.rotation_degrees.y = 172.0
+	machines = {"polisher": polisher, "scale": scale_node, "vacuum": vacuum}
+
+
+# --- the game state ----------------------------------------------------------------
+
+func _bind_state() -> void:
+	if state == null:
+		tools.set_owned(ToolData.RAIL)
+		props.show_bin(["standart_gri", "arduvaz_mavi", "kumtasi_kehribar", "standart_gri", "demir_murdum", "kumtasi_kehribar", "standart_gri", "arduvaz_mavi", "standart_gri"])
+		return
+	_show_tools()
+	_show_tray()
+	_show_bin()
+	state.tool_added.connect(func(_id: String) -> void: _show_tools())
+	state.stones_changed.connect(_show_tray)
+	state.bin_changed.connect(_on_bin_changed)
+	geode_bench.geode_opened.connect(_on_geode_opened)
+	geode_bench.mineral_collected.connect(_on_mineral_collected)
+	geode_bench.memory_opened.connect(func(id: String, _at: Vector3) -> void: state.find_memory(id))
+	geode_bench.memory_taken.connect(func(_id: String) -> void: state.geode_done(geode_bench.info_of(geode_bench.active)))
+
+
+func _on_geode_opened(_mineral: String, _shell: String, _rarity: String, _integrity: int, q: String, _mult: float, _at: Vector3) -> void:
+	state.record_crack(q)
+	if state.has_tool("vacuum"):
+		state.add_powder(1)
+
+
+func _on_mineral_collected(mineral: String, _shell: String, _rarity: String, _integrity: int, q: String, _mult: float) -> void:
+	var info := geode_bench.info_of(geode_bench.active)
+	state.add_stone(StringName(mineral), q, int(info.get("grams", 100)))
+	state.geode_done(info)
+
+
+func _show_tools() -> void:
+	tools.set_owned(state.tools)
+	for id in machines:
+		(machines[id] as Node3D).visible = state.has_tool(id)
+
+
+func _show_bin() -> void:
+	props.show_bin(state.bin.map(func(g: Dictionary) -> String: return g["shell"]))
+
+
+## The bin fills or empties: show it, and let the bench take what it can hold.
+func _on_bin_changed() -> void:
+	if _refilling:
+		return
+	_refilling = true
+	geode_bench.refill()
+	_refilling = false
+	_show_bin()
+
+
+func _free_tray_spot() -> int:
+	var used := _tray_stones.values().map(func(e: Array) -> int: return e[0])
+	for i in BenchProps.TRAY_SPOTS:
+		if not i in used:
+			return i
+	return BenchProps.TRAY_SPOTS - 1
+
+
+## One small specimen in the tray per stone that lies there.
+func _show_tray() -> void:
+	var here := state.in_place("tray")
+	var ids := here.map(func(s: Dictionary) -> int: return s["id"])
+	for id in _tray_stones.keys():
+		if not id in ids:
+			(_tray_stones[id][1] as Node3D).queue_free()
+			_tray_stones.erase(id)
+	for s: Dictionary in here:
+		if _tray_stones.has(s["id"]) or _tray_stones.size() >= BenchProps.TRAY_SPOTS:
+			continue
+		var k := _free_tray_spot()
+		var sp := Minerals.specimen(StringName(s["mineral"]), BenchProps.TRAY_STONE, int(s["id"]))
+		tray.add_child(sp)
+		sp.position = BenchProps.tray_spot(k)
+		sp.rotation_degrees.y = float(posmod(int(s["id"]) * 67, 360))
+		MeshKit.rest_on(sp, BenchProps.TRAY_FLOOR)
+		_tray_stones[s["id"]] = [k, sp]
 
 
 func _build_lights() -> void:
@@ -301,12 +417,7 @@ func _build_collisions() -> void:
 	var bench_box := _bounds([bench])
 	var above := AABB(Vector3(bench_box.position.x, bench_box.end.y, bench_box.position.z), Vector3(bench_box.size.x, 0.55, bench_box.size.z))
 	_prop_body("WorkbenchBody", "workbench", [bench_box, above])
-	var stacks: Array = []
-	for stack in _storage:
-		stacks.append(_bounds(stack))
-	_prop_body("StorageCratesBody", "storage_crates", stacks)
-	_prop_body("OreBinBody", "geode_crate", [_bounds([_ore_bin])])
-	_prop_body("SideCrateBody", "", [_bounds([_side_crate])])
+	blockers.merge(props.build_bodies())
 	# the closed airlock door: a thin face just in front of the wall face
 	var dw := Hangar.DOOR_OPEN.x / 2.0 + 0.24
 	_prop_body("AirlockDoorBody", "airlock_door", [AABB(Vector3(-dw, 0.0, face - 0.04), Vector3(2.0 * dw, Hangar.DOOR_OPEN.y + 0.24, 0.04))])
