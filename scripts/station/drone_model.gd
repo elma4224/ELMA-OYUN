@@ -356,8 +356,12 @@ func cargo_place(i: int) -> Vector3:
 	return CARGO[clampi(i, 0, CARGO.size() - 1)]
 
 
-## The node of a caught stone moves into the cage (drone space).
+## A caught stone belongs to the cage now. One that hangs nowhere yet is put
+## into the next free place.
 func add_cargo(node: Node3D) -> void:
+	if node.get_parent() == null:
+		hull.add_child(node)
+		node.position = cargo_place(cargo.size())
 	cargo.append(node)
 
 

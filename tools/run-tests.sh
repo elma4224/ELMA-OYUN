@@ -84,6 +84,11 @@ if [ "$boot" -ne 0 ] || grep -qE "SCRIPT ERROR|Parse Error|Failed to load" "$wor
 	cat "$work/boot.log"
 	echo "FAIL: boot test (exit $boot or script errors while running the game)" >&2
 	code=1
+elif grep -qE "(leaked|still in use) at exit" "$work/boot.log"; then
+	# a node that was made and never put into the scene: the exported game can crash over it when it closes
+	cat "$work/boot.log"
+	echo "FAIL: boot test (something was left over when the game closed; run it with --verbose to see what)" >&2
+	code=1
 else
 	echo "PASS boot test"
 fi
