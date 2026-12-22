@@ -5,6 +5,10 @@ extends UiScreen
 signal changed(key: String)
 
 
+## The piano's recording is free to use only when its maker is named here.
+const CREDITS := "Müzik ve sesler bu oyun için yazıldı. Çalgılar gerçek kayıtlardan: Salamander Grand Piano (Alexander Holm, CC BY 3.0, uyarlandı) ve VS Chamber Orchestra: Community Edition (Sam Gossner, Simon Dalzell, CC0). Yazılar: Barlow (Jeremy Tribby) ve Patrick Hand (Patrick Wagesreiter), SIL Open Font License. Oyun Godot Engine ile yapıldı."
+
+
 func setup() -> void:
 	make_sheet("Ayarlar", Vector2(940, 560))
 	var sc := UiKit.scroller()
@@ -37,6 +41,11 @@ func setup() -> void:
 	b.add_child(UiKit.rule())
 	for k: Array in [["W A S D", "Yürü"], ["Shift", "Hızlı yürü"], ["E", "Kullan"], ["Q", "Tezgâhtan kalk"], ["1 - 8", "Alet seç"], ["J", "Defter"], ["Esc", "Duraklat"]]:
 		b.add_child(UiKit.row(12, [UiKit.grow(UiKit.text(k[1], 17)), UiKit.key(k[0], 15)]))
+	var low := sc[1] as VBoxContainer
+	low.add_child(UiKit.gap(10))
+	low.add_child(UiKit.heading("Kaynaklar", 27))
+	low.add_child(UiKit.rule())
+	low.add_child(UiKit.para(CREDITS, 16, UiKit.INK_SOFT))
 
 
 func _choice(caption: String, key: String, options: Array) -> Control:

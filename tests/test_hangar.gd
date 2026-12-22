@@ -122,6 +122,8 @@ func test_modules_are_blender_kits_with_baked_materials() -> bool:
 	for path in [Hangar.WALLS, Hangar.FLOOR, Hangar.CEILING, Hangar.RIBS, Hangar.METAL, Hangar.OPENINGS, Hangar.DOOR, Hangar.GLASS, Hangar.LINES]:
 		for m in GlbModels.meshes(path).values():
 			known[m] = path
+	for m in Airlock._parts().values():                     # the same door, its leaves taken out so that they can slide
+		known[m] = Hangar.DOOR
 	var count := 0
 	var mats := {}
 	for n in room.get_node("Hangar").find_children("*", "GeometryInstance3D", true, false):

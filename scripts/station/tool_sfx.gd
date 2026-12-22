@@ -1,8 +1,10 @@
 class_name ToolSfx
 extends Node
-## Sounds of the bench tools, synthesised once in code like GeodeSfx: a wooden
-## click when a tool is taken, the listener's tick, three working loops
-## (bristles, burner, drill) and the two tones of the tuning fork.
+## Sounds of the bench tools: a wooden click when a tool is taken, the
+## listener's tick, three working loops (bristles, burner, drill) and the two
+## tones of the tuning fork. Recorded ones from assets/audio/bench come first
+## (see GeodeSfx.take); the tones of the fork are always synthesised, because
+## they have to beat exactly.
 
 const RATE := 22050
 const LOOP_DB := {"brush": -20.0, "heat": -21.0, "drill": -19.0}
@@ -32,7 +34,7 @@ func _ready() -> void:
 func _player(node_name: String) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.name = node_name
-	p.bus = &"Sfx" if AudioServer.get_bus_index(&"Sfx") >= 0 else &"Master"
+	p.bus = &"Efekt" if AudioServer.get_bus_index(&"Efekt") >= 0 else &"Master"
 	add_child(p)
 	return p
 
@@ -49,15 +51,16 @@ func _hit(stream: AudioStream, pitch: float, db: float) -> void:
 
 
 func pick() -> void:
-	_hit(_wood(), randf_range(0.94, 1.06), -16.0)
+	_hit(GeodeSfx.take("wood", _wood), randf_range(0.94, 1.06), -13.0)
 
 
 func tick(pitch: float) -> void:
-	_hit(_tap(), pitch, -17.0)
+	_hit(GeodeSfx.take("tap", _tap), pitch, -13.0)
 
 
 func found() -> void:
-	_hit(GeodeSfx.chime_stream("common"), 1.5, -16.0)
+	var path := GeodeSfx.DIR + "chime_common.ogg"
+	_hit(load(path) if ResourceLoader.exists(path) else GeodeSfx.chime_stream("common"), 1.5, -14.0)
 
 
 ## Keeps a working loop going; it stops by itself when no longer called.
@@ -138,9 +141,15 @@ static func _tap() -> AudioStreamWAV:
 
 
 ## Seamless loops: the end is cross-faded into the start.
-static func _loop_stream(id: String) -> AudioStreamWAV:
+static func _loop_stream(id: String) -> AudioStream:
 	if _cache.has(id):
 		return _cache[id]
+	var path := GeodeSfx.DIR + "loop_%s.ogg" % id
+	if ResourceLoader.exists(path):
+		var ogg := load(path) as AudioStreamOggVorbis
+		ogg.loop = true
+		_cache[id] = ogg
+		return ogg
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(id)
 	var n := int(RATE * 1.2)

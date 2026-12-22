@@ -28,7 +28,7 @@ import build_workbench as W  # noqa: E402
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(REPO, "assets", "models", "people")
-SIZE = 2048
+SIZE = 2048                          # texture side; --size for quick tries
 METAL = {"brass": 0.78}
 FACE = {"Head": 2.1, "Eye": 2.4, "Lid": 1.6, "Arm": 1.25, "Word": 2.0, "Stone": 1.8}     # texel share
 
@@ -278,8 +278,9 @@ def bake(pid, parts):
     al, ao = C.image_array(imgs["albedo"]), C.image_array(imgs["ao"])
     k = np.clip(ao[..., :1], 0, 1)
     warm = np.array([1.0, 0.90, 0.97], np.float32)
-    al[..., :3] = al[..., :3] * (0.42 + 0.58 * k) * (warm + (1 - warm) * k)
-    imgs["albedo"] = C.array_image(pid + "_albedo_ao", al)
+    al[..., :3] = np.clip(al[..., :3] * (0.55 + 0.45 * k) * (warm + (1 - warm) * k), 0.03, 0.96)
+    imgs["albedo"].pixels.foreach_set(al.ravel().astype(np.float32))
+    imgs["albedo"].update()
     return mat, imgs
 
 
@@ -288,7 +289,6 @@ def rebuild(mat, imgs, pid):
     for n in list(nt.nodes):
         nt.nodes.remove(n)
     for k in ("albedo", "roughness", "metallic", "normal"):
-        imgs[k].name = "%s_%s" % (pid, k)
         imgs[k].pack()
     C._rebuild_textured(mat, {k: imgs[k] for k in ("albedo", "roughness", "metallic", "normal")}, {"specular": 0.4, "emission_strength": 0.0})
 
@@ -429,7 +429,9 @@ def main(argv):
     ap.add_argument("--tile", type=int, default=560)
     ap.add_argument("--samples", type=int, default=14)
     ap.add_argument("--out", default=OUT)
+    ap.add_argument("--size", type=int, default=SIZE)
     a = ap.parse_args(argv)
+    globals()["SIZE"] = a.size
     for pid in a.only.split(","):
         if a.draft:
             os.makedirs(a.draft, exist_ok=True)

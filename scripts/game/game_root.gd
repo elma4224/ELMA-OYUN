@@ -21,6 +21,7 @@ var hud: GameHud
 var layer: CanvasLayer                 # the pages
 var stack: Array[UiScreen] = []
 var in_menu := true
+var music: MusicBox
 var _curtain: ColorRect
 var _menu_time := 0.0
 var _since_save := 0.0
@@ -47,6 +48,8 @@ func _ready() -> void:
 	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(_curtain)
+	music = MusicBox.new()
+	add_child(music)
 	open_menu()
 
 
@@ -107,6 +110,9 @@ func start(s: GameState) -> void:
 	p.on_escape = open_pause
 	p.player_interacted.connect(_on_used)
 	room.beam.closed.connect(func() -> void: hud.show_mode())
+	room.visit.finished.connect(_on_visit_over)
+	room.visit.ending_reached.connect(_on_ending)
+	s.visitor_waiting.connect(_on_waiting)
 	hud = GameHud.new()
 	add_child(hud)
 	hud.setup(s, room)
@@ -114,6 +120,7 @@ func start(s: GameState) -> void:
 	p.enter_mode(WorkshopPlayer.WALK)
 	_since_save = 0.0
 	s.check_story()
+	_on_waiting(s.caller != "", false)
 	_raise_curtain()
 	started.emit()
 
@@ -143,6 +150,7 @@ func _menu_camera(delta: float) -> void:
 func _process(delta: float) -> void:
 	if room == null:
 		return
+	music.set_mood(_mood())
 	if in_menu:
 		_menu_camera(delta)
 		return
@@ -157,10 +165,21 @@ func _process(delta: float) -> void:
 		room.light.set_power(_dim)
 
 
+## Which music fits what is going on.
+func _mood() -> String:
+	if in_menu:
+		return "menu"
+	if room.visit.is_open():
+		return "gate" if room.visit.visit.get("id", "") == "kapi" else "visit"
+	if room.beam.is_open():
+		return "window"
+	return "bench" if room.player.mode == WorkshopPlayer.BENCH else "walk"
+
+
 func autosave() -> void:
 	_since_save = 0.0
 	_save_soon = false
-	if state.ending == "":
+	if state.ending != "git" and not room.visit.is_open():
 		SaveStore.write("auto", state)
 
 
@@ -171,6 +190,11 @@ func _connect_state() -> void:
 	state.room_added.connect(soon)
 	state.order_done.connect(soon)
 	state.story_changed.connect(soon)
+	state.memory_changed.connect(func(_id: String, status: String) -> void:
+		if status == "open":
+			music.figure("ani"))
+	state.research_done.connect(func(_id: String) -> void: music.figure("bulgu"))
+	state.order_done.connect(func(_o: Dictionary, _on_time: bool) -> void: music.figure("teslim"))
 
 
 # --- pages ---------------------------------------------------------------------------------
@@ -190,7 +214,7 @@ func _pop(s: UiScreen) -> void:
 	if not stack.is_empty():
 		stack[-1].visible = true
 		return
-	if not in_menu:
+	if not in_menu and not room.visit.is_open():
 		room.player.set_busy(false)
 		hud.set_shown(true)
 		hud.show_mode()
@@ -336,7 +360,52 @@ func _on_used(id: String) -> void:
 			else:
 				hud.note("Süzgeç temiz.", "air")
 		"airlock_door":
-			hud.note("Dışarıda kimse yok.", "door")
+			var v := state.waiting()
+			if v.is_empty():
+				hud.note("Dışarıda kimse yok.", "door")
+			else:
+				room.life.calling = false
+				room.visit.begin(v)
+				hud.set_shown(false)
+
+
+## Somebody knocks: the beacon breathes, the door's own line changes.
+func _on_waiting(on: bool, tell := true) -> void:
+	room.life.calling = on
+	room.player.hints["airlock_door"] = "Kapıyı aç" if on else WorkshopPlayer.HINTS["airlock_door"]
+	if on and tell:
+		UiSounds.play("knock")
+		hud.note("Hava kilidi: biri bekliyor.", "door")
+
+
+func _on_visit_over(v: Dictionary) -> void:
+	state.visit_over(v)
+	hud.set_shown(true)
+	hud.show_mode()
+	_save_soon = true
+
+
+func _on_ending() -> void:
+	var e := EndingScreen.new()
+	e.setup(state)
+	e.decided.connect(_on_decided)
+	e.closed.connect(func() -> void: _on_ending_read(e.how))
+	_push(e)
+
+
+## Stay or go. Going ends this playthrough with its pictures, staying goes on
+## in the same station.
+func _on_decided(how: String) -> void:
+	state.finish(how)
+	if how == "kal":
+		SaveStore.write("auto", state)
+
+
+func _on_ending_read(how: String) -> void:
+	if how == "kal":
+		room.visit.after_ending()
+	else:
+		open_menu()
 
 
 func _laser_text() -> String:

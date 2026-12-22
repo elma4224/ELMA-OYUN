@@ -17,6 +17,7 @@ signal trust_changed(who: String, level: int, went_up: bool)
 signal memory_changed(id: String, status: String)
 signal upkeep_changed(kind: String, low: bool)
 signal story_changed
+signal visitor_waiting(on: bool)
 signal notice(text: String)
 
 const VERSION := 1
@@ -35,6 +36,8 @@ const ENERGY_DRAIN := 1.0 / 2100.0
 const AIR_DRAIN := 1.0 / 2700.0
 const QUARTZ_CHARGE := 0.22
 const POWDER_CHARGE := 0.05
+const VISIT_GAP := Vector2(260, 430)     # seconds between two callers
+const STORY_GAP := 30.0                 # the story does not keep the player waiting long
 const LOW := 0.25
 const TRUST_STEPS := [0, 4, 10, 19, 32]        # points for Mesafe, Alışveriş, Merak, Güven, Sofra
 const TRUST_NAMES := ["Mesafe", "Alışveriş", "Merak", "Güven", "Sofra"]
@@ -77,6 +80,7 @@ var zone := "akinti"
 var stats := {"cracked": 0, "perfect": 0, "sold": 0, "earned": 0, "orders": 0, "caught": 0, "visits": 0, "polished": 0, "charged": 0, "cleaned": 0}
 var visits: Array[String] = []         # visit scenes already played
 var visit_wait := 0.0
+var caller := ""                       # who stands at the airlock: "story:<scene>", "talk:<who>" or ""
 var drone_wait := 0.0
 var laser_wait := 0.0
 var story_done: Array[String] = []     # finished story steps
@@ -108,8 +112,7 @@ func tick(delta: float) -> void:
 		order_wait = ORDER_EVERY * CharacterData.effect(character, "orders", 1.0) * rng.randf_range(0.8, 1.2)
 		if can_take_orders() and orders.size() < MAX_ORDERS:
 			add_order(OrderBook.make(self, rng))
-	if visit_wait > 0.0:
-		visit_wait = maxf(0.0, visit_wait - delta)
+	_wait_for_visitors(delta)
 	_run_machines(delta)
 
 
@@ -676,11 +679,71 @@ func check_story() -> void:
 		StoryData.reward(step, self)
 		changed = true
 	if changed:
+		if caller == "" and StoryData.waiting_visit(self) != "":
+			visit_wait = minf(visit_wait, STORY_GAP) if visit_wait > 2.0 else STORY_GAP
 		story_changed.emit()
 
 
 func chapter() -> int:
 	return StoryData.chapter(self)
+
+
+## Somebody comes by now and then: whoever the story sends first, and between
+## those one of the people already met. They wait at the door until it opens.
+func _wait_for_visitors(delta: float) -> void:
+	if caller != "":
+		return
+	visit_wait = maxf(0.0, visit_wait - delta)
+	if visit_wait > 0.0:
+		return
+	caller = _next_caller()
+	if caller == "":
+		visit_wait = 2.0
+	else:
+		visitor_waiting.emit(true)
+
+
+func _next_caller() -> String:
+	var scene := StoryData.waiting_visit(self)
+	if scene != "":
+		return "story:" + scene
+	var met: Array[String] = []
+	for v in visits:
+		for w: String in VisitData.SCENES.get(v, {"who": []})["who"]:
+			if not w in met:
+				met.append(w)
+	if met.is_empty():
+		return ""
+	# the owner of an opened memory is a little more likely to come
+	var pool := met.duplicate()
+	for id in memories_with(["open"]):
+		var owner: String = MemoryData.info(id)["owner"]
+		if owner in met:
+			if StoryData.current(self).get("id", "") == "geri_ver":
+				return "talk:" + owner
+			pool.append(owner)
+	return "talk:" + pool[rng.randi_range(0, pool.size() - 1)]
+
+
+## The waiting visitor as VisitStage wants it, {} when nobody is there.
+func waiting() -> Dictionary:
+	if caller == "":
+		return {}
+	var v := caller.get_slice(":", 1)
+	return {"kind": "story", "id": v} if caller.begins_with("story:") else {"kind": "talk", "who": v}
+
+
+## The door closed behind them.
+func visit_over(v: Dictionary) -> void:
+	caller = ""
+	visit_wait = rng.randf_range(VISIT_GAP.x, VISIT_GAP.y)
+	visitor_waiting.emit(false)
+	if v["kind"] == "story":
+		mark_visit(v["id"])
+	else:
+		stats["visits"] += 1
+	if StoryData.waiting_visit(self) != "":
+		visit_wait = minf(visit_wait, STORY_GAP)
 
 
 func mark_visit(id: String) -> void:
@@ -718,7 +781,7 @@ func finish(how: String) -> void:
 # --- saving ---------------------------------------------------------------------------------
 
 const PLAIN := ["character", "money", "powder", "play_time", "stones", "bin", "tools", "research", "flags", "orders", "order_wait", "demand",
-	"energy", "air", "trust", "memories", "zone", "stats", "visits", "visit_wait", "drone_wait", "laser_wait", "story_done", "ending"]
+	"energy", "air", "trust", "memories", "zone", "stats", "visits", "visit_wait", "caller", "drone_wait", "laser_wait", "story_done", "ending"]
 
 
 func to_dict() -> Dictionary:
@@ -740,7 +803,7 @@ static func from_dict(d: Dictionary) -> GameState:
 		s.set(k, int(d.get(k, s.get(k))))
 	for k in ["play_time", "order_wait", "energy", "air", "visit_wait", "drone_wait", "laser_wait"]:
 		s.set(k, float(d.get(k, s.get(k))))
-	for k in ["zone", "ending"]:
+	for k in ["zone", "ending", "caller"]:
 		s.set(k, String(d.get(k, s.get(k))))
 	for k in ["tools", "research", "visits", "story_done"]:
 		var list: Array[String] = []

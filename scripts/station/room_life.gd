@@ -132,6 +132,10 @@ func _show() -> void:
 	_show_laser()
 
 
+func is_lasing() -> bool:
+	return _laser_on()
+
+
 func _laser_on() -> bool:
 	return state != null and state.has_tool("laser") and not state.bin.is_empty() and state.tray_free() > 0
 

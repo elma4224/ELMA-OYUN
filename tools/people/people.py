@@ -164,6 +164,9 @@ def flip(p, bones=True):
     q["name"] = p["name"].replace("_l", "_r") if p["name"].endswith("_l") else p["name"] + "_r"
     q["v"] = p["v"] * np.array([-1, 1, 1], np.float32)
     q["f"] = p["f"][:, ::-1].copy()
+    if "low_v" in p:
+        q["low_v"] = p["low_v"] * np.array([-1, 1, 1], np.float32)
+        q["low_f"] = p["low_f"][:, ::-1].copy()
     q["w"] = {(b[:-2] + "_r" if b.endswith("_l") else b): w for b, w in p["w"].items()} if bones else p["w"]
     return q
 

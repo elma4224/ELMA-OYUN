@@ -1,11 +1,12 @@
 class_name GeodeSfx
 extends Node
-## Placeholder sounds synthesised in code (no audio files): a clear bright
-## "çıt" for a blow on the sweet spot, a dull low "tuk" for a blow on the plain
-## shell, a very quiet probing "tık", a soft split for the opening, and a calm
-## "tın" chime that gets higher and richer with rarity. Samples are generated once into AudioStreamWAV
-## buffers. Turn off with `enabled = false`; silent and safe when headless or
-## outside the scene tree.
+## Sounds of the cracking: a clear bright "çıt" for a blow on the sweet spot, a
+## dull low "tuk" on the plain shell, a very quiet probing "tık", a split for
+## the opening, and a calm "tın" chime that gets higher and richer with rarity.
+## They come from assets/audio/bench (built by tools/music/sfx.py from
+## recordings, several takes each); if a file is missing, a simple synthesised
+## one takes its place. Turn off with `enabled = false`; silent and safe when
+## headless or outside the scene tree.
 
 const RATE := 22050
 
@@ -16,6 +17,8 @@ const CHIMES := {
 	"rare": [[783.99, 0.0], [1174.66, 0.1], [1567.98, 0.2]],
 	"very_rare": [[880.0, 0.0], [1108.73, 0.09], [1318.51, 0.18], [1760.0, 0.28]],
 }
+
+const DIR := "res://assets/audio/bench/"
 
 var enabled := true
 var volume_db := -9.0
@@ -29,6 +32,7 @@ func _ready() -> void:
 	for i in 4:
 		var p := AudioStreamPlayer.new()
 		p.volume_db = volume_db
+		p.bus = &"Efekt" if AudioServer.get_bus_index(&"Efekt") >= 0 else &"Master"
 		add_child(p)
 		_players.append(p)
 
@@ -36,22 +40,40 @@ func _ready() -> void:
 ## A blow: bright and a little higher as the crack grows (sweet spot), or dull.
 func play_strike(sweet: bool, progress := 0.5) -> void:
 	if sweet:
-		_play(sweet_stream(), randf_range(0.97, 1.03) * (1.0 + 0.08 * progress))
+		_play(take("strike_sweet", sweet_stream), randf_range(0.97, 1.03) * (1.0 + 0.08 * progress))
 	else:
-		_play(miss_stream(), randf_range(0.95, 1.02))
+		_play(take("strike_dull", miss_stream), randf_range(0.95, 1.02))
 
 
 ## Very quiet probing tick while the cursor feels for a hidden sweet spot.
 func play_probe() -> void:
-	_play(probe_stream(), randf_range(0.97, 1.05), -14.0)
+	_play(take("probe", probe_stream), randf_range(0.97, 1.05), -12.0)
 
 
 func play_split() -> void:
-	_play(split_stream())
+	_play(take("split", split_stream))
 
 
 func play_chime(tier: String) -> void:
-	_play(chime_stream(tier))
+	var path := DIR + "chime_%s.ogg" % tier
+	_play(load(path) if ResourceLoader.exists(path) else chime_stream(tier), 1.0, 2.0)
+
+
+static var _last_take := {}
+
+
+## One of the recorded takes of a sound, never the same one twice running.
+static func take(n: String, instead: Callable) -> AudioStream:
+	var count := 0
+	while ResourceLoader.exists(DIR + "%s_%d.ogg" % [n, count + 1]):
+		count += 1
+	if count == 0:
+		return instead.call()
+	var i: int = randi() % count
+	if count > 1 and i == int(_last_take.get(n, -1)):
+		i = (i + 1) % count
+	_last_take[n] = i
+	return load(DIR + "%s_%d.ogg" % [n, i + 1])
 
 
 func _play(stream: AudioStream, pitch := 1.0, volume_offset := 0.0) -> void:

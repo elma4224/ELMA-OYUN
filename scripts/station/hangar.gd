@@ -63,6 +63,7 @@ const DOOR_CLEAR := 0.30
 const ALCOVE_CLEAR := 0.08
 
 var space: SpaceView
+var airlock: Airlock
 var _built := false
 
 
@@ -151,7 +152,9 @@ func _build_walls() -> void:
 		var b: Vector2 = cuts[k + 1]
 		if b.x - a.y > 0.01:
 			_columns(air, -b.x, -a.y)
-	module(air, DOOR, "AirlockDoor", Vector3.ZERO, 0.0, "AirlockDoor")
+	airlock = Airlock.new()
+	air.add_child(airlock)
+	airlock.build(self)
 	for k in ALCOVES.size():
 		var a: Vector2 = ALCOVES[k]
 		var c := (a.x + a.y) / 2.0

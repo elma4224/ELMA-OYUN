@@ -58,6 +58,8 @@ var light: RoomLight
 var tools: BenchTools
 var life: RoomLife
 var beam: BeamStation
+var visit: VisitStage
+var sound: RoomSound
 var state: GameState
 var tray: Node3D
 var machines := {}                        # tool id -> Node3D on the stand
@@ -100,10 +102,16 @@ func build() -> void:
 	_build_collisions()
 	_build_player()
 	_bind_state()
+	sound = RoomSound.new()
+	sound.setup(self, state)
+	add_child(sound)
 	if state != null:
 		beam = BeamStation.new()
 		add_child(beam)
 		beam.setup(self, state)
+		visit = VisitStage.new()
+		add_child(visit)
+		visit.setup(self, state)
 
 
 func _read_args() -> void:

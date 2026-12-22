@@ -1,0 +1,299 @@
+"""Sounds of the game, built from recordings (metal, wood, stone, skin) and a
+little shaped noise for paper and air. Usage: sfx.py <assets/audio> [group ...]
+groups: ui bench room sfx voice"""
+import os
+import re
+import subprocess
+import sys
+
+import numpy as np
+import soundfile as sf
+from scipy import ndimage, signal
+
+import engine as E
+from engine import SR, SAMPLES, hall, hz
+
+V1 = "vsco/VSCO 1 Percussion/"
+M1 = "vsco/Miscellania Raw/Misc 1/"
+PC = "vsco/Percussion/"
+MET = V1 + "varMetal/various/"
+WOOD = V1 + "varWood/"
+SKIN = V1 + "drums/other/ethnic/giant/hand/"
+GONG = V1 + "varMetal/Gong/"
+
+
+def rng(seed):
+    return np.random.default_rng(seed)
+
+
+def fade(x, a=0.002, b=0.03):
+    x = x.copy()
+    i, j = max(1, int(a * SR)), max(1, int(b * SR))
+    i, j = min(i, len(x)), min(j, len(x))
+    x[:i] *= np.linspace(0, 1, i)[:, None]
+    x[-j:] *= (0.5 + 0.5 * np.cos(np.linspace(0, np.pi, j)))[:, None]
+    return x
+
+
+def cut(x, lo=None, hi=None, order=2):
+    if lo:
+        x = signal.sosfilt(signal.butter(order, lo / (SR / 2), btype="high", output="sos"), x, axis=0)
+    if hi:
+        x = signal.sosfilt(signal.butter(order, min(0.98, hi / (SR / 2)), output="sos"), x, axis=0)
+    return x.astype(np.float32)
+
+
+def rec(path, dur=0.5, semi=0.0, lo=None, hi=None, gain=1.0, start=0.0, a=0.001, b=None, whole=False):
+    """A piece of a recording, from its first sound on."""
+    x, sr = E.load(os.path.join(SAMPLES, path if path.endswith(".wav") else path + ".wav"))
+    if not whole:
+        e = np.abs(x).max(axis=1)
+        x = x[max(0, int(np.argmax(e > e.max() * 0.04)) - int(0.002 * sr)):]
+    x = x[int(start * sr):]
+    y = E._repitch(x, 2 ** (semi / 12) * sr / SR, int(dur * SR))
+    y = cut(y, lo, hi)
+    y = y / (np.abs(y).max() + 1e-9) * gain
+    return fade(y, a, b if b else min(dur * 0.5, 0.25))
+
+
+def noise(dur, lo, hi, r, env, tilt=0.0):
+    """Shaped noise: `env` is a list of (time share, level)."""
+    n = int(dur * SR)
+    w = r.normal(0, 1, (n, 2)) * 0.7 + r.normal(0, 1, (n, 1)) * 0.7
+    y = cut(w, lo, hi)
+    t = np.linspace(0, 1, n)
+    y = y * np.interp(t, [k for k, _ in env], [v for _, v in env])[:, None]
+    return (y / (np.abs(y).max() + 1e-9)).astype(np.float32)
+
+
+def crackle(dur, rate, r, lo=1500, hi=7000):
+    """Loose little ticks, as paper and dry stone make them."""
+    n = int(dur * SR)
+    y = np.zeros((n, 2), np.float32)
+    for _ in range(r.poisson(rate * dur)):
+        i = int(r.uniform(0, n - 200))
+        k = int(r.uniform(12, 90))
+        y[i:i + k] += (r.normal(0, 1, (k, 2)) * np.exp(-np.arange(k) / (k / 4))[:, None] * r.uniform(0.2, 1.0)).astype(np.float32)
+    y = cut(y, lo, hi)
+    return y / (np.abs(y).max() + 1e-9)
+
+
+def lay(dur, *parts):
+    """parts: (seconds, level, sound)"""
+    out = np.zeros((int(dur * SR), 2), np.float32)
+    for at, g, x in parts:
+        i = int(at * SR)
+        n = min(len(x), len(out) - i)
+        if n > 0:
+            out[i:i + n] += x[:n] * g
+    return out
+
+
+_rooms = {}
+
+
+def room(x, wet=0.16, secs=0.9, tail=0.5, bright=0.5, pre=0.006, seed=5):
+    k = (secs, bright, pre, seed)
+    if k not in _rooms:
+        _rooms[k] = hall(secs, seed, bright, pre)
+    x = np.vstack([x, np.zeros((int(tail * SR), 2), np.float32)])
+    y = signal.oaconvolve(x, _rooms[k], axes=0)[: len(x)]
+    return fade((x + y * wet * (np.abs(x).max() / (np.abs(y).max() + 1e-9)) * 1.6).astype(np.float32), 0.0005, min(tail, 0.3))
+
+
+def tone(dur, f0, f1, parts=(1.0,), env=((0, 0), (0.05, 1), (1, 0)), wob=0.0, r=None):
+    n = int(dur * SR)
+    t = np.linspace(0, 1, n)
+    f = f0 * (f1 / f0) ** t
+    if wob:
+        f = f * (1 + wob * np.sin(2 * np.pi * 5.1 * t * dur))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    y = sum(a * np.sin(ph * (k + 1)) for k, a in enumerate(parts))
+    y *= np.interp(t, [e[0] for e in env], [e[1] for e in env])
+    return np.stack([y, y], axis=1).astype(np.float32)
+
+
+def looped(x, over=0.6):
+    """The end melts into the beginning."""
+    k = int(over * SR)
+    y = x[:-k].copy()
+    up = np.sqrt(np.linspace(0, 1, k))[:, None]
+    y[:k] = x[:k] * up + x[-k:] * up[::-1]
+    return y.astype(np.float32)
+
+
+# --- paper, stamps, crystals --------------------------------------------------------------
+
+def paper(dur, r, env, lo=700, hi=6500, rough=60):
+    a = noise(dur, lo, hi, r, env)
+    k = crackle(dur, rough, r) * np.interp(np.linspace(0, 1, len(a)), [e[0] for e in env], [e[1] for e in env])[:, None]
+    return a * 0.7 + k * 0.5
+
+
+def ui():
+    r = rng(5)
+    clink = lambda s, g, d=0.7: lay(d, (0, 0.55 * g, rec(MET + "Fing_Cymb", d, s, 1200, 9000, b=0.5)), (0, 0.6 * g, rec(PC + "temp/Triangle3-HitFM_v1_rr1_Sum", d, s - 5, 900, 9000, b=0.4)), (0.001, 0.35 * g, rec(M1 + "glass_break2", 0.09, s - 4, 1500, 9000)))
+    out = {
+        "hover": lay(0.06, (0, 1.0, rec(WOOD + "claves_pp1", 0.05, -14, 300, 3500)), (0, 0.25, noise(0.03, 1500, 6000, r, ((0, 1), (1, 0))))),
+        "press": lay(0.16, (0, 1.0, rec(WOOD + "wood_click_pp_1", 0.10, -5, 120, 3800)), (0.002, 0.35, paper(0.07, r, ((0, 1), (0.3, 0.4), (1, 0))))),
+        "open": lay(0.42, (0, 0.85, paper(0.30, r, ((0, 0), (0.25, 0.55), (0.62, 1.0), (1, 0)))), (0.23, 0.55, rec(SKIN + "EthnicLargeHand_hit_ppp_1", 0.16, 5, 60, 900)), (0.235, 0.35, paper(0.10, r, ((0, 1), (1, 0)), 400, 3500))),
+        "close": lay(0.34, (0, 0.8, paper(0.24, r, ((0, 0.1), (0.3, 1.0), (0.7, 0.45), (1, 0)), 600, 5200)), (0.17, 0.4, rec(SKIN + "EthnicLargeHand_hit_ppp_2", 0.14, 3, 60, 800))),
+        "page": lay(0.50, (0, 0.55, paper(0.16, r, ((0, 0), (0.4, 1), (1, 0.1)), 1100, 7000, 90)), (0.15, 0.9, paper(0.24, r, ((0, 0.1), (0.35, 0.5), (0.72, 1.0), (1, 0)), 500, 5500, 80)), (0.36, 0.45, rec(SKIN + "EthnicLargeHand_brush_1", 0.10, 9, 90, 1500))),
+        "stamp": room(lay(0.40, (0, 1.0, rec(PC + "Conga-Tap1_v1_rr1_Sum", 0.14, -7, 50, 2600)), (0.001, 0.9, rec(SKIN + "EthnicLargeHand_hit_mp_4", 0.22, -2, 45, 700)), (0.004, 0.5, rec(WOOD + "wood_click_mp", 0.08, -9, 200, 3000)), (0.16, 0.16, paper(0.10, r, ((0, 0.2), (0.5, 1), (1, 0))))), 0.10, 0.6, 0.25),
+        "coin": lay(0.95, (0, 0.9, clink(3, 1.0)), (0.062, 0.65, clink(6.5, 1.0)), (0.137, 0.45, clink(1.2, 1.0)), (0.23, 0.22, clink(8, 1.0))),
+        "deny": lay(0.32, (0, 0.8, rec(PC + "LogDrumLo_MedM_v1_rr1_Sum", 0.16, 3, 60, 900)), (0.13, 1.0, rec(PC + "LogDrumLo_MedM_v1_rr2_Sum", 0.18, -1, 60, 800))),
+        "charge": room(lay(1.6, (0, 0.5, clink(-5, 1.0, 0.5)), (0.07, 0.4, clink(-2, 1.0, 0.5)), (0.12, 0.55, tone(1.3, 82, 128, (1, 0.45, 0.2, 0.08), ((0, 0), (0.35, 0.9), (0.7, 0.7), (1, 0)))), (0.2, 0.16, rec(MET + "windchimes_fastAsc1", 1.2, -9, 700, 7000, b=0.7))), 0.12, 0.9, 0.4),
+        "polish": lay(0.95, *[(0.02 + 0.215 * i, 0.55 + 0.1 * (i % 2), noise(0.25, 350 + 120 * (i % 2), 2600 + 500 * (i % 2), r, ((0, 0), (0.45, 1), (1, 0)))) for i in range(4)]),
+        "write": lay(0.85, *[(t, g, lay(d, (0, 0.8, noise(d, 1500, 6500, r, ((0, 0), (0.2, 1), (0.8, 0.8), (1, 0)))), (0, 0.6, crackle(d, 260, r, 900, 5000)))) for t, d, g in ((0.0, 0.10, .8), (0.13, 0.07, .6), (0.23, 0.15, .9), (0.43, 0.06, .5), (0.52, 0.09, .7), (0.66, 0.13, .8))]),
+        "beam_on": room(lay(1.0, (0, 0.8, tone(0.85, 46, 82, (1, 0.5, 0.25, 0.1), ((0, 0), (0.4, 1), (1, 0)))), (0, 0.3, noise(0.8, 200, 1600, r, ((0, 0), (0.5, 1), (1, 0)))), (0, 0.6, rec(PC + "BrakeDrum1_Hammer_v1_Sum", 0.3, -12, 60, 1400))), 0.12, 0.9, 0.4),
+        "beam_grab": lay(0.5, (0, 0.9, rec(SKIN + "EthnicLargeHand_hit_mp_1", 0.35, 2, 40, 600)), (0, 0.4, tone(0.32, 110, 196, (1, 0.4, 0.2), ((0, 0), (0.1, 1), (1, 0)))), (0.01, 0.25, crackle(0.25, 120, r, 600, 4000))),
+        "beam_catch": room(lay(1.2, (0, 0.9, rec(M1 + "metal_hit7", 0.6, -4, 40, 1500)), (0.05, 0.6, rec(M1 + "brick_scrape2", 0.45, -5, 120, 3200)), (0.10, 0.35, noise(0.6, 900, 6000, r, ((0, 1), (0.2, 0.6), (1, 0)))), (0.36, 0.55, rec(PC + "BrakeDrum1_Hammer_v1_Sum", 0.5, -7, 90, 2400))), 0.16, 1.1, 0.5),
+        "beam_snap": lay(0.7, (0, 0.9, tone(0.42, 330, 62, (1, 0.6, 0.35, 0.2), ((0, 1), (0.3, 0.5), (1, 0)))), (0, 0.6, rec(WOOD + "slapstick_quiet1", 0.12, -6, 200, 4000)), (0.03, 0.3, noise(0.5, 300, 3000, r, ((0, 1), (1, 0))))),
+        "beam_slip": lay(0.6, (0, 0.8, rec(WOOD + "gurio_long4", 0.5, -11, 120, 1800)), (0, 0.35, tone(0.45, 150, 98, (1, 0.5), ((0, 0), (0.2, 1), (1, 0)), 0.03))),
+        "door": room(lay(2.3, (0, 0.45, noise(0.75, 1400, 8000, r, ((0, 0), (0.05, 1), (0.35, 0.45), (1, 0)))), (0.03, 0.8, rec(M1 + "metal_hit7", 0.7, -5, 35, 900)), (0.26, 0.34, rec(M1 + "chaingrindLoop", 1.35, -7, 50, 900, start=1.0, a=0.25, b=0.4)), (0.26, 0.22, tone(1.35, 58, 74, (1, 0.6, 0.4, 0.2), ((0, 0), (0.2, 1), (0.85, 1), (1, 0)), 0.01)),
+                         (1.62, 0.95, rec(M1 + "metal_hit6", 0.6, -7, 35, 1100)), (1.66, 0.2, noise(0.4, 1500, 7000, r, ((0, 1), (1, 0))))), 0.22, 1.5, 0.8, 0.45),
+        "knock": room(lay(1.5, *[(t, g, lay(0.5, (0, 1.0, rec(M1 + "metal_hit11", 0.5, -3 + d, 40, 1300)), (0, 0.35, rec(PC + "LogDrumLo_MedM_v2_rr2_Sum", 0.3, 4 + d, 60, 1200)))) for t, g, d in ((0.0, 0.85, 0), (0.44, 1.0, 0.4), (0.90, 0.7, -0.3))]), 0.30, 1.8, 0.9, 0.35),
+    }
+    return {k: (v, {"hover": -14, "press": -8, "write": -9, "polish": -10}.get(k, -4)) for k, v in out.items()}
+
+
+# --- the bench ---------------------------------------------------------------------------------
+
+def bench():
+    r = rng(17)
+    out = {}
+    for i in range(4):
+        d = (-0.7, 0.3, 1.1, -0.2)[i]
+        # steel on steel, the stone under it gives a dry crack
+        out["strike_sweet_%d" % (i + 1)] = (room(lay(0.55, (0, 0.85, rec(PC + "Anvil_Hit1_v%d_Sum" % (1 + i % 2), 0.32, -7 + d, 700, 7500, b=0.26)), (0.001, 0.9, rec(M1 + "glass_break%d" % (3 + i), 0.12, -13 + d, 350, 5200)), (0, 0.75, rec(PC + "Claves1_Hit_v2_rr%d_Sum" % (1 + i % 2), 0.10, -6 + d, 250, 5000)),
+                                                       (0.002, 0.7, rec(SKIN + "EthnicLargeHand_hit_mp_%d" % (1 + i), 0.20, 4 + d, 50, 700)), (0.03, 0.35, crackle(0.32, 90, r, 900, 6500) * np.linspace(1, 0, int(0.32 * SR))[:, None])), 0.09, 0.7, 0.3), -4)
+        out["strike_dull_%d" % (i + 1)] = (room(lay(0.4, (0, 0.95, rec(PC + "LogDrumLo_MedM_v%d_rr1_Sum" % (1 + i % 3), 0.18, -1 + d, 50, 1100)), (0, 0.6, rec(M1 + "metal_hit%d" % (5, 7, 8, 9)[i], 0.16, 2 + d, 80, 1500)), (0.004, 0.25, rec(M1 + "brick_scrape", 0.12, -2 + d, 300, 3500, start=0.2 + 0.1 * i))), 0.08, 0.6, 0.25), -7)
+        out["probe_%d" % (i + 1)] = (lay(0.09, (0, 1.0, rec(WOOD + ("claves_mp", "claves_mf_2", "claves_mf_3", "claves_mf")[i], 0.05, -11 + d, 400, 5000)), (0, 0.4, rec(WOOD + "wood_click_pp_%d" % (1 + i % 3), 0.06, 2, 200, 3000))), -10)
+        out["wood_%d" % (i + 1)] = (lay(0.2, (0, 1.0, rec(WOOD + ("wood_click_mp", "wood_click_pp_1", "wood_click_pp_2", "wood_click_pp_3")[i], 0.12, -7 + d, 120, 3200)), (0.012, 0.35, rec(PC + "BrakeDrum1_Hammer_v1_Sum", 0.14, -2 + d, 500, 4000)), (0, 0.3, noise(0.08, 500, 3000, r, ((0, 1), (1, 0))))), -8)
+        out["tap_%d" % (i + 1)] = (lay(0.12, (0, 1.0, rec(WOOD + ("claves_mf", "claves_mp", "claves_mf_2", "claves_mf_3")[i], 0.08, -16 + d, 250, 3200)), (0, 0.4, rec(SKIN + "EthnicLargeHand_hit_ppp_%d" % (1 + i % 2), 0.10, 9, 90, 900))), -10)
+    for i in range(3):
+        d = (0, -1.2, 0.9)[i]
+        out["split_%d" % (i + 1)] = (room(lay(1.0, (0, 0.8, rec(M1 + "glass_break%d" % (5 + i), 0.20, -15 + d, 200, 4600)), (0.0, 0.8, rec(SKIN + "EthnicLargeHand_hit_mp_2", 0.3, 0 + d, 45, 800)), (0.02, 0.75, rec(M1 + "brick_scrape", 0.62, -4 + d, 120, 4200, start=0.05)), (0.05, 0.4, crackle(0.75, 55, r, 700, 6000) * np.linspace(1, 0, int(0.75 * SR))[:, None]), (0.34, 0.5, rec(PC + "LogDrumLo_MedM_v1_rr2_Sum", 0.2, 5 + d, 70, 1300))), 0.12, 0.9, 0.4), -4)
+    # what a crystal is worth can be heard: more notes, higher, all from the tune's own row
+    mix = E.Mix
+    for name, notes in {"common": [(62, 0)], "uncommon": [(62, 0), (69, .10)], "rare": [(62, 0), (69, .10), (74, .21)], "very_rare": [(62, 0), (69, .09), (74, .19), (79.5, .31), (86, .46)]}.items():
+        m = mix(3.6, 7)
+        for k, (p, t) in enumerate(notes):
+            m.hit("harp", p, 0.012 + t, 2.4, 0.42, release=0.9, late=0.0)
+            m.hit("glass", p + 12, 0.012 + t, 2.6, 0.30, release=0.6, late=0.0)
+            m.hit("glock", p + 24 if p + 24 < 97 else p + 12, 0.014 + t, 1.6, 0.10, release=0.6, late=0.0)
+        x, _ = m.finish(wet=0.75, room=2.4, fade_out=1.2)
+        out["chime_" + name] = (x, -6)
+    # working loops
+    n = 2.4
+    bristle = lay(n + 0.6, *[(0.02 + 0.25 * i, 0.8 + 0.1 * (i % 2), noise(0.30, 1300 + 250 * (i % 2), 6500, r, ((0, 0), (0.35, 1), (0.7, 0.6), (1, 0)))) for i in range(12)])
+    out["loop_brush"] = (looped(bristle + crackle(n + 0.6, 40, r, 1500, 6000) * 0.12), -9)
+    flame = noise(n + 0.6, 90, 1400, r, ((0, 1), (1, 1))) * (0.8 + 0.2 * ndimage.gaussian_filter1d(r.normal(0, 1, int((n + 0.6) * SR)), 900)[:, None] * 30).clip(0.4, 1.4) + noise(n + 0.6, 1800, 6000, r, ((0, 1), (1, 1))) * 0.18
+    out["loop_heat"] = (looped(flame.astype(np.float32)), -9)
+    dur = n + 0.6
+    whirr = tone(dur, 212, 212, (0.5, 0.35, 0.22, 0.16, 0.12, 0.05), ((0, 1), (1, 1)), 0.012)
+    out["loop_drill"] = (looped(whirr * 0.6 + noise(dur, 700, 5200, r, ((0, 1), (1, 1))) * 0.35 + crackle(dur, 70, r, 500, 4500) * 0.35), -9)
+    return out
+
+
+# --- the room --------------------------------------------------------------------------------------
+
+def roomy():
+    r = rng(29)
+    out = {}
+    # the ventilation: the blower of an old organ, very low, with a second one behind it
+    x, sr = E.load(os.path.join(SAMPLES, "vsco/Keys/Organ/Rode_Blower.wav"))
+    a = E._repitch(x[int(2 * sr):], 2 ** (-5 / 12) * sr / SR, int(41 * SR))
+    b = E._repitch(x[int(4 * sr):][::-1].copy(), 2 ** (-9 / 12) * sr / SR, int(41 * SR))
+    n = min(len(a), len(b))
+    y = cut(a[:n], 30, 700) * 1.0 + cut(b[:n], 30, 420) * 0.8
+    t = np.arange(n) / SR
+    y *= (1 + 0.14 * np.sin(2 * np.pi * t / 13.0) + 0.08 * np.sin(2 * np.pi * t / 5.7))[:, None]
+    out["hum"] = (looped(y.astype(np.float32), 4.0), -12)
+    # the hull works: far away, slow, never the same twice
+    src = [(GONG + "gong_hit_pppp", -14, 5.0, 420), (M1 + "metal_hit6", -17, 2.6, 520), (M1 + "cymbgong_pp", -12, 3.4, 480), (M1 + "metal_hit8", -20, 2.8, 430), (GONG + "gong_scrape_1", -26, 3.0, 700), (M1 + "vibraring2", -19, 2.6, 500)]
+    for i, (p, s, d, hi) in enumerate(src):
+        z = rec(p, d, s, 35, hi, a=0.03 + 0.05 * (i % 3), b=d * 0.6)
+        out["creak_%d" % (i + 1)] = (room(z, 0.75, 3.4, 2.2, 0.35, 0.05, 9 + i), -9)
+    # steps on the deck: a soft sole, the plate under it answers
+    for i in range(5):
+        d = (0, -0.8, 0.7, 1.3, -1.4)[i]
+        s = lay(0.34, (0, 0.95, rec(SKIN + "EthnicLargeHand_hit_%s" % ("ppp_1", "pp_1", "ppp_2", "pp_3", "pp_2")[i], 0.20, 3 + d, 45, 700)), (0.004, 0.30, rec(PC + "Quinto-Tap1_v1_rr%d_Sum" % (1 + i % 2), 0.08, -5 + d, 250, 2200)), (0.006, 0.16, rec(M1 + "metal_hit%d" % (9, 10, 11, 5, 7)[i], 0.22, -2 + d, 90, 900)), (0.05, 0.10, noise(0.09, 500, 3000, r, ((0, 0.4), (0.4, 1), (1, 0)))))
+        out["step_%d" % (i + 1)] = (room(s, 0.10, 0.9, 0.3, 0.4), -10)
+    # paper and wood when something is put down or taken
+    out["put"] = (lay(0.26, (0, 0.9, rec(PC + "LogDrumLo_MedM_v1_rr2_Sum", 0.14, 4, 70, 1000)), (0, 0.4, rec(M1 + "brick_scrape2", 0.16, -3, 250, 3000))), -8)
+    out["drone"] = (looped(tone(3.6, 128, 128, (0.5, 0.4, 0.3, 0.15, 0.1), ((0, 1), (1, 1)), 0.02) * 0.6 + noise(3.6, 300, 1800, r, ((0, 1), (1, 1))) * 0.25), -10)
+    out["laser"] = (looped(tone(3.6, 98, 98, (0.6, 0.2, 0.3, 0.1, 0.18), ((0, 1), (1, 1)), 0.004) * 0.6 + crackle(3.6, 26, r, 1200, 7000) * 0.35 + noise(3.6, 2400, 7000, r, ((0, 1), (1, 1))) * 0.10), -10)
+    return out
+
+
+def loops():
+    r = rng(31)
+    d = 5.2
+    y = tone(d, 82.4, 82.4, (0.7, 0.4, 0.25, 0.1), ((0, 1), (1, 1)), 0.006) + tone(d, 83.1, 83.1, (0.5, 0.3, 0.2), ((0, 1), (1, 1))) * 0.8 + noise(d, 160, 1100, r, ((0, 1), (1, 1))) * 0.35
+    return {"beam_loop": (looped(y.astype(np.float32), 1.0), -8)}
+
+
+# --- the visitors speak --------------------------------------------------------------------------------
+
+VOWELS = {"a": (820, 1250, 2700), "e": (480, 1850, 2650), "i": (300, 2250, 3050), "o": (500, 880, 2500), "u": (330, 760, 2300)}
+MOUTHS = {
+    # instrument, its note, mouth size, length, how far the note falls, breath
+    "zib": ([("clarinet", 57, 1.0), ("flute", 69, 0.28)], 0.94, 0.40, -1.6, 0.05),
+    "zub": ([("bass", 40, 1.0), ("horn", 52, 0.75)], 0.70, 0.52, -2.4, 0.03),
+    "zab": ([("flute", 76, 1.0), ("violin", 64, 0.40)], 1.34, 0.30, 2.2, 0.06),
+}
+
+
+def voice():
+    """An instrument with a mouth: a held note, bent like speech and shaped by
+    the hollows of a throat that opens and closes."""
+    out = {}
+    r = rng(43)
+    for who, (players, size, dur, bend, breath) in MOUTHS.items():
+        for vi, (v, forms) in enumerate(VOWELS.items()):
+            n = int(dur * SR)
+            t = np.linspace(0, 1, n)
+            y = np.zeros((n, 2), np.float32)
+            for inst, note, g in players:
+                z = E._nearest(inst, note, 0)
+                x, sr = E._sample(z)
+                a = int((z["on"] + 1.1 + 0.23 * vi) * sr)
+                semi = note - z["root"] + bend * (t ** 1.4) + 1.3 * np.exp(-t * 14) * (-1 if bend > 0 else 1) + 0.12 * np.sin(2 * np.pi * 5.6 * t * dur) + (vi - 2) * 0.35
+                pos = a + np.cumsum(2 ** (semi / 12) * sr / SR)
+                s = np.stack([ndimage.map_coordinates(x[:, c], [pos], order=3, mode="nearest") for c in (0, 1)], axis=1)
+                y += (s / (np.sqrt((s ** 2).mean()) + 1e-9) * g).astype(np.float32)
+            y += r.normal(0, 1, (n, 2)).astype(np.float32) * breath
+            # the throat: three hollows, from almost shut to the vowel and back
+            opened = np.zeros_like(y)
+            shut = np.zeros_like(y)
+            for fi, f in enumerate(forms):
+                for tgt, ff, q in ((opened, f * size, (5, 9, 11)[fi]), (shut, (260, 820, 2300)[fi] * size, 4)):
+                    b, a2 = signal.iirpeak(min(ff, SR * 0.45) / (SR / 2), q)
+                    tgt += signal.lfilter(b, a2, y, axis=0) * (1.0, 0.85, 0.5)[fi]
+            k = np.clip(np.interp(t, [0, 0.16, 0.7, 1.0], [0.0, 1.0, 0.9, 0.25]), 0, 1)[:, None]
+            w = opened * k + shut * (1 - k) + y * 0.05
+            w *= np.interp(t, [0, 0.07, 0.35, 0.72, 1.0], [0, 1.0, 0.85, 0.55, 0.0])[:, None]
+            out["%s_%s" % (who, v)] = (room(w.astype(np.float32), 0.07, 0.7, 0.18, 0.5), -5)
+    return out
+
+
+GROUPS = {"ui": ("ui", ui, 5), "bench": ("bench", bench, 5), "room": ("room", roomy, 4), "sfx": ("sfx", loops, 5), "voice": ("voice", voice, 5)}
+
+
+def save(path, x, peak_db, q):
+    x = x - x.mean(axis=0)
+    x = x / (np.abs(x).max() + 1e-9) * 10 ** (peak_db / 20)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    wav = path[:-4] + "_raw.wav"
+    sf.write(wav, x, SR, subtype="PCM_24")
+    subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", wav, "-c:a", "libvorbis", "-q:a", str(q), path], check=True)
+    os.remove(wav)
+
+
+if __name__ == "__main__":
+    for g in sys.argv[2:] or GROUPS:
+        folder, fn, q = GROUPS[g]
+        for name, (x, db) in fn().items():
+            save(os.path.join(sys.argv[1], folder, name + ".ogg"), x, db, q)
+            print("%s/%s %.2f s" % (folder, name, len(x) / SR), flush=True)

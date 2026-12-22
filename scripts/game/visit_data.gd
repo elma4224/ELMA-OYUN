@@ -9,6 +9,8 @@ extends RefCounted
 ##   {"choice": [{"text", "trust", "say"}, ...]}   the player answers
 ##   {"give": {...}} / {"take": "memory"}          things change hands
 ## `act` is the visitor's gesture: look, count, wrap, nod, listen, sit, point.
+## A scene may name its place ("stage": door, bench, window, table) and what the
+## visitors carry in ("hold": bundle, stone, hammer).
 
 const PEOPLE := {
 	"zib": {"name": "Ziravi", "folk": "Zib", "trade": "yolcu, tüccar", "colour": Color("9a7fc4")},
@@ -31,8 +33,9 @@ const SCENES := {
 		{"take": "memory"},
 		{"note": "Uğuldayan taşı beze sardı. Yerine bir avuç zerre bıraktı ve gitti."},
 		{"give": {"money": 40}}]},
-	"usta": {"who": ["zub"], "steps": [
-		{"note": "Bu seferki kapıdan yan dönerek geçti. Tezgâha geldi, çekici eline aldı, tarttı."},
+	"usta": {"who": ["zub"], "stage": "bench", "hold": {"zub": "hammer"}, "steps": [
+		{"note": "Bu seferki kapıdan yan dönerek geçti."},
+		{"note": "Tezgâha geldi, çekici eline aldı, tarttı."},
 		{"who": "zub", "act": "point", "say": [["Uru.", "Ağır.", 1]]},
 		{"who": "zub", "act": "look", "say": [["Zub ba", "Bizim ustalar", 3], ["ziri,", "az vurur,", 1], ["uru dela.", "çok dinler.", 2]]},
 		{"choice": [
@@ -41,8 +44,9 @@ const SCENES := {
 			{"text": "Çay ister misin?", "trust": 1, "say": [["Sela?", "Su mu?", 2]]}]},
 		{"note": "Çekici yerine astı. Doğru çiviye."}]},
 	# --- chapter 3
-	"dinle": {"who": ["zab"], "steps": [
-		{"note": "Küçük olan bezi açtı. İçinden çıkan, aldıkları taştı."},
+	"dinle": {"who": ["zab"], "stage": "bench", "hold": {"zab": "bundle"}, "steps": [
+		{"note": "Bu kez en küçükleri geldi. Elinde tanıdık bir bez vardı."},
+		{"note": "Bezi tezgâhta açtı. İçinden çıkan, aldıkları taştı."},
 		{"who": "zab", "act": "listen", "say": [["Tolu", "Taş", 1], ["nu tolu.", "taş değil.", 1]]},
 		{"who": "zab", "act": "point", "say": [["Dela.", "Dinle.", 2], ["Nu zubi.", "Kırma.", 2]]},
 		{"note": "Pirinçten iki dişli bir çatal uzattı. Dişler taşa değince uğultu değişti."},
@@ -50,7 +54,7 @@ const SCENES := {
 			{"text": "Bunu bana mı veriyorsun?", "trust": 1, "say": [["Timu.", "Veriyorum.", 1], ["Vasa.", "Bekliyorum.", 2]]},
 			{"text": "(Çatalı iki elinle al.)", "trust": 2, "say": [["Tavu.", "Teşekkür.", 2]]}]},
 		{"give": {"tool": "fork", "memory_geode": "su_canlari"}}]},
-	"cumle": {"who": ["zib", "zab"], "steps": [
+	"cumle": {"who": ["zib", "zab"], "stage": "door", "steps": [
 		{"note": "İki kişi geldiler. Tepsideki taşlara değil, bu kez bana baktılar."},
 		{"who": "zib", "act": "point", "say": [["Su", "Sen", 1], ["tolu ba", "taşlarımızı", 2], ["zubira.", "kırıyorsun.", 2]]},
 		{"who": "zab", "act": "nod", "say": [["Nu mora su.", "Sana kızgın değiliz.", 2], ["Su nu dela.", "Ama sormadın.", 2]]},
@@ -60,8 +64,9 @@ const SCENES := {
 			{"text": "Bunlar sadece taş.", "trust": -1, "say": [["Nu tolu.", "Taş değil.", 1], ["Zuva.", "Ev.", 2]]}]},
 		{"who": "zab", "act": "look", "say": [["Lumi", "Anılar", 3], ["uru, uru.", "çok, çok.", 1], ["Oru zuva ba.", "Gökyüzü evimiz oldu.", 3]]}]},
 	# --- chapter 4
-	"kapilar": {"who": ["zub"], "steps": [
-		{"note": "Ubzum oturmadı. Duvara dokundu, eklem yerini buldu, parmağıyla üstünden geçti."},
+	"kapilar": {"who": ["zub"], "stage": "window", "steps": [
+		{"note": "Ubzum tek başına geldi. Çekici sormadı."},
+		{"note": "Pencerenin önünde durdu. Duvara dokundu, eklem yerini buldu, parmağıyla üstünden geçti."},
 		{"who": "zub", "act": "point", "say": [["Halu ba", "Kapılarımız", 3], ["uru.", "çoktu.", 1], ["Halu nu.", "Kapı kalmadı.", 3]]},
 		{"who": "zub", "act": "look", "say": [["Ora vela.", "Onlar geldi.", 2], ["Ora", "Onlar", 2], ["———", "———", 9]]},
 		{"note": "Çevirmen o kelimede sustu. Bozulmadı; söylemek istemiyor gibiydi."},
@@ -70,8 +75,9 @@ const SCENES := {
 			{"text": "Kimdi onlar?", "trust": 0, "say": [["Numa nu.", "Adları yok.", 3], ["Numa zuva ba.", "Ad, bizim evimizde kaldı.", 3]]},
 			{"text": "(Hiçbir şey söyleme, yanında dur.)", "trust": 3, "say": [["Iya.", "Evet.", 1]]}]},
 		{"who": "zub", "act": "nod", "say": [["Zub mi", "Ben duvar ustasıyım", 2], ["halu timu.", "ama size kapı yapacağım.", 3]]}]},
-	"cocuk": {"who": ["zab"], "steps": [
-		{"note": "Zaleya bu kez yalnız geldi. Yanında küçük bir taş vardı, avucunda ısıtıyordu."},
+	"cocuk": {"who": ["zab"], "stage": "window", "hold": {"zab": "stone"}, "steps": [
+		{"note": "Zaleya bu kez yalnız geldi."},
+		{"note": "Pencereye, Zuva'nın kalanına baktı. Avucunda küçük bir taş ısıtıyordu."},
 		{"who": "zab", "act": "listen", "say": [["Neva mi.", "Çocukluğum.", 3], ["Numa ba", "Adlarımız", 3], ["tolu.", "taşta.", 1]]},
 		{"who": "zab", "act": "point", "say": [["On dokuz.", "On dokuz.", 0]]},
 		{"note": "Bu kelimeyi bizim dilimizde söyledi. Belli ki çalışmış."},
@@ -79,8 +85,9 @@ const SCENES := {
 			{"text": "Bulursam sana getiririm.", "trust": 3, "say": [["Vasa.", "Beklerim.", 2]]},
 			{"text": "On dokuz kişiden kaçı burada?", "trust": 1, "say": [["Tera.", "Üç.", 1]]}]}]},
 	# --- chapter 5
-	"sofra": {"who": ["zib", "zub", "zab"], "steps": [
-		{"note": "Üçü birden geldi. Ellerinde bir şey vardı: ortası çukur, yuvarlak bir ekmek."},
+	"sofra": {"who": ["zib", "zub", "zab"], "stage": "table", "steps": [
+		{"note": "Üçü birden geldi. Ellerinde bir şey vardı."},
+		{"note": "Ortası çukur, yuvarlak bir ekmek. Sandığın başına oturduk."},
 		{"who": "zub", "act": "sit", "say": [["Una tolu.", "Tek taşta pişti.", 1], ["Vire.", "Al.", 1]]},
 		{"who": "zib", "act": "sit", "say": [["Sela luma!", "Işıklı su!", 2], ["Zali.", "Güzel.", 1]]},
 		{"note": "Çaya 'ışıklı su' diyorlar. Düzeltmedim."},
@@ -89,7 +96,7 @@ const SCENES := {
 			{"text": "Ekmek kimin elinin biçimi?", "trust": 3, "say": [["Zuva ba.", "Bizim evin.", 2]]}]},
 		{"who": "zab", "act": "nod", "say": [["Numa su", "Senin adın", 3], ["una tolu.", "bir taşta artık.", 1]]}]},
 	# --- chapter 6
-	"kapi": {"who": ["zib", "zub", "zab"], "steps": [
+	"kapi": {"who": ["zib", "zub", "zab"], "stage": "door", "steps": [
 		{"note": "Kapı hazır. Üç taş yuvasına oturdu, hava ılık bir ses çıkardı."},
 		{"who": "zub", "act": "point", "say": [["Halu.", "Kapı.", 3], ["Zuva su.", "Senin evin.", 2]]},
 		{"who": "zab", "act": "nod", "say": [["Lumi timu.", "Anıları veriyoruz.", 3], ["Vire, fera.", "Al, git.", 2], ["Zab ba", "Sözümüzü de", 2], ["vire.", "götür.", 1]]},
@@ -118,6 +125,22 @@ const TALK := {
 		[[["Uru lumi", "Çok anı", 3], ["su timu.", "geri verdin.", 1]], [["Zab ba", "Dilimiz", 2], ["una zuva.", "taşınabilen tek ev.", 2]]],
 		[[["Su", "Sen", 1], ["zab ba.", "bizim sözümüzsün.", 2]]]],
 }
+
+
+## What the player notes when somebody drops by, by trust level.
+const ARRIVALS := {
+	"zib": [["Uzun olan yine eşikte durdu. Bu kez daha kısa.", "Kapıdan önce başı girdi, sonra kendisi."], ["Ziravi geldi. Pelerininde kuşağın tozu vardı.", "Ziravi. Raflara bakıp geçti, bana bakıp durdu."],
+		["Ziravi kapıyı çalmadan önce bir melodi mırıldandı. Duydum.", "Ziravi bugün acele etmiyor."], ["Ziravi içeri girince pelerinini gevşetti.", "Ziravi. Artık kapıda beklemiyor."], ["Ziravi geldi. Kapıyı açarken gülümsediğimi fark ettim."]],
+	"zub": [["İri olan geldi. Yer hafifçe titredi.", "İri konuk önce kapının eşiğini yokladı."], ["Ubzum. Elinde bir şey yoktu, aletlere bakıyordu.", "Ubzum geldi, tavana baktı, başını salladı."],
+		["Ubzum gelirken menteşeyi elledi. Bir daha gıcırdamadı.", "Ubzum. Bugün sakalı tozlu."], ["Ubzum yanımda durdu, bir süre hiç konuşmadı. Rahatsız olmadım.", "Ubzum geldi. Çekiç yerinde mi diye baktı."], ["Ubzum elini omzuma koydu. Ağırdı, iyi geldi."]],
+	"zab": [["Küçük olan kapının kenarından baktı.", "Kocaman gözler, kapı aralığında."], ["Zaleya geldi. Dizisinde yeni bir taş vardı.", "Zaleya. Duvardaki yazıları okumaya çalışıyor."],
+		["Zaleya defterimi istedi. Bir harfimi düzeltti.", "Zaleya yürürken taşları şıkırdıyor."], ["Zaleya bugün iki yeni kelime sordu: 'raf' ve 'niye'.", "Zaleya geldi. Beni görünce taş dizisini çevirdi."], ["Zaleya adımı söyledi. İlk seferde, doğru."]],
+}
+
+
+static func arrival(id: String, level: int, rng: RandomNumberGenerator) -> String:
+	var pool: Array = ARRIVALS[id][clampi(level, 0, 4)]
+	return pool[rng.randi_range(0, pool.size() - 1)]
 
 
 static func who(id: String) -> Dictionary:

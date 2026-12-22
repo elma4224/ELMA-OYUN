@@ -381,7 +381,7 @@ func test_airlock_wall_door_and_alcoves() -> bool:
 	_tree().root.add_child(room)
 	var ok := true
 	var wall := room.get_node_or_null("Hangar/AirlockWall") as Node3D
-	var door := room.get_node_or_null("Hangar/AirlockWall/AirlockDoor") as MeshInstance3D
+	var door := room.get_node_or_null("Hangar/AirlockWall/Airlock/AirlockDoor") as MeshInstance3D
 	if wall == null or door == null:
 		room.free()
 		return false
