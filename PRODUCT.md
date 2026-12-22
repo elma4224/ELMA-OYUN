@@ -6,56 +6,63 @@
 
 desktop
 
-Not one of the web/ios/android values: this is a PC game built in Godot 4.8 (GDScript), shipped on Steam for Windows (Linux build also exists). UI is Godot Control nodes rendered in-engine, driven by mouse + keyboard, at 1280x720 base resolution scaling to 1080p/1440p. Mobile was explicitly dropped by the owner.
+Not one of the web/ios/android values: this is a PC game built in Godot 4.8 (GDScript, Forward+), meant for Steam on Windows (a Linux build also exists). UI is Godot Control nodes rendered in-engine, driven by mouse and keyboard only, at a 1280x720 base resolution that scales to 1080p/1440p. Phones were dropped by the owner.
 
 ## Users
 
-Two overlapping groups, both confirmed by the owner ("ikisi birden"):
-- Players who want a calm, stress-free game to unwind with in the evening (cozy simulator audience).
-- Players who enjoy growing numbers, upgrades, efficiency and automation (incremental / light-factory audience).
+Two overlapping groups, both confirmed by the owner:
+- Players who want a calm game to unwind with in the evening (cozy simulator audience).
+- Players who enjoy growing numbers, upgrades and automation (incremental / light-factory audience).
 
-The game starts calm and hands-on, and the automation/efficiency layer deepens as the player progresses. Single-player only.
+The game starts calm and hands-on; collecting, sorting and finally cracking can be automated late. Single-player only.
 
 ## Product Purpose
 
-Title: **Jeot Kırıcı** (game and window name; the repo and the build file names keep the old "Elma Oyun" / `ElmaOyun`).
+Title: **Jeot Kırıcı** (game and window name; the repo and the build files keep the old "Elma Oyun" / `ElmaOyun`).
 
-The player is an explorer stranded in space whose small ship grows into a station. They catch drifting rocks, crack geodes open by hand at a workbench, and sell crystals to alien traders who also sell parts and place orders. Crystals carry fragments of memories from a lost civilization; collecting them and doing research together with the aliens drives the story. The story first gives reasons to stay; when the last obstacle is gone, the player can go home, so the game has a real ending (with a final choice: stay or leave).
+The player is alone on the small survey ship **Ceviz**, stuck in a belt of stones. They catch drifting rocks with a tractor beam, crack them open by hand at a workbench, keep or sell the stones and let the ship grow into a station. Purple visitors dock, look, say little. The belt is what is left of their planet Zuva; its people hid their memories in the stones when the land was taken from them. Whoever sells those stones sells somebody's memories. In the end the way home opens, and the player goes or stays. Both endings are right.
 
-Target length: 8-15 hours to the ending.
+Target length: 8-15 hours.
+
+The full design, with the owner's decisions marked, is `docs/oyun-plani.md` (Turkish).
 
 ## Positioning
 
-A hands-on, tactile geode-cracking loop (manual cracking stays manual even late game) combined with a story told through collected memory fragments, in a first-person station the player walks around and expands. Genre neighbours: SCRAPSCRAP, Potato Please, Scritchy Scratchy, 9 Kings, Moon Sweepers. Must be original, not a recreation of any of them.
+A tactile geode-cracking loop, where every tool has exactly one job, combined with a story about other people's memories, in a first-person workshop the player walks around and expands. Genre neighbours: Astroneer (for the chunky, friendly look), SCRAPSCRAP, Potato Please, Scritchy Scratchy, Moon Sweepers. It must be original, not a recreation of any of them.
 
 ## Operating Context
 
-- First-person walking inside the station; a close-up view at the workbench for cracking; a top-down plan mode for building/expanding the station.
-- Geode sourcing: tractor beam for drifting rocks, later collector drones, plus sealed rare rocks bought from traders.
-- Research tree like Mindustry's but small (20-30 nodes), three branches (tools, collection, aliens/research) converging on "Kristal Okuyucu" and then "Eve Dönüş Kapısı" (the way home).
-- Long sessions on a PC monitor; HUD must stay readable without fatiguing the eyes.
+- First person in the hangar and its rooms, with the player's gloved hands in view; a close view at the workbench; a ground plan for docking new rooms on a grid.
+- Ways to get rocks: the tractor beam by hand, later drones. Ways to crack: by hand, very late a laser platform that is never as clean as the hand.
+- Research: 24 cards in three branches (tools, collecting, visitors) that meet in the gate home.
+- Upkeep is light: power (burn quartz) and an air filter. Nothing is lost when they run out.
+- Long sessions on a PC monitor; text is large and calm.
 
 ## Capabilities and Constraints
 
-- Engine: Godot 4.8-stable, GDScript. Owner is non-technical and does not write code; all code is written by Claude.
-- Languages: Turkish and English at launch. UI must tolerate text length differences between the two (and future languages).
-- Platform: PC / Steam only. Single-player only.
-- 3D art: no artist yet. Assets so far are primitive blockouts; the final 3D models are an open decision (asset packs, generated models, or commissioned art).
-- Undecided: alien trader appearance, music/sound direction, price, exact research-tree contents, the full list of memory fragments (40 placeholder count used in mockups).
+- Engine: Godot 4.8-stable, GDScript. The owner is non-technical; Claude writes all code and makes all art, sound and music with scripts in `tools/`.
+- Language: Turkish. English is planned, not started; layouts must survive longer words.
+- 3D art: scripted in Blender, baked to `.glb`. The visitors and the player's hands are sculpted with signed distance functions (`tools/people`). Pictures in the menus are printed from the same models.
+- Music: original pieces played with free recordings (CC0 / CC BY, listed in `assets/audio/KAYNAKLAR.md`). Nothing is quoted from films.
+- Not decided: price, release date.
 
 ## Brand Commitments
 
-- Owner chose the colour direction "A+ · Lacivert Atölye" from the style exploration canvas (https://claude.ai/artifact/4V5q9ook75gyweuWQdDonB): the warm, cozy workshop feel of option A, with soft space-toy colours: cream/off-white station panels, navy space, orange workbench and tools, crystals mostly peach and white. Light blue only as a rare accent (owner: "açık maviyi çok kullanmayalım"). Not neon.
-- Owner says the current mockups are not yet what they want and wants to proceed carefully without rushing.
+- Cream station panels, navy space and ink, brick-orange tools. No pure white, no pure black, no neon; light blue only as a rare accent.
+- Visitors are plain purple, elegant and clearly not human, never robotic.
+- Menus look like a printed parts catalogue and a logbook: cream stock, navy ink, large type, a second plate in orange that never sits perfectly.
+- Memory cards look like linocuts in few colours.
+- Nothing may look or read as if a machine had filled it in: short concrete sentences, no stock layouts, no filler props.
 
 ## Evidence on Hand
 
-- Style exploration renders (primitive Godot blockouts) on the canvas above. No final art, logo, music, screenshots, reviews or sales data exist. Do not fabricate any.
+- A playable build on the repo's `son-surum` page. No reviews, sales data or press exist. Do not fabricate any.
 
 ## Product Principles
 
 1. Tactile first: cracking a geode by hand should feel good every single time, at hour 1 and hour 12.
-2. Calm surface, deep systems: the game opens relaxed; optimisation and automation are there for those who want them, never forced.
-3. The memories matter: every crystal can carry story; progress is emotional as well as numerical.
-4. The station is home, until it isn't: growth should feel cozy and personal, and leaving should be a real choice.
-5. Respect the player's eyes and time: long sessions, readable UI, no manipulative loops.
+2. Calm surface, deep systems: nothing is demanded, but the station rewards a look now and then.
+3. The memories matter: every humming stone belonged to someone.
+4. Trust is slow and cannot be bought.
+5. The station is home, until it isn't: leaving and staying are both real choices.
+6. Respect the player's eyes and time: long sessions, readable UI, no manipulative loops.

@@ -52,6 +52,7 @@ var poster: Node3D
 var geode_bench: GeodeBench
 var camera: Camera3D
 var player: WorkshopPlayer
+var hands: PlayerHands
 var hangar: Hangar
 var props: HangarProps
 var light: RoomLight
@@ -483,6 +484,9 @@ func _build_player() -> void:
 	player.start_mode = start_mode
 	player.setup(camera, bench_transform(), BENCH_VIEW[2], geode_bench, SPAWN, SPAWN_LOOK)
 	add_child(player)
+	hands = PlayerHands.new()
+	camera.add_child(hands)
+	hands.setup(player, tools, geode_bench, state.character if state != null else "defne")
 
 
 func _maybe_capture() -> void:

@@ -31,7 +31,9 @@ def dress(s, skin="skin", cloth="cloth", second="second", **more):
     a, b = s.ink(cloth, axis=(0.2, 0.1, 1.0)), s.ink(second, axis=(0.5, 0.0, 1.0))
     skin_i = s.ink(skin, axis=(0.15, 0.3, 1.0), **c)
     dark, eye = s.ink("key", "flat"), s.ink("key", "eye")
-    out = {"": a, "Head": skin_i, "Arm": skin_i, "Lid": s.ink(skin, axis=(0.15, 0.3, 1.0), lift=0.01, **c), "Eye": eye, "Small": eye, "Coat": a, "Tunic": a, "Dress": a, "Cape": b, "Collar": b, "Apron": b, "Yoke": b, "Shawl": b, "Scarf": b,
+    a0, b0 = [[int(h[i:i + 2], 16) for i in (0, 2, 4)] for h in (s.info["inks"][skin], "243046")]
+    s.info["inks"]["lid"] = "".join("%02x" % round(p * 0.70 + q * 0.30) for p, q in zip(a0, b0))
+    out = {"": a, "Head": skin_i, "Arm": skin_i, "Lid": s.ink("lid", axis=(0.15, 0.3, 1.0), line=0.0), "Eye": eye, "Small": eye, "Coat": a, "Tunic": a, "Dress": a, "Cape": b, "Collar": b, "Apron": b, "Yoke": b, "Shawl": b, "Scarf": b,
            "Belt": b, "Wrap": b, "Sleeve": a, "Cord": dark, "String": dark, "Stone": s.ink("lamp", "flat"), "Word": s.ink("lamp", "flat"), "Pin": s.ink("lamp", "flat"), "Buckle": s.ink("lamp", "flat"), "Tool": dark}
     out.update(more)
     return out
@@ -600,13 +602,6 @@ def end_git(s):
         x, z = q * math.cos(a), q * math.sin(a)
         y = 41.6 - 0.35 * math.sqrt(max(0.0, 4.6 ** 2 - q * q))
         s.ball(r.uniform(0.4, 1.0), s.ink("land", "wrap", axis=(0.3, 0, 1.0)), (c[0] - 1.2 + x, y + 0.05, c[2] - 1.4 + z), (1.5, 0.12, 0.7), (0, r.uniform(-40, 40), 0), sub=3)
-    # the ship, small, on its way in; its wake
-    ship = s.ink("hull", axis=(1, 0, 0.1))
-    p = K.Vector((3.4, 22.0, 3.3))
-    s.lathe([(1e-5, -1.5), (0.34, -1.35), (0.52, -0.7), (0.55, 0.3), (0.40, 1.0), (0.16, 1.5), (1e-5, 1.62)], ship, tuple(p), 40, (-78, 0, 14))
-    for sx in (-1, 1):
-        s.box((0.10, 1.0, 0.5), s.ink("cloth", axis=(0, 1, 0)), (p.x + sx * 0.58, p.y - 0.75, p.z - 0.1), (0, sx * 24, 14), 0.03)
-    s.ball(0.24, s.ink("lamp", "flat", emit=6.0), (p.x + 0.35, p.y - 1.55, p.z - 0.28), (1, 1, 1))
     # drifting rocks on both sides
     for x, y, z, k, seed in ((-9.5, 26, 9.5, 1.7, 1), (-7.8, 20, 0.6, 1.1, 2), (12.5, 28, 12.0, 1.5, 3), (9.8, 18, 1.1, 0.9, 4), (-12.5, 30, 3.2, 1.2, 5), (-5.6, 24, 13.6, 0.7, 6), (13.0, 26, 4.5, 0.9, 7)):
         o = s.ball(k, s.ink("rock", axis=(0.3, 0.1, 1)), (x, y, z), (1.25, 1, 0.85), (seed * 40, seed * 70, 0), sub=5)
@@ -660,14 +655,15 @@ def end_kal(s):
     bowl = [(1e-5, 0), (0.06, 0), (0.13, 0.055), (0.15, 0.085), (0.14, 0.085), (0.11, 0.05), (1e-5, 0.03)]
     for i, (dx, dy) in enumerate(((-0.62, -0.12), (0.62, -0.12), (-0.30, 0.52), (0.36, 0.52))):
         s.lathe(bowl, s.ink("bowl" if i % 2 else "lamp", axis=(0, 0, 1)), (t[0] + dx, t[1] + dy, 0.725), 36)
-    for dx, dy in ((-0.12, 0.05), (0.18, 0.20)):
+    for dx, dy in ((-0.20, 0.10), (0.10, 0.24)):
         s.ball(0.14, s.ink("bread", axis=(1, 0.3, 0)), (t[0] + dx, t[1] + dy, 0.77), (1.15, 0.9, 0.42), sub=4)
-    kettle(s, (t[0] + 0.10, t[1] - 0.30, 0.725), 0.9)
+    kettle(s, (t[0] - 0.10, t[1] - 0.38, 0.725), 1.1)
     eat = {"arm_l": (-26, 0, -4), "arm_r": (-34, 0, 6), "fore_l": (-34, 26, 0), "fore_r": (-46, -26, 0)}
     s.person("zib", (-0.62, 1.72, 0), 22, 0.98, {**eat, "head": (6, 10, 4)}, dress(s, cloth="cloth", second="second"), sink=0.34)
     s.person("zub", (0.72, 1.74, 0), -20, 1.0, {**eat, "head": (4, -10, -4)}, dress(s, cloth="second", second="cloth2"), sink=0.24)
     s.person("zab", (-1.34, 0.42, 0), 78, 1.04, {**eat, "neck": (0, 0, 0), "head": (-6, -14, 5)}, dress(s, cloth="cloth2", second="second"))
-    traveller(s, (1.42, 0.36, 0.0), -82, look=10, sit=True)
+    traveller(s, (0.98, -0.78, 0.0), 208, look=8, sit=True)
+    s.lathe([(1e-5, 0), (0.19, 0), (0.17, 0.05), (0.15, 0.40), (0.24, 0.44), (0.24, 0.49), (1e-5, 0.49)], s.ink("wood", axis=(0, 0, 1)), (0.98, -0.80, 0), 36)
     s.sun((-0.25, -0.75, 0.75), 1.1)
     s.camera((0.10, -5.2, 2.05), (0.10, 1.2, 1.50), 42)
     s.info["sky"] = {"kind": "night", "ink": "night", "stars": 210, "seed": 7, "pole": [0.4, 0.45]}
@@ -722,6 +718,313 @@ def traveller(s, at, face, look=0.0, sit=False):
     s.ball(0.122, dark, tuple(h + d * 0.062 + K.Vector((0, 0, -0.005))), (0.92, 0.92, 1.05), sub=4)
     s.lathe([(0.130, -0.02), (0.145, 0.0), (0.130, 0.02), (0.118, 0.0), (0.130, -0.02)], orange, tuple(h + d * 0.105), 36, (90, 0, face + look))
     s.box((0.24, 0.10, 0.34), orange, p(0, -0.22, 1.22), (0, 0, face), 0.04, 3)
+
+
+
+def gem(s, at, shell, mineral, k, turn=0.0, tilt=12.0, inks=("rock", "sand", "key"), glow=("gem", "gemlight")):
+    """A cracked stone of the workshop, its crystal showing."""
+    s.prop("geodes/%s.glb" % shell, "LowerHalf", at, (tilt, 0, turn), k, inks, axis=(0.2, 0.1, 1.0))
+    s.prop("minerals/%s.glb" % mineral, None, at, (tilt, 0, turn), k, glow, axis=(0.5, 0.2, 1.0))
+
+
+def ring_gate(s, c, r, light, stone="gate", glow="glow", depth=2.2, open_to=None):
+    """The gate of the old road: laid blocks in a ring, lamps between them."""
+    st, gl = s.ink(stone, "ring", axis=(0, 1, 0), centre=c), s.ink(glow, "flat", emit=light)
+    n = 22
+    for i in range(n):
+        a = math.tau * i / n
+        s.box((r * 0.289, depth, r * (0.164 + 0.02 * (i % 2))), st, (c[0] + r * math.cos(a), c[1], c[2] + r * math.sin(a)), (0, 90 - math.degrees(a), 0), r * 0.014, 2, r * 0.005)
+        if i % 2 == 0:
+            s.box((r * 0.06, depth * 1.05, r * 0.03), gl, (c[0] + r * 0.91 * math.cos(a), c[1] - depth * 0.1, c[2] + r * 0.91 * math.sin(a)), (0, 90 - math.degrees(a), 0), r * 0.003)
+    if open_to:
+        s.slab([(c[0] + r * 0.88 * math.cos(math.tau * i / 90), c[2] + r * 0.88 * math.sin(math.tau * i / 90)) for i in range(90)], 0.1, open_to, (0, c[1] + depth, 0), bevel=0.0)
+
+
+def human(s, at, face, coat, hair, skin="hand", k=1.0, style=0, low=0.0):
+    """Someone at home, seen from behind or in the dark: coat, neck, hair."""
+    x, y, z = at
+    s.lathe([(1e-5, 0.35), (0.21 * k, 0.35), (0.215 * k, 0.62 * k), (0.20 * k, 0.86 * k), (0.225 * k, 1.06 * k), (0.21 * k, 1.17 * k), (0.12 * k, 1.25 * k), (0.066 * k, 1.28 * k), (0.060 * k, 1.36 * k), (1e-5, 1.37 * k)], coat, (x, y, z - low), 40, (0, 0, face))
+    f = math.radians(face)
+    d = K.Vector((math.sin(f), -math.cos(f), 0))
+    h = K.Vector((x, y, z - low + 1.47 * k))
+    s.ball(0.105 * k, s.ink(skin, axis=(0, 0.2, 1)), tuple(h + d * 0.022 * k), (0.88, 0.96, 1.12))
+    s.ball(0.118 * k, hair, tuple(h - d * 0.016 * k + K.Vector((0, 0, 0.026 * k))), (0.94, 0.98, 1.02))
+    if style == 1:
+        s.ball(0.062 * k, hair, tuple(h - d * 0.10 * k + K.Vector((0, 0, 0.105 * k))), sub=3)
+    elif style == 2:
+        s.lathe([(1e-5, -0.24 * k), (0.085 * k, -0.22 * k), (0.112 * k, -0.08 * k), (0.112 * k, 0.03 * k)], hair, tuple(h - d * 0.034 * k), 32)
+    side = K.Vector((math.cos(f), math.sin(f), 0))
+    for sx in (-1, 1):
+        s.tube([tuple(K.Vector((x, y, z - low + 1.12 * k)) + side * sx * 0.215 * k), tuple(K.Vector((x, y, z - low + 0.88 * k)) + side * sx * 0.285 * k - d * 0.02), tuple(K.Vector((x, y, z - low + 0.80 * k)) + side * sx * 0.17 * k + d * 0.25 * k)], 0.056 * k, coat, taper=[1.15, 1.0, 0.8])
+
+
+@scene
+def end_git_1(s):
+    """The gate stays open for the length of one breath."""
+    s.info["inks"] = {"night": NIGHT, "gate": "6f7f8f", "glow": "f0c25a", "rock": "5b5670", "sea": "2f6f86", "lamp": "fff0c4", "trail": "f6d98f", "hull": "ead9b4", "band": "c9551f"}
+    c = (0.0, 30.0, 0.0)
+    ring_gate(s, c, 9.0, 5.0)
+    # the light has already drawn together: a round heart and torn rings of light about it
+    s.slab([(4.1 * math.cos(math.tau * i / 72), 4.1 * math.sin(math.tau * i / 72)) for i in range(72)], 0.1, s.ink("glow", "flat", emit=2.0), (0, 31.5, 0), bevel=0)
+    for j, r in enumerate((5.0, 5.9, 6.9)):
+        for i in range(5):
+            a0 = i * math.tau / 5 + j * 0.8
+            s.tube([(r * math.cos(a0 + t * 0.09), 31.4, r * math.sin(a0 + t * 0.09)) for t in range(11)], 0.17 - 0.04 * j, s.ink("glow", "flat", emit=2.0), taper=[0.1] + [1.0] * 9 + [0.1])
+    # the little capsule and the way it has come
+    p = K.Vector((-2.55, 21.0, -2.75))
+    d = K.Vector((0.92, 0.42, 0.98)).normalized()
+    quat = d.to_track_quat("Z", "Y")
+    turn = tuple(math.degrees(q) for q in quat.to_euler())
+    s.lathe([(1e-5, -1.18), (0.80, -1.15), (0.98, -0.55), (0.96, 0.25), (0.78, 0.95), (0.46, 1.45), (0.17, 1.70), (1e-5, 1.74)], s.ink("hull", "ring", axis=tuple(d), centre=tuple(p)), tuple(p), 56, turn)
+    for z in (-0.62, 1.00):
+        r = 1.00 if z < 0 else 0.80
+        s.lathe([(r - 0.05, z - 0.16), (r + 0.03, z - 0.14), (r + 0.02 - 0.03 * (z > 0), z + 0.14), (r - 0.07, z + 0.16)], s.ink("band", "flat"), tuple(p), 56, turn)
+    s.lathe([(0.30, -1.10), (0.44, -1.52), (0.36, -1.52), (0.24, -1.12)], s.ink("rock", "flat"), tuple(p), 40, turn)
+    side = (K.Vector((0, -1, 0)) - d * -d.y).normalized()
+    w = p + d * 0.22 + side * 0.93
+    face = tuple(math.degrees(q) for q in side.to_track_quat("Z", "Y").to_euler())
+    s.cyl(0.42, 0.16, s.ink("rock", "flat"), tuple(w), rot=face)
+    s.cyl(0.30, 0.18, s.ink("glow", "flat", emit=2.0), tuple(w + side * 0.02), rot=face)
+    s.ball(0.125, s.ink("key", "flat"), tuple(w + side * 0.10 - K.Vector((0.0, 0, 0.13))), (1, 0.4, 1))         # somebody sits in it
+    for a in (20, 140, 260):
+        f = quat @ K.Vector((math.cos(math.radians(a)), math.sin(math.radians(a)), 0))
+        s.box((0.62, 0.10, 0.80), s.ink("band", "flat"), tuple(p + d * -1.05 + f * 1.05), tuple(math.degrees(q) for q in (K.Matrix((f, d.cross(f), d)).transposed()).to_euler()), 0.03)
+    s.tube([tuple(p - d * 1.55), tuple(p - d * 2.4 + K.Vector((-0.08, 0, -0.02))), tuple(p - d * 3.5 + K.Vector((-0.30, 0, 0.10)))], 0.30, s.ink("trail", "flat", emit=2.0), taper=[1.0, 0.7, 0.05])
+    for x, y, z, k, seed in ((-11.5, 26, 6.5, 1.5, 1), (-9.6, 20, -5.8, 1.2, 2), (10.5, 24, 7.4, 1.3, 3), (9.8, 18, -4.4, 1.0, 4), (-13, 30, -1.5, 1.1, 5), (4.0, 17, -6.4, 0.7, 6), (-4.6, 18, 7.6, 0.6, 7)):
+        s.rough(s.ball(k, s.ink("rock", axis=(0.3, 0.1, 1)), (x, y, z), (1.25, 1, 0.85), (seed * 40, seed * 70, 0), sub=5), k * 0.75, k * 0.8, seed)
+    s.sun((-0.45, -0.75, 0.55), 2.4)
+    s.lamp((0, 27.5, 0), 900, 1.0)
+    s.camera((0.0, -1.0, 0.6), (0.0, 30.0, 0.0), 45)
+    way = [tuple(p - d * 3.4), (-5.9, 18.5, -5.2), (-6.9, 17.0, -5.6), (-9.0, 16.0, -6.0)]
+    s.info["sky"] = {"kind": "night", "ink": "night", "stars": 190, "seed": 21, "pole": s.to_picture(c), "trails": [[s.to_picture(q) for q in way[::-1]]]}
+
+
+@scene
+def end_git_2(s):
+    """What came along: three stones, a notebook, bread."""
+    s.info["inks"] = {"cloth": "3f7a80", "wood": "9a5f38", "wall": "c9bda4", "rock": "8a8790", "sand": "c7b299", "gem": "8d6fb8", "gemlight": "c9b3e6", "gold": "e0a52e", "goldlight": "f4d98a", "bread": "c98a4b", "crust": "8a4f2c", "paper": "f1e9da", "cover": "b8502f", "lamp": "ffdf8f", "rim": "8c93a0", "night": NIGHT, "teal": "4f8f8c", "teallight": "a7d0c8"}
+    s.box((9, 5.0, 0.1), s.ink("wood", axis=(0.0, 1.0, 0.0)), (0, 0.6, -0.05), bevel=0)
+    s.slab([(-5, -0.2), (5, -0.2), (5, 4), (-5, 4)], 0.2, s.ink("wall", axis=(0, 0, 1)), (0, 1.62, 0), holes=[[(0.62 * math.cos(math.tau * i / 60) - 0.62, 1.12 + 0.62 * math.sin(math.tau * i / 60)) for i in range(60)]], bevel=0.02)
+    s.tube([(-0.62 + 0.66 * math.cos(math.tau * i / 36), 1.50, 1.12 + 0.66 * math.sin(math.tau * i / 36)) for i in range(36)], 0.055, s.ink("rim", axis=(0.4, 0, 1)), closed=True)
+    for i in range(8):
+        a = math.tau * (i + 0.5) / 8
+        s.ball(0.022, s.ink("key", "flat"), (-0.62 + 0.66 * math.cos(a), 1.44, 1.12 + 0.66 * math.sin(a)), sub=2)
+    o = s.box((2.3, 1.25, 0.02), s.ink("cloth", axis=(1.0, 0.35, 0)), (0.02, 0.38, 0.012), (0, 0, -7), 0.008)
+    s.rough(s.dense(o, 5), 0.035, 0.35, 3)
+    gem(s, (-0.62, 0.30, 0.160), "standart_gri", "amethyst", 2.5, 24, 16)
+    gem(s, (-0.14, 0.62, 0.150), "kumtasi_kehribar", "citrine", 2.3, -18, 18, glow=("gold", "goldlight"))
+    gem(s, (-0.16, 0.06, 0.132), "ani_tasi", "memory_crystal", 2.0, 8, 20, glow=("lamp", "paper"))
+    s.prop("hangar_props/props_story.glb", "Bread", (0.70, 0.62, 0.03), (0, 0, 24), 1.9, ("bread", "crust", "paper"), axis=(0.8, 0.4, 0.4))
+    # the notebook lies open at the bread
+    for sx in (-1, 1):
+        s.box((0.40, 0.52, 0.030), s.ink("cover", "flat"), (0.60 + sx * 0.198, 0.02, 0.035), (0, 0, 9), 0.006)
+        s.box((0.375, 0.49, 0.045), s.ink("paper", "wrap", axis=(1, 0.16, 0), lift=0.25, line=0.35), (0.60 + sx * 0.190, 0.02 + sx * 0.030, 0.055), (0, -sx * 3, 9), 0.010)
+    for j, w in enumerate(("bir tas", "bir kase", "bir gece", "bekle")):
+        s.text(w, 0.078, s.ink("key", "flat"), (0.405, 0.145 - 0.092 * j, 0.092), (0, 3, 9), 0.004, bevel=0.0)
+    s.lathe([(1e-5, 0), (0.11, 0.0), (0.115, 0.03), (0.06, 0.045), (1e-5, 0.045)], s.ink("bread", "ring", axis=(0, 0, 1), centre=(0.79, 0.12, 0)), (0.79, 0.12, 0.082), 30, (0, 0, 0), 0.9)
+    for i in range(3):
+        s.box((0.20, 0.012, 0.003), s.ink("key", "flat"), (0.80 + 0.006 * i, 0.00 - 0.052 * i, 0.088), (0, -3, 9), 0)
+    s.sun((-0.70, -0.35, 0.66), 3.1)
+    s.camera((0.06, -1.72, 1.52), (0.05, 0.42, 0.33), 40)
+    s.info["sky"] = {"kind": "night", "ink": "night", "stars": 420, "seed": 5}
+
+
+@scene
+def end_git_3(s):
+    """At home: three stones on the sill, one moon."""
+    s.info["inks"] = {"night": "34486b", "wall": "8a4a3f", "frame": "ead9b4", "hill": "3f5a5c", "tree": "2c4448", "lamp": "ffdf8f", "rock": "8a8790", "sand": "c7b299", "gem": "9a7cc6", "gemlight": "d9c9ee", "gold": "e0a52e", "goldlight": "f4d98a", "coat": "c58a3a", "coat2": "3f7a80", "hair": "3a2a2e", "hair2": "a9714c", "hand": "d9a07a", "roof": "7a4a48", "curtain": "c9a27a"}
+    wall = s.ink("wall", axis=(0.0, 0, 1.0))
+    hole = [(-1.15, 1.02), (1.15, 1.02), (1.15, 2.95), (-1.15, 2.95)]
+    s.slab([(-5, -0.2), (5, -0.2), (5, 5), (-5, 5)], 0.3, wall, (0, 1.2, 0), holes=[hole], bevel=0.0)
+    fr = s.ink("frame", axis=(0.3, 0, 1), line=0.6)
+    for x in (-1.15, 0.0, 1.15):
+        s.box((0.11 if x else 0.07, 0.14, 1.95), fr, (x, 1.05, 1.98), bevel=0.02)
+    for z in (1.02, 2.22, 2.95):
+        s.box((2.42, 0.14, 0.11 if z != 2.22 else 0.07), fr, (0, 1.05, z), bevel=0.02)
+    s.box((2.9, 0.46, 0.08), fr, (0, 0.86, 0.95), bevel=0.02)
+    # curtains
+    for sx in (-1, 1):
+        for i in range(5):
+            s.tube([(sx * (1.24 + i * 0.10), 0.86, 3.2), (sx * (1.22 + i * 0.11), 0.84 + 0.03 * (i % 2), 2.0), (sx * (1.30 + i * 0.10), 0.86, 0.75)], 0.062, s.ink("curtain", axis=(1.0, 0.5, 0.0)))
+    # the hill, a tree, a house with a pointed roof
+    s.land(lambda x, y: 0.9 + 0.55 * math.exp(-((x - 1.8) / 3.0) ** 2) + 0.10 * math.sin(x), (-9, 9), (8, 16), s.ink("hill", axis=(0.0, 0.2, 1.0), line=0.7), (90, 40))
+    tr = s.ink("tree", axis=(0.2, 0, 1), line=0.6)
+    s.tube([(-1.45, 8.2, 0.9), (-1.42, 8.2, 1.9), (-1.35, 8.2, 2.5)], 0.09, tr)
+    for x, z, k in ((-1.40, 2.9, 0.78), (-1.95, 2.55, 0.52), (-0.88, 2.62, 0.50)):
+        s.rough(s.ball(k, tr, (x, 8.2, z), (1, 0.7, 0.85)), 0.30, 0.45, int(k * 10))
+    s.box((1.1, 1.0, 0.8), s.ink("roof", axis=(0, 0, 1)), (1.55, 9.0, 1.55), bevel=0.02)
+    s.slab([(-0.72, 0), (0.72, 0), (0, 0.72)], 1.2, s.ink("tree", axis=(0, 0, 1)), (1.55, 9.0, 1.93), bevel=0.01)
+    s.box((0.24, 0.05, 0.28), s.ink("lamp", "flat", emit=5.0), (1.55, 8.47, 1.58), bevel=0)
+    # the stones
+    gem(s, (-0.62, 0.84, 1.10), "standart_gri", "amethyst", 1.9, 20, 14)
+    gem(s, (-0.10, 0.84, 1.095), "kumtasi_kehribar", "citrine", 1.8, -14, 14, glow=("gold", "goldlight"))
+    gem(s, (0.40, 0.82, 1.08), "ani_tasi", "memory_crystal", 1.7, 10, 18, glow=("lamp", "goldlight"))
+    s.lamp((0.40, 0.55, 1.30), 5, 0.05)
+    # someone tells, someone listens
+    human(s, (-1.02, -0.62, 0), 158, s.ink("coat", axis=(0.1, 0, 1)), s.ink("hair", axis=(0.4, 0, 1.0)), k=1.08, style=0)
+    human(s, (1.16, -0.52, 0), 205, s.ink("coat2", axis=(0.1, 0, 1)), s.ink("hair2", axis=(0.4, 0, 1.0)), k=1.0, style=2)
+    s.sun((-0.35, -0.75, 0.55), 1.5)
+    s.lamp((0.1, -2.3, 2.7), 60, 0.5)
+    s.camera((0.02, -3.6, 1.72), (0.02, 1.0, 1.80), 42)
+    m = s.to_picture((0.55, 20.0, 5.0))
+    s.info["sky"] = {"kind": "night", "ink": "night", "stars": 260, "seed": 9, "pole": m, "moons": [[*m, 0.062, 0.75, -0.35]]}
+
+
+@scene
+def end_git_4(s):
+    """'I began with the seven bells.'"""
+    s.info["inks"] = {"sky": "e2a94e", "bell": "b8502f", "dark": "2f4a6d", "dark2": "3f5573", "hair": "243046", "hair2": "4a3f5e", "wood": "7a4a38", "lamp": "ffe3a0", "hand": "b27a5e", "floor": "3a4a68", "coat": "5a4a6e", "coat3": "35606a"}
+    s.box((14, 8, 0.1), s.ink("floor", axis=(0, 1, 0)), (0, 0, -0.05), bevel=0)
+    s.tube([(-3.2, 2.4, 3.36), (-1.0, 2.4, 3.42), (1.0, 2.4, 3.40), (3.2, 2.4, 3.36)], 0.045, s.ink("wood", axis=(1, 0, 0.3)))
+    for i, r in enumerate((0.27, 0.23, 0.20, 0.30, 0.17, 0.24, 0.15)):
+        s.bell(r, s.ink("bell", axis=(0, 0, 1)), (-1.95 + i * 0.65, 2.4, 3.40))
+    # the table and those who listen
+    s.lathe([(1e-5, 0.72), (1.02, 0.72), (1.04, 0.69), (1.02, 0.66), (0.2, 0.64), (0.10, 0.3), (0.34, 0.0), (1e-5, 0)], s.ink("wood", "ring", axis=(0, 0, 1), centre=(0, 0.9, 0.7)), (0, 0.9, 0), 72)
+    s.lathe([(1e-5, 0), (0.09, 0), (0.10, 0.03), (0.035, 0.05), (0.045, 0.12), (1e-5, 0.13)], s.ink("bell", axis=(0, 0, 1)), (0, 0.9, 0.725), 30)
+    s.ball(0.060, s.ink("lamp", "flat", emit=8.0), (0, 0.9, 0.92), (1, 1, 1.5), sub=3)
+    s.lamp((0, 0.9, 1.22), 55, 0.1)
+    who = [(-1.18, 1.22, 74, "dark", "hair", 1.0, 0), (1.20, 1.20, -74, "coat", "hair2", 0.96, 1), (-0.70, 1.98, 24, "coat3", "hair2", 0.92, 2), (0.72, 1.98, -24, "dark2", "hair", 1.02, 0), (-0.98, -0.30, 146, "coat", "hair", 1.0, 2), (0.92, -0.34, 212, "dark", "hair2", 0.74, 1)]
+    for x, y, f, a, b, k, st in who:
+        human(s, (x, y, 0), f, s.ink(a, axis=(0.1, 0, 1)), s.ink(b, axis=(0.4, 0, 1)), k=k, style=st)
+    gem_at = (0.42, 0.62, 0.80)
+    s.info["inks"].update({"rock": "8a8790", "sand": "c7b299", "gem": "9a7cc6", "gemlight": "d9c9ee"})
+    gem(s, gem_at, "standart_gri", "amethyst", 1.6, 10, 14)
+    s.sun((0.2, -0.8, 0.5), 0.5)
+    s.camera((0.0, -4.4, 2.15), (0.0, 1.2, 1.86), 42)
+    s.info["sky"] = {"kind": "rings", "ink": "sky", "centre": s.to_picture((-1.95 + 3 * 0.65, 2.4, 2.9)), "step": 0.050, "reach": 0.55}
+
+
+@scene
+def end_kal_1(s):
+    """The gate is not shut. Its light is turned low."""
+    s.info["inks"] = {"night": NIGHT, "gate": "566779", "glow": "c98f3f", "wall": "3a4a68", "frame": "8c93a0", "skin": "8d6fb8", "cloth": "c4633b", "second": "3f7a80", "cloth2": "ead9b4", "suit": "d8cdb8", "orange": "c9551f", "rock": "5b5670", "lamp": "ffdf8f"}
+    c = (0.0, 40.0, 8.2)
+    ring_gate(s, c, 8.6, 1.2)
+    s.slab([(6.6 * math.cos(math.tau * i / 72), 8.2 + 6.6 * math.sin(math.tau * i / 72)) for i in range(72)], 0.1, s.ink("night", "flat"), (0, 40.8, 0), bevel=0)
+    # a last thin crescent
+    cr = [(6.4 * math.cos(math.radians(a)), 8.2 + 6.4 * math.sin(math.radians(a))) for a in range(-120, 31, 5)]
+    cr += [(-1.1 + 6.1 * math.cos(math.radians(a)), 9.0 + 6.1 * math.sin(math.radians(a))) for a in range(24, -124, -5)]
+    s.slab(cr, 0.1, s.ink("lamp", "flat", emit=2.0), (0, 40.2, 0), bevel=0)
+    w = rounded(0.0, 2.35, 5.0, 2.9, 0.7)
+    s.slab([(-8, -0.2), (8, -0.2), (8, 6), (-8, 6)], 0.3, s.ink("wall", axis=(0, 0, 1)), (0, 2.6, 0), holes=[w], bevel=0.03)
+    s.slab(rounded(0.0, 2.35, 5.42, 3.32, 0.88), 0.16, s.ink("frame", axis=(0, 0, 1), line=0.7), (0, 2.42, 0), holes=[w], bevel=0.05)
+    s.box((14, 9, 0.1), s.ink("wall", axis=(0.0, 1.0, 0.0)), (0, -1.0, -0.05), bevel=0)
+    s.box((5.6, 0.7, 0.42), s.ink("frame", axis=(0, 0, 1)), (0, 1.85, 0.21), bevel=0.05)
+    s.person("zub", (-1.62, 0.55, 0), 172, 1.0, {"head": (-6, -10, 0)}, dress(s, cloth="second", second="cloth2"))
+    s.person("zab", (-0.62, 0.30, 0), 184, 1.04, {"head": (-10, 8, 0), "arm_r": (-10, 0, 20)}, dress(s, cloth="cloth2", second="second"))
+    traveller(s, (0.38, 0.42, 0), 178, look=-6)
+    s.person("zib", (1.48, 0.62, 0), 190, 1.0, {"head": (-4, 14, 0)}, dress(s, cloth="cloth", second="second"))
+    for x, y, z, k, seed in ((-10.5, 30, 13.5, 1.3, 1), (11.5, 28, 5.0, 1.1, 3), (-9.0, 26, 4.2, 0.9, 5)):
+        s.rough(s.ball(k, s.ink("rock", axis=(0.3, 0.1, 1)), (x, y, z), (1.25, 1, 0.85), (seed * 40, seed * 70, 0), sub=5), k * 0.75, k * 0.8, seed)
+    s.sun((-0.5, -0.8, 0.5), 1.1)
+    s.lamp((0.4, 1.3, 3.4), 40, 0.4)
+    s.camera((0.0, -5.0, 1.75), (0.0, 2.0, 1.95), 42)
+    s.info["sky"] = {"kind": "night", "ink": "night", "stars": 210, "seed": 33, "pole": s.to_picture(c)}
+
+
+@scene
+def end_kal_2(s):
+    """The door of the Ceviz turns yellow; the old paint stays under it."""
+    s.info["inks"] = {"wall": "c9bda4", "frame": "8c93a0", "door": "ecb52e", "old": "b7a68c", "old2": "8f9aa3", "stripe": "c9551f", "floor": "3f5573", "skin": "8d6fb8", "cloth": "3f7a80", "second": "c4633b", "suit": "d8cdb8", "orange": "c9551f", "can": "8c93a0", "wood": "7a4a38", "lamp": "ffdf8f"}
+    s.slab([(-6, -0.2), (6, -0.2), (6, 5), (-6, 5)], 0.3, s.ink("wall", axis=(0.0, 0, 1.0), lift=0.05), (0, 1.2, 0), holes=[rounded(0, 1.45, 2.5, 3.0, 0.4)], bevel=0.02)
+    s.slab(rounded(0, 1.45, 3.0, 3.5, 0.6), 0.2, s.ink("frame", axis=(0, 0, 1), line=0.7), (0, 1.02, 0), holes=[rounded(0, 1.45, 2.42, 2.92, 0.36)], bevel=0.05)
+    for z in (0.35, 1.45, 2.55):
+        for sx in (-1, 1):
+            s.ball(0.045, s.ink("key", "flat"), (sx * 1.36, 0.88, z), (1, 0.5, 1), sub=2)
+    # the leaf: old metal below, a wet yellow edge half way down
+    s.slab(rounded(0, 1.45, 2.46, 2.96, 0.38), 0.12, s.ink("old2", axis=(0, 0, 1.0)), (0, 1.16, 0), bevel=0.02)
+    s.box((2.44, 0.05, 0.22), s.ink("stripe", axis=(0, 0, 1)), (0, 1.09, 0.72), bevel=0.0)
+    rnd = K.random.Random(6)
+    edge, x = [], -1.20
+    while x < 1.19:                                                        # strokes of a broad brush, side by side
+        wide = min(1.20 - x, rnd.uniform(0.15, 0.24))
+        if 1.20 - (x + wide) < 0.08:
+            wide = 1.20 - x
+        low = 1.12 + 0.30 * max(0.0, 0.15 - x) + rnd.uniform(-0.17, 0.15)
+        edge += [(x + wide * (0.5 - 0.5 * math.cos(math.pi * i / 8)), low + 0.050 * (1 - math.sin(math.pi * i / 8) ** 0.6)) for i in range(9)]
+        x += wide
+    top = [(p[0], p[1]) for p in rounded(0, 1.45, 2.40, 2.90, 0.34) if p[1] > 1.6]
+    top.sort(key=lambda q: -math.atan2(q[1] - 1.45, q[0]))
+    s.slab(edge + [q for q in sorted(top, key=lambda q: math.atan2(q[1] - 1.45, q[0]))], 0.03, s.ink("door", axis=(1.0, 0.0, 0.06), lift=0.08), (0, 1.08, 0), bevel=0.012)
+    for x, l in ((-0.72, 0.16), (0.10, 0.22), (0.86, 0.13)):              # drips
+        z = min(edge, key=lambda q: abs(q[0] - x))[1]
+        s.tube([(x, 1.055, z + 0.05), (x, 1.055, z - l)], 0.018, s.ink("door", "flat"), taper=[0.8, 1.3])
+    s.box((14, 9, 0.1), s.ink("floor", axis=(0.0, 1.0, 0.0)), (0, -1.0, -0.05), bevel=0)
+    # who paints
+    a = s.person("zib", (-1.28, -0.10, 0), 128, 1.0, {"chest": (-2, 6, 0), "neck": (-4, 4, 0), "head": (-10, 0, 0), "arm_r": (-128, 0, 14), "fore_r": (-10, 0, 0), "arm_l": (0, 0, -8), "fore_l": (-20, 26, 0)}, dress(s, cloth="second", second="cloth"))
+    g = s.grip(a, "hand_r", (0, -0.10, 0.02))
+    s.tube([tuple(g + K.Vector((-0.02, -0.05, -0.12))), tuple(g + K.Vector((0.07, 0.10, 0.12)))], 0.017, s.ink("wood", "flat"))
+    s.box((0.16, 0.06, 0.13), s.ink("door", "flat"), tuple(g + K.Vector((0.10, 0.16, 0.19))), (-28, 18, 0), 0.02)
+    b = s.person("zab", (1.18, -0.02, 0), 208, 0.98, {"chest": (6, 0, 0), "head": (-6, 10, 0), "arm_l": (-74, 0, -4), "fore_l": (-14, 0, 0), "arm_r": (-6, 0, 6), "fore_r": (-30, -26, 0)}, dress(s, cloth="suit", second="cloth"), head=1.06)
+    g = s.grip(b, "hand_l", (0, -0.08, 0.02))
+    s.tube([tuple(g + K.Vector((0.02, -0.06, -0.06))), tuple(g + K.Vector((-0.04, 0.14, 0.06)))], 0.014, s.ink("wood", "flat"))
+    s.box((0.11, 0.05, 0.09), s.ink("door", "flat"), tuple(g + K.Vector((-0.06, 0.20, 0.10))), (-20, -10, 0), 0.015)
+    traveller(s, (0.30, -1.00, 0), 172, look=8)
+    for x, y, k in ((-0.62, -0.42, 1.0), (0.72, -0.72, 0.8)):
+        s.lathe([(1e-5, 0), (0.13 * k, 0), (0.135 * k, 0.02), (0.135 * k, 0.26 * k), (0.145 * k, 0.28 * k), (0.12 * k, 0.28 * k), (0.12 * k, 0.21 * k), (1e-5, 0.21 * k)], s.ink("can", axis=(0, 0, 1)), (x, y, 0), 36)
+        s.lathe([(1e-5, 0.215 * k), (0.119 * k, 0.215 * k)], s.ink("door", "flat"), (x, y, 0), 36)
+    s.sun((-0.55, -0.70, 0.65), 2.7)
+    s.camera((0.02, -5.2, 1.70), (0.02, 1.0, 1.42), 38)
+
+
+@scene
+def end_kal_3(s):
+    """Twenty names on the shelves."""
+    s.info["inks"] = {"wall": "3f5a6e", "shelf": "9a5f38", "slate": "ead9b4", "mine": "ecb52e", "letter": "a8452c", "skin": "8d6fb8", "cloth": "3f7a80", "second": "d9a441", "wood": "7a4a38", "lamp": "ffdf8f", "rock": "8a8790", "sand": "c7b299", "gem": "8d6fb8", "gemlight": "c9b3e6", "gold": "e0a52e", "goldlight": "f4d98a", "teal": "4f8f8c", "teallight": "a7d0c8"}
+    s.slab([(-6, -0.2), (6, -0.2), (6, 5), (-6, 5)], 0.2, s.ink("wall", axis=(0, 0, 1)), (0, 1.4, 0), bevel=0)
+    names = ["mira", "zelan", "dova", "kemi", "abrut", "zinu", "pelo", "saru", "ubet", "zoma", "lira", "banu", "gedo", "tavi", "zeru", "nola", "imbu", "roza", "kade"]
+    who = [("standart_gri", "amethyst", ("gem", "gemlight")), ("kumtasi_kehribar", "citrine", ("gold", "goldlight")), ("arduvaz_mavi", "turquoise", ("teal", "teallight")), ("demir_murdum", "quartz", ("sand", "slate")), ("standart_gri", "rose_quartz", ("letter", "slate"))]
+    n = 0
+    for j in range(4):
+        z = 2.62 - j * 0.62
+        s.box((4.5, 0.42, 0.05), s.ink("shelf", axis=(0.1, 0.3, 1)), (-0.10, 1.10, z - 0.21), bevel=0.012)
+        for i in range(5):
+            x = -1.92 + i * 0.88
+            last = n == 19
+            s.box((0.44, 0.045, 0.20), s.ink("mine" if last else "slate", "wrap", axis=(0.15, 0, 1), lift=0.08, line=0.6), (x - 0.14, 0.93, z - 0.075), (-12, s.rnd.uniform(-2, 2), 0), 0.02)
+            if not last:
+                s.text(names[n], 0.115, s.ink("letter", "flat"), (x - 0.14, 0.898, z - 0.075), (78, 0, 0), 0.008, bevel=0.0)
+            else:
+                s.text("z", 0.115, s.ink("letter", "flat"), (x - 0.28, 0.898, z - 0.075), (78, 0, 0), 0.008, bevel=0.0)
+            sh, mi, gl = who[(n * 3 + j) % 5]
+            gem(s, (x + 0.24, 1.02, z - 0.115), sh, mi, 1.25, 30 * ((n * 7) % 5 - 2), 24, glow=gl)
+            n += 1
+    s.box((14, 9, 0.1), s.ink("shelf", axis=(0.0, 1.0, 0.0)), (0, -1.0, -0.05), bevel=0)
+    a = s.person("zab", (2.02, 0.10, 0), 128 + 90, 1.12, {"chest": (8, 6, 0), "neck": (0, 8, 0), "head": (-2, 12, 5), "arm_l": (-52, 0, -4), "fore_l": (-26, 10, 0), "arm_r": (-14, 0, 6), "fore_r": (-60, -30, 0)}, dress(s))
+    g = s.grip(a, "hand_l", (0, -0.08, 0.02))
+    s.tube([tuple(g + K.Vector((0.05, -0.05, 0.10))), (1.42, 0.86, 0.70)], 0.011, s.ink("wood", "flat"))
+    s.sun((-0.55, -0.65, 0.62), 2.6)
+    s.lamp((0.9, -0.2, 2.3), 30, 0.25)
+    s.camera((0.80, -3.4, 1.70), (0.80, 1.0, 1.52), 46)
+
+
+@scene
+def end_kal_4(s):
+    """Morning: three stones grow warm, the water boils, somebody knocks."""
+    s.info["inks"] = {"wall": "c9bda4", "door": "ecb52e", "frame": "8c93a0", "night": NIGHT, "wood": "9a5f38", "orange": "c9551f", "cream": "ead9b4", "rock": "8a8790", "sand": "c7b299", "gem": "8d6fb8", "gemlight": "d9c9ee", "gold": "e0a52e", "goldlight": "f4d98a", "steam": "f3ead6", "skin": "8d6fb8", "cloth": "3f7a80", "second": "c4633b", "lamp": "ffdf8f", "bowl": "3f7a80", "hot": "e2712e", "plate": "46525f"}
+    s.slab([(-6, -0.4), (6, -0.4), (6, 5), (-6, 5)], 0.3, s.ink("wall", axis=(0, 0, 1), lift=0.05), (0, 2.4, 0), holes=[rounded(0.62, 1.12, 1.36, 2.5, 0.5)], bevel=0.02)
+    hole = [(0.62 + 0.40 * math.cos(math.tau * i / 48), 1.62 + 0.40 * math.sin(math.tau * i / 48)) for i in range(48)]
+    s.slab(rounded(0.62, 1.12, 1.34, 2.48, 0.48), 0.12, s.ink("door", axis=(1.0, 0.0, 0.05), lift=0.08), (0, 2.34, 0), holes=[hole], bevel=0.02)
+    s.slab(rounded(0.62, 1.12, 1.70, 2.84, 0.66), 0.16, s.ink("frame", axis=(0, 0, 1), line=0.7), (0, 2.18, 0), holes=[rounded(0.62, 1.12, 1.34, 2.48, 0.48)], bevel=0.04)
+    s.tube([(0.62 + 0.43 * math.cos(math.tau * i / 28), 2.24, 1.62 + 0.43 * math.sin(math.tau * i / 28)) for i in range(28)], 0.045, s.ink("frame", axis=(0, 0, 1)), closed=True)
+    s.person("zib", (0.74, 3.05, -0.45), -10, 1.25, {"head": (4, 4, 7), "arm_l": (-96, 0, 6), "fore_l": (-40, 0, 0)}, dress(s, cloth="cloth", second="second"))
+    s.lamp((0.6, 2.62, 2.2), 14, 0.2)
+    # the counter
+    s.box((7, 1.15, 0.12), s.ink("wood", axis=(0.0, 1.0, 0.1)), (0, 0.45, 0.62), bevel=0.02)
+    s.lathe([(1e-5, 0), (0.33, 0), (0.35, 0.03), (0.33, 0.06), (1e-5, 0.06)], s.ink("plate", "ring", axis=(0, 0, 1), centre=(-0.52, 0.42, 0.7)), (-0.52, 0.42, 0.68), 56)
+    s.lathe([(0.20, 0.062), (0.235, 0.066), (0.27, 0.062)], s.ink("hot", "flat", emit=3.0), (-0.52, 0.42, 0.68), 56)
+    s.prop("hangar_props/props_bench.glb", "Kettle", (-0.52, 0.42, 0.745), (0, 0, 14), 2.7, ("orange", "cream", "frame", "key"), axis=(0.1, 0.0, 1.0))
+    for i, (x, y) in enumerate(((-0.26, 0.36), (-0.44, 0.44))):
+        pts = [(x + 0.055 * math.sin(j * 1.25 + i * 2) * (0.4 + j * 0.2), y, 1.22 + 0.13 * j) for j in range(9)]
+        s.tube(pts, 0.026, s.ink("steam", "flat", lift=0.6), taper=[0.3, 0.9, 1.2, 1.1, 1.0, 0.8, 0.6, 0.4, 0.15])
+    gem(s, (0.22, 0.20, 0.785), "standart_gri", "amethyst", 1.9, 20, 16)
+    gem(s, (0.56, 0.42, 0.785), "kumtasi_kehribar", "citrine", 1.8, -14, 16, glow=("gold", "goldlight"))
+    gem(s, (0.90, 0.18, 0.775), "ani_tasi", "memory_crystal", 1.7, 8, 20, glow=("lamp", "goldlight"))
+    s.prop("hangar_props/props_bench.glb", "Mug", (-0.99, 0.10, 0.68), (0, 0, -20), 2.3, ("cream", "orange", "key"))
+    s.prop("hangar_props/props_bench.glb", "Mug", (-1.00, 0.66, 0.68), (0, 0, 150), 2.3, ("bowl", "cream", "key"))
+    s.sun((-0.68, -0.45, 0.58), 3.0)
+    s.camera((0.0, -2.35, 1.52), (0.0, 1.2, 1.24), 42)
+    s.info["sky"] = {"kind": "night", "ink": "night", "stars": 80, "seed": 2}
 
 
 

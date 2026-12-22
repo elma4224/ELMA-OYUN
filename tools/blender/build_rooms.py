@@ -173,10 +173,17 @@ def dome(k):
     """Ceiling plate with a round opening and the ribs of the dome over it
     (origin: ceiling plane, middle; the plate is 4.32 x 5.04 m)."""
     hw, hd = 2.16, 2.52
-    for sx in (-1, 1):                                     # four corner plates, so no face has a hole in it
-        for sz in (-1, 1):
-            arc = [(sx * DOME_R * math.cos(math.pi / 2 * i / 24), -sz * DOME_R * math.sin(math.pi / 2 * i / 24)) for i in range(25)]
-            k.prism("ceil", arc + [(0, -sz * hd), (sx * hw, -sz * hd), (sx * hw, 0)], 0.0, 0.08, "y", bevel=0.004, name="Plate")
+    corner = math.atan2(hd, hw)
+
+    def rim(a):                                            # where the ray at angle a leaves the plate
+        c, s = math.cos(a), math.sin(a)
+        t = min(hw / max(abs(c), 1e-6), hd / max(abs(s), 1e-6))
+        return (c * t, s * t)
+    for i in range(24):                                    # petals round the opening, so no face has a hole in it
+        a0, a1 = TAU * i / 24, TAU * (i + 1) / 24
+        pts = [(DOME_R * math.cos(a0 + (a1 - a0) * j / 4), DOME_R * math.sin(a0 + (a1 - a0) * j / 4)) for j in range(5)] + [rim(a1)]
+        pts += [rim(c) for c in (corner, math.pi - corner, math.pi + corner, TAU - corner) if a0 + 1e-6 < c < a1 - 1e-6]
+        k.prism("ceil", pts + [rim(a0)], 0.0, 0.08, "y", bevel=0.006, name="Overhead")
     k.lathe("cream", [(DOME_R - 0.03, 0.09), (DOME_R - 0.03, -0.05, 0.015), (DOME_R + 0.13, -0.05, 0.02), (DOME_R + 0.13, 0.06), (DOME_R + 0.05, 0.09), (DOME_R - 0.03, 0.09)], (0, 0, 0), Y, 96, name="Ring", k=4)
     k.torus("orange", DOME_R + 0.05, 0.014, (0, -0.052, 0), Y, 96, 8)
     k.torus("glow_warm", DOME_R - 0.035, 0.012, (0, 0.03, 0), Y, 96, 6)
@@ -1553,7 +1560,7 @@ def pipe_wall(k):
 KITS = {
     "props_dock": ({"RoomDoor": room_door, "RoomLeaf": room_leaf, "Collar": collar, "DockBlank": dock_blank, "Dome": dome,
                     **{"Sign_" + r: sign(r) for r in SIGNS}}, 2048,
-                   dict(density={"Dome": 0.55, "Collar": 0.8, **{"Sign_" + r: 1.5 for r in SIGNS}}, edge_r=0.005)),
+                   dict(density={"Dome": 0.8, "Collar": 0.8, **{"Sign_" + r: 1.5 for r in SIGNS}}, edge_r=0.005)),
     "props_living": ({"StoneRack": stone_rack, "StackCrate": stack_crate, "HandTruck": hand_truck, "TagDesk": tag_desk,
                       "Bunk": bunk, "Wardrobe": wardrobe, "WriteDesk": write_desk}, 2048,
                      dict(density={"TagDesk": 1.35, "WriteDesk": 1.35, "StackCrate": 1.2}, edge_r=0.005)),

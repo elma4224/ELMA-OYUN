@@ -28,6 +28,30 @@ const RAIL_Z := -0.415
 const TIP := Vector3(-0.125, 0.0, 0.0)        # working end of the hand tools
 ## Height of each tool's own axis above its origin plane (it lies at y = 0).
 const AXIS_Y := {"probe": 0.024, "brush": 0.008, "drill": 0.034, "heat_gun": 0.038, "fork": 0.012}
+## How the player's hands hold each tool (PlayerHand.BARS): the shape of the
+## closed hand, the middle of the grip and the way along it from the thumb to
+## the little finger, in the tool's own space.
+const GRIPS := {
+	"hammer": ["fist", Vector3(0.095, 0.034, 0.0), Vector3.RIGHT],
+	"mallet": ["grip", Vector3(0.080, 0.044, 0.034), Vector3.RIGHT],
+	"chisel": ["grip", Vector3(0.012, 0.018, 0.0), Vector3.LEFT],
+	"wedge": ["grip", Vector3(0.020, 0.018, 0.0), Vector3.LEFT],
+	"probe": ["grip", Vector3(0.105, 0.022, 0.0), Vector3.RIGHT],
+	"drill": ["pistol", Vector3(0.058, 0.036, 0.083), Vector3(0.242, 0.0, 0.970)],
+	"heat_gun": ["pistol", Vector3(0.058, 0.042, 0.083), Vector3(0.242, 0.0, 0.970)],
+	"brush": ["pinch", Vector3(-0.004, 0.020, 0.0), Vector3.LEFT],
+	"fork": ["pinch", Vector3(0.048, 0.023, 0.0), Vector3.LEFT],
+}
+## Where the hands keep hammer and chisel ready while the player sits at the
+## bench: the middle of the grip (above the bench) and the way the tool points
+## (its handle, and for the hammer the side it strikes with).
+const HOLD_HEAD := [Vector3(0.470, 0.150, 0.430), Vector3(0.42, 0.16, 0.89), Vector3(-0.62, -0.70, 0.36)]
+const HOLD_BLADE := [Vector3(-0.275, 0.150, 0.455), Vector3(-0.28, 0.34, 0.90)]
+const PISTOLS := ["drill", "heat_gun"]
+## While at work the handle points this way, at most LEAN degrees off the
+## shell's normal.
+const SIDE := Vector3(0.88, 0.40, 0.26)
+const LEAN := {"brush": 60.0, "probe": 62.0, "fork": 60.0, "heat_gun": 55.0, "drill": 34.0}
 ## Resting beside the mat, tip toward the geode.
 const READY := Vector3(0.24, 0.1, 0.2)
 const FLY_TIME := 0.32
@@ -49,6 +73,7 @@ var tone := 0.5                         # fork: where the player holds it
 var target_tone := 0.5
 var notes := 0                          # notes found on this stone
 var progress := 0.0                     # of the job in hand (drill, probe, note)
+var seated := false                     # the player sits at the bench, the tools are in the hands
 
 var _hammer: Node3D
 var _chisel: Node3D
@@ -64,6 +89,7 @@ var _song: Array[ShaderMaterial] = []
 var _glow: OmniLight3D
 var _sfx: ToolSfx
 var _flying := {}                       # node -> tween
+var _places := {}                       # node -> where it belongs now
 var _view: Camera3D
 
 
@@ -74,6 +100,7 @@ func setup(bench: GeodeBench) -> void:
 	_chisel = gb.chisel
 	_rest_head = _hammer.transform
 	_rest_blade = _chisel.transform
+	_places = {_hammer: _rest_head, _chisel: _rest_blade}
 	nodes["hammer"] = _hammer
 	for id in ToolData.TOOLS:
 		var mesh: String = ToolData.info(id)["mesh"]
@@ -89,6 +116,7 @@ func setup(bench: GeodeBench) -> void:
 		n.transform = hook_transform(id)
 		n.visible = false
 		nodes[id] = n
+		_places[n] = n.transform
 	_glow = OmniLight3D.new()
 	_glow.name = "HeatGlow"
 	_glow.light_color = Color("ff9a4d")
@@ -141,53 +169,77 @@ func choose(id: String) -> bool:
 	if id == held or not id in owned or gb.is_busy():
 		return false
 	release()
-	_put_back(held)
 	held = id
-	match id:
-		"hammer":
-			pass
-		"mallet":
-			_swap(_hammer, "mallet")
-			gb.hammer = nodes["mallet"]
-			_seat(nodes["mallet"], _rest_head)
-			gb._hammer_rest = _seated_transform(nodes["mallet"], _rest_head)
-		"wedge":
-			_swap(_chisel, "wedge")
-			gb.chisel = nodes["wedge"]
-			_seat(nodes["wedge"], _rest_blade)
-			gb._chisel_rest = _seated_transform(nodes["wedge"], _rest_blade)
-		_:
-			_fly(nodes[id], ready_transform())
+	gb.hammer = nodes[head()]
+	gb.chisel = nodes["wedge"] if blade() == "wedge" else _chisel
+	_send()
 	_sfx.pick()
 	tool_changed.emit(id)
 	return true
 
 
-func _put_back(id: String) -> void:
-	match id:
-		"hammer":
-			return
-		"mallet":
-			gb.hammer = _hammer
-			gb._hammer_rest = _rest_head
-			_fly(_hammer, _rest_head)
-		"wedge":
-			gb.chisel = _chisel
-			gb._chisel_rest = _rest_blade
-			_fly(_chisel, _rest_blade)
-	_fly(nodes[id], hook_transform(id))
+## The player sits down at the bench (the tools come into the hands) or gets up
+## (they are put down).
+func sit(on: bool) -> void:
+	if seated == on:
+		return
+	seated = on
+	release()
+	_send()
 
 
-## The everyday tool waits on the hook the other one left.
-func _swap(everyday: Node3D, hook: String) -> void:
+func is_flying(n: Node3D) -> bool:
+	return _flying.has(n) and (_flying[n] as Tween).is_valid() and (_flying[n] as Tween).is_running()
+
+
+## Where a tool belongs now (bench space).
+func place_of(n: Node3D) -> Transform3D:
+	return _places.get(n, n.transform)
+
+
+## Sends every tool where it belongs: in the hand, on the bench, on the rail.
+func _send() -> void:
+	var places := {}
+	for id: String in nodes:
+		if id != "hammer":
+			places[nodes[id]] = hook_transform(id)
+	# the everyday tool waits on the hook the other one left
+	if head() == "mallet":
+		places[_hammer] = _on_hook_of("mallet", _hammer)
+	if blade() == "wedge":
+		places[_chisel] = _on_hook_of("wedge", _chisel)
+	if seated and not is_touch():
+		places[gb.hammer] = _held_transform(head(), HOLD_HEAD)
+		places[gb.chisel] = _held_transform(blade(), HOLD_BLADE)
+	else:
+		places[gb.hammer] = _rest_head if gb.hammer == _hammer else _seated_transform(gb.hammer, _rest_head)
+		places[gb.chisel] = _rest_blade if gb.chisel == _chisel else _seated_transform(gb.chisel, _rest_blade)
+	gb._hammer_rest = places[gb.hammer]
+	gb._chisel_rest = places[gb.chisel]
+	if is_touch() and seated:
+		places[nodes[held]] = ready_transform()
+	for n: Node3D in places:
+		if not (_places.get(n, Transform3D()) as Transform3D).is_equal_approx(places[n]) or n.transform != places[n]:
+			_places[n] = places[n]
+			_fly(n, places[n])
+
+
+func _on_hook_of(hook: String, everyday: Node3D) -> Transform3D:
 	var end := 0.0
 	for p in MeshKit.points(everyday):
 		end = maxf(end, (everyday.transform.affine_inverse() * p).x)
-	_fly(everyday, hook_transform(hook, end - 0.012))
+	return hook_transform(hook, end - 0.012)
 
 
-func _seat(n: Node3D, rest: Transform3D) -> void:
-	_fly(n, _seated_transform(n, rest))
+## In the hand: the middle of the grip at hold[0], the handle along hold[1],
+## the striking side toward hold[2].
+func _held_transform(id: String, hold: Array) -> Transform3D:
+	var x := (hold[1] as Vector3).normalized()
+	var z: Vector3 = hold[2] if hold.size() > 2 else Vector3.DOWN.cross(x)
+	z = (z - x * z.dot(x)).normalized()
+	var b := Basis(x, z.cross(x), z)
+	var at: Vector3 = hold[0]
+	return Transform3D(b, Vector3(at.x, gb.surface_y + at.y, at.z) - b * (GRIPS[id][1] as Vector3))
 
 
 ## `rest` moved up or down until the tool lies on the bench at the same height
@@ -230,6 +282,8 @@ func ready_transform() -> Transform3D:
 func _aimed(tip: Vector3, out: Vector3, id: String) -> Transform3D:
 	var x := out.normalized()
 	var up := Vector3.UP if absf(x.y) < 0.95 else Vector3.FORWARD
+	if id in PISTOLS:                                  # the grip hangs down toward the hand
+		up = Vector3(0.30, -0.80, 0.52).cross(x)
 	var y := (up - x * up.dot(x)).normalized()
 	var b := Basis(x, y, x.cross(y))
 	return Transform3D(b, tip - b * (TIP + Vector3(0, float(AXIS_Y.get(id, 0.0)), 0)))
@@ -340,7 +394,7 @@ func _process(delta: float) -> void:
 	if gb == null or not is_touch():
 		return
 	var n: Node3D = nodes[held]
-	if not (_flying.has(n) and (_flying[n] as Tween).is_valid() and (_flying[n] as Tween).is_running()):
+	if seated and not is_flying(n):
 		var want := _work_transform() if _on and gb.has_geode() and gb.input_enabled else ready_transform()
 		var k := 1.0 - exp(-delta * 16.0)
 		n.transform = Transform3D(Basis(n.transform.basis.get_rotation_quaternion().slerp(want.basis.get_rotation_quaternion(), k)), n.transform.origin.lerp(want.origin, k))
@@ -349,13 +403,10 @@ func _process(delta: float) -> void:
 
 ## Where the held tool sits while it is at the shell.
 func _work_transform() -> Transform3D:
-	var hand := Vector3(0.55, 0.5, 0.67)               # toward the player's right hand
 	var gap := 0.03
-	var out := (_normal * 0.6 + hand * 0.9).normalized()
 	var tip := _point
 	match held:
 		"drill":
-			out = (_normal + hand * 0.25).normalized()
 			gap = 0.05 if not pressing else 0.034 - 0.006 * progress
 			if pressing:
 				tip += Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * 0.0011
@@ -370,7 +421,19 @@ func _work_transform() -> Transform3D:
 			gap = 0.002 if pressing else 0.02
 		"fork":
 			gap = 0.004 if pressing else 0.025
-	return _aimed(tip + _normal * gap, out, held)
+	return _aimed(tip + _normal * gap, _lean(LEAN[held]), held)
+
+
+## The way the handle points: out to the player's right, so that neither the
+## tool nor the hand hides the spot, but at most `limit` degrees off the shell's
+## normal there (further over it would run into the stone).
+func _lean(limit: float) -> Vector3:
+	var side := SIDE.normalized()
+	if rad_to_deg(_normal.angle_to(side)) <= limit:
+		return side
+	var off := side - _normal * side.dot(_normal)
+	off = off.normalized() if off.length() > 0.05 else Vector3.UP
+	return (_normal * cos(deg_to_rad(limit)) + off * sin(deg_to_rad(limit))).normalized()
 
 
 ## One step of the job in hand (called every frame; tests call it directly).

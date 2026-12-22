@@ -10,7 +10,7 @@ var _open: VBoxContainer
 
 
 func setup() -> void:
-	make_sheet("Kim kaldı?", Vector2(1136, 620))
+	make_sheet("Kim kaldı?", Vector2(1180, 620))
 	var h := UiKit.row(30)
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(h)
@@ -36,15 +36,16 @@ func _file(id: String) -> Button:
 	var b := UiKit.button("", func() -> void: pick(id))
 	b.theme_type_variation = "CardButton"
 	b.toggle_mode = true
-	b.custom_minimum_size = Vector2(160, 238)
+	b.custom_minimum_size = Vector2(170, 240)
 	var v := UiKit.column(0)
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
-	v.offset_left = 8
-	v.offset_right = -8
-	v.offset_top = 8
-	v.offset_bottom = -8
+	v.offset_left = 9
+	v.offset_right = -9
+	v.offset_top = 9
+	v.offset_bottom = -9
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(UiKit.image(CharacterScreen.face(id), 144))
+	v.add_child(UiKit.image(CharacterScreen.face(id), 152))
+	v.add_child(UiKit.gap(2.0))
 	var n := UiKit.heading(d["name"], 24)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(n)
@@ -70,7 +71,7 @@ func pick(id: String) -> void:
 		(_files[f] as Button).queue_redraw()
 	UiKit.clear(_open)
 	var d := CharacterData.info(id)
-	var im := UiKit.image(CharacterScreen.face(id), 214.0 / pow(UiKit.text_scale, 3.0))
+	var im := UiKit.image(CharacterScreen.face(id), 180.0 / pow(UiKit.text_scale, 3.0))
 	im.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_open.add_child(im)
 	_open.add_child(UiKit.row(12, [UiKit.heading(d["name"], 36), UiKit.text(d["job"], 19, UiKit.INK_SOFT)]))

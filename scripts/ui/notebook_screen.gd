@@ -210,9 +210,9 @@ func _person_card(id: String) -> Control:
 	var d := VisitData.who(id)
 	var met := _met(id)
 	var v := UiKit.column(8)
-	var face := UiKit.pic("who_" + id)
+	var face := UiKit.pic("who_" + id if met else "who_%s_shadow" % id)
 	if face != null:
-		var im := UiKit.image(face, 210, Color.WHITE if met else Color(0.15, 0.2, 0.29, 0.85))
+		var im := UiKit.image(face, 210)
 		im.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(im)
 	if not met:

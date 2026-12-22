@@ -11,6 +11,7 @@
 #     (compression left visible blocks in fine lines).
 #   Mipmaps on; never auto-switched by Godot (detect_3d/compress_to=0).
 # assets/space (tools/space): the sky and the planet, same settings.
+# assets/ui/pics, assets/ui/memories (tools/ui): lossless, with mipmaps.
 # Models: no automatic LODs (silhouettes and the triangles Godot reads for
 #   aiming stay exact at any distance).
 set -euo pipefail
@@ -37,6 +38,10 @@ find assets/models assets/space -name '*.png.import' -print0 | while IFS= read -
     -e 's/^mipmaps\/generate=.*/mipmaps\/generate=true/' \
     -e 's/^detect_3d\/compress_to=.*/detect_3d\/compress_to=0/' "$f"
 done
+# pictures of the menus: shown much smaller than they are, so with mipmaps
+find assets/ui/pics assets/ui/memories -name '*.png.import' -print0 | xargs -0 -r sed -i \
+  -e 's/^mipmaps\/generate=.*/mipmaps\/generate=true/' \
+  -e 's/^detect_3d\/compress_to=.*/detect_3d\/compress_to=0/'
 find assets/models -name '*.glb.import' -print0 | xargs -0 -r sed -i \
   -e 's/^meshes\/generate_lods=.*/meshes\/generate_lods=false/'
 echo "import settings fixed"

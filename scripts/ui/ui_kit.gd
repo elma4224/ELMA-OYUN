@@ -271,7 +271,9 @@ static func image(tex: Texture2D, side: float, tint := Color.WHITE) -> TextureRe
 	r.texture = tex
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	r.custom_minimum_size = Vector2.ONE * side
+	# `side` is the longer one: a wide picture gets a wide place, no empty bands
+	var sz := tex.get_size() if tex != null else Vector2.ONE
+	r.custom_minimum_size = sz * (side / maxf(sz.x, sz.y))
 	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	r.self_modulate = tint
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE

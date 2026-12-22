@@ -7,8 +7,8 @@ var state: GameState
 
 func setup(p_state: GameState, id: String) -> void:
 	state = p_state
-	make_sheet("Bir anı", Vector2(960, 560))
-	body.add_child(UiKit.fill(MemoryScreen.card(id, state.memories.get(id, "open"), 440.0)))
+	make_sheet("Bir anı", Vector2(1060, 610))
+	body.add_child(UiKit.fill(MemoryScreen.card(id, state.memories.get(id, "open"), 530.0)))
 
 
 ## The card itself, also used in the notebook and the archive.
@@ -36,8 +36,10 @@ static func card(id: String, status: String, picture := 420.0) -> Control:
 	v.add_child(UiKit.text("%s anlatıyor" % who["name"], 18, UiKit.SPEAKER[d["owner"]], UiKit.STRONG))
 	v.add_child(UiKit.rule())
 	v.add_child(UiKit.hand(d["text"], 24, UiKit.INK))
+	v.add_child(UiKit.gap())
 	if status == "given":
-		v.add_child(UiKit.gap())
 		v.add_child(UiKit.stamp("Sahibinde", UiKit.PURPLE, -5.0, 22))
+	else:
+		v.add_child(UiKit.para("Taş sende. %s geldiğinde geri verebilirsin." % who["name"], 17, UiKit.INK_SOFT))
 	h.add_child(UiKit.grow(v))
 	return h

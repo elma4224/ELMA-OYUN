@@ -6,7 +6,8 @@ extends RefCounted
 ## A step of a scene is one of
 ##   {"note": text}                      something seen, no words
 ##   {"who": "zib", "say": [[zuva, turkish, level], ...], "act": name}
-##   {"choice": [{"text", "trust", "say"}, ...]}   the player answers
+##   {"choice": [{"text", "trust", "say", "hand"}, ...]}   the player answers;
+##                                       "hand" is their own gesture (PlayerHands): wave, give, both
 ##   {"give": {...}} / {"take": "memory"}          things change hands
 ## `act` is the visitor's gesture: look, count, wrap, nod, listen, sit, point.
 ## A scene may name its place ("stage": door, bench, window, table) and what the
@@ -26,7 +27,7 @@ const SCENES := {
 		{"who": "zib", "act": "count", "say": [["Una.", "Bir.", 1], ["Duva.", "İki.", 1], ["Tera.", "Üç.", 1]]},
 		{"note": "Taşları sayıyor. Uğuldayana gelince sustu."},
 		{"choice": [
-			{"text": "Merhaba. Hoş geldin.", "trust": 1, "say": [["…", "…", 0]]},
+			{"text": "Merhaba. Hoş geldin.", "trust": 1, "hand": "wave", "say": [["…", "…", 0]]},
 			{"text": "Bu taşın nesi var?", "trust": 0, "say": [["Dela.", "Dinle.", 2]]},
 			{"text": "(Elini taştan çek, bekle.)", "trust": 2, "say": [["Iya.", "Evet.", 1]]}]},
 		{"who": "zib", "act": "wrap", "say": [["Zuva ba", "Evimizi mi", 3], ["zubiri?", "kırıyorsun?", 2]]},
@@ -39,7 +40,7 @@ const SCENES := {
 		{"who": "zub", "act": "point", "say": [["Uru.", "Ağır.", 1]]},
 		{"who": "zub", "act": "look", "say": [["Zub ba", "Bizim ustalar", 3], ["ziri,", "az vurur,", 1], ["uru dela.", "çok dinler.", 2]]},
 		{"choice": [
-			{"text": "Göster, nasıl tutulur?", "trust": 2, "say": [["Iya.", "Olur.", 1], ["Dela.", "Dinle.", 2]]},
+			{"text": "Göster, nasıl tutulur?", "trust": 2, "hand": "give", "say": [["Iya.", "Olur.", 1], ["Dela.", "Dinle.", 2]]},
 			{"text": "Ben böyle alıştım.", "trust": 0, "say": [["Nu.", "Hayır.", 1]]},
 			{"text": "Çay ister misin?", "trust": 1, "say": [["Sela?", "Su mu?", 2]]}]},
 		{"note": "Çekici yerine astı. Doğru çiviye."}]},
@@ -51,8 +52,8 @@ const SCENES := {
 		{"who": "zab", "act": "point", "say": [["Dela.", "Dinle.", 2], ["Nu zubi.", "Kırma.", 2]]},
 		{"note": "Pirinçten iki dişli bir çatal uzattı. Dişler taşa değince uğultu değişti."},
 		{"choice": [
-			{"text": "Bunu bana mı veriyorsun?", "trust": 1, "say": [["Timu.", "Veriyorum.", 1], ["Vasa.", "Bekliyorum.", 2]]},
-			{"text": "(Çatalı iki elinle al.)", "trust": 2, "say": [["Tavu.", "Teşekkür.", 2]]}]},
+			{"text": "Bunu bana mı veriyorsun?", "trust": 1, "hand": "give", "say": [["Timu.", "Veriyorum.", 1], ["Vasa.", "Bekliyorum.", 2]]},
+			{"text": "(Çatalı iki elinle al.)", "trust": 2, "hand": "both", "say": [["Tavu.", "Teşekkür.", 2]]}]},
 		{"give": {"tool": "fork", "memory_geode": "su_canlari"}}]},
 	"cumle": {"who": ["zib", "zab"], "stage": "door", "steps": [
 		{"note": "İki kişi geldiler. Tepsideki taşlara değil, bu kez bana baktılar."},
@@ -92,7 +93,7 @@ const SCENES := {
 		{"who": "zib", "act": "sit", "say": [["Sela luma!", "Işıklı su!", 2], ["Zali.", "Güzel.", 1]]},
 		{"note": "Çaya 'ışıklı su' diyorlar. Düzeltmedim."},
 		{"choice": [
-			{"text": "Bir bardak daha?", "trust": 2, "say": [["Iya, iya.", "Olur, olur.", 1]]},
+			{"text": "Bir bardak daha?", "trust": 2, "hand": "give", "say": [["Iya, iya.", "Olur, olur.", 1]]},
 			{"text": "Ekmek kimin elinin biçimi?", "trust": 3, "say": [["Zuva ba.", "Bizim evin.", 2]]}]},
 		{"who": "zab", "act": "nod", "say": [["Numa su", "Senin adın", 3], ["una tolu.", "bir taşta artık.", 1]]}]},
 	# --- chapter 6

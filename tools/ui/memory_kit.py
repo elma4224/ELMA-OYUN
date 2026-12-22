@@ -30,6 +30,9 @@ class Scene:
 
     def __init__(self, name, seed=1):
         C.clear_scene()
+        old = bpy.data.collections.get("people")
+        if old:                                              # emptied with the scene before
+            bpy.data.collections.remove(old)
         self.name = name
         self.rnd = random.Random(seed)
         self.mats = {}
@@ -40,11 +43,12 @@ class Scene:
 
     # --- inks -------------------------------------------------------------------------------
 
-    def ink(self, name, grain="wrap", axis=(0.12, 0.10, 1.0), centre=None, tone=1.0, line=1.0, lift=0.0, pattern=0.0, emit=0.0):
+    def ink(self, name, grain="wrap", axis=(0.12, 0.10, 1.0), centre=None, tone=1.0, line=1.0, lift=0.0, pattern=0.0, emit=0.0, edge=True):
         """Material of an ink. grain: wrap (lines round the shape, square to
         `axis`), ring (circles round `centre` with `axis` as pole), flat, eye
-        (dark, with a spark of light)."""
-        key = (name, grain, tuple(axis), tuple(centre) if centre else None, tone, line, lift, pattern, emit)
+        (dark, with a spark of light), look (human eyes toward `centre`).
+        edge False: no dark outline round it."""
+        key = (name, grain, tuple(axis), tuple(centre) if centre else None, tone, line, lift, pattern, emit, edge)
         if key in self.mats:
             return self.mats[key]
         m = bpy.data.materials.new("%s_%d" % (name, len(self.mats) + 1))
@@ -59,7 +63,7 @@ class Scene:
         m.pass_index = len(self.mats) + 1
         self.mats[key] = m
         self.info["mats"][str(m.pass_index)] = {"ink": name, "grain": grain, "axis": list(axis), "centre": list(centre) if centre else None,
-                                                "tone": tone, "line": line, "lift": lift, "pattern": pattern, "emit": emit}
+                                                "tone": tone, "line": line, "lift": lift, "pattern": pattern, "emit": emit, "edge": edge}
         return m
 
     # --- solids -----------------------------------------------------------------------------
@@ -79,6 +83,21 @@ class Scene:
     def mesh(self, verts, faces, name="m"):
         me = bpy.data.meshes.new(name)
         me.from_pydata([tuple(v) for v in verts], [], faces)
+        me.validate()
+        me.update()
+        return me
+
+    def mesh_np(self, v, f, name="m"):
+        """Mesh from numpy arrays: points (N, 3), triangles (M, 3)."""
+        me = bpy.data.meshes.new(name)
+        f = np.asarray(f, np.int32)
+        me.vertices.add(len(v))
+        me.vertices.foreach_set("co", np.asarray(v, np.float32).ravel())
+        me.loops.add(f.size)
+        me.loops.foreach_set("vertex_index", f.ravel())
+        me.polygons.add(len(f))
+        me.polygons.foreach_set("loop_start", np.arange(0, f.size, 3, dtype=np.int32))
+        me.polygons.foreach_set("loop_total", np.full(len(f), 3, np.int32))
         me.validate()
         me.update()
         return me

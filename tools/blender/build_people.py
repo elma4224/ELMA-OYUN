@@ -2,7 +2,7 @@
 textured .glb files.
 
     /opt/pyenv/bin/python tools/people/sculpt.py <folder>
-    bash tools/blender/blender.sh tools/blender/build_people.py -- --src <folder> [--only zib,zub,zab]
+    bash tools/blender/blender.sh tools/blender/build_people.py -- --src <folder> [--only zib,zub,zab,hand]
         [--draft <folder>]  (pictures of the sculpts, nothing baked)
 
 The fine sculpt is baked onto a light mesh: colour, roughness, metal and a
@@ -346,6 +346,12 @@ def build(src, pid, out):
     mat, imgs = bake(pid, parts)
     for _p, hi, _lo in parts:
         bpy.data.objects.remove(hi, do_unlink=True)
+    slots = {}
+    for p, _hi, lo in parts:                                 # surfaces the game colours by itself (the hand)
+        if "slot" in p:
+            m = slots.setdefault(p["slot"], bpy.data.materials.get(p["slot"]) or bpy.data.materials.new(p["slot"]))
+            lo.data.materials.clear()
+            lo.data.materials.append(m)
     C.select_only(lows)
     bpy.context.view_layer.objects.active = lows[0]
     bpy.ops.object.join()
@@ -353,6 +359,13 @@ def build(src, pid, out):
     body.name = body.data.name = "Body"
     body.hide_render = False
     rebuild(mat, imgs, pid)
+    if slots:
+        names = [m.name for m in body.data.materials]
+        for i, n in enumerate(names):
+            c = mat.copy()
+            bpy.data.materials[n].name = n + "_old"
+            c.name = n
+            body.data.materials[i] = c
     arm = skeleton(pid, meta["joints"], body)
     os.makedirs(out, exist_ok=True)
     C.select_only([body, arm])
@@ -362,7 +375,7 @@ def build(src, pid, out):
                               export_tangents=True, export_extras=True, export_cameras=False, export_lights=False,
                               export_skins=True, export_def_bones=False, export_animations=False, export_morph=False,
                               export_all_influences=False)
-    print("PERSON", pid, len(body.data.polygons), "tris", os.path.getsize(path) // 1024, "KB", flush=True)
+    print("PERSON", pid, [m.name for m in body.data.materials], len(body.data.polygons), "tris", os.path.getsize(path) // 1024, "KB", flush=True)
 
 
 def draft(src, pid, out, views, tile, samples):

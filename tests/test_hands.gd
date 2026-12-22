@@ -1,0 +1,203 @@
+extends RefCounted
+## The player's gloved hands (PlayerHand, PlayerHands): the closed hand really
+## goes round the handle, it stays on the tool while the tool moves, and it
+## keeps out of the way otherwise. Headless.
+
+const STEP := 1.0 / 60.0
+const ALL := ["hammer", "mallet", "wedge", "probe", "brush", "drill", "heat_gun", "fork"]
+
+
+func _check(ok: bool, what: String) -> bool:
+	if not ok:
+		print("    failed: ", what)
+	return ok
+
+
+func _room() -> WorkshopRoom:
+	var room := (load("res://scenes/workshop_room.tscn") as PackedScene).instantiate() as WorkshopRoom
+	(Engine.get_main_loop() as SceneTree).root.add_child(room)
+	room.build()
+	room.player.set_physics_process(false)
+	room.player.set_process(false)
+	room.hands.set_process(false)
+	room.geode_bench.instant = true
+	room.tools.set_owned(ALL)
+	return room
+
+
+func _run(room: WorkshopRoom, seconds: float) -> void:
+	for i in int(seconds / STEP):
+		room.hands.step(STEP)
+
+
+## Distance of a point from the line through `at` along `dir`.
+static func _off(p: Vector3, at: Vector3, dir: Vector3) -> float:
+	return (p - at).cross(dir.normalized()).length()
+
+
+## How far the bar in the closed hand is from the grip of the tool (m), and
+## how far its direction is off (degrees).
+func _grip_error(h: PlayerHand, tool: Node3D, id: String) -> Vector2:
+	var g: Array = BenchTools.GRIPS[id]
+	var c: Vector3 = PlayerHand.BARS[g[0]][0]
+	var d: Vector3 = PlayerHand.BARS[g[0]][1]
+	if h.left:
+		c.x = -c.x
+		d.x = -d.x
+	var at := h.global_transform * c
+	var want := tool.global_transform * (g[1] as Vector3)
+	var dir := (h.global_transform.basis * d).normalized()
+	var to := (tool.global_transform.basis * (g[2] as Vector3)).normalized()
+	return Vector2(at.distance_to(want), rad_to_deg(dir.angle_to(to)))
+
+
+func test_the_left_hand_mirrors_the_right() -> bool:
+	var r := PlayerHand.new()
+	var l := PlayerHand.new()
+	r.setup(false, Color.WHITE, Color.WHITE)
+	l.setup(true, Color.WHITE, Color.WHITE)
+	var ok := true
+	for pose: String in PlayerHand.POSES:
+		r.set_pose(pose, true)
+		l.set_pose(pose, true)
+		for i in r.skeleton.get_bone_count():
+			var a := r.skeleton.get_bone_global_pose(i).origin
+			var b := l.skeleton.get_bone_global_pose(i).origin
+			ok = _check(b.distance_to(Vector3(-a.x, a.y, a.z)) < 0.0005, "%s, %s: %s and %s" % [pose, r.skeleton.get_bone_name(i), a, b]) and ok
+	var ra := r.mesh.mesh.get_aabb()
+	var la := l.mesh.mesh.get_aabb()
+	ok = _check(absf(ra.position.x + la.end.x) < 0.001 and l.basis.determinant() > 0.0, "mirrored mesh %s and %s" % [ra, la]) and ok
+	r.free()
+	l.free()
+	return ok
+
+
+func test_the_closed_hand_goes_round_the_bar() -> bool:
+	var h := PlayerHand.new()
+	h.setup(false, Color.WHITE, Color.WHITE)
+	var ok := true
+	for bar: String in ["fist", "grip", "pistol"]:
+		h.set_pose(bar, true)
+		var at: Vector3 = PlayerHand.BARS[bar][0]
+		var dir: Vector3 = PlayerHand.BARS[bar][1]
+		for f: String in ["index", "middle", "ring", "pinky"]:
+			if bar == "pistol" and f == "index":
+				continue                                    # on the trigger
+			var knuckle := h.skeleton.get_bone_global_pose(h.skeleton.find_bone(f + "1")).origin
+			var last := h.skeleton.get_bone_global_pose(h.skeleton.find_bone(f + "3")).origin
+			ok = _check(knuckle.y > at.y and last.y < at.y + 0.012, "%s: %s stays above the bar" % [bar, f]) and ok
+			var d := _off(last, at, dir)
+			ok = _check(d > 0.012 and d < 0.047, "%s: %s is %.3f from the bar" % [bar, f, d]) and ok
+	h.free()
+	return ok
+
+
+func test_hands_hold_the_tools_at_the_bench_and_follow_the_blow() -> bool:
+	var room := _room()
+	var gb := room.geode_bench
+	var hammer_home := gb.hammer.transform
+	var chisel_home := gb.chisel.transform
+	room.player.enter_mode(WorkshopPlayer.BENCH)
+	_run(room, 1.0)
+	var ok := _check(not gb.hammer.transform.is_equal_approx(hammer_home), "the hammer is in the hand")
+	for pair: Array in [[room.hands.right, gb.hammer, "hammer"], [room.hands.left, gb.chisel, "chisel"]]:
+		var e := _grip_error(pair[0], pair[1], pair[2])
+		ok = _check(e.x < 0.001 and e.y < 0.5, "%s in hand: %.4f m, %.1f deg" % [pair[2], e.x, e.y]) and ok
+	# a blow moves the tools without the hands being asked
+	var dir := GeodeBench._dir(Vector2(20, 35))
+	var surf := gb._surface(gb.active, dir)
+	var plan := gb._plan(gb.active, {"sweet": true, "dir": dir, "p": surf[0], "n": surf[1]})
+	for at: String in ["windup", "strike", "lift"]:
+		gb.hammer.transform = plan[at]
+		gb.chisel.transform = plan["hold"]
+		for pin: Node3D in room.hands._pins.values():
+			pin.force_update_transform()
+		for pair: Array in [[room.hands.right, gb.hammer, "hammer"], [room.hands.left, gb.chisel, "chisel"]]:
+			var e := _grip_error(pair[0], pair[1], pair[2])
+			ok = _check(e.x < 0.001 and e.y < 0.5, "%s at %s: %.4f m, %.1f deg" % [pair[2], at, e.x, e.y]) and ok
+	# standing up puts everything back where it lay
+	gb.hammer.transform = gb._hammer_rest
+	gb.chisel.transform = gb._chisel_rest
+	room.player.enter_mode(WorkshopPlayer.WALK)
+	_run(room, 0.2)
+	ok = _check(gb.hammer.transform.is_equal_approx(hammer_home) and gb.chisel.transform.is_equal_approx(chisel_home), "tools back on the bench") and ok
+	ok = _check(room.hands._grips.is_empty(), "empty hands on foot") and ok
+	room.free()
+	return ok
+
+
+func test_every_tool_has_a_grip_and_the_other_hand_rests() -> bool:
+	var room := _room()
+	var gb := room.geode_bench
+	var chisel_home := gb.chisel.transform
+	room.player.enter_mode(WorkshopPlayer.BENCH)
+	_run(room, 0.5)
+	var ok := true
+	for id: String in ALL:
+		if id != room.tools.held:
+			ok = _check(room.tools.choose(id), "%s can be chosen" % id) and ok
+		_run(room, 1.0)
+		var node: Node3D = gb.hammer if id == "wedge" else room.tools.nodes[id]
+		var e := _grip_error(room.hands.right, node, "hammer" if id == "wedge" else id)
+		ok = _check(e.x < 0.001 and e.y < 0.5, "%s: %.4f m, %.1f deg" % [id, e.x, e.y]) and ok
+		var low := INF
+		for i in room.hands.left.skeleton.get_bone_count():
+			low = minf(low, (room.to_local(room.hands.left.skeleton.global_transform * room.hands.left.skeleton.get_bone_global_pose(i).origin)).y)
+		if room.tools.is_touch():
+			ok = _check(gb.chisel.transform.is_equal_approx(chisel_home), "%s: the chisel lies on the mat" % id) and ok
+			ok = _check(low > gb.surface_y + 0.004 and low < gb.surface_y + 0.05, "%s: the left hand is %.3f above the mat" % [id, low - gb.surface_y]) and ok
+	room.free()
+	return ok
+
+
+func test_on_foot_the_hands_keep_to_the_edge_of_the_picture() -> bool:
+	var room := _room()
+	room.player.enter_mode(WorkshopPlayer.WALK)
+	_run(room, 1.5)
+	var hands := room.hands
+	var ok := true
+	var half := tan(deg_to_rad(room.player.walk_fov) / 2.0)
+	for h: PlayerHand in [hands.right, hands.left]:
+		var tip := h.transform * h.skeleton.get_bone_global_pose(h.skeleton.find_bone("middle3")).origin
+		ok = _check(tip.y / -tip.z < -0.30 * half, "%s reaches up to %.2f of the picture" % [h.name, tip.y / -tip.z / half]) and ok
+		ok = _check(absf(tip.x) > 0.10, "%s is in the middle" % h.name) and ok
+	# something to use: the right hand comes up and presses
+	var low := hands.right.position.y
+	room.player.target = "trade_kiosk"
+	_run(room, 0.8)
+	ok = _check(hands.right.position.y > low + 0.04 and hands.right.pose == "point", "the hand comes up") and ok
+	var near := hands.right.position.z
+	hands._on_used("trade_kiosk")
+	_run(room, 0.16)
+	ok = _check(hands.right.position.z < near - 0.03, "and presses") and ok
+	# a page takes the player: both hands leave
+	room.player.set_busy(true)
+	_run(room, 1.2)
+	for h: PlayerHand in [hands.right, hands.left]:
+		ok = _check(h.position.y / -h.position.z < -1.05 * half, "%s is out of sight" % h.name) and ok
+	room.free()
+	return ok
+
+
+func test_the_hand_greets_and_every_gesture_is_known() -> bool:
+	var room := _room()
+	var hands := room.hands
+	room.player.enter_mode(WorkshopPlayer.WALK)
+	room.player.set_busy(true)
+	_run(room, 1.0)
+	var low := hands.right.position.y
+	hands.gesture("wave", 1.2)
+	_run(room, 0.8)
+	var ok := _check(hands.right.position.y > low + 0.2 and hands.right.pose == "open", "the hand is raised")
+	ok = _check(hands.left.position.y < low + 0.05, "the other one stays down") and ok
+	_run(room, 1.4)
+	ok = _check(hands.right.position.y < low + 0.05, "and goes down again") and ok
+	hands.gesture("both", 1.2)
+	_run(room, 0.8)
+	ok = _check(hands.left.position.y > low + 0.1 and hands.left.pose == "cup", "both hands take a gift") and ok
+	for scene: Dictionary in VisitData.SCENES.values():
+		for s: Dictionary in scene["steps"]:
+			for c: Dictionary in s.get("choice", []):
+				ok = _check(c.get("hand", "wave") in ["wave", "give", "both"], "unknown gesture in “%s”" % c["text"]) and ok
+	room.free()
+	return ok

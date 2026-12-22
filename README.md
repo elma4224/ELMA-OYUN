@@ -1,6 +1,6 @@
 # ELMA-OYUN
 
-Godot 4.8 ile yapılan **Jeot Kırıcı** oyunu: uzay istasyonundaki atölyede, tezgâhta jeot kırıp içinden taş çıkarıyorsun. Oyun açılınca doğrudan atölyede yürürsün; tezgâha `E` ile oturur, `Q` ile kalkarsın. (Repo ve indirme dosyalarının adı eski "Elma Oyun" adıyla kalıyor.)
+Godot 4.8 ile yapılan **Jeot Kırıcı** oyunu. Küçük gemin Ceviz bir taş kuşağında kaldı. Geçen kayaları çekim ışınıyla yakalar, tezgâhta elle kırar, içinden çıkan taşları saklar ya da satarsın. Sonra mor tenli yabancılar hava kilidine yanaşır. (Repo ve indirme dosyalarının adı eski "Elma Oyun" adıyla kalıyor.)
 
 ## Oyunu indir
 
@@ -11,10 +11,9 @@ https://github.com/elma4224/ELMA-OYUN/releases/tag/son-surum
 Sayfanın altındaki "Assets" bölümünden dosyayı indir:
 
 - Windows: `ElmaOyun-windows.zip`
-- Android: `ElmaOyun.apk`
 - Linux: `ElmaOyun-linux.zip`
 
-Sayfa her güncellemede yerinde yenilenir; derleme sürerken eski dosyalar indirilebilir kalır.
+Oyun yalnızca bilgisayar için yapılıyor. Listede `ElmaOyun.apk` duruyorsa o eski bir telefon sürümüdür, güncellenmez.
 
 ## Windows'ta çalıştırma
 
@@ -23,15 +22,18 @@ Sayfa her güncellemede yerinde yenilenir; derleme sürerken eski dosyalar indir
 3. Çıkan klasördeki `ElmaOyun.exe` dosyasını çift tıkla.
 4. "Windows bilgisayarınızı korudu" uyarısı çıkarsa: "Ek bilgi", sonra "Yine de çalıştır". Uygulama imzalı olmadığı için bu uyarı normaldir.
 
-## Android'de kurma
+## Tuşlar
 
-1. Telefondan `ElmaOyun.apk` dosyasını indir ve aç.
-2. İstenirse "bilinmeyen kaynaklardan yükleme" iznini ver.
-3. "Yükle" de.
-
-Yeni sürüm eskisinin üzerine kurulur ("Güncelle"), kayıtlı veri kalır.
-
-**Ara sıra gerekebilir:** Telefon "Uygulama yüklenmedi" derse eski sürümü bir kez sil, sonra yenisini kur (silince oyunun kayıtlı verisi gider). Bu yalnızca 7 günden uzun süre güncelleme olmadığında olur, çünkü o zaman imza anahtarı yenilenir.
+| Tuş | Ne yapar |
+|---|---|
+| `W` `A` `S` `D` ya da oklar | yürü, `Shift` biraz hızlı |
+| Fare | bak |
+| `E` | baktığın şeyi kullan |
+| `Q` | tezgâhtan ya da ışından kalk |
+| `1`–`8` ya da fare tekerleği | tezgâhta alet değiştir |
+| Sol tık | vur; dokunarak kullanılan aletlerde basılı tut |
+| `J` | defter |
+| `Esc` | duraklat |
 
 ## İsteğe bağlı: Godot editöründe aç
 
@@ -40,4 +42,4 @@ Yeni sürüm eskisinin üzerine kurulur ("Güncelle"), kayıtlı veri kalır.
 
 ## Geliştirme
 
-Kodu Claude yazıyor. `main` dalına her gönderimde testler çalışır, Windows/Linux/Android sürümleri derlenir ve yukarıdaki indirme sayfası güncellenir. Teknik ayrıntılar `CLAUDE.md` dosyasında.
+Kodu Claude yazıyor. `main` dalına her gönderimde testler çalışır, Windows ve Linux sürümleri derlenir ve yukarıdaki indirme sayfası güncellenir. Oyunun planı `docs/oyun-plani.md`, teknik ayrıntılar `CLAUDE.md` dosyasında.

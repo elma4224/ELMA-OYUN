@@ -1,4 +1,6 @@
-# Blender devir tablosu (Adım 0, Paket 1, 2 ve 3 işlendi)
+# Blender devir tablosu (tamamlandı, geçmiş kaydı)
+
+Devir bitti: aşağıda "Paket 4" yazan parçalar da `build_hangar_props.py` ile geldi, eski kodları silindi. Bu tablo yalnızca neyin nereden geldiğini gösteren bir kayıttır; güncel hat `CLAUDE.md` içindedir.
 
 Bu tablo, kodla üretilen her görselin hangi pakette Blender `.glb` ile değişeceğini gösterir. Kural ve sıra için `CLAUDE.md` içindeki "Görsel ve malzeme hattı" bölümüne bakın.
 

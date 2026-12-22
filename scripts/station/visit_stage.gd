@@ -138,7 +138,7 @@ func _talk_steps(who: String) -> Array:
 	var lv := state.trust_level(who)
 	var name_: String = VisitData.who(who)["name"]
 	var out: Array = [{"note": VisitData.arrival(who, lv, _rng)}, {"who": who, "act": "look" if lv < 2 else "nod", "say": VisitData.talk(who, lv, _rng)}]
-	var c: Array = [{"text": "Hoş geldin, %s." % name_ if lv > 0 else "Merhaba.", "trust": 1, "say": [["Iya.", "Evet.", 1]] if lv < 2 else [["Zali.", "Güzel.", 1]]}]
+	var c: Array = [{"text": "Hoş geldin, %s." % name_ if lv > 0 else "Merhaba.", "trust": 1, "hand": "wave", "say": [["Iya.", "Evet.", 1]] if lv < 2 else [["Zali.", "Güzel.", 1]]}]
 	for id: String in MemoryData.ORDER:
 		if state.memories.get(id, "") == "open" and MemoryData.info(id)["owner"] == who and c.size() < 3:
 			c.append({"text": "“%s” anısını geri ver." % MemoryData.info(id)["title"], "memory": id, "trust": 0, "say": THANKS})
@@ -417,6 +417,8 @@ func choose(i: int) -> void:
 	var c: Dictionary = _options[i]
 	_options = []
 	UiSounds.play("stamp" if c.has("memory") else "press")
+	if c.has("memory") or c.has("hand"):
+		room.hands.gesture(c.get("hand", "give"), 1.9)
 	if c.has("memory"):
 		state.give_memory(c["memory"], speaker.id)
 		speaker.hold(_stone("ani_tasi", 0.05), "both", Transform3D(Basis.IDENTITY, _lap(speaker)))

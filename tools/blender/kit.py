@@ -915,8 +915,9 @@ def kit_material(obj, name, specular, emission_strength, grain, sheet_img, edge=
 LOW_PARTS = ("Bolt", "Mount", "Hidden")
 
 
-def _shrink(obj, low_idx, size, margin_px, down=True):
-    """Tiny hardware and faces that rest on the floor give their texels to the rest."""
+def _shrink(obj, low_idx, size, margin_px, overhead=()):
+    """Tiny hardware and faces that rest on the floor give their texels to the rest
+    (`overhead`: parts that hang at the ceiling, whose undersides are seen)."""
     me = obj.data
     part = me.attributes["jk_part"].data
     uv = me.uv_layers["UVMap"].data
@@ -925,7 +926,7 @@ def _shrink(obj, low_idx, size, margin_px, down=True):
         k = 1.0
         if part[poly.index].value in low_idx:
             k = 0.45
-        if down and poly.normal.z < -0.98 and min(me.vertices[v].co.z for v in poly.vertices) < 0.012:
+        if part[poly.index].value not in overhead and poly.normal.z < -0.98 and abs(min(me.vertices[v].co.z for v in poly.vertices)) < 0.012:
             k = 0.06
         if k == 1.0:
             continue
@@ -971,6 +972,7 @@ def bake_kit(name, modules, size, out_dir, emission=1.0, ao_distance=0.1, grain=
     W.mark_parts(parts)
     idx = {id(p): i for i, p in enumerate(parts)}
     low = {idx[id(p)] for p in parts if p.name.split(".")[0] in LOW_PARTS}
+    overhead = {idx[id(p)] for p in parts if p.name.split(".")[0] == "Overhead"}
     owner = {idx[id(p)]: n for n, ps in groups.items() for p in ps}
     obj = W.join(parts, name)
     W.shade(obj, 38)
@@ -980,7 +982,7 @@ def bake_kit(name, modules, size, out_dir, emission=1.0, ao_distance=0.1, grain=
         part = obj.data.attributes["jk_part"].data
         uv = obj.data.uv_layers["UVMap"].data
         _scale_modules(obj, part, uv, owner, density)
-    _shrink(obj, low, size, margin_px)
+    _shrink(obj, low, size, margin_px, overhead)
     img = sheet.image(name + "_prints") if sheet.x > 6 or sheet.y > 6 else None
     kit_material(obj, name + "_mat", specular, emission, grain, img, edge, edge_r, floor_shade, height)
     # the print layer must not be mistaken for the bake target
