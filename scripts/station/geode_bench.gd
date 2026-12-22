@@ -262,13 +262,17 @@ var _scuff_mat: StandardMaterial3D
 var supply := Callable()
 ## Free places on the sorting tray: func() -> int. Unset: always room.
 var tray_room := Callable()
+## Takes back a geode that was put aside while others wait in the ore bin:
+## func(info). Without it such a geode is gone.
+var put_back := Callable()
 ## Where the next stone lands: func() -> Vector3 in tray space. Unset: any compartment.
 var tray_target := Callable()
 var tools: BenchTools                    # tool rail and the held tool, when the room has one
 var tolerance_mult := 1.0                # the player's own knack (CharacterData)
 var miss_mult := 1.0
 const DUST_BLOCKS := 0.3                 # with more dust than this the weak spot stays hidden
-const ICE_BLOCKS := 0.12                 # with more ice than this the chisel slips
+const ICE_BLOCKS := 0.2                  # with more ice than this the chisel slips
+const COVER_GOES := 0.2                  # what is left below this goes by itself (the rim by the mat is hard to reach)
 
 
 static func shell_data(id: String) -> Dictionary:
@@ -380,24 +384,116 @@ func waiting() -> Array:
 	return out
 
 
-## Takes the untouched geode off the mat and sends it to the end of the queue
-## (a frozen one without the heat gun, a humming stone without the fork).
+## Whether the geode on the mat can make room for the next one: it is still
+## whole and another one waits.
+func can_set_aside() -> bool:
+	return active != null and state == State.IDLE and not queue.is_empty()
+
+
+## Whether the player has what this geode needs to be worked at all: ice wants
+## the heat gun, a humming stone the fork.
+func workable() -> bool:
+	if active == null or tools == null:
+		return true
+	if shell == MEMORY:
+		return "fork" in tools.owned
+	return covered(ShellCover.ICE) <= ICE_BLOCKS or "heat_gun" in tools.owned
+
+
+## Takes the untouched geode off the mat: back into the ore bin when others wait
+## there, else to the end of the row. The next one rolls onto the mat.
 func set_aside() -> bool:
-	if _busy or active == null or state != State.IDLE or queue.is_empty():
+	if _busy or not can_set_aside():
 		return false
+	_begin()
+	if tools != null:
+		tools.release()
+		tools.knock()
 	var g := active
 	_remove_marker(g, false)
-	active = queue.pop_front()
-	active.position = Vector3(slot.x, active.position.y + surface_y - bench_y, slot.z)
-	queue.append(g)
-	for i in queue.size():
-		queue[i].position = Vector3(queue_slots[i].x, queue[i].position.y - (surface_y - bench_y if queue[i] == g else 0.0), queue_slots[i].z)
-	_activate(active)
+	var m := _move_up()
+	var next: Node3D = m[0]
+	var fresh: Node3D = m[1]
+	var to_bin := fresh != null
+	var from := g.position
+	var to := Vector3(slot.x - 1.15, from.y + 0.16, slot.z - 0.30)          # out of the picture, toward the bin
+	if not to_bin:
+		var last := queue_slots[mini(queue.size(), queue_slots.size() - 1)]
+		to = Vector3(last.x, from.y - (surface_y - bench_y), last.z)
+	var axis := Vector3.UP.cross(Vector3(to.x - from.x, 0, to.z - from.z).normalized())
+	var away := func(t: float) -> void:
+		var e := smoothstep(0.0, 1.0, t)
+		g.position = from.lerp(to, e) + Vector3(0, sin(PI * e) * 0.17, 0)
+		g.basis = Basis(axis, TAU * e)
+	var done := func() -> void:
+		g.basis = Basis()
+		if to_bin:
+			if put_back.is_valid():
+				put_back.call(info_of(g))
+			_dispose(g)
+		else:
+			queue.append(g)
+		if fresh:
+			queue.append(fresh)
+		active = next
+		next.basis = Basis()
+		_activate(next)
+		_end()
+		refill()
+	if instant:
+		for f: Callable in [away, m[2], m[3], m[4]]:
+			f.call(1.0)
+		done.call()
+		return true
+	var tw := create_tween()
+	tw.tween_method(away, 0.0, 1.0, 0.5)
+	tw.parallel().tween_method(m[2], 0.0, 1.0, roll_time).set_delay(0.12)
+	tw.parallel().tween_method(m[3], 0.0, 1.0, queue_shift_time).set_delay(0.25)
+	tw.parallel().tween_method(m[4], 0.0, 1.0, drop_time).set_delay(0.45)
+	tw.tween_callback(done)
 	return true
+
+
+## What happens behind the mat when it becomes free. The next closed geode rolls
+## onto it, the rest of the row moves up, a fresh one drops in at the back:
+## [next, fresh, roll, shift, drop], the last three as func(t 0..1).
+func _move_up() -> Array:
+	var next: Node3D = queue.pop_front() if not queue.is_empty() else null
+	var n_start := next.position if next else Vector3(slot.x, bench_y, slot.z - 0.01)
+	var n_end := Vector3(slot.x, n_start.y + (surface_y - bench_y), slot.z)
+	var move := Vector3(n_end.x - n_start.x, 0, n_end.z - n_start.z)
+	var roll_axis := Vector3.UP.cross(move.normalized())
+	var roll := func(t: float) -> void:
+		if next == null:
+			return
+		var e := smoothstep(0.0, 1.0, t)
+		next.position = n_start.lerp(n_end, e) + Vector3(0, sin(PI * e) * 0.035, 0)
+		next.basis = Basis(roll_axis, TAU * e)
+	var row := queue.duplicate()
+	var q_start := []
+	for q in row:
+		q_start.append(q.position)
+	var fresh := _next_geode(queue_slots[mini(queue.size(), queue_slots.size() - 1)], bench_y)
+	var fresh_y := fresh.position.y if fresh else 0.0
+	if fresh:
+		fresh.scale = Vector3.ONE * 0.01
+	var shift := func(t: float) -> void:
+		var e := smoothstep(0.0, 1.0, t)
+		for i in row.size():
+			var p: Vector3 = q_start[i]
+			row[i].position = p.lerp(Vector3(queue_slots[i].x, p.y, queue_slots[i].z), e) + Vector3(0, sin(PI * e) * 0.02, 0)
+	var drop := func(t: float) -> void:
+		if fresh == null:
+			return
+		fresh.scale = Vector3.ONE
+		fresh.position.y = fresh_y + 0.12 * (1.0 - _bounce(t))
+	return [next, fresh, roll, shift, drop]
 
 
 ## Lifts a geode away without opening it (a visitor took the humming stone).
 func take_away(memory_id: String) -> void:
+	while _busy and is_inside_tree():             # something still rolls into place
+		await get_tree().process_frame
 	for g: Node3D in queue.duplicate():
 		if info_of(g).get("memory", "") == memory_id:
 			queue.erase(g)
@@ -427,7 +523,7 @@ func work_cover(dir: Vector3, amount: float, reach_deg := 34.0) -> void:
 	if c == null:
 		return
 	c.rub(dir, amount, reach_deg)
-	if c.remaining() > 0.1:
+	if c.remaining() > COVER_GOES:
 		geode_changed.emit()
 		return
 	var g := active
@@ -583,10 +679,10 @@ func _request(action: Dictionary) -> void:
 ## Whether the hammer may come down on this geode now; says why not.
 func _may_strike() -> bool:
 	if shell == MEMORY:
-		said.emit("Bu taşa vurulmaz. Önce dinle.")
+		said.emit("Bu taşa vurulmaz. Önce dinle." if workable() else "Bu taşa vurulmaz. Şimdilik kenara koy.")
 		return false
 	if covered(ShellCover.ICE) > ICE_BLOCKS:
-		said.emit("Buz keskiyi kaydırıyor. Önce erit.")
+		said.emit("Buz keskiyi kaydırıyor. Önce erit." if workable() else "Buz keskiyi kaydırıyor. Eritecek alet gelene dek kenarda dursun.")
 		return false
 	return true
 
@@ -603,6 +699,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if tools != null and tools.handle_input(event):
 		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R:
+		get_viewport().set_input_as_handled()
+		if not set_aside() and not _busy and active != null:
+			said.emit("Arkada başka kaya yok." if queue.is_empty() else "Bu kabuk çatladı, artık açılması gerek.")
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var cam := get_viewport().get_camera_3d()
@@ -1511,36 +1612,13 @@ func _collect() -> void:
 			var p: Vector3 = h_start[i]
 			h.position = p + Vector3(signf(p.x) if p.x != 0.0 else 1.0, 0, 0) * 0.04 * t
 			h.scale = Vector3.ONE * maxf(0.01, 1.0 - t)
-	# the next closed geode rolls from the queue onto the mat
-	var next: Node3D = queue.pop_front() if not queue.is_empty() else null
-	var n_start := next.position if next else Vector3(slot.x, bench_y, slot.z - 0.01)
-	var n_end := Vector3(slot.x, n_start.y + (surface_y - bench_y), slot.z)
-	var move := Vector3(n_end.x - n_start.x, 0, n_end.z - n_start.z)
-	var roll_axis := Vector3.UP.cross(move.normalized())
-	var roll := func(t: float) -> void:
-		if next == null:
-			return
-		var e := smoothstep(0.0, 1.0, t)
-		next.position = n_start.lerp(n_end, e) + Vector3(0, sin(PI * e) * 0.035, 0)
-		next.basis = Basis(roll_axis, TAU * e)
-	# the rest of the queue moves up and a fresh geode drops in at the back
-	var q_start := []
-	for q in queue:
-		q_start.append(q.position)
-	var fresh := _next_geode(queue_slots[mini(queue.size(), queue_slots.size() - 1)], bench_y)
-	var fresh_y := fresh.position.y if fresh else 0.0
-	if fresh:
-		fresh.scale = Vector3.ONE * 0.01
-	var shift := func(t: float) -> void:
-		var e := smoothstep(0.0, 1.0, t)
-		for i in queue.size():
-			var p: Vector3 = q_start[i]
-			queue[i].position = p.lerp(Vector3(queue_slots[i].x, p.y, queue_slots[i].z), e) + Vector3(0, sin(PI * e) * 0.02, 0)
-	var drop := func(t: float) -> void:
-		if fresh == null:
-			return
-		fresh.scale = Vector3.ONE
-		fresh.position.y = fresh_y + 0.12 * (1.0 - _bounce(t))
+	# the next closed geode rolls onto the mat, the row moves up behind it
+	var m := _move_up()
+	var next: Node3D = m[0]
+	var fresh: Node3D = m[1]
+	var roll: Callable = m[2]
+	var shift: Callable = m[3]
+	var drop: Callable = m[4]
 	var done := func() -> void:
 		if memory != "":
 			memory_taken.emit(memory)

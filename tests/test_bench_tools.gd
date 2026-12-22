@@ -269,3 +269,36 @@ func test_bench_empties_and_fills_from_the_bin() -> bool:
 	ok = _check(gb.shell == "arduvaz_mavi" and gb.has_geode(), "a caught geode lands on the mat") and ok
 	gb.get_parent().free()
 	return ok
+
+
+## A rock nobody can work yet must never block the bench.
+func test_a_geode_can_be_put_aside_until_its_tool_is_there() -> bool:
+	var t := _tools("buz_kabuk", {"shell": "buz_kabuk", "dusty": false, "grams": 100, "memory": ""}, ["hammer"])
+	var gb := t.gb
+	var ice := gb.active
+	var row := gb.queue.duplicate()
+	gb.supply = func() -> Dictionary: return {}            # nothing else in the bin
+	gb.press_hit(true)
+	var ok := _check(gb.hit_index == 0 and not gb.workable(), "ice without the heat gun")
+	ok = _check(gb.set_aside(), "it can be put aside") and ok
+	ok = _check(gb.active == row[0] and gb.queue[-1] == ice, "the next one lies on the mat, the ice at the end of the row") and ok
+	ok = _check(absf(MeshKit.lowest_y(gb.active) - gb.surface_y) < 0.001 and absf(MeshKit.lowest_y(ice) - gb.bench_y) < 0.004, "both lie on something") and ok
+	for i in gb.queue.size():
+		ok = _check(Vector2(gb.queue[i].position.x - gb.queue_slots[i].x, gb.queue[i].position.z - gb.queue_slots[i].z).length() < 0.001, "place %d of the row" % i) and ok
+	# others wait in the bin: it goes back there and a new one comes up
+	var pile := [{"shell": "standart_gri", "dusty": false, "grams": 90, "memory": ""}]
+	var back: Array = []
+	gb.supply = func() -> Dictionary: return pile.pop_front() if not pile.is_empty() else {}
+	gb.put_back = func(info: Dictionary) -> void: back.append(info)
+	gb.set_active_shell("ani_tasi", {"shell": "ani_tasi", "dusty": false, "grams": 120, "memory": "su_canlari"})
+	ok = _check(not gb.workable() and gb.set_aside(), "a humming stone without the fork goes aside") and ok
+	ok = _check(back.size() == 1 and back[0]["memory"] == "su_canlari" and gb.queue.size() == 3 and pile.is_empty(), "back in the bin: %s" % [back]) and ok
+	# once a crack runs through it, it stays
+	gb.set_active_shell("standart_gri")
+	gb.press_hit(true)
+	ok = _check(gb.hit_index == 1 and not gb.set_aside(), "a cracked one stays") and ok
+	t.set_owned(ALL)
+	gb.set_active_shell("buz_kabuk", {"shell": "buz_kabuk", "dusty": false, "grams": 100, "memory": ""})
+	ok = _check(gb.workable(), "with the heat gun it can be worked") and ok
+	_free(t)
+	return ok

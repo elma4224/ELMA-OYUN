@@ -60,6 +60,7 @@ Yeni `.glb` ya da doku gelince: `godot --headless --path . --import`, `bash tool
 Dikkat edilecekler:
 - `gb.instant = true` testlerde animasyonları atlar.
 - Eller aletleri `BenchTools.GRIPS`'teki tutma noktasından kavrar; alet modeli değişirse o satır da değişir. Pozlar `PlayerHand.POSES`, elle yazılmaz: `hand_poses.py` çözer.
+- Yabancıların cümlelerinde yalnızca `ZuvaTongue.WORDS`'teki sözcükler geçer, her sözcük hep aynı anlama gelir (test bakar). Yeni sohbet `VisitData.TALK`'a, bir oda ya da alete bağlı söz `REMARKS`'a eklenir.
 - Taş kalitesi (`quality`) yazıdır, sayı değil. `get_meta(ad, null)` hata basar, önce `has_meta`.
 
 ## Komutlar
@@ -68,8 +69,10 @@ Hepsi repo kökünden.
 
 - `bash tools/install-godot.sh` Godot 4.8 ve export şablonları (tekrar çalıştırmak güvenli). Godot yoksa ilk iş bu.
 - `bash tools/install-blender.sh` Blender 4.0 (bulut konteyneri her seferinde sıfırdan gelir).
-- `bash tools/run-tests.sh` bütün testler, dört süreçte paralel (~15 sn) + ana sahneyi 120 kare çalıştıran açılış testi. Betik hatası da başarısızlık sayılır. `--dir=res://tests/fixtures/failing` ile başka klasör.
+- `bash tools/run-tests.sh` bütün testler, dört süreçte paralel (~15 sn) + ana sahneyi 120 kare çalıştıran açılış testi + robot oyuncunun ilk dört dakikası. Betik hatası da başarısızlık sayılır. `--dir=res://tests/fixtures/failing` ile başka klasör.
 - `bash tools/export.sh "<Windows Desktop|Linux>" <debug|release>` -> `build/`.
+- `godot --headless --path . -s res://tools/balance/report.gd -- defne 1` oyunu kurallarla baştan sona oynayan deneme oyuncusu: ne ne zaman açılıyor, oyun kaç saat sürüyor (sonuna `4` eklenirse dört oyunun özeti). Fiyat, süre ya da hikâye sırası değişince çalıştır; `tests/test_balance.gd` sınırları korur.
+- `godot --headless --fixed-fps 30 --path . -s res://tools/balance/robot.gd -- 700 new 1` robot oyuncu: gerçek oyunu yalnızca tuş ve fareyle oynar, takıldığı her yeri `FAIL` diye yazar (baştan sona ~2 dakika; son satır hata sayısı). `new` yerine `late` (bütün alet ve odalar), `visits` (bütün ziyaretler ve son), `monkey` (rastgele basar) ya da bir kayıt dosyası verilebilir; `ROBOT_SAVES=<klasör>` on dakikada bir kayıt bırakır. Tezgâha, sayfalara, odalara ya da ziyaretlere dokunan her değişiklikten sonra çalıştır.
 - `python3 -I tools/mcp_smoke.py` MCP duman testi. `tools/ci-run-annotated.sh <komut>` CI'da hatanın son 40 satırını nota yazar.
 
 Test yazma: dosya `tests/test_*.gd`, `extends RefCounted`; metot `test_*() -> bool`, yalnızca tam `true` geçer; `await` kullanılabilir; 60 saniyede bitmeyen test düşer; `tests/` taraması alt klasörlere inmez.

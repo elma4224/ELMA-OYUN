@@ -360,6 +360,11 @@ func release() -> void:
 		progress = 0.0
 
 
+## A geode is moved out of the way.
+func knock() -> void:
+	_sfx.pick()
+
+
 ## The tool under the mouse: hanging on the rail or lying on the bench.
 func _pick(mouse: Vector2) -> String:
 	var cam := get_viewport().get_camera_3d()

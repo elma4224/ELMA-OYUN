@@ -133,6 +133,51 @@ func test_low_energy_dims_the_ship_lamps_and_quartz_brings_them_back() -> bool:
 	return ok
 
 
+## "Hepsi" fills the slip with what nobody waits for; the rest stays unless it
+## is added by hand.
+func test_selling_everything_leaves_what_has_a_use() -> bool:
+	var s := GameRoot.fresh("defne", 5)
+	s.research.assign(["soft_blow", "brushing"])
+	for i in 4:
+		s.add_stone(&"rose_quartz", "temiz", 90 + i * 10)
+	s.add_stone(&"lapis")
+	var t := TerminalScreen.new()
+	_tree().root.add_child(t)
+	t.setup(s, "sell")
+	var press := func(caption: String) -> bool:
+		for b: Button in t.find_children("*", "Button", true, false):
+			if b.text == caption and not b.disabled:
+				b.pressed.emit()
+				return true
+		return false
+	var ok := _check(press.call("Hepsi") and t.basket_ids().size() == 3, "the slip should hold two rose quartz and the lapis: %s" % [t.basket])
+	ok = _check(press.call("Sat") and s.stones.size() == 2 and s.stones.all(func(x: Dictionary) -> bool: return x["mineral"] == "rose_quartz"), "two samples stay") and ok
+	ok = _check(s.stones.map(func(x: Dictionary) -> int: return x["grams"]) == [90, 100], "the plainest ones stay as samples") and ok
+	press.call("Hepsi")
+	ok = _check(t.basket_ids().is_empty(), "nothing else to sell") and ok
+	ok = _check(press.call("+") and press.call("+") and press.call("Sat") and s.stones.is_empty(), "by hand they can go too") and ok
+	t.queue_free()
+	return ok
+
+
+## A full bin that waits for tools says so, and gives a rock back.
+func test_the_bin_page_lets_a_rock_go() -> bool:
+	var s := GameState.new("defne", 5)
+	for i in s.bin_size():
+		s.add_geode({"shell": "buz_kabuk", "dusty": false, "grams": 100, "memory": ""})
+	s.add_memory_geode("su_canlari")
+	var t := BinScreen.new()
+	_tree().root.add_child(t)
+	t.setup(s)
+	var free := func() -> Array: return t.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Geri bırak" and not b.is_queued_for_deletion())
+	var told := t.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.begins_with("Kutu dolu"))
+	var ok := _check(told and free.call().size() == 5, "five rocks can go, the humming stone cannot")
+	(free.call()[0] as Button).pressed.emit()
+	ok = _check(s.bin.size() == 5 and s.has_memory_geode() and free.call().size() == 4, "one is gone") and ok
+	t.queue_free()
+	return ok
+
+
 func test_settings_file_keeps_what_was_chosen() -> bool:
 	GameSettings.file = "user://test_ayarlar_%d.cfg" % OS.get_process_id()
 	GameSettings.load_file()

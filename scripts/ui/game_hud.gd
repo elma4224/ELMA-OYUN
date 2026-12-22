@@ -70,6 +70,7 @@ func setup(p_state: GameState, p_room: WorkshopRoom) -> void:
 	var gb := room.geode_bench
 	gb.said.connect(say)
 	gb.geode_changed.connect(_show_geode)
+	state.bin_changed.connect(func() -> void: _show_geode.call_deferred())          # another rock may wait now
 	gb.state_changed.connect(func(_s: int) -> void: _show_geode())
 	gb.geode_hit.connect(func(_i: int, _m: int, _sweet: bool, _t: String, _r: String, _p: Vector3) -> void: _show_geode.call_deferred())
 	room.tools.tool_changed.connect(func(_id: String) -> void: _show_strip())
@@ -266,12 +267,19 @@ func _show_geode() -> void:
 	elif gb.covered(ShellCover.DUST) > GeodeBench.DUST_BLOCKS:
 		tip = "Toz deseni örtüyor."
 	elif gb.covered(ShellCover.ICE) > GeodeBench.ICE_BLOCKS:
-		tip = "Buzlu. Keski kayar."
+		tip = "Buzlu. Keski kayar." if gb.workable() else "Buzlu. Isı tabancası ister."
 	if tip != "":
 		_geode_box.add_child(UiKit.para(tip, 17, UiKit.INK_SOFT))
 	if not memory:
 		_geode_box.add_child(GameHud.pips(gb.hit_index, gb.max_hits))
 		_geode_box.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Sağlamlık", 16, UiKit.INK_SOFT)), UiKit.gauge(gb.integrity / 100.0, 118, 0.0)]))
+	if gb.can_set_aside():
+		var b := UiKit.button("Kenara koy", func() -> void: gb.set_aside(), "quiet")
+		b.name = "Aside"
+		b.focus_mode = Control.FOCUS_NONE                  # Space belongs to the hammer
+		b.tooltip_text = "Sıradaki kaya mata gelsin"
+		_geode_box.add_child(UiKit.dotted())
+		_geode_box.add_child(UiKit.row(7, [UiKit.key("R", 15), b, UiKit.gap()]))
 	geode.reset_size()
 
 

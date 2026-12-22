@@ -39,7 +39,7 @@ func setup() -> void:
 	b.add_child(UiKit.gap(6))
 	b.add_child(UiKit.heading("Tuşlar", 27))
 	b.add_child(UiKit.rule())
-	for k: Array in [["W A S D", "Yürü"], ["Shift", "Hızlı yürü"], ["E", "Kullan"], ["Q", "Tezgâhtan kalk"], ["1 - 8", "Alet seç"], ["J", "Defter"], ["Esc", "Duraklat"]]:
+	for k: Array in [["W A S D", "Yürü"], ["Shift", "Hızlı yürü"], ["E", "Kullan"], ["Q", "Tezgâhtan kalk"], ["1 - 8", "Alet seç"], ["R", "Taşı kenara koy"], ["J", "Defter"], ["Esc", "Duraklat"]]:
 		b.add_child(UiKit.row(12, [UiKit.grow(UiKit.text(k[1], 17)), UiKit.key(k[0], 15)]))
 	var low := sc[1] as VBoxContainer
 	low.add_child(UiKit.gap(10))

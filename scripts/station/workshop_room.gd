@@ -226,6 +226,8 @@ func _bind_state() -> void:
 	state.tool_added.connect(func(_id: String) -> void: _show_tools())
 	state.stones_changed.connect(_show_tray)
 	state.bin_changed.connect(_on_bin_changed)
+	state.memory_geode_gone.connect(geode_bench.take_away)
+	geode_bench.put_back = func(info: Dictionary) -> void: state.geode_done(info, true)
 	geode_bench.geode_opened.connect(_on_geode_opened)
 	geode_bench.mineral_collected.connect(_on_mineral_collected)
 	geode_bench.memory_opened.connect(func(id: String, _at: Vector3) -> void: state.find_memory(id))

@@ -57,3 +57,34 @@ func test_geode_bench_waits_on_the_mat() -> bool:
 		ok = ok and absf(MeshKit.lowest_y(q) - Workbench.TOP_Y) < TOLERANCE
 	room.free()
 	return ok
+
+
+## What the visitor carries away must not stay behind on the bench, on the mat
+## or in the row behind it.
+func test_the_humming_stone_leaves_the_bench_with_the_visitor() -> bool:
+	var ok := true
+	for turns in 3:
+		var st := GameRoot.fresh("defne", 3)
+		st.add_memory_geode("su_canlari")
+		var room := WorkshopRoom.new()
+		room.state = st
+		(Engine.get_main_loop() as SceneTree).root.add_child(room)
+		var gb := room.geode_bench
+		gb.instant = true
+		gb.set_input_enabled(true)
+		for i in turns:
+			gb.set_aside()
+		var on_it := func() -> Array: return ([gb.active] + gb.queue).filter(func(n: Node3D) -> bool: return n != null).map(func(n: Node3D) -> Dictionary: return gb.info_of(n))
+		if not (on_it.call() as Array).any(func(i: Dictionary) -> bool: return i["memory"] == "su_canlari"):
+			push_error("the humming stone did not come to the bench")
+			ok = false
+		st.drop_memory_geode()
+		var left: Array = on_it.call()
+		if left.any(func(i: Dictionary) -> bool: return i["memory"] != "") or left.size() != st.on_bench.size() or left.size() + st.bin.size() != 3:
+			push_error("after %d turns the bench holds %s, the game says %s" % [turns, left, st.on_bench])
+			ok = false
+		if gb.active == null or gb.shell == GeodeBench.MEMORY:
+			push_error("nothing to work on after the visit")
+			ok = false
+		room.free()
+	return ok

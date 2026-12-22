@@ -8,7 +8,8 @@ var basket := {}                       # group key -> how many go on the slip
 var _money: HBoxContainer
 var _page: VBoxContainer
 var _slip: VBoxContainer
-var _rows := {}                        # group key -> count label
+var _rows := {}                        # group key -> [count label, how many, minus, plus, how many are spoken for]
+var _spoken := {}                      # stone id -> "order" or "card" (GameState.spoken_for)
 
 
 func setup(p_state: GameState, first := "sell") -> void:
@@ -32,6 +33,7 @@ func show_page(id: String) -> void:
 	_money.add_child(UiKit.money(state.money, 24))
 	UiKit.clear(_page)
 	_rows.clear()
+	_spoken = state.spoken_for()
 	match id:
 		"sell":
 			_sell_page()
@@ -43,16 +45,20 @@ func show_page(id: String) -> void:
 
 # --- selling ---------------------------------------------------------------------------
 
-## Stones that look the same: "mineral|quality|polished" -> stones, cheapest first.
+## Stones that look the same: "mineral|quality|polished" -> stones, cheapest
+## first, those that already have a use last.
 static func groups(p_state: GameState) -> Dictionary:
 	var out := {}
+	var used := p_state.spoken_for()
 	for s in p_state.stones:
 		var k := "%s|%s|%s" % [s["mineral"], s["quality"], s["polished"]]
 		if not out.has(k):
 			out[k] = []
 		out[k].append(s)
 	for k in out:
-		(out[k] as Array).sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Economy.value(a) < Economy.value(b))
+		(out[k] as Array).sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var ua := used.has(a["id"])
+			return Economy.value(a) < Economy.value(b) if ua == used.has(b["id"]) else not ua)
 	return out
 
 
@@ -64,14 +70,6 @@ func _group_list() -> Array:
 		var pb: int = Economy.PRICE[StringName(b.get_slice("|", 0))]
 		return a < b if pa == pb else pa > pb)
 	return keys.map(func(k: String) -> Array: return [k, g[k]])
-
-
-func _wanted(s: Dictionary) -> bool:
-	for o in state.orders:
-		for w in o["wants"]:
-			if OrderBook.fits(s, w):
-				return true
-	return false
 
 
 func _sell_page() -> void:
@@ -110,19 +108,30 @@ func _sell_row(key: String, stones: Array) -> Control:
 	if s["polished"]:
 		words.append("parlatılmış")
 	var name_row := UiKit.row(8, [UiKit.text(info["tr"], 22, UiKit.INK, UiKit.STRONG)])
-	if stones.any(_wanted):
-		var pin := UiKit.mark("pin", 18, UiKit.ORANGE)
-		pin.tooltip_text = "Bir siparişte isteniyor"
-		pin.mouse_filter = Control.MOUSE_FILTER_PASS
-		name_row.add_child(pin)
+	var why := {"order": 0, "card": 0}
+	for x: Dictionary in stones:
+		if _spoken.has(x["id"]):
+			why[_spoken[x["id"]]] += 1
+	var kept: int = why["order"] + why["card"]
+	if kept > 0:
+		var uses: Array[String] = []
+		if why["order"] > 0:
+			uses.append("%d sipariş için" % why["order"])
+		if why["card"] > 0:
+			uses.append("%d araştırma için" % why["card"])
+		var note := UiKit.row(4, [UiKit.mark("pin", 17, UiKit.ORANGE), UiKit.text(str(kept), 16, UiKit.ORANGE), UiKit.text("ayrıldı", 16, UiKit.ORANGE)])
+		note.tooltip_text = ", ".join(uses)
+		note.mouse_filter = Control.MOUSE_FILTER_PASS
+		name_row.add_child(note)
 	var names := UiKit.column(-2, [name_row, UiKit.text(", ".join(words), 17, UiKit.INK_SOFT)])
 	names.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(UiKit.grow(names))
 	var dem := UiKit.column(0, [UiKit.text("Talep", 15, UiKit.INK_SOFT), UiKit.gauge(float(state.demand.get(m, 1.0)), 84, 0.0)])
 	dem.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(dem)
-	var lo := state.price_of(stones[0])
-	var hi := state.price_of(stones[-1])
+	var prices := stones.map(func(x: Dictionary) -> int: return state.price_of(x))
+	var lo: int = prices.min()
+	var hi: int = prices.max()
 	var price := UiKit.row(4, [UiKit.mark("shard", 18, UiKit.PURPLE), UiKit.text(str(lo) if lo == hi else "%d-%d" % [lo, hi], 21, UiKit.INK, UiKit.STRONG)])
 	price.custom_minimum_size.x = 92
 	price.alignment = BoxContainer.ALIGNMENT_END
@@ -132,7 +141,7 @@ func _sell_row(key: String, stones: Array) -> Control:
 	var count := UiKit.text("", 21, UiKit.INK, UiKit.STRONG)
 	count.custom_minimum_size.x = 62
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_rows[key] = [count, stones.size(), minus, plus]
+	_rows[key] = [count, stones.size(), minus, plus, kept]
 	minus.pressed.connect(func() -> void: _step(key, -1))
 	plus.pressed.connect(func() -> void: _step(key, 1))
 	row.add_child(UiKit.row(2, [minus, count, plus]))
@@ -193,6 +202,8 @@ func _show_slip() -> void:
 		(sc[1] as VBoxContainer).add_child(line)
 	if ids.is_empty():
 		(sc[1] as VBoxContainer).add_child(UiKit.hand("Soldan taş ekle. Shift ile beşer beşer.", 20))
+	if not _spoken.is_empty() and ids.all(func(i: int) -> bool: return not _spoken.has(i)):
+		(sc[1] as VBoxContainer).add_child(UiKit.para("%d taş ayrıldı: sipariş ya da araştırma istiyor. “Hepsi” onlara dokunmaz." % _spoken.size(), 16, UiKit.INK_SOFT))
 	var row2 := UiKit.row(4, [UiKit.button("Hepsi", _add_all, "quiet"), UiKit.gap(), UiKit.button("Boşalt", _clear_basket, "quiet")])
 	_slip.add_child(row2)
 	_slip.add_child(UiKit.rule())
@@ -203,18 +214,12 @@ func _show_slip() -> void:
 	_slip.add_child(b)
 
 
+## Everything but what an order or a research card waits for.
 func _add_all() -> void:
 	for k in _rows:
-		if not _keep(k):
-			basket[k] = _rows[k][1]
-			_show_count(k)
+		basket[k] = maxi(int(basket.get(k, 0)), int(_rows[k][1]) - int(_rows[k][4]))
+		_show_count(k)
 	_show_slip()
-
-
-## "Hepsi" leaves alone what an order waits for.
-func _keep(key: String) -> bool:
-	var g := TerminalScreen.groups(state)
-	return g.has(key) and (g[key] as Array).any(_wanted)
 
 
 func _clear_basket() -> void:

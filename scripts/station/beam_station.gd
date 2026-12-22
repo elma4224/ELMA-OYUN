@@ -270,7 +270,7 @@ func hold(on: bool) -> void:
 		return
 	if on and not pulling and state.bin.size() >= state.bin_size() and (under.is_empty() or under["info"]["memory"] == ""):
 		if hud != null:
-			hud.tell("Cevher kutusu dolu. Önce tezgâha.")
+			hud.tell("Kutu dolu, hepsi alet bekliyor. Kutuya bakıp birini bırak." if state.is_blocked() else "Cevher kutusu dolu. Önce tezgâha.")
 		UiSounds.play("deny")
 		return
 	if on != pulling:

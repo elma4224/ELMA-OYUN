@@ -201,6 +201,63 @@ func test_the_station_gets_dim_but_never_stops() -> bool:
 	return ok and s.charge("powder") and s.powder == 0 and not s.charge("powder")
 
 
+func test_filling_up_always_takes_at_least_one() -> bool:
+	var s := GameState.new("defne", 4)
+	_fill(s, &"quartz", 6)
+	s.energy = 0.93
+	var ok := s.charge_up("quartz") == 1 and is_equal_approx(s.energy, 1.0) and s.count(&"quartz") == 5
+	ok = ok and s.charge_up("quartz") == 0 and s.count(&"quartz") == 5          # full is full
+	s.energy = 0.1
+	return ok and s.charge_up("quartz") == 4 and s.energy > 0.9 and s.count(&"quartz") == 1
+
+
+## Rocks that wait for a tool must never close the way: they come to the bench
+## last, they are rarer, and they can go back to the belt.
+func test_a_bin_full_of_ice_is_not_the_end() -> bool:
+	var s := GameState.new("defne", 4)
+	var rock := func(shell: String, memory := "") -> Dictionary: return {"shell": shell, "dusty": false, "grams": 100, "memory": memory}
+	s.stats["cracked"] = 40
+	var early: float = s.shell_share("akinti")["buz_kabuk"]
+	for i in 4:
+		s.add_geode(rock.call("buz_kabuk"))
+	s.add_geode(rock.call("standart_gri"))
+	var ok: bool = not s.is_blocked() and s.take_geode()["shell"] == "standart_gri"          # the one that can be opened comes first
+	s.geode_done(s.on_bench[0])
+	s.add_geode(rock.call("buz_kabuk"))
+	ok = ok and s.is_blocked() and not s.add_geode(rock.call("standart_gri"))
+	ok = ok and s.free_geode(2) and s.bin.size() == 4 and not s.is_blocked() and s.add_geode(rock.call("standart_gri"))
+	ok = ok and not s.free_geode(9) and not s.free_geode(-1)
+	# a humming stone stays, and it lies on top
+	s.add_memory_geode("su_canlari")
+	ok = ok and not s.free_geode(0) and not s.can_open(s.bin[0]) and s.take_geode()["memory"] == "su_canlari"
+	s.tools.append("heat_gun")
+	s.tools.append("fork")
+	ok = ok and s.can_open(rock.call("buz_kabuk")) and s.can_open(rock.call("ani_tasi", "teras")) and not s.is_blocked()
+	return ok and float(s.shell_share("akinti")["buz_kabuk"]) > early * 2.0
+
+
+func test_stones_somebody_waits_for_are_set_apart() -> bool:
+	var s := GameState.new("defne", 4)
+	s.research.assign(["soft_blow", "brushing", "word_book"])
+	_fill(s, &"rose_quartz", 4)
+	_fill(s, &"quartz", 2)
+	_fill(s, &"lapis", 1)
+	_fill(s, &"citrine", 2, "temiz", 60)
+	_fill(s, &"citrine", 1, "temiz", 160)
+	s.orders.append({"id": 1, "who": "zib", "wants": [{"mineral": "citrine", "count": 1, "grams": 120, "polished": false, "quality": ""}], "pay": 10, "bonus": 1, "bonus_until": 0.0, "note": ""})
+	var used := s.spoken_for()
+	var kinds := {}
+	for id: int in used:
+		var k := "%s %s" % [s.stone(id)["mineral"], used[id]]
+		kinds[k] = int(kinds.get(k, 0)) + 1
+	# splitting and weighing and warming want two rose quartz at most, quartz for warming and the greenhouse, no lapis yet
+	var ok := kinds == {"citrine order": 1, "citrine card": 1, "rose_quartz card": 2, "quartz card": 2}
+	if not ok:
+		push_error("set apart: %s" % [kinds])
+	var heavy := s.stones.filter(func(x: Dictionary) -> bool: return x["mineral"] == "citrine" and int(x["grams"]) == 160)
+	return ok and used.get(heavy[0]["id"], "") == "order"
+
+
 func test_people_make_the_small_differences_they_promise() -> bool:
 	var a := GameState.new("mira", 1)
 	var b := GameState.new("asya", 1)

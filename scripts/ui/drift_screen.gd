@@ -94,7 +94,10 @@ func _shell_row(id: String, part: float) -> Control:
 		bar.draw_rect(Rect2(0, 5, bar.size.x, 5), Color(UiKit.INK, 0.16))
 		bar.draw_rect(Rect2(0, 3, bar.size.x * part, 9), TINT[zone]))
 	line.add_child(UiKit.grow(bar))
-	line.add_child(UiKit.text("%d / 100" % roundi(part * 100.0), 17, UiKit.INK_SOFT))
+	var share := UiKit.text("%d / 100" % roundi(part * 100.0), 17, UiKit.INK_SOFT)
+	share.custom_minimum_size.x = 68
+	share.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	line.add_child(share)
 	return line
 
 

@@ -146,3 +146,35 @@ Süre: 8–15 saat. Sonunda eve dönebilirsin ya da kalabilirsin.
 9. Anı kartları, bölümler, sonlar.
 10. Müzik ve sesler.
 11. Dronlar, lazer platformu, denge ve ince ayar.
+
+Hepsi yapıldı. Bundan sonrası oynandıkça çıkan istekler ve ince ayardır.
+
+## 12. Ölçülen denge
+
+Oyunu kurallarıyla baştan sona oynayan bir deneme oyuncusu var (`tools/balance`). On altı oyunun sonucu:
+
+| Ne | Ölçülen | Hedef |
+|---|---|---|
+| Oyunun süresi | deneme oyuncusunda 5,7–7,2 saat; duraklayan, bakınan bir insanda 8–10 saat | 8–15 saat |
+| Kırılan jeot | 378–509 | |
+| Kazanılan | 9.700–11.300 zerre | son oda ve lazer ancak oyunun sonlarında alınabilsin |
+| Ziyaret | 41–51 | |
+| Yeni bir şey açılmadan geçen en uzun süre | 33 dakika | yarım saat dolayı |
+| Enerjinin düşük kaldığı süre | bütün oyunda 2–15 dakika | dikkat istesin, yormasın *(Karar 12)* |
+| Filtre temizliği | 9–12 kez | |
+
+- **Uğultulu taşlar** arka arkaya gelmez; ikisi arasında en az 16 jeot kırılır. Böylece hikâye oyunun tamamına yayılır.
+- **Bakım yükü istasyonla büyür:** her oda, her dron ve lazer biraz enerji yer. Enerji ünitesi dolusunun kaç dakika yeteceğini yazar.
+- **Sohbetler tekrar etmez.** Yabancının söyleyecek yeni bir sözü varken eskisini söylemez. Yeni bir oda, çark, terazi ya da ikinci dron görünce buna bir kez laf eder. Güven arttıkça "Biraz otur, acelen yok." denebilir.
+- **Siparişler** bir taşta en çok iki şart ister; çok taş isteyen sipariş tek şart koyar.
+- **Son bölümün iki sahnesi:** Ziravi haritaya eski sokak adlarını yazar; Ubzum lazerin uğultulu taşa dokunmayacağına söz alır ve makineye tebeşirle bir kulak çizer.
+
+## 13. Çıkmaz sokak yok
+
+Robot oyuncu (`tools/balance/robot.gd`) oyunu yalnızca tuş ve fareyle, kapaktan son karara kadar oynar. Beş ayrı oyunu iki sonla da bitirdi. Yolda bulduğu çıkmazlar kapatıldı; bu kurallar bozulmamalı:
+
+- **Kenara koy (R):** Uygun aleti olmayan oyuncu mattaki taşı kenara koyar, sıradaki gelir. Üzerinde çatlak olan taş kenara konmaz.
+- **Geri bırak:** Cevher kutusundan kuşağa kaya bırakılabilir (uğuldayan taş hariç). Kutu, açılamayan kayalarla dolup kilitlenmez.
+- **Buzlu kaya** ısı tabancası alınana kadar seyrek gelir ve tezgâha en son çıkar.
+- **"Hepsi" düğmesi** siparişin ya da açık bir araştırma kartının beklediği taşlara dokunmaz.
+- **Ziyaretçinin aldığı taş** tezgâhtan da gider.

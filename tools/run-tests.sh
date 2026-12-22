@@ -3,7 +3,8 @@
 # Fails (exit 1) if any test fails or Godot reports script/parse errors.
 # Also boots the game (main scene) for 120 frames, so
 # _ready/_process/_physics_process really run, and fails if the boot prints a
-# script error.
+# script error. And a robot plays the first minutes with nothing but key presses
+# and mouse clicks (tools/balance/robot.gd).
 # The tests are shared by several Godot processes at once (one per CPU core, at
 # most 4; TEST_JOBS overrides it). Every test still runs exactly once, and the
 # run fails if a test has no result (for example when a process crashed).
@@ -30,9 +31,14 @@ worker() {
 	echo $? >"$work/tests-$1.code"
 }
 
+robot_test() {
+	timeout 300 godot --headless --fixed-fps 30 --path . -s res://tools/balance/robot.gd -- 4 new 1 >"$work/robot.log" 2>&1
+}
+
 for i in $(seq 1 "$jobs"); do
 	worker "$i" "$@" &
 done
+robot_test &
 wait
 
 code=0
@@ -80,6 +86,17 @@ if [ "$boot" -ne 0 ] || grep -qE "SCRIPT ERROR|Parse Error|Failed to load" "$wor
 	code=1
 else
 	echo "PASS boot test"
+fi
+
+# The robot prints one line per thing it does; a FAIL line is something a player
+# would have run into.
+echo "Robot test: 4 minutes of play with keys and mouse"
+if ! grep -qE "^ROBOT new: 0 fails$" "$work/robot.log" || grep -qE "SCRIPT ERROR|Parse Error|Failed to load" "$work/robot.log"; then
+	cat "$work/robot.log"
+	echo "FAIL: robot test" >&2
+	code=1
+else
+	echo "PASS robot test"
 fi
 
 exit "$code"

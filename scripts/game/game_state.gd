@@ -8,6 +8,7 @@ extends RefCounted
 signal money_changed(value: int, delta: int)
 signal stones_changed
 signal bin_changed
+signal memory_geode_gone(id: String)       # a visitor took the humming stone, wherever it lay
 signal tool_added(id: String)
 signal research_done(id: String)
 signal room_added(id: String, cell: Vector2i)
@@ -29,6 +30,7 @@ const SHELF_SIZE := 48
 const STACK_SIZE := 160
 const BIN_SIZE := 5
 const BIN_DEEP := 5
+const ICE_EARLY := 0.35                 # ice drifts by less often while nothing on board can melt it
 const MAX_ORDERS := 3
 const ORDER_EVERY := 210.0             # seconds between new orders
 ## Upkeep: the station loses this share of a full charge per second, and what
@@ -202,7 +204,7 @@ func charge(with: String) -> bool:
 func charge_up(with: String) -> int:
 	var part := POWDER_CHARGE if with == "powder" else QUARTZ_CHARGE
 	var n := 0
-	while 1.0 - energy >= part * 0.5 and charge(with):
+	while (n == 0 or 1.0 - energy >= part * 0.5) and charge(with):       # the first one always goes in
 		n += 1
 	return n
 
@@ -228,6 +230,8 @@ func shell_weights(where := "") -> Dictionary:
 	for row in DRIFT:
 		if int(stats["cracked"]) >= int(row[0]):
 			out[row[1]] = float(row[2]) * float(mult.get(row[1], 1.0))
+	if out.has("buz_kabuk") and not has_tool("heat_gun"):
+		out["buz_kabuk"] *= ICE_EARLY
 	return out
 
 
@@ -290,6 +294,27 @@ func add_geode(g: Dictionary) -> bool:
 	return true
 
 
+## Gives rock `i` of the bin back to the belt. A humming stone stays.
+func free_geode(i: int) -> bool:
+	if i < 0 or i >= bin.size() or bin[i]["memory"] != "":
+		return false
+	bin.remove_at(i)
+	bin_changed.emit()
+	return true
+
+
+## Whether the tools on board can open this rock.
+func can_open(g: Dictionary) -> bool:
+	if g["memory"] != "":
+		return has_tool("fork")
+	return g["shell"] != "buz_kabuk" or has_tool("heat_gun")
+
+
+## The bin is full and nothing in it or on the bench can be opened yet.
+func is_blocked() -> bool:
+	return bin.size() >= bin_size() and not (bin + on_bench).any(can_open)
+
+
 ## A humming stone goes on top and always finds room.
 func add_memory_geode(id: String) -> void:
 	bin.push_front({"shell": "ani_tasi", "dusty": false, "grams": 120, "memory": id})
@@ -302,11 +327,15 @@ func has_memory_geode() -> bool:
 
 ## Takes the humming stone away (a visitor wrapped it up).
 func drop_memory_geode() -> void:
+	var gone: Array[String] = []
 	for list: Array in [bin, on_bench]:
 		for g in list.duplicate():
 			if g["memory"] != "":
 				list.erase(g)
+				gone.append(g["memory"])
 	bin_changed.emit()
+	for id in gone:
+		memory_geode_gone.emit(id)
 
 
 ## The belt gave a rock (the beam caught it).
@@ -320,11 +349,18 @@ func caught(g: Dictionary) -> bool:
 	return true
 
 
-## The next geode for the bench, or {} when the bin is empty.
+## The next geode for the bench, or {} when the bin is empty. What nobody can
+## open yet waits until the others are gone.
 func take_geode() -> Dictionary:
 	if bin.is_empty():
 		return {}
-	var g: Dictionary = bin.pop_front()
+	var at := 0
+	for i in bin.size():
+		if bin[i]["memory"] != "" or can_open(bin[i]):
+			at = i
+			break
+	var g: Dictionary = bin[at]
+	bin.remove_at(at)
 	on_bench.append(g)
 	bin_changed.emit()
 	return g
@@ -370,6 +406,31 @@ func cheapest(mineral: StringName) -> Dictionary:
 		if StringName(s["mineral"]) == mineral and (best.is_empty() or Economy.value(s) < Economy.value(best)):
 			best = s
 	return best
+
+
+## The stones that already have a use, as id -> "order" (somebody waits for
+## it) or "card" (a sample for a research card that is open now). The plainest
+## ones that fit are picked.
+func spoken_for() -> Dictionary:
+	var out := {}
+	var pick := func(fits: Callable, n: int, why: String) -> void:
+		var fit := stones.filter(func(s: Dictionary) -> bool: return not out.has(s["id"]) and fits.call(s))
+		fit.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Economy.value(a) < Economy.value(b))
+		for i in mini(n, fit.size()):
+			out[fit[i]["id"]] = why
+	for o in orders:
+		for w: Dictionary in o["wants"]:
+			pick.call(func(s: Dictionary) -> bool: return OrderBook.fits(s, w), int(w["count"]), "order")
+	var samples := {}
+	for id: String in ResearchData.NODES:
+		var d := ResearchData.info(id)
+		if id in research or not (d["needs"] as Array).all(func(n: String) -> bool: return n in research):
+			continue
+		for m: StringName in d["stones"]:
+			samples[m] = maxi(int(samples.get(m, 0)), int(d["stones"][m]))
+	for m: StringName in samples:
+		pick.call(func(s: Dictionary) -> bool: return StringName(s["mineral"]) == m, samples[m], "card")
+	return out
 
 
 ## A stone out of an opened geode goes to the tray. Returns {} when it is full.
