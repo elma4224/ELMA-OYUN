@@ -363,11 +363,9 @@ func _drop_in(g: Node3D, animate: bool) -> void:
 	if g == null or not animate or instant:
 		return
 	var y := g.position.y
-	var fall := func(t: float) -> void:
-		if is_instance_valid(g):
-			g.position.y = y + 0.12 * (1.0 - _bounce(t))
+	var fall := func(t: float) -> void: g.position.y = y + 0.12 * (1.0 - _bounce(t))
 	fall.call(0.0)
-	create_tween().tween_method(fall, 0.0, 1.0, drop_time)
+	g.create_tween().tween_method(fall, 0.0, 1.0, drop_time)      # its own: it ends with a stone that is taken away
 
 
 ## What the ore bin said about a geode: {shell, dusty, grams, memory}.
@@ -700,7 +698,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if tools != null and tools.handle_input(event):
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R:
+	if event.is_action_pressed("put_aside"):
 		get_viewport().set_input_as_handled()
 		if not set_aside() and not _busy and active != null:
 			said.emit("Arkada başka kaya yok." if queue.is_empty() else "Bu kabuk çatladı, artık açılması gerek.")

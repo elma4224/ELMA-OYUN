@@ -21,6 +21,7 @@ import random
 import sys
 
 import bmesh
+import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -44,6 +45,7 @@ K.W.KINDS.update({
     "cloth_teal": {"c": "4a7f86", "r": 0.95, "cloth": 1.0},
     "cloth_rose": {"c": "b98a86", "r": 0.95, "cloth": 1.0},
     "tea_leaf": {"c": "5d5a36", "r": 0.9},
+    "soot": {"c": "6b5a49", "r": 0.95},
     "paint_cream": {"c": "b9b2a2", "r": 0.82},
     "paint_orange": {"c": "b7633a", "r": 0.82},
     "paint_teal": {"c": "4c8088", "r": 0.82},
@@ -844,13 +846,15 @@ def lab_bench(k):
     for x in (-0.80, 0.0, 0.80):
         k.box("slate", (0.022, 0.30, 0.10), (x, h + 0.145, 0.07), 0.004)
     rnd = random.Random(17)
+    labels = P.jar_labels(k)
     x = -0.80
     i = 0
     while x < 0.80:
         r = rnd.choice((0.024, 0.030, 0.036))
         x += r + 0.008
         if abs(x) > 0.035:
-            P.jar(k, (x, h + 0.314, 0.080), r, rnd.choice((0.10, 0.13, 0.16)), K.POWDERS[(i * 3) % 8], rnd.uniform(0.3, 0.8), ("cream", "charcoal", "orange", "wood")[i % 4])
+            powder = K.POWDERS[(i * 3) % 8]
+            P.jar(k, (x, h + 0.314, 0.080), r, rnd.choice((0.10, 0.13, 0.16)), powder, rnd.uniform(0.3, 0.8), ("cream", "charcoal", "orange", "wood")[i % 4], labels[powder] if r > 0.03 else None)
         x += r
         i += 1
     # microscope
@@ -903,8 +907,9 @@ def lab_bench(k):
         k.decal(k.sheet.draw(220, 160, K.note("3. taş: su sesi.", "Kısık. Yarın", "bir daha dinle.", bg="#e9dfc9")), (0.185, 0.135), (0, 0.0066, 0), Y, (0, 0, -1), "paper")
 
 
-def glass_cabinet(k):
-    """Glazed cabinet with finds from the belt (wall piece)."""
+def _cabinet(k, title):
+    """The case both glazed cabinets share (wall piece). Returns the heights of
+    its three shelves."""
     w, h, d = 1.00, 1.96, 0.42
     k.rbox("navy", (w - 0.05, 0.08, d - 0.05), (0, 0.04, d / 2), r=0.03, bevel=0.010)
     k.rbox("cream", (w, 0.52, d), (0, 0.34, d / 2), r=0.05, bevel=0.016, segs=3)
@@ -913,6 +918,7 @@ def glass_cabinet(k):
         P.knob(k, (sx * 0.05, 0.40, d + 0.014), Z, 0.014, 0.018, "orange")
         k.rbox("cream", (0.05, 1.36, d), (sx * (w / 2 - 0.025), 1.26, d / 2), r=0.03, axis="x", bevel=0.012, segs=3)
     k.rbox("cream", (w + 0.022, 0.09, d + 0.022), (0, 1.925, (d + 0.022) / 2), r=0.05, bevel=0.018, segs=3)
+    k.decal(k.sheet.draw(560, 40, K.stencil(title, INK, "BarlowCondensed-Bold", CABINETS)), (0.56, 0.040), (0, 1.925, d + 0.022), Z, Y, "cream")
     k.rbox("cloth_teal", (w - 0.09, 1.30, 0.014), (0, 1.24, 0.010), r=0.02, axis="z", bevel=0.003)
     k.box("glow_warm", (w - 0.20, 0.008, 0.03), (0, 1.866, d - 0.07), 0.002)
     ys = (0.61, 1.04, 1.45)
@@ -924,31 +930,226 @@ def glass_cabinet(k):
         for x in (cx - w / 4 + 0.032, cx + w / 4 - 0.032):
             k.rbox("wood_dark", (0.026, 1.26, 0.020), (x, 1.24, d + 0.002), r=0.007, axis="z", bevel=0.004)
         for y in (0.623, 1.857):
-            k.rbox("wood_dark", (w / 2 - 0.040, 0.026, 0.020), (cx, y, d + 0.002), r=0.007, axis="z", bevel=0.004)
+            k.rbox("wood_dark", (w / 2 - 0.050, 0.026, 0.016), (cx, y, d + 0.002), r=0.007, axis="z", bevel=0.004)
     P.knob(k, (-0.036, 1.20, d + 0.012), Z, 0.010, 0.014, "brass")
     P.knob(k, (0.030, 1.20, d + 0.012), Z, 0.010, 0.014, "brass")
-    # what is inside
-    for i, x in enumerate((-0.34, -0.12, 0.12, 0.33)):
-        k.rbox("wood_dark", (0.12, 0.020, 0.10), (x, ys[0] + 0.010, 0.22), r=0.01, bevel=0.004)
+    return ys
+
+
+CABINETS = ("KUŞAK TAŞLARI", "TAŞLARIN ARASINDAN")
+
+
+def _half_of_zuva(turn, reach):
+    """Half of Zuva as the windows show it: a disc round the middle of that half,
+    its rim `reach` radians away."""
+    def fn(d, w, h, im):
+        src = np.asarray(Image.open(os.path.join(K.REPO, "assets", "space", "zuva_albedo.png")).convert("RGB"))
+        y, x = np.mgrid[0:h, 0:w]
+        u, v = (x + 0.5) / w * 2 - 1, 1 - (y + 0.5) / h * 2
+        t, a = np.minimum(np.hypot(u, v), 1.0) * reach, np.arctan2(v, u)
+        lon = np.arctan2(np.sin(t) * np.cos(a), np.cos(t)) + turn
+        lat = np.arcsin(np.sin(t) * np.sin(a))
+        at = (((lon / TAU + 0.5) % 1.0) * src.shape[1]).astype(int) % src.shape[1]
+        im.paste(Image.fromarray(src[np.clip(((0.5 - lat / math.pi) * src.shape[0]).astype(int), 0, src.shape[0] - 1), at]), (0, 0))
+    return fn
+
+
+def zuva_globe(k, p, r):
+    """Table globe of the planet outside, its wound turned to the front."""
+    x, y, z = p
+    k.lathe("wood_dark", [(0, 0), (0.056, 0, 0.004), (0.052, 0.014, 0.006), (0.012, 0.024, 0.006), (0.010, 0.05)], p, Y, 30, k=3)
+    c = Vector((x, y + 0.062 + r, z))
+    lean = Matrix.Rotation(math.radians(-21), 4, "Z")
+    reach, s = math.radians(96), float(k.sheet.size)
+    for half in range(2):
+        x0, y0, x1, y1 = k.sheet.draw(300, 300, _half_of_zuva(0.42 + math.pi * half, reach))
+        bm = bmesh.new()
+        n, m = 40, 11
+        pole = bm.verts.new((0, 0, r))
+        rows = [[bm.verts.new((r * math.sin(t) * math.cos(TAU * i / n), r * math.sin(t) * math.sin(TAU * i / n), r * math.cos(t))) for i in range(n)]
+                for t in (math.pi / 2 * (j + 1) / m for j in range(m))]
+        for i in range(n):
+            bm.faces.new((pole, rows[0][i], rows[0][(i + 1) % n]))
+            for a, b in zip(rows, rows[1:]):
+                bm.faces.new((a[i], b[i], b[(i + 1) % n], a[(i + 1) % n]))
+
+        def uv(co, x0=x0, y0=y0, x1=x1, y1=y1):
+            t, a = math.acos(max(-1.0, min(1.0, co.z / r))) / reach, math.atan2(co.y, co.x)
+            u, v = 0.5 + 0.5 * t * math.cos(a), 0.5 + 0.5 * t * math.sin(a)
+            return ((x0 + (x1 - x0) * u) / s, 1.0 - (y1 + (y0 - y1) * v) / s)
+        k.add(bm, "cream", "Painted", 0.0, print_uv=uv, local=Matrix.Translation(c) @ lean @ Matrix.Rotation(math.pi * half, 4, "Y"))
+    axis = lean @ Vector((0, 1, 0))
+    k.torus("brass", r + 0.013, 0.0048, tuple(c), tuple((axis.cross(Vector((1, 0, 0.35)))).normalized()), 48, 8)
+    for sy in (-1, 1):
+        k.cyl("brass", 0.0055, 0.0055, 0.020, tuple(c + axis * sy * (r + 0.007)), tuple(axis), 12, 0.001)
+
+
+def glass_cabinet(k):
+    """Glazed cabinet: stones of the belt with their cards, powders, Zuva as a globe."""
+    ys = _cabinet(k, CABINETS[0])
+    words = (("ikisi de aynı", "kökten çıktı"), ("içi boş,", "yine de ağır"), ("soğukta rengi", "biraz atıyor"), ("paslı, sessiz,", "neden bilmem"))
+    for i, x in enumerate((-0.342, -0.150, 0.150, 0.342)):
+        k.rbox("wood_dark", (0.12, 0.020, 0.10), (x, ys[0] + 0.010, 0.18), r=0.01, bevel=0.004)
         if i % 2 == 0:
             for q in range(6):
                 a = q * 2.4 + i
-                shard(k, ("powder_violet", "powder_teal", "powder_amber")[(i // 2 + (q == 2)) % 3], (x + math.cos(a) * 0.022, ys[0] + 0.018, 0.22 + math.sin(a) * 0.022), (math.cos(a) * 0.45, 1.0, math.sin(a) * 0.45), 0.013, 0.10 + 0.025 * (q % 3), 6, a)
+                shard(k, ("powder_violet", "powder_teal", "powder_amber")[(i // 2 + (q == 2)) % 3], (x + math.cos(a) * 0.022, ys[0] + 0.018, 0.18 + math.sin(a) * 0.022), (math.cos(a) * 0.45, 1.0, math.sin(a) * 0.45), 0.013, 0.10 + 0.025 * (q % 3), 6, a)
         else:
-            P.rock(k, (x, ys[0] + 0.075, 0.22), 0.058, 4 + i)
-    x = -0.38
-    for i, (r, hh) in enumerate(((0.045, 0.19), (0.036, 0.14), (0.050, 0.22), (0.036, 0.17))):
-        P.jar(k, (x + r, ys[1], 0.20), r, hh, K.POWDERS[(i * 3 + 1) % 8], 0.62, ("wood", "brass", "cream", "charcoal")[i])
-        x += r * 2 + 0.03
-    k.lathe("brass", [(0, 0), (0.05, 0, 0.004), (0.045, 0.016, 0.006), (0.010, 0.026, 0.006), (0.010, 0.07)], (0.27, ys[1], 0.21), Y, 26, k=3)
-    k.blob("alien_violet", (0.16, 0.16, 0.16), (0.27, ys[1] + 0.15, 0.21), seg=30, rings=18)
-    k.torus("brass", 0.088, 0.005, (0.27, ys[1] + 0.15, 0.21), (0.5, 0.2, 1), 34, 7)
+            P.rock(k, (x, ys[0] + 0.075, 0.18), 0.058, 4 + i)
+        P.card(k, x, ys[0], 0.325 + 0.012 * (i % 2), *words[i], w=0.172, yaw=(4, -3, 2, -5)[i])
+    labels = P.jar_labels(k)
+    x = -0.40
+    for i, (r, hh) in enumerate(((0.050, 0.20), (0.040, 0.15), (0.054, 0.23), (0.040, 0.18))):
+        powder = K.POWDERS[(i * 3 + 1) % 8]
+        P.jar(k, (x + r, ys[1], 0.21 + 0.03 * (i % 2)), r, hh, powder, 0.62, ("wood", "brass", "cream", "charcoal")[i], labels[powder])
+        x += r * 2 + 0.022
+    zuva_globe(k, (0.27, ys[1], 0.20), 0.088)
     for i, (kind, bw, bh) in enumerate((("cloth_navy", 0.050, 0.26), ("cloth_orange", 0.040, 0.24), ("cloth_cream", 0.055, 0.27), ("cloth_green", 0.042, 0.23), ("cloth_teal", 0.046, 0.255))):
         k.rbox(kind, (bw, bh, 0.19), (-0.40 + i * 0.056, ys[2] + bh / 2, 0.20), r=0.006, bevel=0.004, segs=1)
         k.decal(k.sheet.draw(40, 90, P.spine(i + 2)), (bw * 0.62, 0.085), (-0.40 + i * 0.056, ys[2] + bh * 0.62, 0.2953), Z, Y, kind)
     P.plant_pot(k, (0.02, ys[2], 0.20), 0.052, "terracotta", 14, 12, 0.9)
     k.rbox("navy_soft", (0.24, 0.12, 0.22), (0.30, ys[2] + 0.06, 0.20), r=0.03, bevel=0.008)
+    k.decal(k.sheet.draw(230, 60, K.tape("İNCE KESİTLER", CREAM, INK, 4)), (0.15, 0.039), (0.30, ys[2] + 0.062, 0.31), Z, Y, "navy_soft")
     k.rbox("orange_soft", (0.18, 0.09, 0.17), (0.30, ys[2] + 0.165, 0.20), r=0.025, bevel=0.007)
+    k.decal(k.sheet.draw(160, 60, K.tape("BÜYÜTEÇ", CREAM, INK, 6)), (0.105, 0.039), (0.30, ys[2] + 0.165, 0.285), Z, Y, "orange_soft")
+
+
+def _potsherd(k, profile, a0, a1, region, seed, thick=0.007, n=30):
+    """What is left of a turned jug: the profile [(radius, height)] swept from a0
+    to a1 (radians, 0 = +z, toward +x), its edges broken unevenly, painted all round."""
+    rnd = random.Random(seed)
+    bm = bmesh.new()
+    rows = []
+    top = [rnd.uniform(-0.014, 0.010) for _ in range(n // 3 + 2)]
+    for j, (r, y) in enumerate(profile):
+        lo, hi = a0 + rnd.uniform(-0.13, 0.13), a1 + rnd.uniform(-0.13, 0.13)
+        row = []
+        for i in range(n + 1):
+            a = lo + (hi - lo) * i / n
+            jag = 0.0 if j < len(profile) - 1 else top[i // 3] * (1 - i % 3 / 3) + top[i // 3 + 1] * (i % 3 / 3)
+            row.append(bm.verts.new((r * math.sin(a), y + jag, r * math.cos(a))))
+        rows.append(row)
+    for a, b in zip(rows, rows[1:]):
+        for i in range(n):
+            bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=thick)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    x0, y0, x1, y1 = region
+    s, y_lo, y_hi = float(k.sheet.size), profile[0][1] - 0.02, profile[-1][1] + 0.02
+
+    def uv(co):
+        u = (math.atan2(co.x, co.z) - a0 + 0.2) / (a1 - a0 + 0.4)
+        v = (co.y - y_lo) / (y_hi - y_lo)
+        return ((x0 + (x1 - x0) * min(1.0, max(0.0, u))) / s, 1.0 - (y1 + (y0 - y1) * min(1.0, max(0.0, v))) / s)
+    return k.add(bm, "terracotta", "Painted", 0.0, print_uv=uv)
+
+
+def _jug_paint(d, w, h, im):
+    """Clay with a painted band: waves between two lines, a row of drops."""
+    rnd = random.Random(12)
+    d.rectangle((0, 0, w, h), fill="#b4693f")
+    for _ in range(60):
+        x, y, r = rnd.uniform(0, w), rnd.uniform(0, h), rnd.uniform(0.004, 0.012) * w
+        d.ellipse((x - r, y - r * 0.6, x + r, y + r * 0.6), fill=rnd.choice(("#a75f39", "#bd7347", "#ad6540")))
+    d.rectangle((0, h * 0.34, w, h * 0.66), fill="#e6d3ae")
+    for y in (0.34, 0.655):
+        d.rectangle((0, h * (y - 0.012), w, h * (y + 0.012)), fill="#2f6d76")
+    for k_, tone in ((0.44, "#2f6d76"), (0.56, "#4d8f94")):
+        d.line([(w * t / 90, h * (k_ + 0.030 * math.sin(t * 0.62))) for t in range(91)], fill=tone, width=int(h * 0.030), joint="curve")
+    for i in range(17):
+        x, r = w * (i + 0.5) / 17, h * 0.026
+        d.ellipse((x - r, h * 0.745 - r, x + r, h * 0.745 + r), fill="#e6d3ae")
+        d.polygon([(x - r * 0.9, h * 0.735), (x, h * 0.735 - r * 2.4), (x + r * 0.9, h * 0.735)], fill="#e6d3ae")
+    for _ in range(9):                                                               # worn spots
+        x, y, r = rnd.uniform(0, w), rnd.uniform(h * 0.34, h * 0.66), rnd.uniform(0.008, 0.022) * w
+        d.polygon([(x + math.cos(a) * r * rnd.uniform(0.5, 1), y + math.sin(a) * r * rnd.uniform(0.4, 0.8)) for a in (TAU * i / 7 for i in range(7))], fill="#b98055")
+
+
+def _door_paint(d, w, h, im):
+    """Yellow paint on a board, a new coat every spring: where it chipped, all the old ones show."""
+    rnd = random.Random(5)
+    d.rectangle((0, 0, w, h), fill="#d9a83d")
+    for i in range(26):
+        x = rnd.uniform(0, w)
+        d.line([(x, 0), (x + rnd.uniform(-0.02, 0.02) * w, h)], fill=rnd.choice(("#d3a138", "#deae46")), width=max(1, int(w * rnd.uniform(0.004, 0.014))))
+    coats = ("#c8932f", "#e3bd62", "#cf8f3a", "#ecd08a", "#c97f35", "#e9dcb8", "#8a5a3a")
+    for cx, cy, r in ((0.80, 0.10, 0.30), (0.12, 0.42, 0.20), (0.74, 0.66, 0.17), (0.30, 0.93, 0.26), (0.40, 0.20, 0.09)):
+        bumps = [rnd.uniform(0.72, 1.12) for _ in range(11)]
+        for j, tone in enumerate(coats):
+            q = r * (1 - j * 0.115)
+            pts = []
+            for i in range(44):
+                a, f = TAU * i / 44, i / 4
+                b = bumps[int(f) % 11] * (1 - f % 1) + bumps[(int(f) + 1) % 11] * (f % 1)
+                pts.append((w * cx + math.cos(a) * w * q * b, h * cy + math.sin(a) * w * q * b * 1.25))
+            d.polygon(pts, fill=tone)
+
+
+def _carved(letter):
+    """One letter of the Zuva script cut into stone by a child: a little crooked."""
+    def fn(d, w, h, im):
+        for off, tone in ((0.022, "#aab2bd"), (-0.012, "#2f3947"), (0.004, "#3d4959")):
+            K.text_fit(d, (w * (0.10 + off), h * (0.10 + off), w * (0.90 + off), h * (0.90 + off)), letter, "Zuva", tone)
+    return fn
+
+
+def find_cabinet(k):
+    """Glazed cabinet: what turned up among the stones. Every piece belongs to one
+    of the memories (scripts/game/memory_data.gd), nobody aboard knows that yet."""
+    ys = _cabinet(k, CABINETS[1])
+    # bread stone: flat, a hollow worn into its middle; and a stone with one letter
+    k.lathe("stone_sand", [(0, 0.016), (0.040, 0.017, 0.02), (0.078, 0.032, 0.02), (0.112, 0.038, 0.012), (0.128, 0.022, 0.012), (0.118, 0.0, 0.006), (0, 0.0)], (-0.24, ys[0], 0.18), Y, 34, k=4, bumps=(5, 0.018), tint=0.86)
+    k.lathe("soot", [(0, 0.0168), (0.038, 0.0178), (0.060, 0.0248), (0.0605, 0.0240), (0, 0.0150)], (-0.24, ys[0], 0.18), Y, 30, k=2, bumps=(7, 0.05))
+    P.card(k, -0.24, ys[0], 0.335, "yassı taş,", "ortası aşınmış", yaw=3)
+    k.rbox("wood_dark", (0.17, 0.018, 0.10), (0.21, ys[0] + 0.009, 0.19), r=0.01, bevel=0.004)
+    k.rbox("wood_dark", (0.17, 0.022, 0.012), (0.21, ys[0] + 0.024, 0.236), r=0.005, axis="z", bevel=0.003)
+    with k.at((0.21, ys[0] + 0.018, 0.205), pitch=-16, roll=3):
+        slab = k.blob("stone_blue", (0.155, 0.178, 0.034), (0, 0.087, 0), 0.34, 0.42, 30, 18, name="Slab")
+        k.drape(k.sheet.draw(180, 180, _carved("z")), (0.118, 0.118), (0, 0.090, 0.03), Z, (0.06, 1, 0), slab, "stone_blue", lift=0.0006)
+    P.card(k, 0.22, ys[0], 0.335, "tek harf kazınmış,", "çocuk eli gibi", yaw=-4)
+    # half a jug, its handle whole; and a bell in a frame somebody made for it
+    paint = k.sheet.draw(420, 260, _jug_paint)
+    pot = [(0.050, 0.0), (0.071, 0.024), (0.086, 0.056), (0.090, 0.092), (0.083, 0.126), (0.064, 0.152), (0.045, 0.170), (0.040, 0.196), (0.046, 0.216)]
+    with k.at((-0.25, ys[1], 0.18), yaw=14):
+        _potsherd(k, pot, -1.75, 1.35, paint, 3)
+        k.lathe("terracotta", [(0, 0), (0.050, 0.0, 0.004), (0.056, 0.007, 0.002), (0, 0.007)], (0, 0, 0), Y, 28, tint=0.86)
+        k.tube("terracotta", [(-0.040, 0.198, 0.008), (-0.082, 0.214, 0.010), (-0.128, 0.186, 0.012), (-0.128, 0.140, 0.012), (-0.086, 0.106, 0.010)], 0.0105, 10, 8, tint=0.95)
+    with k.at((-0.052, ys[1], 0.226), yaw=-38):                                    # a splinter that fits nowhere
+        _potsherd(k, [(0.088, 0.0), (0.090, 0.022), (0.086, 0.046)], -0.42, 0.30, paint, 9, n=12)
+    P.card(k, -0.27, ys[1], 0.335, "testi, kulpu", "sağlam kalmış", yaw=2)
+    for sx in (-1, 1):
+        k.rbox("wood", (0.018, 0.215, 0.022), (0.24 + sx * 0.082, ys[1] + 0.1075, 0.19), r=0.005, bevel=0.003)
+    k.rbox("wood", (0.206, 0.020, 0.026), (0.24, ys[1] + 0.222, 0.19), r=0.006, axis="z", bevel=0.004)
+    k.rbox("wood", (0.206, 0.016, 0.09), (0.24, ys[1] + 0.008, 0.19), r=0.010, bevel=0.004)
+    k.tube("cloth_rose", [(0.230, ys[1] + 0.214, 0.19), (0.234, ys[1] + 0.186, 0.193), (0.24, ys[1] + 0.176, 0.19), (0.246, ys[1] + 0.186, 0.187), (0.250, ys[1] + 0.214, 0.19)], 0.0030, 7, 4)
+    k.torus("brass", 0.0095, 0.0032, (0.24, ys[1] + 0.168, 0.19), X, 20, 7)
+    k.lathe("brass", [(0, 0.128), (0.017, 0.127, 0.005), (0.030, 0.116, 0.010), (0.036, 0.101, 0.004), (0.036, 0.077, 0.012), (0.044, 0.044, 0.014), (0.058, 0.030, 0.004), (0.058, 0.026, 0.002), (0.050, 0.030), (0.036, 0.046), (0.028, 0.080), (0, 0.112)], (0.24, ys[1] + 0.030, 0.19), Y, 34, k=4)
+    k.wrap(k.sheet.draw(300, 60, lambda d, w, h, im: [d.line([(w * t / 60, h * (y + 0.16 * math.sin(t * 0.63 + y * 9))) for t in range(61)], fill="#4c8f86", width=int(h * 0.13)) for y in (0.28, 0.72)]),
+           (0.100, 0.018), 0.0361, (0.24, ys[1] + 0.119, 0.19), Y, Z, "brass", lift=0.0008)
+    k.tube("brass", [(0.24, ys[1] + 0.135, 0.19), (0.242, ys[1] + 0.045, 0.192)], 0.0028, 7, 1)
+    k.blob("brass", (0.019, 0.019, 0.019), (0.242, ys[1] + 0.043, 0.192), seg=14, rings=9)
+    P.card(k, 0.24, ys[1], 0.335, "küçük çan, sesi", "su gibi", yaw=-3)
+    # a board of a yellow door with its hinge; and a key on a cushion
+    k.box("wood_dark", (0.20, 0.040, 0.12), (-0.24, ys[2] + 0.020, 0.17), 0.006)
+    with k.at((-0.24, ys[2] + 0.040, 0.175), pitch=-13, roll=-5):
+        k.prism("wood", [(-0.062, 0.0), (0.064, 0.003), (0.063, 0.205), (0.040, 0.232), (0.028, 0.214), (0.010, 0.252), (-0.012, 0.226), (-0.036, 0.240), (-0.061, 0.196)], -0.012, 0.012, "z", (0, 0, 0), 0.0025, 1, name="Board")
+        k.decal(k.sheet.draw(190, 300, _door_paint), (0.120, 0.192), (0.001, 0.101, 0.012), Z, Y, "wood", lift=0.0012)
+        k.rbox("gasket", (0.076, 0.026, 0.005), (-0.020, 0.058, 0.0155), r=0.008, axis="z", bevel=0.0018)
+        k.cyl("gasket", 0.0075, 0.0075, 0.036, (-0.063, 0.058, 0.0165), Y, 14, 0.002)
+        for x in (-0.036, 0.004):
+            k.bolt((x, 0.058, 0.018), Z, 0.0055, 0.004, "steel_mid")
+    P.card(k, -0.24, ys[2], 0.335, "tahta, sarı boya,", "en az on kat", yaw=4)
+    k.box("wood_dark", (0.21, 0.040, 0.15), (0.24, ys[2] + 0.020, 0.17), 0.006)
+    with k.at((0.24, ys[2] + 0.052, 0.18), pitch=34):
+        k.blob("cloth_navy", (0.185, 0.045, 0.145), (0, 0.022, 0), 0.55, 0.40, 30, 14, name="Cushion")
+        with k.at((0, 0.049, 0), yaw=24):
+            k.torus("brass", 0.0190, 0.0046, (-0.043, 0, 0), Y, 28, 8)
+            k.cyl("brass", 0.0046, 0.0046, 0.082, (0.018, 0, 0), X, 12, 0.001)
+            k.lathe("brass", [(0.004, 0), (0.0082, 0.001, 0.001), (0.0082, 0.007, 0.001), (0.004, 0.008)], (-0.022, 0, 0), X, 16)
+            for x, deep in ((0.040, 0.020), (0.051, 0.014)):
+                k.box("brass", (0.0065, 0.0055, deep), (x, 0, deep / 2 + 0.002), 0.001)
+            k.tube("cloth_orange", [(-0.058, 0.001, -0.004), (-0.080, 0.000, -0.030), (-0.050, -0.001, -0.052), (0.010, -0.002, -0.050), (0.052, -0.004, -0.044), (0.074, -0.008, -0.020)], 0.0022, 7, 8)
+    P.card(k, 0.24, ys[2], 0.335, "anahtar, hiçbir", "kapıya uymadı", yaw=-3)
 
 
 # --- drone hangar ---------------------------------------------------------------------------------------------
@@ -1695,8 +1896,8 @@ KITS = {
                       "Bunk": bunk, "Wardrobe": wardrobe, "WriteDesk": write_desk}, 2048,
                      dict(density={"TagDesk": 1.35, "WriteDesk": 1.35, "StackCrate": 1.2}, edge_r=0.005)),
     "props_growing": ({"PlantBed": plant_bed, "WaterTank": water_tank, "DryRack": dry_rack, "GrowLamp": grow_lamp,
-                       "CrystalReader": crystal_reader, "LabBench": lab_bench, "GlassCabinet": glass_cabinet}, 2048,
-                      dict(density={"CrystalReader": 1.35, "LabBench": 1.25}, edge_r=0.004)),
+                       "CrystalReader": crystal_reader, "LabBench": lab_bench, "GlassCabinet": glass_cabinet, "FindCabinet": find_cabinet}, 2048,
+                      dict(density={"CrystalReader": 1.35, "LabBench": 1.25, "GlassCabinet": 1.2, "FindCabinet": 1.2}, edge_r=0.004)),
     "props_flying": ({"DroneDock": drone_dock, "LaunchHatch": launch_hatch, "DroneBench": drone_bench, "Telescope": telescope,
                       "ChartTable": chart_table, "Recliner": recliner, "StarGlobe": star_globe}, 2048,
                      dict(density={"ChartTable": 1.35, "StarGlobe": 1.3}, edge_r=0.005)),

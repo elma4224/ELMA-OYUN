@@ -119,7 +119,7 @@ func test_modules_are_blender_kits_with_baked_materials() -> bool:
 	var room: WorkshopRoom = await _room()
 	var ok := true
 	var known := {}
-	for path in [Hangar.WALLS, Hangar.FLOOR, Hangar.CEILING, Hangar.RIBS, Hangar.METAL, Hangar.OPENINGS, Hangar.DOOR, Hangar.GLASS, Hangar.LINES]:
+	for path in [Hangar.WALLS, Hangar.FLOOR, Hangar.CEILING, Hangar.RIBS, Hangar.METAL, Hangar.OPENINGS, Hangar.DOOR, Hangar.GLASS, Hangar.LINES, Hangar.SEALS]:
 		for m in GlbModels.meshes(path).values():
 			known[m] = path
 	for m in Airlock._parts().values():                     # the same door, its leaves taken out so that they can slide

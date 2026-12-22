@@ -1011,6 +1011,17 @@ def _artwork(part, sheet):
     return sheet.size * math.sqrt(px / max(sum(f.area for f in me.polygons), 1e-9))
 
 
+def _sheer(part, sheet):
+    """True for a patch with a clear edge (letters, a round badge): paint on the
+    surface under it, not a sheet of paper that would shade it."""
+    uv = np.empty(len(part.data.loops) * 2, np.float32)
+    part.data.uv_layers["PrintUV"].data.foreach_get("uv", uv)
+    (u0, v0), (u1, v1) = uv.reshape(-1, 2).min(0), uv.reshape(-1, 2).max(0)
+    s = sheet.size
+    a = np.asarray(sheet.img)[round((1 - v1) * s):round((1 - v0) * s), round(u0 * s):round(u1 * s), 3]
+    return np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]]).mean() < 64
+
+
 def _print_factor(art, m2):
     """How many times denser than plain paint each printed patch may be."""
     return np.where(art > 0.0, PRINT * np.clip(np.sqrt(SMALL / np.maximum(m2, 1e-9)), 1.0, 2.0), 1.0)
@@ -1096,6 +1107,7 @@ def bake_kit(name, modules, size, out_dir, emission=1.0, ao_distance=0.1, grain=
     idx = {id(p): i for i, p in enumerate(parts)}
     overhead = {i for i, p in enumerate(parts) if p.name.split(".")[0] == "Overhead"}
     art = np.array([_artwork(p, sheet) for p in parts])
+    paint = {i for i, p in enumerate(parts) if art[i] > 0.0 and _sheer(p, sheet)}
     factor = np.array([(density or {}).get(n, 1.0) * (0.45 if p.name.split(".")[0] in LOW_PARTS else 1.0)
                        for n, ps in groups.items() for p in ps])
     factor = factor * _print_factor(art, np.array([sum(f.area for f in p.data.polygons) for p in parts]))
@@ -1110,7 +1122,7 @@ def bake_kit(name, modules, size, out_dir, emission=1.0, ao_distance=0.1, grain=
     obj.data.uv_layers.active = obj.data.uv_layers["UVMap"]
     obj.data.uv_layers["UVMap"].active_render = True
     metal = any(p > 0 for p in _metals(obj))
-    W.bake_set(obj, size, emission > 0.0, metal, ao_strength=ao_strength, ao_distance=ao_distance, ao_samples=ao_samples)
+    W.bake_set(obj, size, emission > 0.0, metal, ao_strength=ao_strength, ao_distance=ao_distance, ao_samples=ao_samples, paint=paint)
     objs = W._split_groups(obj, groups, idx)
     for o in objs:
         o.data.transform(Matrix.Translation(-offsets[o.name]))

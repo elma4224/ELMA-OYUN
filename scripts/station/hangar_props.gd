@@ -97,6 +97,7 @@ const PLACES := {
 	"PegBoard": {"kit": "nooks", "at": Vector3(Hangar.ALCOVES[1].x + WALL, 0, 7.16), "yaw": 90.0, "box": false},
 	"StarChart": {"kit": "nooks", "at": Vector3(Hangar.ALCOVES[1].y - WALL, 0, 7.18), "yaw": -90.0, "box": false},
 	"PendantLamp": {"kit": "beam", "at": Vector3(5.72, Hangar.ALCOVE_H, 7.16), "box": false},
+	"AirFilter": {"kit": "air", "at": Vector3((Hangar.ALCOVES[1].x + Hangar.ALCOVES[1].y) / 2.0, 0, NOOK), "yaw": 180.0, "box": AABB(Vector3(-0.44, 0.31, 0), Vector3(0.88, 1.35, 0.22)), "hook": "air_filter"},
 	# the crane: a load on its way down to the pallet
 	"SlingLoad": {"kit": "beam", "at": Vector3(Hangar.TROLLEY_X, HOOK_Y, Hangar.BRIDGE_Z), "yaw": 18.0, "box": AABB(Vector3(-0.44, -2.5, -0.42), Vector3(0.88, 1.9, 0.86))},
 	"Pallet": {"kit": "beam", "at": Vector3(Hangar.TROLLEY_X, 0, Hangar.BRIDGE_Z), "yaw": 4.0, "box": false},

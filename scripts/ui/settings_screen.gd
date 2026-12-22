@@ -4,6 +4,11 @@ extends UiScreen
 
 signal changed(key: String)
 
+const KEY_CAP := Vector2(100, 29)
+const KEY_HELP := "Değiştirmek için tuşa tıkla, sonra yenisine bas."
+## Left and right column: the actions, then keys that stay as they are.
+const KEY_ROWS := [["move_forward", "move_back", "move_left", "move_right", "sprint"], ["interact", "leave_bench", "put_aside", "notebook"]]
+const FIXED_ROWS := [[["1 - 8", "Alet seç"]], [["F11", "Tam ekran"], ["Esc", "Duraklat"]]]
 
 ## The piano's recording is free to use only when its maker is named here.
 const CREDITS := "Müzik ve sesler bu oyun için yazıldı. Çalgılar gerçek kayıtlardan: Salamander Grand Piano (Alexander Holm, CC BY 3.0, uyarlandı) ve VS Chamber Orchestra: Community Edition (Sam Gossner, Simon Dalzell, CC0). Yazılar: Barlow (Jeremy Tribby) ve Patrick Hand (Patrick Wagesreiter), SIL Open Font License. Oyun Godot Engine ile yapıldı."
@@ -25,11 +30,6 @@ func setup() -> void:
 	a.add_child(UiKit.para("Oyun yavaşlarsa bunu kendisi düşürür. Sen seçersen seçtiğin kalır.", 16, UiKit.INK_SOFT))
 	a.add_child(_choice("Ekran", "fullscreen", [[false, "Pencere"], [true, "Tam ekran"]]))
 	a.add_child(_choice("Yazı boyu", "text", [[1.0, "Normal"], [1.15, "Büyük"], [1.3, "Çok büyük"]]))
-	a.add_child(UiKit.gap(6))
-	a.add_child(UiKit.heading("Yürürken", 27))
-	a.add_child(UiKit.rule())
-	a.add_child(_slider("Fare hızı", "mouse", 0.3, 2.2))
-	a.add_child(_choice("Baş sallanması", "bob", [[true, "Açık"], [false, "Kapalı"]]))
 	b.add_child(UiKit.heading("Ses", 27))
 	b.add_child(UiKit.rule())
 	b.add_child(_slider("Hepsi", "volume_all", 0.0, 1.0))
@@ -37,16 +37,108 @@ func setup() -> void:
 	b.add_child(_slider("Aletler ve menü", "volume_effects", 0.0, 1.0))
 	b.add_child(_slider("Geminin sesi", "volume_room", 0.0, 1.0))
 	b.add_child(UiKit.gap(6))
-	b.add_child(UiKit.heading("Tuşlar", 27))
+	b.add_child(UiKit.heading("Yürürken", 27))
 	b.add_child(UiKit.rule())
-	for k: Array in [["W A S D", "Yürü"], ["Shift", "Hızlı yürü"], ["E", "Kullan"], ["Q", "Tezgâhtan kalk"], ["1 - 8", "Alet seç"], ["R", "Taşı kenara koy"], ["J", "Defter"], ["F11", "Tam ekran"], ["Esc", "Duraklat"]]:
-		b.add_child(UiKit.row(12, [UiKit.grow(UiKit.text(k[1], 17)), UiKit.key(k[0], 15)]))
+	b.add_child(_slider("Fare hızı", "mouse", 0.3, 2.2))
+	b.add_child(_choice("Baş sallanması", "bob", [[true, "Açık"], [false, "Kapalı"]]))
 	var low := sc[1] as VBoxContainer
+	low.add_child(UiKit.gap(10))
+	low.add_child(UiKit.heading("Tuşlar", 27))
+	low.add_child(UiKit.rule())
+	low.add_child(_keys())
 	low.add_child(UiKit.gap(10))
 	low.add_child(UiKit.heading("Kaynaklar", 27))
 	low.add_child(UiKit.rule())
 	low.add_child(UiKit.para(CREDITS, 16, UiKit.INK_SOFT))
 
+
+# --- keys --------------------------------------------------------------------------------
+
+var _key_buttons := {}
+var _key_note: Label
+var _usual: Button
+## The action that waits for its new key.
+var _asking := ""
+
+
+func _keys() -> Control:
+	_key_buttons.clear()
+	_asking = ""
+	var columns := UiKit.row(48)
+	for i in 2:
+		var c := UiKit.column(7)
+		columns.add_child(UiKit.grow(c))
+		for a: String in KEY_ROWS[i]:
+			var b := UiKit.button("", func() -> void: _ask("" if _asking == a else a), "frame")
+			b.name = "Key_" + a
+			b.custom_minimum_size = KEY_CAP
+			b.add_theme_font_size_override("font_size", UiKit.px(16))
+			_key_buttons[a] = b
+			c.add_child(UiKit.row(12, [UiKit.grow(UiKit.text(KeyMap.CAPTIONS[a], 19)), b]))
+		for k: Array in FIXED_ROWS[i]:
+			var chip := UiKit.key(k[0], 16, UiKit.INK_SOFT)
+			chip.custom_minimum_size = KEY_CAP
+			c.add_child(UiKit.row(12, [UiKit.grow(UiKit.text(k[1], 19)), chip]))
+	_key_note = UiKit.para(KEY_HELP, 16, UiKit.INK_SOFT)
+	_key_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_usual = UiKit.button("İlk tuşlara dön", _use_usual_keys, "quiet")
+	_show_keys()
+	return UiKit.column(10, [columns, UiKit.row(12, [UiKit.grow(_key_note), _usual])])
+
+
+func _ask(action: String) -> void:
+	_asking = action
+	_key_note.text = KEY_HELP if action == "" else "%s için yeni tuşa bas. Vazgeçmek için Esc." % KeyMap.CAPTIONS[action]
+	_show_keys()
+
+
+func _show_keys() -> void:
+	for a: String in _key_buttons:
+		var b: Button = _key_buttons[a]
+		b.text = "Tuşa bas" if a == _asking else KeyMap.name_of(a)
+		UiKit.tighten(b, Vector2(12, 3))
+		b.remove_theme_color_override("font_color")
+		b.remove_theme_color_override("font_focus_color")
+		if a == _asking:
+			for box: String in ["normal", "focus", "hover"]:
+				b.add_theme_stylebox_override(box, UiKit.block_box(UiKit.INK, Vector2(12, 3)))
+			b.add_theme_color_override("font_color", UiKit.PAPER)
+			b.add_theme_color_override("font_focus_color", UiKit.PAPER)
+	_usual.disabled = KeyMap.is_usual()
+
+
+func _use_usual_keys() -> void:
+	KeyMap.reset()
+	GameSettings.save_file()
+	changed.emit("keys")
+	_ask("")
+
+
+## A row that waits takes the next key; Esc or a click elsewhere leaves it be.
+func _input(event: InputEvent) -> void:
+	if _asking == "":
+		return
+	if event is InputEventMouseButton and event.pressed:
+		if not (_key_buttons[_asking] as Button).get_global_rect().has_point(event.position):
+			_ask("")
+	elif event is InputEventKey and event.pressed and not event.echo:
+		get_viewport().set_input_as_handled()
+		var key := int((event as InputEventKey).physical_keycode)
+		if key == KEY_ESCAPE:
+			_ask("")
+		elif key in KeyMap.FIXED:
+			_key_note.text = "%s tuşunun kendi işi var, başkasını seç." % KeyMap.key_name(key)
+		else:
+			var action := _asking
+			var other := KeyMap.choose(action, key)
+			GameSettings.save_file()
+			changed.emit("keys")
+			_ask("")
+			if other != "":
+				_key_note.text = "“%s” ile “%s” tuşlarını değiş tokuş etti." % [KeyMap.CAPTIONS[action], KeyMap.CAPTIONS[other]]
+
+
+# --- rows --------------------------------------------------------------------------------
 
 func _choice(caption: String, key: String, options: Array) -> Control:
 	var row := UiKit.row(6)

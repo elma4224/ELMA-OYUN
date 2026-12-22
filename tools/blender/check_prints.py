@@ -9,7 +9,8 @@ random points of every patch a ray goes out and one goes in:
            is inside something: a label under a blank card, a badge in the shell
   FLOATS   a part of the patch has nothing under it: it runs past the edge of
            its panel, or stands off a surface that slopes away
-Things meant to be so are in KNOWN, with the reason. Exit code 1 on trouble.
+Parts called "Painted" are bodies with a picture for a skin (a globe, a jug):
+nothing lies under those. Things meant to be so are in KNOWN, with the reason. Exit code 1 on trouble.
 """
 from __future__ import annotations
 
@@ -81,7 +82,7 @@ def check(kit_name: str, mods: dict, sheet_size: int) -> int:
                         under = min(under, down[3])
                 loose += under > GAP
             said = [("COVERED", c / RAYS, "by " + name) for name, c in over.items() if c / RAYS > COVER]
-            if loose / RAYS > FLOAT:
+            if loose / RAYS > FLOAT and not p.name.startswith("Painted"):
                 said.append(("FLOATS", loose / RAYS, "more than %d mm off its surface" % round(GAP * 1000)))
             if not said:
                 continue

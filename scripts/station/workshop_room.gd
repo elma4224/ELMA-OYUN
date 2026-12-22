@@ -39,7 +39,6 @@ const MACHINES := "res://assets/models/hangar_props/props_machines.glb"
 const LASER_AT := Vector3(4.25, 0.0, 2.35)       # on the free floor right of the bench
 const LASER_YAW := -64.0
 const LASER_BOX := AABB(LASER_AT + Vector3(-0.6, 0, -0.6), Vector3(1.2, 1.1, 1.2))
-const HATCH := AABB(Vector3(4.6, 0.3, Hangar.DOOR_Z + Hangar.ALCOVE_D - Hangar.ALCOVE_CLEAR - 0.01), Vector3(0.88, 1.5, 0.1))   # maintenance hatch: the air filter
 
 @export var start_mode := WorkshopPlayer.WALK
 
@@ -403,7 +402,6 @@ func _build_collisions() -> void:
 	var above := AABB(Vector3(bench_box.position.x, bench_box.end.y, bench_box.position.z), Vector3(bench_box.size.x, 0.55, bench_box.size.z))
 	_prop_body("WorkbenchBody", "workbench", [bench_box, above])
 	blockers.merge(props.build_bodies())
-	_prop_body("AirFilterBody", "air_filter", [HATCH])
 	# the laser platform stands in the way only once it is bought
 	_laser_body = _prop_body("LaserBody", "laser", [LASER_BOX])
 	# the closed airlock door: a thin face just in front of the wall face

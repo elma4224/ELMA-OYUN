@@ -1,7 +1,8 @@
 extends RefCounted
 ## What is printed on the models (tools/blender) says what the game does: the
 ## prices on the trade terminal, the names on the belt table, the shell guide,
-## the stone poster and the plates over the doors. Change one, print it again.
+## the stone poster, the filter's roster and the plates over the doors. Change
+## one, print it again.
 
 
 func test_terminal_prices_are_the_real_ones() -> bool:
@@ -56,6 +57,18 @@ func test_door_plates() -> bool:
 			printerr("door plate: %s, the room is %s" % [m.get_string(2), RoomData.ROOMS[m.get_string(1)]["name"]])
 			ok = false
 	return ok
+
+
+## The filter's duty roster names everybody who set out on the ship.
+func test_filter_roster_has_the_whole_crew() -> bool:
+	var printed := []
+	for m in _find("build_machines", "CREW = \\(([^)]+)\\)"):
+		for n in RegEx.create_from_string("\"([^\"]+)\"").search_all(m.get_string(1)):
+			printed.append(n.get_string(1))
+	var crew := CharacterData.ORDER.map(func(id: String) -> String: return CharacterData.info(id)["name"])
+	if printed != crew:
+		printerr("the roster says %s, the crew is %s" % [printed, crew])
+	return printed == crew
 
 
 func _source(script: String) -> String:

@@ -171,6 +171,21 @@ func test_the_hangar_moves_by_itself() -> bool:
 	r.state.energy = 0.1
 	r.life.step(0.01)
 	ok = _check(r.life.needle.rotation.z > full + 1.0, "the needle does not follow the energy") and ok
+	# the filter: its dial and its paper tell how it is, "E" shakes the tray
+	r.life._clean = 1.0
+	r.life.step(0.01)
+	var fresh := r.life.air_needle.rotation.z
+	r.state.air = 0.1
+	for i in 30:
+		r.life.step(0.1)
+	ok = _check(r.life.air_needle.rotation.z > fresh + 1.0, "the filter's needle does not follow the air") and ok
+	ok = _check(r.life._paper.albedo_color.v < 0.7, "a clogged filter looks clean") and ok
+	r.life.shake_filter()
+	r.life._shaking.custom_step(0.6)
+	ok = _check(r.life.tray.position.z > RoomLife.TRAY_AT.z + 0.15, "the filter's tray does not come out") and ok
+	r.life._shaking.custom_step(3.0)
+	ok = _check(not r.life.is_shaking() and r.life.tray.position.distance_to(RoomLife.TRAY_AT) < 0.001 and is_zero_approx(r.life.tray.rotation.x), "the tray does not go back in") and ok
+	r.state.air = 1.0
 	ok = _check(not r.life.drone.visible, "a drone flies before one was built") and ok
 	r.life.calling = true
 	r.life._t = 0.0

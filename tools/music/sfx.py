@@ -130,6 +130,18 @@ def paper(dur, r, env, lo=700, hi=6500, rough=60):
     return a * 0.7 + k * 0.5
 
 
+def shaken():
+    """The air filter: two latches, the tray slides out, four shakes with the
+    dust trickling off, back in, home. Timed with RoomLife.shake_filter()."""
+    r = rng(61)
+    latch = lambda s: lay(0.16, (0, 0.8, rec(M1 + "metal_hit11", 0.12, 9 + s, 900, 6500)), (0.004, 0.7, rec(WOOD + "wood_click_mp", 0.08, 1 + s, 250, 4200)))
+    slide = lambda up: lay(0.34, (0, 0.75, rec(M1 + "brick_scrape2", 0.32, -1 + up, 220, 3000, a=0.05, b=0.10)), (0, 0.35, noise(0.32, 500, 3600, r, ((0, 0), (0.3, 1), (0.8, 0.7), (1, 0)))))
+    flap = lambda i: lay(0.22, (0, 1.0, noise(0.19, 170, 1500 + 260 * (i % 2), r, ((0, 0), (0.22, 1), (0.5, 0.35), (1, 0)))), (0.028, 0.55, rec(SKIN + "EthnicLargeHand_brush_1", 0.12, 4 - i % 2 * 2, 80, 1700)), (0.03, 0.40, paper(0.12, r, ((0, 0.2), (0.25, 1), (1, 0)), 900, 5200)))
+    dust = crackle(1.25, 95, r, 1900, 7000) * np.interp(np.linspace(0, 1, int(1.25 * SR)), (0, 0.12, 0.6, 1), (0, 1, 0.8, 0))[:, None]
+    return room(lay(2.0, (0, 0.55, latch(0)), (0.06, 0.45, latch(2)), (0.10, 0.60, slide(0)), *[(0.50 + 0.20 * i, (0.95, 0.85, 0.9, 0.7)[i], flap(i)) for i in range(4)], (0.55, 0.13, dust), (1.38, 0.55, slide(2)),
+                         (1.68, 0.85, rec(PC + "LogDrumLo_MedM_v1_rr2_Sum", 0.16, 0, 60, 1000)), (1.69, 0.45, rec(M1 + "metal_hit7", 0.24, 0, 80, 2200)), (1.76, 0.42, latch(1))), 0.10, 0.8, 0.3)
+
+
 def ui():
     r = rng(5)
     clink = lambda s, g, d=0.7: lay(d, (0, 0.55 * g, rec(MET + "Fing_Cymb", d, s, 1200, 9000, b=0.5)), (0, 0.6 * g, rec(PC + "temp/Triangle3-HitFM_v1_rr1_Sum", d, s - 5, 900, 9000, b=0.4)), (0.001, 0.35 * g, rec(M1 + "glass_break2", 0.09, s - 4, 1500, 9000)))
@@ -152,6 +164,7 @@ def ui():
         "beam_slip": lay(0.6, (0, 0.8, rec(WOOD + "gurio_long4", 0.5, -11, 120, 1800)), (0, 0.35, tone(0.45, 150, 98, (1, 0.5), ((0, 0), (0.2, 1), (1, 0)), 0.03))),
         "door": room(lay(2.3, (0, 0.45, noise(0.75, 1400, 8000, r, ((0, 0), (0.05, 1), (0.35, 0.45), (1, 0)))), (0.03, 0.8, rec(M1 + "metal_hit7", 0.7, -5, 35, 900)), (0.26, 0.34, rec(M1 + "chaingrindLoop", 1.35, -7, 50, 900, start=1.0, a=0.25, b=0.4)), (0.26, 0.22, tone(1.35, 58, 74, (1, 0.6, 0.4, 0.2), ((0, 0), (0.2, 1), (0.85, 1), (1, 0)), 0.01)),
                          (1.62, 0.95, rec(M1 + "metal_hit6", 0.6, -7, 35, 1100)), (1.66, 0.2, noise(0.4, 1500, 7000, r, ((0, 1), (1, 0))))), 0.22, 1.5, 0.8, 0.45),
+        "filter": shaken(),
         "knock": room(lay(1.5, *[(t, g, lay(0.5, (0, 1.0, rec(M1 + "metal_hit11", 0.5, -3 + d, 40, 1300)), (0, 0.35, rec(PC + "LogDrumLo_MedM_v2_rr2_Sum", 0.3, 4 + d, 60, 1200)))) for t, g, d in ((0.0, 0.85, 0), (0.44, 1.0, 0.4), (0.90, 0.7, -0.3))]), 0.30, 1.8, 0.9, 0.35),
     }
     return {k: (v, {"hover": -14, "press": -8, "write": -9, "polish": -10}.get(k, -4)) for k, v in out.items()}

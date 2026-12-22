@@ -61,8 +61,10 @@ func _slip(node_name: String, size: int) -> Label:
 	return l
 
 
-## Walking: the dot, and `text` under it (empty hides the hint).
+## Walking: the dot, and `text` under it (empty hides the hint). [E] and [Q]
+## stand for the player's own keys.
 func show_walk(text: String) -> void:
+	text = KeyMap.fill(text)
 	dot.visible = true
 	if hint.text != text:
 		hint.text = text
@@ -75,6 +77,8 @@ func show_walk(text: String) -> void:
 func show_bench() -> void:
 	dot.visible = false
 	hint.visible = false
+	stand.text = KeyMap.fill(BENCH_HINT)
+	stand.reset_size()
 	stand.visible = true
 
 

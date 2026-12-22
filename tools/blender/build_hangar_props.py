@@ -66,15 +66,15 @@ def jar(k, p, r, h, powder, fill=0.62, lid="orange", label=None, heap=True):
 
 
 def jar_labels(k):
-    """A few hand-written jar labels to share between jars."""
-    names = ["ametist", "kuvars", "sitrin", "lapis", "malahit", "turkuaz", "yakut", "pembe"]
-    out = []
-    for n in names:
+    """Hand-written jar labels by the powder they stand for."""
+    names = ["sitrin", "kuvars", "turkuaz", "ametist", "pembe", "malahit", "lapis", "yakut"]      # in the order of K.POWDERS
+    out = {}
+    for powder, n in zip(K.POWDERS, names):
         def fn(d, w, h, im, n=n):
             d.rectangle((0, 0, w, h), fill="#e6dfcf")
             d.line((w * 0.06, h * 0.2, w * 0.94, h * 0.2), fill=ORANGE, width=max(1, int(h * 0.07)))
             K.text_fit(d, (w * 0.08, h * 0.28, w * 0.92, h * 0.97), n, "PatrickHand-Regular", INK, like=names)
-        out.append(k.sheet.draw(96, 52, fn))
+        out[powder] = k.sheet.draw(96, 52, fn)
     return out
 
 
@@ -829,7 +829,8 @@ def jar_shelf(k):
                 x += 0.05
             if x + r > 0.72:
                 break
-            jar(k, (x, y + 0.018, 0.12 + rnd.uniform(-0.02, 0.015)), r, h, K.POWDERS[(i * 5 + row) % 8], rnd.uniform(0.35, 0.75), ["orange", "navy", "cream", "wood"][i % 4], labels[(i * 3 + row) % 8])
+            powder = K.POWDERS[(i * 5 + row) % 8]
+            jar(k, (x, y + 0.018, 0.12 + rnd.uniform(-0.02, 0.015)), r, h, powder, rnd.uniform(0.35, 0.75), ["orange", "navy", "cream", "wood"][i % 4], labels[powder])
             x += r + rnd.uniform(0.012, 0.03)
             i += 1
     # a scoop and a hanging funnel under the lower plank
@@ -997,7 +998,8 @@ def sample_shelf(k, variant=0):
     if variant == 0:
         x = -0.5
         for i, (r, h) in enumerate(((0.055, 0.2), (0.045, 0.15), (0.06, 0.17), (0.045, 0.22), (0.05, 0.14))):
-            jar(k, (x + r, top + 0.003, 0.2 + 0.03 * (i % 2)), r, h, K.POWDERS[(i * 3 + 2) % 8], 0.5 + 0.08 * (i % 3), ["cream", "orange", "navy"][i % 3], labels[(i * 3) % 8])
+            powder = K.POWDERS[(i * 3 + 2) % 8]
+            jar(k, (x + r, top + 0.003, 0.2 + 0.03 * (i % 2)), r, h, powder, 0.5 + 0.08 * (i % 3), ["cream", "orange", "navy"][i % 3], labels[powder])
             x += 2 * r + 0.02
         k.rbox("wood", (0.3, 0.16, 0.24), (0.38, top + 0.083, 0.21), r=0.02, bevel=0.006)
         k.decal(k.sheet.draw(200, 90, K.stencil("CAM", CREAM)), (0.12, 0.054), (0.38, top + 0.083, 0.33), Z, Y, "wood")
@@ -1061,6 +1063,17 @@ def ore_bin(k):
     z = d / 2 - 0.07 * (h - 0.27) / (h - 0.05)
     k.decal(k.sheet.draw(420, 120, K.stencil("CEVHER", CREAM)), (0.42, 0.12), (-0.13, 0.27, z), lean, Y, "navy_soft")
     k.decal(k.sheet.draw(130, 130, K.eclipse(CREAM)), (0.12, 0.12), (0.26, 0.27, z), lean, Y, "navy_soft")
+
+
+def card(k, x, y, z, *lines, w=0.19, h=0.056, yaw=0.0):
+    """A folded paper card with a few written words, standing before a find."""
+    with k.at((x, y, z), yaw=yaw):
+        k.prism("paper", [(0.018, 0.0), (0.0, h), (-0.018, 0.0), (-0.0155, 0.0), (0.0, h - 0.008), (0.0155, 0.0)], -w / 2, w / 2, "x", (0, 0, 0), 0.0, name="Card")
+
+        def art(d, a, b, im):
+            d.rectangle((0, 0, a, b), fill="#ece4d3")
+            K.hand(d, (a * 0.05, b * 0.05, a * 0.96, b * 0.95), lines, seed=len(lines[0]))
+        k.decal(k.sheet.draw(int(w * 1500), int(h * 1500), art), (w - 0.006, h - 0.006), (0, h / 2, 0.009), (0, 0.018, h), (0, h, -0.018), "paper", lift=0.0006)
 
 
 def plant_pot(k, p, r, kind="terracotta", seed=1, leaves=11, size=1.0, leaf="leaf"):
@@ -1606,7 +1619,7 @@ def whiteboard(k):
     for i, kind in enumerate(("navy", "orange", "cloth_green")):
         k.cyl(kind, 0.008, 0.008, 0.11, (-0.2 + i * 0.13, cy - h / 2 + 0.013, 0.05), (1, 0, 0.05 * i), 12, 0.002)
     k.rbox("felt", (0.11, 0.03, 0.045), (0.26, cy - h / 2 + 0.02, 0.05), r=0.01, bevel=0.005)
-    for i, (x, y) in enumerate(((-0.575, 0.075), (0.42, 0.32), (0.56, -0.2))):
+    for i, (x, y) in enumerate(((-0.575, 0.075), (0.425, 0.331), (0.56, -0.2))):
         k.cyl(["orange", "navy", "socket"][i], 0.016, 0.014, 0.012, (x, cy + y, 0.038), Z, 18, 0.003)
     k.decal(k.sheet.draw(170, 170, K.note("bulaşık sırası", "pzt: ben", "sal: ben", "çar: yine ben")), (0.13, 0.13), (0.43, cy + 0.26, 0.034), Z, (0.05, 1, 0), "cream", lift=0.0012)
 
@@ -1635,7 +1648,7 @@ def plan_art(d, w, h, im):
     K.text_fit(d, (0.585 * w, 0.535 * h, 0.685 * w, 0.6 * h), "yatak", "PatrickHand-Regular", "#6d7f63", like=["sera!!", "depo?"])
     K.text_fit(d, (0.06 * w, 0.06 * h, 0.5 * w, 0.17 * h), "eklips nasıl büyür", "PatrickHand-Regular", INK)
     d.line((0.06 * w, 0.185 * h, 0.5 * w, 0.18 * h), fill=ORANGE, width=lw)
-    todo = ["filtreyi temizle", "ışını ayarla", "eve haber ver"]
+    todo = ["süzgeci temizle", "ışını ayarla", "eve haber ver"]
     for i in range(3):
         y = 0.75 + i * 0.075
         d.rectangle((0.07 * w, y * h, 0.07 * w + h * 0.035, y * h + h * 0.035), outline=INK, width=int(lw * 0.8))

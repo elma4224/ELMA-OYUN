@@ -280,7 +280,7 @@ func _show_geode() -> void:
 		b.focus_mode = Control.FOCUS_NONE                  # Space belongs to the hammer
 		b.tooltip_text = "Sıradaki kaya mata gelsin"
 		_geode_box.add_child(UiKit.dotted())
-		_geode_box.add_child(UiKit.row(7, [UiKit.key("R", 15), b, UiKit.gap()]))
+		_geode_box.add_child(UiKit.row(7, [UiKit.key(KeyMap.name_of("put_aside"), 15), b, UiKit.gap()]))
 	geode.reset_size()
 
 
@@ -330,7 +330,7 @@ func say(s: String) -> void:
 
 
 func _build_keys() -> void:
-	keys = UiKit.boxed(UiKit.slip_box(Vector2(14, 7)), UiKit.row(8, [UiKit.key("J", 15), UiKit.text("Defter", 17), UiKit.gap(4.0), UiKit.key("Esc", 15), UiKit.text("Mola", 17)]))
+	keys = UiKit.boxed(UiKit.slip_box(Vector2(14, 7)), UiKit.row(8, [UiKit.key(KeyMap.name_of("notebook"), 15), UiKit.text("Defter", 17), UiKit.gap(4.0), UiKit.key("Esc", 15), UiKit.text("Mola", 17)]))
 	keys.name = "Keys"
 	keys.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	keys.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -338,6 +338,14 @@ func _build_keys() -> void:
 	keys.offset_bottom = -20
 	keys.offset_top = -20
 	root.add_child(keys)
+
+
+## The player gave the keys new places.
+func refresh_keys() -> void:
+	keys.free()
+	_build_keys()
+	_show_geode()
+	show_mode()
 
 
 ## Which slips belong to the current mode.

@@ -54,7 +54,7 @@ Süre: deneme oyuncusuyla 6–7 saat, etrafına bakınan biriyle tahminen 8–10
 **Karar 12:** Açlık, ölüm, ceza yok. Oyuncu yalnızca istasyona biraz göz kulak olur.
 
 - **Enerji:** Kuvars yakarak doldurulur. Azalınca ışıklar kısılır, makineler yavaşlar.
-- **Hava filtresi:** Yavaşça tıkanır, birkaç saniyede temizlenir. Sera kurulunca kendini toparlar.
+- **Hava süzgeci:** Oturma köşesinde. Yavaşça tıkanır: kâğıdı kararır, göstergesi düşer. [E] tepsiyi çeker, silkeler, geri takar; iki saniye sürer. Sera kurulunca yükü yarıya iner.
 - İkisi de sıfıra inse bile oyun bitmez, taş ya da para kaybolmaz.
 
 ## 6. Karakterler
@@ -65,7 +65,7 @@ Süre: deneme oyuncusuyla 6–7 saat, etrafına bakınan biriyle tahminen 8–10
 |---|---|---|
 | Defne | jeolog | zayıf nokta biraz daha geniş |
 | Mira | makine ustası | enerji daha yavaş azalır |
-| Asya | bitki bilimci | hava filtresi daha yavaş tıkanır |
+| Asya | bitki bilimci | hava süzgeci daha yavaş tıkanır |
 | Leyla | dilbilimci | çevirmene bir kelime önde başlar |
 | Kaan | taş ustası | ıskalar taşı biraz daha az yıpratır |
 | Teo | haritacı | kayalar ışına biraz daha uzaktan görünür |
@@ -118,7 +118,7 @@ Süre: deneme oyuncusuyla 6–7 saat, etrafına bakınan biriyle tahminen 8–10
 |---|---|
 | **Depo** *(Karar 8)* | taş rafları (her taş gerçekten görünür) ve kasa istif alanı |
 | **Laboratuvar** | araştırma, kristal okuyucu |
-| **Sera** | bitkiler; hava filtresini rahatlatır, çay |
+| **Sera** | bitkiler; hava süzgecini rahatlatır, çay |
 | **Yatak odası** | elle kayıt, karakterin eşyaları, dolap |
 | **Gözlem kubbesi** | istasyonun nereye sürükleneceğini seçersin, gelen jeotlar değişir |
 | **Dron hangarı** | dronlar ve geliştirmeleri |
@@ -163,7 +163,7 @@ Oyunu kurallarıyla baştan sona oynayan bir deneme oyuncusu var (`tools/balance
 | Ziyaret | 45–51 | |
 | Yeni bir şey açılmadan geçen en uzun süre | yarım saat dolayı | yarım saat dolayı |
 | Enerjinin düşük kaldığı süre | bütün oyunda 6–25 dakika | dikkat istesin, yormasın *(Karar 12)* |
-| Filtre temizliği | 8–12 kez | |
+| Süzgeç temizliği | 8–12 kez | |
 
 - **Uğultulu taşlar** arka arkaya gelmez; ikisi arasında en az 16 jeot kırılır. Böylece hikâye oyunun tamamına yayılır.
 - **Bakım yükü istasyonla büyür:** her oda, her dron ve lazer biraz enerji yer. Enerji ünitesi dolusunun kaç dakika yeteceğini yazar.
@@ -190,7 +190,6 @@ Plandaki her şey oyunda. Bundan sonrası için bilinen eksikler:
 - **Müzik ve sesler kulakla denetlenmedi.** Beğenilmeyen parça değişir ya da çıkar *(Karar 22)*.
 - **Hikâye metinleri, adlar ve uzaylı sözleri** Claude'un tasarımı; sahip isterse değişir *(Karar 15)*.
 - **İngilizce** başlamadı. Yazılar kodun içinde, çeviri için önce tabloya taşınmalı.
-- **Tuşlar değiştirilemiyor.** Ayarlarda yalnızca listesi var.
 - **İndirme 310 MB**, açılınca 730 MB. Çoğu doku; gerekirse küçültülür.
 - **Windows uyarısı:** oyun imzalı değil, ilk açılışta "Windows bilgisayarınızı korudu" çıkar. Steam'den dağıtılınca görünmez.
 - **Eski telefon sürümü** (`ElmaOyun.apk`) yayın sayfasında duruyor; silinmesi sahibin kararı.

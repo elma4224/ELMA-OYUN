@@ -25,6 +25,8 @@ const OPENINGS := DIR + "hangar_openings.glb"
 const DOOR := DIR + "airlock_door.glb"
 const GLASS := DIR + "hangar_glass.glb"
 const LINES := DIR + "floor_lines.glb"
+const SEALS := DIR + "hangar_seals.glb"
+const SEAL_LEN := 1.44
 
 const GRID := 0.72
 const HALL_W := 14.4                 # 20 x 0.72
@@ -75,6 +77,7 @@ func build() -> void:
 	_build_walls()
 	_build_vault()
 	_build_metal()
+	_build_seals()
 	_build_outside()
 
 
@@ -244,6 +247,26 @@ func _build_metal() -> void:
 			module(g, METAL, "GantryHanger", Vector3(sx * RAIL_X, 0, z))
 	module(g, METAL, "GantryBridge", Vector3(0, 0, BRIDGE_Z), 0.0, "GantryBridge")
 	module(g, METAL, "GantryTrolley", Vector3(TROLLEY_X, 0, BRIDGE_Z), 0.0, "GantryTrolley")
+
+
+## The panels do not quite touch where two surfaces meet: dark sheet stands
+## behind those edges, or the stars would show through (tools/gaps.gd looks).
+func _build_seals() -> void:
+	var g := _group("Seals")
+	for z in [WIN_Z, DOOR_Z]:
+		seal(g, Vector3(0, HALL_H, z), Vector3(0, 0, -signf(z)), Vector3.DOWN, HALL_W - 2.0 * SLOPE_IN + 0.3)
+	for sx in [-1.0, 1.0]:
+		seal(g, Vector3(sx * HALF_W, WALL_H, MID_Z), Vector3(-sx, 0, 0), Vector3.DOWN, HALL_D + 0.3)
+	for a: Vector2 in ALCOVES:
+		seal(g, Vector3(a.x, ALCOVE_H / 2.0, DOOR_Z + ALCOVE_D), Vector3(0, 0, -1), Vector3.RIGHT, ALCOVE_H + 0.2)
+		seal(g, Vector3(a.y, ALCOVE_H / 2.0, DOOR_Z + ALCOVE_D), Vector3(0, 0, -1), Vector3.LEFT, ALCOVE_H + 0.2)
+	module(g, SEALS, "Sill", Vector3(0, 0, DOOR_Z), 180.0, "Sill")
+
+
+## Closes the edge through `at` between two surfaces that face `a` and `b`.
+func seal(parent: Node3D, at: Vector3, a: Vector3, b: Vector3, length: float) -> void:
+	var mi := module(parent, SEALS, "Seal", at)
+	mi.basis = Basis(b.cross(a).normalized() * -1.0, -b, a) * Basis.from_scale(Vector3(length / SEAL_LEN, 1, 1))
 
 
 func _build_outside() -> void:

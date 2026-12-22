@@ -244,11 +244,11 @@ func test_room_is_closed_and_holds_the_player() -> bool:
 		p.move_step(STEP, Vector2(0, 1))
 	var door_face := Hangar.DOOR_Z - Hangar.DOOR_CLEAR - 0.04
 	ok = ok and absf(p.position.z - (door_face - r)) < 0.03
-	p.position = Vector3(4.6, 0, 4.5)            # between the tea crate and the side table
+	p.position = Vector3(4.6, 0, 4.5)            # between the tea crate and the side table, up to the air filter
 	p.velocity = Vector3.ZERO
 	for s in 200:
 		p.move_step(STEP, Vector2(0, 1))
-	ok = ok and absf(p.position.z - alcove_end) < 0.03
+	ok = ok and absf(p.position.z - (room.props.room_box("AirFilter").position.z - r)) < 0.03
 	room.free()
 	return ok
 
@@ -348,6 +348,7 @@ func test_e_hooks_report_what_the_player_uses() -> bool:
 		[Vector3(5.7, 0, 4.9), at.call("Whiteboard"), "station_plan"],
 		[Vector3(3.6, 0, -3.8), at.call("HydroPlanter"), ""],
 		[Vector3(0.4, 0, 5.0), Vector3(0.4, 1.4, Hangar.DOOR_Z), "airlock_door"],
+		[Vector3(4.8, 0, 6.9), at.call("AirFilter"), "air_filter"],
 		[Vector3(-5.04, 0, 6.6), Vector3(-5.04, 1.2, Hangar.DOOR_Z + Hangar.ALCOVE_D), ""],
 		[Vector3(-4.5, 0, 2.0), Vector3(-7.0, 1.2, 2.0), ""],
 		[WorkshopRoom.SPAWN, Vector3(0.0, Workbench.TOP_Y, 0.0), ""],

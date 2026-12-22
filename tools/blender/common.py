@@ -412,7 +412,7 @@ def _bake_image(name: str, size: int, non_color: bool, alpha: bool = False):
     return img
 
 
-def _bake(obj, mat, img, bake_type: str, margin: int, **kw) -> None:
+def _bake(obj, mat, img, bake_type: str, margin: int, clear: bool = True, **kw) -> None:
     nt = mat.node_tree
     node = nt.nodes.new("ShaderNodeTexImage")
     node.image = img
@@ -425,7 +425,7 @@ def _bake(obj, mat, img, bake_type: str, margin: int, **kw) -> None:
     scene.render.bake.margin = margin
     if hasattr(scene.render.bake, "margin_type"):
         scene.render.bake.margin_type = "EXTEND"
-    bpy.ops.object.bake(type=bake_type, margin=margin, use_clear=True, **kw)
+    bpy.ops.object.bake(type=bake_type, margin=margin, use_clear=clear, **kw)
     nt.nodes.remove(node)
 
 

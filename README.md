@@ -39,6 +39,8 @@ Oyun tam ekran açılır; `F11` pencereye alır. İlk açılış, ekran kartı h
 | `F11` | tam ekran ya da pencere |
 | `Esc` | duraklat |
 
+Yürüme, `Shift`, `E`, `Q`, `R` ve `J` tuşları Ayarlar sayfasındaki "Tuşlar" bölümünden değiştirilebilir; oklar her zaman da çalışır.
+
 ## İsteğe bağlı: Godot editöründe aç
 
 1. https://godotengine.org adresinden Godot 4.8'i indir.

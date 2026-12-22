@@ -6,7 +6,7 @@ extends RefCounted
 const ROOMS := {
 	"depo": {"name": "Depo", "text": "Taş rafları ve kasa istif alanı. Taşlarını burada sergiler, burada saklarsın.", "price": 120, "open": true, "colour": Color("c96f40")},
 	"yatak": {"name": "Yatak odası", "text": "Yatağın, dolabın, birkaç eşyan. Kaydı buradan da tutarsın.", "price": 160, "open": true, "colour": Color("b58a5a")},
-	"sera": {"name": "Sera", "text": "Hava filtresinin yükünü hafifletir. Çay da burada yetişir.", "price": 220, "open": false, "colour": Color("6d8a5a")},
+	"sera": {"name": "Sera", "text": "Hava süzgecinin yükünü hafifletir. Çay da burada yetişir.", "price": 220, "open": false, "colour": Color("6d8a5a")},
 	"lab": {"name": "Laboratuvar", "text": "Kristal okuyucu burada durur. Anı taşları burada açılır.", "price": 280, "open": false, "colour": Color("4a7f86")},
 	"dron": {"name": "Dron hangarı", "text": "Dronlar buradan çıkar, getirdiklerini cevher kutusuna bırakır.", "price": 420, "open": false, "colour": Color("4a5a74")},
 	"kubbe": {"name": "Gözlem kubbesi", "text": "İstasyonun kuşakta nereye sürükleneceğini seçersin.", "price": 380, "open": false, "colour": Color("8a6cb4")},

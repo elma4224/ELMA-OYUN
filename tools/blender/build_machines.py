@@ -1,8 +1,10 @@
 """Machines and story things of the workshop hangar (docs/oyun-plani.md).
 
-    bash tools/blender/blender.sh tools/blender/build_machines.py -- [--only props_machines,props_story]
+    bash tools/blender/blender.sh tools/blender/build_machines.py -- [--only props_air,props_machines,props_story]
         [--draft folder] [--module PowerUnit] [--views "32,22;-60,10"]
 
+    props_air        the air filter in the workshop nook; its tray slides out,
+                     the paper in it darkens with dust
     props_machines   the power unit under the porthole (its crystals and needle
                      are meshes of their own), the laser platform with its
                      turning arms, the drone
@@ -36,6 +38,7 @@ K.W.KINDS.update({
     "quartz_glow": {"c": "dfe9ea", "r": 0.18, "e": 0.55},
     "glow_violet": {"c": "a98ae0", "r": 0.3, "e": 0.9},
     "glow_amber": {"c": "e8b05a", "r": 0.3, "e": 0.9},
+    "pleat": {"c": "ddd5c3", "r": 0.94, "cloth": 0.5},
 })
 
 
@@ -141,7 +144,7 @@ def power_needle(k):
     k.cyl("charcoal", 0.013, 0.011, 0.009, (0, 0, 0.004), Z, 20, 0.002)
 
 
-def dial_art(d, w, h, im):
+def dial_art(d, w, h, im, label="ENERJİ"):
     d.ellipse((0, 0, w, h), fill="#e4dccb")
     c = w / 2
     lo, hi = math.radians(225), math.radians(-45)
@@ -154,12 +157,124 @@ def dial_art(d, w, h, im):
         a = lo + (hi - lo) * i / 20
         r0 = 0.33 if i % 5 == 0 else 0.385
         d.line((c + math.cos(a) * w * r0, c - math.sin(a) * w * r0, c + math.cos(a) * w * 0.44, c - math.sin(a) * w * 0.44), fill=INK, width=int(w * (0.017 if i % 5 == 0 else 0.009)))
-    K.text_fit(d, (w * 0.3, h * 0.68, w * 0.7, h * 0.82), "ENERJİ", "BarlowCondensed-Bold", INK)
+    K.text_fit(d, (w * 0.3, h * 0.68, w * 0.7, h * 0.82), label, "BarlowCondensed-Bold", INK)
 
 
 def bolt_art(d, w, h, im):
     d.ellipse((w * 0.04, h * 0.04, w * 0.96, h * 0.96), outline=ORANGE, width=int(w * 0.07))
     d.polygon([(w * 0.56, h * 0.16), (w * 0.3, h * 0.55), (w * 0.48, h * 0.55), (w * 0.42, h * 0.86), (w * 0.71, h * 0.42), (w * 0.52, h * 0.42)], fill=ORANGE)
+
+
+# --- the air filter ------------------------------------------------------------------------------
+
+FILTER_FRONT = 0.10                                                # the case's face; the hatch in the wall is behind it
+FILTER_DIAL = (-0.235, 1.275)
+TRAY_AT = (0.0, 0.735, FILTER_FRONT + 0.004)                       # where RoomLife puts FilterTray
+
+
+CREW = ("Defne", "Kaan", "Mira", "Teo", "Asya", "Emir", "Leyla", "Baran")
+PENS = (INK, "#4b7f86", "#6b5a86", "#5b6473", "#6d7f4e", "#87603f", "#7a4a6a", "#3e5f8f")
+
+
+def roster_art(d, w, h, im):
+    """Whose turn it was to clean the filter. Eight pens for four weeks, then
+    one pen for everybody: fifteen days so far (as on the whiteboard)."""
+    d.rectangle((0, 0, w, h), fill="#ece4d3")
+    K.text_fit(d, (w * 0.08, h * 0.080, w * 0.92, h * 0.190), "SÜZGEÇ NÖBETİ", "BarlowCondensed-Bold", INK)
+    d.line((w * 0.08, h * 0.212, w * 0.92, h * 0.212), fill=ORANGE, width=int(h * 0.010))
+    rnd = random.Random(12)
+    x0, cw, y0, step = w * 0.40, w * 0.076, h * 0.292, h * 0.0835
+    small = K.font("Barlow-Medium", h * 0.046)
+    d.text((w * 0.08, h * 0.273), "hafta", font=small, fill="#6b7485", anchor="ls")
+    for c in range(7):
+        d.text((x0 + (c + 0.5) * cw, h * 0.273), str(c + 1), font=small, fill="#6b7485", anchor="ms")
+        d.line((x0 + c * cw, y0, x0 + c * cw, y0 + 8 * step), fill="#d3cab8", width=max(1, int(h * 0.003)))
+    for i, who in enumerate(CREW):
+        y = y0 + i * step
+        d.line((w * 0.08, y, x0 + 7 * cw, y), fill="#d3cab8", width=max(1, int(h * 0.003)))
+        K.text_fit(d, (w * 0.08, y + step * 0.17, w * 0.38, y + step * 0.95), who, "Barlow-Medium", INK, "lm", like=CREW)
+        for c in range(6 if i else 7):
+            x, m, s = x0 + (c + 0.5) * cw + rnd.uniform(-0.07, 0.07) * cw, y + step * (0.52 + rnd.uniform(-0.06, 0.06)), step * rnd.uniform(0.27, 0.34)
+            d.line([(x - s * 0.85, m - s * 0.05), (x - s * 0.25, m + s * 0.72), (x + s, m - s * 0.80)], fill=PENS[i] if c < 4 else ORANGE,
+                   width=max(2, int(h * 0.0105)), joint="curve")
+    d.line((w * 0.08, y0 + 8 * step, x0 + 7 * cw, y0 + 8 * step), fill="#d3cab8", width=max(1, int(h * 0.003)))
+
+
+def air_filter(k):
+    """The station's air filter over the hatch in the workshop nook: a hood with
+    two ducts to the ceiling, the dial, the duty roster, the frame the tray
+    slides into (wall plane z = 0). FilterTray, FilterPleats and a PowerNeedle go on top."""
+    f = FILTER_FRONT
+    k.rbox("cream", (0.88, 1.26, f - 0.02), (0, 0.94, (f + 0.02) / 2), r=0.09, axis="z", bevel=0.016, segs=3, k=6, name="Case")
+    k.rbox("orange", (0.888, 0.024, f - 0.012), (0, 1.075, (f + 0.02) / 2), r=0.01, axis="z", bevel=0.004, name="Band")
+    # the frame round the tray, dark inside, a latch on either side
+    x, y, z = TRAY_AT
+    with k.at((x, y, f - 0.004), pitch=90):
+        k.tub("navy", (0.70, 0.052, 0.58), 0.034, 0.055, floor=0.006, bevel=0.006, name="Housing")
+    k.box("gasket", (0.628, 0.508, 0.002), (x, y, f + 0.003), 0.0, name="Hidden")
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            k.screw((sx * 0.322, y + sy * 0.262, f + 0.048), Z, 0.0085)
+        k.rbox("steel_soft", (0.050, 0.150, 0.010), (sx * 0.395, y, f + 0.004), r=0.012, axis="z", bevel=0.003)
+        k.rbox("orange", (0.030, 0.100, 0.020), (sx * 0.395, y - 0.010, f + 0.022), r=0.010, axis="z", bevel=0.006)
+        k.tube("steel_soft", [(sx * 0.395, y + 0.052, f + 0.018), (sx * 0.375, y + 0.052, f + 0.050), (sx * 0.338, y + 0.052, f + 0.056)], 0.0042, 8, 4)
+        k.rbox("steel_soft", (0.016, 0.030, 0.014), (sx * 0.338, y + 0.052, f + 0.052), r=0.004, axis="z", bevel=0.003)
+    k.decal(k.sheet.draw(620, 60, K.stencil("ÇEK, SİLKELE, GERİ TAK", INK, "BarlowCondensed-SemiBold")), (0.40, 0.0387), (0, 0.380, f), Z, Y, "cream")
+    # the dial: how much gets through
+    x, y = FILTER_DIAL
+    k.lathe("charcoal", [(0, 0), (0.125, 0, 0.004), (0.13, 0.026, 0.01), (0.112, 0.034, 0.006), (0.106, 0.018), (0, 0.018)], (x, y, f - 0.002), Z, 44, name="Dial", k=3)
+    k.decal(k.sheet.draw(360, 360, lambda d, w, h, im: dial_art(d, w, h, im, "HAVA")), (0.208, 0.208), (x, y, f + 0.0166), Z, Y, "cream", r=0.104)
+    # the roster on its board
+    with k.at((0.190, 1.258, f), roll=-1.6):
+        k.rbox("wood", (0.292, 0.332, 0.012), (0, 0, 0.006), r=0.018, axis="z", bevel=0.003)
+        k.box("paper", (0.258, 0.294, 0.0016), (0, -0.008, 0.0126), 0.0)
+        k.decal(k.sheet.draw(460, 524, roster_art), (0.256, 0.292), (0, -0.008, 0.0134), Z, Y, "paper")
+        k.rbox("steel_soft", (0.096, 0.034, 0.012), (0, 0.139, 0.019), r=0.008, axis="z", bevel=0.004)
+        k.cyl("charcoal", 0.0045, 0.0045, 0.086, (0, 0.147, 0.025), X, 12, 0.001)
+    # the hood
+    k.prism("cream", [(0.02, 1.460), (0.098, 1.460), (0.220, 1.532), (0.220, 1.655), (0.02, 1.655)], -0.415, 0.415, "x", (0, 0, 0), 0.016, 3, name="Hood")
+    k.rbox("navy", (0.66, 0.084, 0.010), (0, 1.592, 0.222), r=0.022, axis="z", bevel=0.003, name="Plate")
+    k.decal(k.sheet.draw(760, 88, K.stencil("HAVA SÜZGECİ", CREAM)), (0.54, 0.0625), (0, 1.592, 0.227), Z, Y, "navy")
+    for sx in (-1, 1):
+        k.screw((sx * 0.303, 1.592, 0.227), Z, 0.0080)
+        # ribbed ducts up to the ceiling, held to the wall halfway
+        x, z, top = sx * 0.255, 0.122, 2.86
+        n = 21
+        a, b = 1.712, top - 0.03
+        prof = [(0.070, a)]
+        for i in range(n):
+            q = a + (b - a) * i / n
+            s = (b - a) / n
+            prof += [(0.070, q + s * 0.18), (0.079, q + s * 0.42), (0.079, q + s * 0.66), (0.070, q + s * 0.90)]
+        prof.append((0.070, b))
+        k.lathe("steel_soft", prof, (x, 0, z), Y, 26, name="Duct", k=1)
+        k.lathe("charcoal", [(0.0, 1.650), (0.100, 1.650, 0.004), (0.100, 1.668, 0.006), (0.084, 1.676, 0.004), (0.084, 1.722, 0.004), (0.0, 1.722)], (x, 0, z), Y, 32, name="Collar", k=2)
+        k.lathe("orange", [(0.084, 1.690), (0.090, 1.690, 0.002), (0.090, 1.708, 0.002), (0.084, 1.708), (0.084, 1.690)], (x, 0, z), Y, 32, name="Clamp", k=2)
+        k.lathe("cream_dark", [(0.074, top - 0.045), (0.082, top - 0.045, 0.003), (0.108, top - 0.012, 0.006), (0.108, top - 0.001), (0.074, top - 0.001), (0.074, top - 0.045)], (x, 0, z), Y, 32, name="Flange", k=2)
+        k.lathe("orange", [(0.079, 2.262), (0.086, 2.262, 0.002), (0.086, 2.288, 0.002), (0.079, 2.288), (0.079, 2.262)], (x, 0, z), Y, 32, name="Clamp", k=2)
+        k.box("slate", (0.036, 0.024, 0.048), (x, 2.275, 0.022), 0.003)
+    k.box("slate", (0.62, 0.050, 0.012), (0, 2.275, 0.006), 0.003)
+    # the pot that went aboard as a spare filter
+    P.plant_pot(k, (0.0, 1.654, 0.108), 0.050, "terracotta", 21, 13, 1.0)
+    P.card(k, 0.004, 1.655, 0.186, "yedek süzgeç", w=0.140, h=0.040, yaw=-5)
+
+
+def filter_tray(k):
+    """The filter's frame, origin at the middle of its back: it slides out
+    along +z to be shaken. FilterPleats sit in it."""
+    with k.at(pitch=90):
+        k.tub("orange", (0.620, 0.046, 0.500), 0.030, 0.034, floor=0, bevel=0.006, name="Frame")
+    for y in (-0.135, 0.135):
+        k.rbox("steel_soft", (0.572, 0.014, 0.005), (0, y, 0.0375), r=0.003, axis="z", bevel=0.0015)
+    k.rbox("orange", (0.250, 0.092, 0.012), (0, 0, 0.0405), r=0.024, axis="z", bevel=0.004)
+    k.handle("charcoal", (-0.085, 0, 0.0465), (0.085, 0, 0.0465), (0, 0, 0.050), 0.0125, "steel_soft", 12)
+
+
+def filter_pleats(k):
+    """The folded paper in the tray, a mesh of its own: dust darkens it."""
+    n, w = 19, 0.566
+    fold = [(-w / 2 + w * i / (2 * n), -(0.034 if i % 2 else 0.009)) for i in range(2 * n + 1)]
+    k.prism("pleat", [(w / 2, -0.004), (-w / 2, -0.004)] + fold, -0.222, 0.222, "y", (0, 0, 0), 0.0, name="Pleats")
 
 
 # --- the laser platform ----------------------------------------------------------------------------
@@ -435,6 +550,8 @@ def gate_stones(k):
 
 
 KITS = {
+    "props_air": ({"AirFilter": air_filter, "FilterTray": filter_tray, "FilterPleats": filter_pleats}, 2048,
+                  dict(density={"FilterTray": 1.4, "FilterPleats": 1.2}, edge_r=0.004)),
     "props_machines": ({"PowerUnit": power_unit, "PowerCrystals": power_crystals, "PowerGlass": power_glass, "PowerNeedle": power_needle,
                         "LaserBase": laser_base, "LaserArms": laser_arms, "Drone": drone}, 2048,
                        dict(density={"PowerUnit": 1.25, "Drone": 1.5, "PowerNeedle": 1.5}, edge_r=0.004)),

@@ -22,6 +22,9 @@ Kits (assets/models/hangar/):
   airlock_door.glb     AirlockDoor (4.32 wide double-leaf door, status light)
   hangar_glass.glb     PanoramaGlass, PortholeGlass (alpha blended)
   floor_lines.glb      FloorLines (painted zone / walkway lines, hangar space)
+  hangar_seals.glb     Seal, Sill: dark sheet behind the inner edges and under the
+                       airlock door. The panels leave thin cracks there, and
+                       without it the stars show through (tools/gaps.gd looks)
 
 Wall modules are built in wall space: x along the wall, y up, +z out of the
 wall into the hangar, z = 0 on the panel faces. Godot places and turns them
@@ -641,6 +644,19 @@ def airlock_door(parts):
     box(parts, "rib_edge", (DOOR_OPEN_W + 0.2, 0.016, 0.3), (0, 0.008, 0.13), 0.004, 2, "Sill")
 
 
+# --- behind the cracks ------------------------------------------------------------------------
+
+def seal(parts):
+    """An angle along x behind an inner edge at y = 0, z = 0: the wall (z = 0)
+    faces +z, the ceiling (y = 0) faces down. Stretched along x in Godot."""
+    box(parts, "seam", (2 * GRID, 0.21, 0.02), (0, 0.045, -0.13), 0.0, 0, "Sheet")
+    box(parts, "seam", (2 * GRID, 0.02, 0.17), (0, 0.14, -0.055), 0.0, 0, "Sheet")
+
+
+def sill(parts):
+    box(parts, "floor_seam", (DOOR_W, 0.02, 0.5), (0, -0.06, -0.1), 0.0, 0, "Sheet")
+
+
 # --- floor lines (hangar space) -------------------------------------------------------------
 
 LINE_W = 0.05
@@ -911,6 +927,10 @@ def build_door(out_dir):
     return build_kit("airlock_door", [("AirlockDoor", airlock_door)], 2048, out_dir, emission=1.0)
 
 
+def build_seals(out_dir):
+    return build_kit("hangar_seals", [("Seal", seal), ("Sill", sill)], 128, out_dir, ao_distance=0.0)
+
+
 def build_lines(out_dir):
     return build_kit("floor_lines", [("FloorLines", floor_lines)], 512, out_dir, ao_distance=0.0, grain=30.0)
 
@@ -925,6 +945,7 @@ ASSETS = {
     "airlock_door": build_door,
     "hangar_glass": build_glass,
     "floor_lines": build_lines,
+    "hangar_seals": build_seals,
 }
 
 

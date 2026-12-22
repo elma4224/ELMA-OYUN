@@ -34,7 +34,7 @@ var _dim := 1.0
 
 func _ready() -> void:
 	randomize()
-	WorkshopPlayer.ensure_input_actions()
+	KeyMap.apply()
 	GameSettings.load_file()
 	GameSettings.apply()
 	get_window().size_changed.connect(_on_resized)
@@ -283,10 +283,12 @@ func open_notebook(first := "log") -> void:
 func _open_settings() -> void:
 	var s := SettingsScreen.new()
 	s.setup()
-	s.changed.connect(func(_key: String) -> void:
+	s.changed.connect(func(key: String) -> void:
 		GameSettings.apply(room)
 		if hud != null:
-			hud.root.theme = UiKit.theme())
+			hud.root.theme = UiKit.theme()
+			if key == "keys":
+				hud.refresh_keys())
 	_push(s)
 
 
@@ -364,9 +366,13 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not stack.is_empty() and stack[-1] is NotebookScreen and event.is_action_pressed("notebook"):      # its key shuts it again
+		get_viewport().set_input_as_handled()
+		(stack[-1] as NotebookScreen).close()
+		return
 	if in_menu or not stack.is_empty() or room == null:
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_J and not room.player.busy and not room.player.is_transitioning():
+	if event.is_action_pressed("notebook") and not room.player.busy and not room.player.is_transitioning():
 		get_viewport().set_input_as_handled()
 		open_notebook()
 
@@ -437,7 +443,8 @@ func _on_used(id: String) -> void:
 			show_page(u)
 		"air_filter":
 			if state.clean_air():
-				UiSounds.play("charge")
+				UiSounds.play("filter")
+				room.life.shake_filter()
 				hud.note("Süzgeç temizlendi, hava açıldı.", "air")
 			else:
 				hud.note("Süzgeç temiz.", "air")

@@ -90,7 +90,7 @@ func _build_mask() -> void:
 	v.offset_bottom = -16.0
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(v)
-	var keys := UiKit.row(8, [UiKit.key("Q", 17, UiKit.PAPER), UiKit.text("Kalk", 18, UiKit.PAPER), UiKit.gap(10.0), UiKit.text("Tekerlek: yaklaş", 18, UiKit.SHADE)])
+	var keys := UiKit.row(8, [UiKit.key(KeyMap.name_of("leave_bench"), 17, UiKit.PAPER), UiKit.text("Kalk", 18, UiKit.PAPER), UiKit.gap(10.0), UiKit.text("Tekerlek: yaklaş", 18, UiKit.SHADE)])
 	keys.position = Vector2(24, 18)
 	root.add_child(keys)
 

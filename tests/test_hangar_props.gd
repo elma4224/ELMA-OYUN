@@ -7,7 +7,7 @@ const KITS := ["bench", "left", "right", "nooks", "beam"]
 ## Pieces that stand on another piece or hang; everything else stands on the floor.
 const RAISED := ["ToolRail", "Radio", "Notebook", "PowderRack", "Mug", "Goggles", "CrateTop", "CrateSmall", "CartCrate", "Kettle", "PendantLamp", "SlingLoad", "HangingPlantL", "HangingPlantR",
 	"JarShelf", "TradeKiosk", "PosterStones", "PosterShip", "PosterRules", "Ladder", "PartsDrawers", "Whiteboard", "Extinguisher", "FirstAid", "WallClock", "WallCables", "PegBoard", "StarChart", "Rug",
-	"SignShip", "DuctLA", "DuctLB", "DuctLC", "DuctLD", "DuctRA", "DuctRB", "DuctRC", "DuctRD", "WallFan", "DockBeacon"]
+	"SignShip", "DuctLA", "DuctLB", "DuctLC", "DuctLD", "DuctRA", "DuctRB", "DuctRC", "DuctRD", "WallFan", "DockBeacon", "AirFilter"]
 const STEP := 0.2
 
 
@@ -159,7 +159,7 @@ func test_parking_places_and_the_hatch_stay_clear() -> bool:
 	var hatch := Vector3(5.04, 0.95, Hangar.DOOR_Z + Hangar.ALCOVE_D - 0.1)
 	for off in [Vector3.ZERO, Vector3(-0.45, 0.5, 0), Vector3(-0.45, -0.5, 0), Vector3(0.45, 0.5, 0)]:
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(4.7, 1.6, 5.4), hatch + off, WorkshopPlayer.LAYER_PROPS))
-		ok = _check(hit.is_empty() or hit["collider"].name == "AirFilterBody", "the maintenance hatch is hidden behind %s" % ("" if hit.is_empty() else hit["collider"].name)) and ok
+		ok = _check(hit.is_empty() or hit["collider"].name == "AirFilterBody", "the air filter is hidden behind %s" % ("" if hit.is_empty() else hit["collider"].name)) and ok
 	# the way from the spawn point to the bench is open
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(WorkshopRoom.SPAWN + Vector3(0, 1.0, 0), Vector3(0, 1.0, 0.6), WorkshopPlayer.LAYER_PROPS))
 	ok = _check(hit.is_empty(), "something stands between the spawn point and the bench") and ok

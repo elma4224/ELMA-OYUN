@@ -34,6 +34,7 @@ from contextlib import contextmanager
 
 import bpy
 import bmesh
+import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -385,7 +386,36 @@ def bump_only(mat, bsdf):
         nt.nodes.remove(plain)
 
 
-def bake_set(obj, size: int, emission: bool, metallic: bool, ao_strength=0.5, ao_distance=0.04, ao_samples=48):
+def _shade_under_paint(obj, mat, img, margin: int, paint) -> None:
+    """AO of a model with letters painted on it (`paint`: their jk_part numbers).
+    Such a patch floats a hair above its surface. Baked as it stands, the surface
+    under it comes out dark, and the dark creeps out round the patch as a thin
+    frame. So the surface is baked without the patches, then the patches on it."""
+    part = np.empty(len(obj.data.polygons), np.int32)
+    obj.data.attributes["jk_part"].data.foreach_get("value", part)
+    on = np.isin(part, list(paint))
+    rest = with_faces(obj, "Rest", set(np.flatnonzero(~on).tolist()))
+    skin = with_faces(obj, "Skin", set(np.flatnonzero(on).tolist()))
+    over = C._bake_image("skin_ao", img.size[0], non_color=True)
+    b = np.tile(np.array([0.0, 0.0, 1.0, 1.0], np.float32), (over.size[0] * over.size[1], 1))
+    over.pixels.foreach_set(b.ravel())              # blue: no texel of a patch; shade is grey
+    obj.hide_render = skin.hide_render = True
+    C._bake(rest, mat, img, "AO", margin)
+    skin.hide_render = False
+    C._bake(skin, mat, over, "AO", 2, clear=False)  # islands stand 3 px apart
+    a, b = C.image_array(img), C.image_array(over)
+    hit = np.abs(b[:, :, 2] - b[:, :, 0]) < 0.02
+    a[hit, :3] = b[hit, :3]
+    img.pixels.foreach_set(a.ravel())
+    img.update()
+    obj.hide_render = False
+    for o in (rest, skin):
+        me = o.data
+        bpy.data.objects.remove(o, do_unlink=True)
+        bpy.data.meshes.remove(me)
+
+
+def bake_set(obj, size: int, emission: bool, metallic: bool, ao_strength=0.5, ao_distance=0.04, ao_samples=48, paint=()):
     """Bakes the source material of `obj` into albedo / roughness / normal
     (+ metallic, emission) and rebuilds it textured (common._rebuild_textured).
     Albedo goes through an Emission pass so metal parts keep their colour."""
@@ -409,7 +439,10 @@ def bake_set(obj, size: int, emission: bool, metallic: bool, ao_strength=0.5, ao
         scene.world.light_settings.distance = ao_distance
         ao = C._bake_image(f"{tag_}_ao", size, non_color=True)
         with bump_only(mat, bsdf):
-            C._bake(obj, mat, ao, "AO", margin)
+            if paint:
+                _shade_under_paint(obj, mat, ao, margin, paint)
+            else:
+                C._bake(obj, mat, ao, "AO", margin)
         scene.cycles.samples = 8
         node = nt.nodes.new("ShaderNodeTexImage")
         node.image = ao
@@ -444,23 +477,26 @@ def bake_set(obj, size: int, emission: bool, metallic: bool, ao_strength=0.5, ao
     return imgs
 
 
+def with_faces(obj, name: str, keep: set):
+    """A copy of `obj` that has only the faces in `keep` (polygon indices)."""
+    o = obj.copy()
+    o.data = obj.data.copy()
+    bpy.context.scene.collection.objects.link(o)
+    o.name = name
+    o.data.name = name
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index not in keep], context="FACES")
+    bm.to_mesh(o.data)
+    bm.free()
+    return o
+
+
 def split_by(obj, groups: dict):
     """Splits a baked object into named meshes by the face index sets in `groups`
     ({name: set of polygon indices}); all keep the shared material."""
-    out = []
-    for name, keep in groups.items():
-        o = obj.copy()
-        o.data = obj.data.copy()
-        bpy.context.scene.collection.objects.link(o)
-        o.name = name
-        o.data.name = name
-        bm = bmesh.new()
-        bm.from_mesh(o.data)
-        bm.faces.ensure_lookup_table()
-        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index not in keep], context="FACES")
-        bm.to_mesh(o.data)
-        bm.free()
-        out.append(o)
+    out = [with_faces(obj, name, keep) for name, keep in groups.items()]
     bpy.data.objects.remove(obj, do_unlink=True)
     return out
 

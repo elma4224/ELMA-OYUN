@@ -1,14 +1,20 @@
 class_name RoomLife
 extends Node
-## What moves in the hangar by itself: the wall fan, the power unit's needle
-## and burning crystals, the beacon over the airlock when somebody waits
-## outside, the laser platform at work, and the drones passing the windows.
+## What moves in the hangar by itself: the wall fan, the needles of the power
+## unit and the air filter, the burning crystals, the filter's tray when it is
+## shaken, the beacon over the airlock when somebody waits outside, the laser
+## platform at work, and the drones passing the windows.
 
 const FAN_SPIN := 3.4                          # rad/s with clean air
 const NEEDLE := Vector2(135.0, -135.0)         # dial needle at empty and at full (degrees)
 const BEACON := Color("ffb15c")
 const LASER_SPIN := 0.55
 const LASER_AT := Vector3(0, 0.70, 0)          # where the three lasers meet (platform space)
+const TRAY_AT := Vector3(0, 0.735, 0.104)      # the filter tray in its housing
+const TRAY_OUT := Vector3(0, -0.03, 0.24)      # how far it comes out to be shaken
+const SHAKES := 4
+const SHAKE := 0.2                             # seconds each (the "filter" sound keeps the same time)
+const GRIME := Color("8a7d6a")                 # what a clogged filter's paper looks like
 const FLIGHT_TIME := 9.0
 const FLIGHT := [Vector3(9.5, 3.4, -11.5), Vector3(1.6, 1.5, -7.6), Vector3(-9.5, 2.8, -10.5)]
 
@@ -17,10 +23,16 @@ var state: GameState
 var calling := false                           # somebody waits at the airlock
 var fan: Node3D
 var needle: Node3D
+var air_needle: Node3D
+var tray: Node3D
 var arms: Node3D
 var drone: Node3D
 var _crystals: StandardMaterial3D
 var _crystal_light: OmniLight3D
+var _paper: StandardMaterial3D
+var _clean := 1.0                              # how clean the filter looks: follows the air slowly
+var _shaking: Tween
+var _dust: CPUParticles3D
 var _dome: StandardMaterial3D
 var _dome_light: OmniLight3D
 var _beams: Array[MeshInstance3D] = []
@@ -44,6 +56,13 @@ func setup(p_room: WorkshopRoom, p_state: GameState) -> void:
 	_part(unit, "props_machines", "PowerGlass", Vector3.ZERO)
 	needle = _part(unit, "props_machines", "PowerNeedle", Vector3(0.27, 0.64, 0.4375))
 	_crystal_light = room.light.omni("Burner", Color("d9efe9"), 0.5, 1.3, Vector3(-0.24, 0.55, 0.62), unit)
+	var filter := pieces["AirFilter"] as Node3D
+	air_needle = _part(filter, "props_machines", "PowerNeedle", Vector3(-0.235, 1.275, 0.1195))
+	tray = _part(filter, "props_air", "FilterTray", TRAY_AT)
+	_paper = _own_material(_part(tray, "props_air", "FilterPleats", Vector3.ZERO))
+	_dust = _dust_puff()
+	tray.add_child(_dust)
+	_clean = 1.0 if state == null else state.air
 	var beacon := pieces["DockBeacon"] as Node3D
 	var dome := _part(beacon, "props_upper", "BeaconDome", Vector3(0.19, 0, 0.077))
 	_dome = _own_material(dome)
@@ -96,6 +115,86 @@ func _chalk_ear(laser: Node3D) -> Decal:
 	return d
 
 
+## The dust that comes off the filter: a few soft grey puffs that sink and thin out.
+func _dust_puff() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = "Dust"
+	p.emitting = false
+	p.one_shot = true
+	p.amount = 34
+	p.lifetime = 1.9
+	p.explosiveness = 0.45
+	p.local_coords = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(0.24, 0.17, 0.01)
+	p.position = Vector3(0, -0.03, 0.03)
+	p.direction = Vector3(0, -0.35, 1)
+	p.spread = 38.0
+	p.gravity = Vector3(0, -0.16, 0)
+	p.initial_velocity_min = 0.05
+	p.initial_velocity_max = 0.20
+	p.damping_min = 0.05
+	p.damping_max = 0.12
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.5
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.35))
+	grow.add_point(Vector2(1, 1.0))
+	p.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.15, 1.0])
+	fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	p.color_ramp = fade
+	var soft := Gradient.new()
+	soft.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	soft.colors = PackedColorArray([Color(1, 1, 1, 0.34), Color(1, 1, 1, 0.13), Color(1, 1, 1, 0)])
+	var round_tex := GradientTexture2D.new()
+	round_tex.gradient = soft
+	round_tex.fill = GradientTexture2D.FILL_RADIAL
+	round_tex.fill_from = Vector2(0.5, 0.5)
+	round_tex.fill_to = Vector2(0.5, 0.0)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color("b3a68f")
+	m.albedo_texture = round_tex
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	m.roughness = 1.0
+	m.proximity_fade_enabled = true
+	m.proximity_fade_distance = 0.05
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.11, 0.11)
+	quad.material = m
+	p.mesh = quad
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
+## Pull, shake, push back: what "E" on the air filter looks like.
+func shake_filter() -> void:
+	if _shaking != null and _shaking.is_running():
+		return
+	var out := TRAY_AT + TRAY_OUT
+	_shaking = create_tween()
+	_shaking.tween_interval(0.10)
+	_shaking.tween_property(tray, "position", out, 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_shaking.parallel().tween_property(tray, "rotation:x", 0.16, 0.32).set_trans(Tween.TRANS_SINE)
+	_shaking.tween_interval(0.08)
+	_shaking.tween_callback(_dust.restart)
+	_shaking.tween_method(func(t: float) -> void:
+		var s := sin(t * TAU) * (1.0 - 0.12 * t)
+		tray.position = out + Vector3(0.022 * s, 0.010 * absf(s), 0.012 * sin(t * TAU * 2.0))
+		tray.rotation.z = 0.055 * s, 0.0, float(SHAKES), SHAKES * SHAKE)
+	_shaking.tween_interval(0.08)
+	_shaking.tween_property(tray, "position", TRAY_AT, 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_shaking.parallel().tween_property(tray, "rotation:x", 0.0, 0.26).set_trans(Tween.TRANS_SINE)
+
+
+func is_shaking() -> bool:
+	return _shaking != null and _shaking.is_running()
+
+
 func _beam_mesh(parent: Node3D, from: Vector3, to: Vector3) -> MeshInstance3D:
 	var c := CylinderMesh.new()
 	c.top_radius = 0.0035
@@ -132,6 +231,7 @@ func step(delta: float) -> void:
 	_t += delta
 	var air := 1.0 if state == null else state.air
 	fan.rotation.z -= FAN_SPIN * lerpf(0.25, 1.0, clampf(air * 2.0, 0.0, 1.0)) * delta
+	_clean = move_toward(_clean, air, delta * 0.9)
 	_show()
 	_fly(delta)
 	if _laser_on():
@@ -142,6 +242,8 @@ func _show() -> void:
 	var energy := 1.0 if state == null else state.energy
 	ear.visible = state != null and "makine" in state.visits
 	needle.rotation.z = deg_to_rad(lerpf(NEEDLE.x, NEEDLE.y, energy) + 1.6 * sin(_t * 2.1) + 0.8 * sin(_t * 5.3))
+	air_needle.rotation.z = deg_to_rad(lerpf(NEEDLE.x, NEEDLE.y, _clean) + 1.1 * sin(_t * 1.6) + 0.5 * sin(_t * 4.7))
+	_paper.albedo_color = GRIME.lerp(Color.WHITE, smoothstep(0.0, 1.0, _clean))
 	var burn := (0.25 + 1.5 * energy) * (1.0 + 0.10 * sin(_t * 1.7) + 0.05 * sin(_t * 4.1))
 	_crystals.emission_energy_multiplier = burn
 	_crystal_light.light_energy = 0.28 * burn

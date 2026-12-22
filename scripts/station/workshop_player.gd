@@ -49,17 +49,6 @@ const HINTS := {
 	"drift_map": "Kuşak Haritası [E]",
 	"telescope": "Teleskop [E]",
 }
-## Key bindings, added to the input map when missing (physical keys, so they
-## sit in the same place on any keyboard layout).
-const KEYS := {
-	"move_forward": [KEY_W, KEY_UP],
-	"move_back": [KEY_S, KEY_DOWN],
-	"move_left": [KEY_A, KEY_LEFT],
-	"move_right": [KEY_D, KEY_RIGHT],
-	"sprint": [KEY_SHIFT],
-	"interact": [KEY_E],
-	"leave_bench": [KEY_Q],
-}
 
 @export_group("Walk")
 @export var walk_speed := 3.0        ## m/s (the hangar is 14.4 m wide)
@@ -113,22 +102,10 @@ var _bob_phase := 0.0
 var _bob_weight := 0.0
 
 
-## Adds the movement and interaction keys to the input map if they are missing.
-static func ensure_input_actions() -> void:
-	for action in KEYS:
-		if InputMap.has_action(action):
-			continue
-		InputMap.add_action(action)
-		for key in KEYS[action]:
-			var ev := InputEventKey.new()
-			ev.physical_keycode = key
-			InputMap.action_add_event(action, ev)
-
-
 ## Wires the player to the room's camera and bench. Call before adding it to
 ## the tree. `look` is (yaw, pitch) in degrees.
 func setup(p_camera: Camera3D, p_bench_view: Transform3D, p_bench_fov: float, p_geode_bench: GeodeBench, spawn: Vector3, look: Vector2) -> void:
-	ensure_input_actions()
+	KeyMap.apply()
 	camera = p_camera
 	bench_view = p_bench_view
 	bench_fov = p_bench_fov

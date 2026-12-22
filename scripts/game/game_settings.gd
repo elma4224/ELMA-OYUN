@@ -12,7 +12,7 @@ const SCREEN_FILE := "user://ekran.cfg"
 const DEFAULTS := {
 	"quality": 1, "auto": true, "saver": false, "fullscreen": false, "vsync": true,
 	"volume_all": 0.9, "volume_music": 0.7, "volume_effects": 0.9, "volume_room": 0.8,
-	"mouse": 1.0, "bob": true, "text": 1.0,
+	"mouse": 1.0, "bob": true, "text": 1.0, "keys": {},
 }
 const BUSES := {"volume_music": "Muzik", "volume_effects": "Efekt", "volume_room": "Ortam"}
 const MOUSE_BASE := 0.0022
@@ -138,4 +138,5 @@ static func apply(room: WorkshopRoom = null) -> void:
 	apply_window()
 	apply_picture()
 	apply_text()
+	KeyMap.apply()
 	apply_room(room)

@@ -174,7 +174,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				picked.emit(i)
 			return
-		if k in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_E]:
+		if k in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] or event.is_action_pressed("interact"):
 			get_viewport().set_input_as_handled()
 			next_wanted.emit()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not has_choices():

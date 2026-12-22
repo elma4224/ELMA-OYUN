@@ -39,7 +39,7 @@ func setup(p_beam: BeamStation) -> void:
 	_bin = UiKit.text("", 18, UiKit.INK, UiKit.STRONG)
 	slip = UiKit.boxed(UiKit.slip_box(Vector2(16, 9)), UiKit.row(10, [
 		UiKit.mark("rock", 22), _bin, UiKit.gap(8.0),
-		UiKit.key("Sol tık", 15), UiKit.text("Basılı tut, çek", 17), UiKit.gap(4.0), UiKit.key("Q", 15), UiKit.text("Kalk", 17)]))
+		UiKit.key("Sol tık", 15), UiKit.text("Basılı tut, çek", 17), UiKit.gap(4.0), UiKit.key(KeyMap.name_of("leave_bench"), 15), UiKit.text("Kalk", 17)]))
 	slip.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	slip.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	slip.grow_vertical = Control.GROW_DIRECTION_BEGIN

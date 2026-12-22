@@ -12,7 +12,7 @@ const PEOPLE := {
 		"perk": "Enerji daha yavaş azalır.", "effect": {"energy": 0.75}},
 	"asya": {"name": "Asya", "job": "Bitki bilimci", "skin": Color("e2b594"), "sleeve": Color("6d8a5a"), "glove": Color("e0d8c8"),
 		"text": "Saksısını gizlice gemiye soktu. Kayıtlarda o saksı hâlâ 'yedek süzgeç' diye geçiyor.",
-		"perk": "Hava filtresi daha yavaş tıkanır.", "effect": {"air": 0.7}},
+		"perk": "Hava süzgeci daha yavaş tıkanır.", "effect": {"air": 0.7}},
 	"leyla": {"name": "Leyla", "job": "Dilbilimci", "skin": Color("b57a55"), "sleeve": Color("8a6cb4"), "glove": Color("4a5a74"),
 		"text": "Yedi dilde özür dileyebilir. Sekizincisini burada öğreneceğini bilmiyor.",
 		"perk": "Yabancıları bir adım önde anlar.", "effect": {"words": 1}},
