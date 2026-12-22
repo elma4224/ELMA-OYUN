@@ -17,6 +17,7 @@ extends Node3D
 ##   reach()      the right hand goes out to a point and comes back
 ##   gesture()    a wave or an open hand for the visitors
 ##   look_at_wrist()  the left arm comes up, the eyes read the little screen
+##   carry()      the tools that hang on the belt (BeltTools)
 
 const SUIT := "res://assets/models/people/suit.glb"
 const HEAD := "res://assets/models/people/head_%s.glb"
@@ -82,6 +83,7 @@ var heading := 0.0                       # yaw of the body, 0 looks along +Z
 var visor := 0.0                         # 0 open .. 1 shut
 var visor_shut := false
 var held: Node3D
+var belt: BeltTools
 
 var _plate: SubViewport
 var _head: Node3D
@@ -120,6 +122,7 @@ var _sign_time := 1.0
 var _wide := {}                          # what the goals share within one frame
 var _fingers := {}
 var _finger_pose := {"l": "easy", "r": "easy"}
+var _shown := "whole"
 var _noise := FastNoiseLite.new()
 var _rng := RandomNumberGenerator.new()
 
@@ -163,6 +166,9 @@ func setup(look: Dictionary, seed_value := 0) -> void:
 		_fingers[s] = {}
 		for f: String in PlayerHand.FINGERS:
 			_fingers[s][f] = PackedFloat32Array(PlayerHand.POSES["easy"][f])
+	belt = BeltTools.new()
+	skeleton.add_child(belt)
+	stepped.connect(func(_foot: String, hard: float) -> void: belt.knock(hard))
 	dress(look)
 	_show_fingers(1.0)
 
@@ -269,6 +275,7 @@ func place(at: Vector3, yaw: float) -> void:
 		_pose[n] = _goal(n)
 		_rate[n] = Vector3.ZERO
 	_show()
+	belt.settle()
 
 
 func shut_visor(on: bool, at_once := false) -> void:
@@ -301,6 +308,17 @@ func is_reading() -> bool:
 	return _wrist_t >= 0.0
 
 
+## Hangs exactly these tools on the belt.
+func carry(ids: Array) -> void:
+	if belt.tools() == ids:
+		return
+	belt.carry(ids)
+	for mi: MeshInstance3D in belt.find_children("*", "MeshInstance3D", true, false):
+		_own_materials(mi)
+		mi.layers = body.layers
+	show_as(_shown)
+
+
 ## Closes the fingers of a hand round something, or opens them again.
 func set_fingers(side: String, pose: String) -> void:
 	_finger_pose[side] = pose
@@ -308,6 +326,7 @@ func set_fingers(side: String, pose: String) -> void:
 
 ## "whole", "shadow" (only its shadow: the player looks through its eyes) or "none".
 func show_as(how: String) -> void:
+	_shown = how
 	visible = how != "none"
 	var cast := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if how == "shadow" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for mi: Node in find_children("*", "GeometryInstance3D", true, false):
@@ -367,6 +386,7 @@ func walk_with(delta: float, at: Vector3, velocity: Vector3, want: float, gaze: 
 		_pose[n] += v * delta
 	_show_fingers(1.0 - exp(-delta * PlayerHand.POSE_RATE))
 	_show()
+	belt.step(delta, Basis.from_euler(_pose["hips"]), _push, {"l": skeleton.get_bone_pose_rotation(_bones["thigh_l"]), "r": skeleton.get_bone_pose_rotation(_bones["thigh_r"])})
 
 
 ## Where a boot belongs when the body stands at `at`.

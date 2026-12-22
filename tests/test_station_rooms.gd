@@ -116,12 +116,12 @@ func test_what_can_be_used_can_be_reached() -> bool:
 	var hooks := {}
 	for cell: Vector2i in LAYOUT:
 		var r := room.rooms.rooms[cell] as StationRoom
-		for n: String in r.bodies:
-			var id: String = (r.bodies[n] as StaticBody3D).get_meta("interact_id", "")
+		for b: StaticBody3D in r.find_children("*", "StaticBody3D", true, false):
+			var id: String = b.get_meta("interact_id", "")
 			if id != "":
 				hooks[id] = true
 				ok = _check(WorkshopPlayer.HINTS.has(id), "no hint for %s" % id) and ok
-	for id in ["stone_rack", "stone_stack", "order_desk", "save_desk", "tea_rack", "crystal_reader", "drone_dock", "drift_map", "telescope"]:
+	for id in ["stone_rack", "stone_stack", "order_desk", "save_desk", "tea_rack", "crystal_reader", "drone_stand_1", "drone_stand_2", "drift_map", "telescope"]:
 		ok = _check(hooks.has(id), "nothing in the rooms answers to %s" % id) and ok
 	room.free()
 	return ok

@@ -458,16 +458,22 @@ func _steer(want: Vector3, ease: float, delta: float) -> void:
 		vel += (HOME - at).normalized() * (far - SIGNAL) * 4.0 * delta
 	var steps := maxi(1, ceili(vel.length() * delta / 0.2))
 	for i in steps:
+		var free := at
 		at += vel * delta / steps
-		_touch()
+		if not _touch():                                   # wedged in a dip: no further that way
+			at = free
+			vel *= 0.4
 	knock = maxf(0.0, knock - delta * 1.6)
 	_shake = maxf(0.0, _shake - delta * 2.2)
 
 
-## Boulders and the ship push the drone off; a hard knock wears it.
-func _touch() -> void:
-	var hit := belt.near(at, DroneModel.LENGTH + 0.1)
-	if not hit.is_empty() and float(hit["d"]) < DroneModel.LENGTH:
+## Boulders and the ship push the drone off; a hard knock wears it. False when
+## there is no room for it here.
+func _touch() -> bool:
+	for i in 4:                                       # out of one boulder may be into the next
+		var hit := belt.near(at, DroneModel.LENGTH + 0.1)
+		if hit.is_empty() or float(hit["d"]) >= DroneModel.LENGTH - 0.01:
+			break
 		_push(hit["n"], DroneModel.LENGTH - float(hit["d"]))
 	for box in _boxes:
 		var b := box.grow(DroneModel.LENGTH)
@@ -480,6 +486,8 @@ func _touch() -> void:
 		var n := Vector3.ZERO
 		n[axis] = signf(rel[axis]) if rel[axis] != 0.0 else 1.0
 		_push(n, room_left[axis])
+	var left := belt.near(at, DroneModel.LENGTH)
+	return left.is_empty() or float(left["d"]) > DroneModel.LENGTH * 0.88
 
 
 func _push(n: Vector3, by: float) -> void:
@@ -724,16 +732,16 @@ func _fly_home(delta: float) -> void:
 func _teach() -> void:
 	if guide < 0 or hud == null:
 		return
-	var done := false
+	var done := guide < 4 and not cage.is_empty()              # somebody quicker than the lesson
 	match guide:
+		_ when done:
+			pass
 		0:
 			done = at.distance_to(HOME + Vector3(0, 0.25, -4.5)) > 6.0
 		1:
 			done = belt.is_scanning() or belt.stones.any(func(s: Dictionary) -> bool: return s["known"])
 		2:
 			done = not aim.is_empty()
-		3:
-			done = not cage.is_empty()
 	if done:
 		guide += 1
 		hud.guide(guide)

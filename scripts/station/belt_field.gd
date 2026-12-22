@@ -270,23 +270,61 @@ func near(p: Vector3, far := 3.0) -> Dictionary:
 		var l := rel.length()
 		if l > size * 1.4 + far or l < 0.001:
 			continue
-		var turn: Basis = r["turn"]
 		var dir := rel / l
-		var here := radius(r["kind"], dir * turn) * size            # v * basis = its inverse, for a rotation
+		var here := radius(r["kind"], dir * (r["turn"] as Basis)) * size            # v * basis = its inverse, for a rotation
 		var gap := l - here
-		if gap > far or (not best.is_empty() and gap * 0.7 > float(best["d"])):
-			continue
-		# lean the way out by how the surface slopes
-		var a := dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT).normalized()
-		var b := dir.cross(a)
-		var e := 0.06
-		var sa := (radius(r["kind"], (dir + a * e) * turn) - radius(r["kind"], (dir - a * e) * turn)) / (2.0 * e)
-		var sb := (radius(r["kind"], (dir + b * e) * turn) - radius(r["kind"], (dir - b * e) * turn)) / (2.0 * e)
-		var n := (dir - (a * sa + b * sb) * size / here).normalized()
+		if gap * 0.35 > far or (not best.is_empty() and gap * 0.35 > float(best["d"])):
+			continue                                                       # (straight down it can be three times as far as aslant)
+		var n := _slope(r, dir, here)
 		var d := gap * maxf(0.35, n.dot(dir))
-		if best.is_empty() or d < float(best["d"]):
+		if absf(d) < 1.0:                                              # close by: the nearest point of the skin itself
+			var f := _foot(r, rel, dir, here)
+			d = rel.distance_to(f) * (1.0 if gap > 0.0 else -1.0)
+			n = (rel - f).normalized() if d > 0.05 else _slope(r, f.normalized(), f.length())
+		if d <= far and (best.is_empty() or d < float(best["d"])):
 			best = {"d": d, "n": n, "rock": r}
 	return best
+
+
+## The point of a boulder's skin nearest to `rel`; all from its middle. `dir`
+## and `here` are the skin straight below. A look round comes first: beside a
+## dip the nearest point is on one of its walls.
+static func _foot(r: Dictionary, rel: Vector3, dir: Vector3, here: float) -> Vector3:
+	var turn: Basis = r["turn"]
+	var size: float = r["size"]
+	var best := dir * here
+	var least := rel.distance_to(best)
+	var a := dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT).normalized()
+	var b := dir.cross(a)
+	var wide := clampf((least + 0.1) / here, 0.05, 0.5)
+	for i in 14:
+		var t := TAU * i / 7.0
+		var way := (dir + (a * cos(t) + b * sin(t)) * wide * (0.45 if i < 7 else 0.85)).normalized()
+		var q := way * radius(r["kind"], way * turn) * size
+		if rel.distance_to(q) < least:
+			least = rel.distance_to(q)
+			best = q
+	for i in 3:                                       # and then downhill
+		var n := _slope(r, best.normalized(), best.length())
+		var way := (best.normalized() + (rel - n * n.dot(rel - best)).normalized()).normalized()
+		var q := way * radius(r["kind"], way * turn) * size
+		if rel.distance_to(q) >= least:
+			break
+		least = rel.distance_to(q)
+		best = q
+	return best
+
+
+## The way out of a boulder's skin above `dir` (from its middle), where it is
+## `here` metres from the middle.
+static func _slope(r: Dictionary, dir: Vector3, here: float) -> Vector3:
+	var a := dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT).normalized()
+	var b := dir.cross(a)
+	var e := 0.06
+	var turn: Basis = r["turn"]
+	var sa := (radius(r["kind"], (dir + a * e) * turn) - radius(r["kind"], (dir - a * e) * turn)) / (2.0 * e)
+	var sb := (radius(r["kind"], (dir + b * e) * turn) - radius(r["kind"], (dir - b * e) * turn)) / (2.0 * e)
+	return (dir - (a * sa + b * sb) * float(r["size"]) / here).normalized()
 
 
 ## How far one sees from `a` toward `b` before a boulder is in the way (0 .. 1).

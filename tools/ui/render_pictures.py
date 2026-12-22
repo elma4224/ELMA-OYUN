@@ -63,6 +63,13 @@ PICTURES.update({
         "view": (92.0, 46.0), "focus": ((0.200, 0.092, 0.0), 0.215)},
     "fix_claw": {"parts": [(DRONE, "ArmR", (0, 0, 0)), (DRONE, "JawR", (0, 0, -0.150)), (DRONE, "JawPebble", (0.012, 0.020, -0.162))], "view": (128.0, 34.0)},
     "fix_lens": {"parts": [(DRONE, "DroneEye", (0, 0, 0)), (DRONE, "EyeLens", (0, 0.036, -0.060)), (DRONE, "EyeGrime", (0, 0.036, -0.060))], "view": (206.0, 12.0)},
+    # the drone pulled apart, for the chart on the drone room's wall (build_rooms.py, parts_chart)
+    "drone_chart": {"parts": [(BODY, "DroneBody", (0, 0, 0)), (BODY, "DroneCover", (0.11, 0.27, 0.03)), (DRONE, "DroneAntenna", (-0.120, 0.19, 0.165)),
+        (DRONE, "DroneEye", (0, 0.33, -0.135)), (DRONE, "EyeLens", (0, 0.366, -0.285)),
+        (DRONE, "DroneJet", (0.58, -0.012, -0.175)), (DRONE, "JetGrill", (0.58, -0.012, 0.035)), (DRONE, "DroneJet", (0.58, -0.012, 0.32)), (DRONE, "JetGrill", (0.58, -0.012, 0.53)),
+        (DRONE, "DroneJet", (-0.58, -0.012, -0.175), (0, 0, 180)), (DRONE, "DroneJet", (-0.58, -0.012, 0.32), (0, 0, 180)),
+        (DRONE, "ArmL", (-0.10, -0.15, -0.36)), (DRONE, "JawL", (-0.10, -0.15, -0.55)), (DRONE, "ArmR", (0.10, -0.15, -0.36)), (DRONE, "JawR", (0.10, -0.15, -0.55)),
+        (DRONE, "DroneCage", (0, -0.40, 0.10)), (BODY, "DroneCell", (0, 0.004, 0.66))], "view": (146.0, 20.0)},
     "dtool_driver": {"parts": [(STAND, "DroneDriver", (0, 0, 0))], "view": (0.0, 0.0), "roll": 38.0},
     "dtool_brush": {"parts": [(STAND, "DroneBrush", (0, 0, 0))], "view": (0.0, 0.0), "roll": 38.0},
     "dtool_oil": {"parts": [(STAND, "DroneOil", (0, 0, 0))], "view": (90.0, 8.0), "roll": 0.0},

@@ -448,12 +448,6 @@ func _on_used(id: String) -> void:
 			hud.note(_tea_text(), "air")
 		"crystal_reader":
 			_read_crystal()
-		"drone_dock":
-			for i in range(1, state.drones.size()):
-				if not state.drone_whole(i) or not state.parts_for(i).is_empty():
-					_stand_work(i)
-					return
-			hud.note(_drone_text(), "bolt")
 		"drift_map":
 			var d := DriftScreen.new()
 			d.setup(state)
@@ -529,42 +523,10 @@ func _tea_text() -> String:
 
 ## The repair stand of drone `i`: the hand book opens.
 func _stand_work(i: int) -> void:
-	if i >= state.drones.size():
-		return
 	if room.work.begin(i):
 		hud.set_shown(false)
-		return
-	var d := state.drones[i]
-	if d["fault"] != "":
-		state.mend_drone(i)
-		UiSounds.play("mended")
-		hud.note("%s tamir edildi." % DroneData.NAMES[i], "bolt")
-	elif not (d["missing"] as Array).is_empty():
-		for p: String in (d["missing"] as Array).duplicate():
-			state.build_piece(i, p)
-		UiSounds.play("mended")
-		hud.note("%s uçmaya hazır." % DroneData.NAMES[i], "bolt")
-	elif not state.parts_for(i).is_empty():
-		var id: String = state.parts_for(i)[0]
-		state.mount_part(i, id)
-		if id == "pilot":
-			state.set_auto(i, true)
-		UiSounds.play("plug")
-		hud.note("%s takıldı." % DroneData.info(id)["name"], "bolt")
-	else:
-		hud.note(_drone_text(), "bolt")
-
-
-func _drone_text() -> String:
-	if state.drone_count() == 0:
-		return "Kendi başına uçan dron yok."
-	if state.bin_room() <= 0:
-		return "Cevher kutusu dolu, dronlar bekliyor."
-	var soon := INF
-	for i in state.drones.size():
-		if state.drone_works(i):
-			soon = minf(soon, float(state.drones[i]["trip"]))
-	return "Sıradaki taş %d saniyeye gelir." % maxi(1, ceili(soon / state.machine_speed()))
+	elif i >= state.drones.size():
+		hud.note("Üçüncü dronun yeri. %s" % ("Kutusu terminalde satılıyor." if state.sells_kit() else "Önce araştırma masasında açılması gerek."), "lock")
 
 
 ## Somebody knocks: the beacon breathes, the door's own line changes.

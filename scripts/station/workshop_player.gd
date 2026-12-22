@@ -51,7 +51,6 @@ const HINTS := {
 	"save_desk": "Yazı Masası [E]",
 	"tea_rack": "Çay Rafı [E]",
 	"crystal_reader": "Kristal Okuyucu [E]",
-	"drone_dock": "Dron Yuvaları [E]",
 	"drift_map": "Kuşak Haritası [E]",
 	"telescope": "Teleskop [E]",
 }

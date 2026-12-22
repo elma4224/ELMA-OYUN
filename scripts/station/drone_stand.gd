@@ -54,6 +54,7 @@ var away := 0.0                                 # 0 on its stand .. 1 below and 
 var crate: Node3D                               # with the pieces of a new drone; null when it is built
 var crate_at := Transform3D(Basis(Vector3.UP, deg_to_rad(24.0)), Vector3(-0.30, 0, 1.02))
 var _packed := {}                               # piece -> its meshes in the box
+var _voice: AudioStreamPlayer3D
 
 
 ## `at`: the middle of the floor tile it stands in (parent space).
@@ -247,6 +248,19 @@ func step(delta: float) -> void:
 	_ride(delta)
 
 
+func _hear(n: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if _voice == null:
+		_voice = AudioStreamPlayer3D.new()
+		_voice.bus = &"Efekt" if AudioServer.get_bus_index("Efekt") >= 0 else &"Master"
+		_voice.unit_size = 2.0
+		_voice.volume_db = -8.0
+		add_child(_voice)
+	_voice.stream = load(UiSounds.path_of(n))
+	_voice.play()
+
+
 ## Down and out, up and home: a drone on its own needs nobody. The player's own
 ## flight moves the lift itself (DroneStation).
 func _ride(delta: float) -> void:
@@ -255,6 +269,12 @@ func _ride(delta: float) -> void:
 	var want := 1.0 if model != null and not fixed and state.drone_away(index) else 0.0
 	if away == want:
 		return
+	if away == 1.0 - want:                                      # it sets off, with a stone if it comes home
+		_hear("lift")
+		if want == 1.0:
+			model.clear_cargo()
+		elif model != null and state.drones[index].has("brings"):
+			model.add_cargo(HangarProps.whole_geode(state.drones[index]["brings"]["shell"], DroneModel.STONE, 70 + index))
 	away = move_toward(away, want, delta / (LIFT_TIME * (0.5 if fixed else 1.0)))
 	lower(smoothstep(0.0, 1.0, away))
 	if model != null:

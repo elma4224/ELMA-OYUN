@@ -163,23 +163,31 @@ func test_boulders_and_the_ship_are_solid() -> bool:
 	var r := _room(state)
 	var f := r.flight
 	var ok := _launch(r)
-	var near := f.belt.rocks.filter(func(q: Dictionary) -> bool: return q["near"] and float(q["size"]) > 2.0)
-	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return DroneStation.HOME.distance_to(a["at"]) < DroneStation.HOME.distance_to(b["at"]))
-	for k in 3:
-		var rock: Dictionary = near[k]
-		var at: Vector3 = rock["at"]
-		f.at = at + (DroneStation.HOME - at).normalized() * (float(rock["size"]) * 1.7 + 3.0)
-		f.vel = Vector3.ZERO
-		var worst := INF
-		for i in 240:
-			var to := at - f.at
-			f.yaw = atan2(-to.x, -to.z)
-			f.pitch = asin(clampf(to.normalized().y, -1.0, 1.0))
-			f.wish = Vector3(0, 0, -1)
-			f.boost = true
-			f.step(STEP)
-			worst = minf(worst, float(f.belt.near(f.at, 6.0).get("d", 9.0)))
-		ok = _check(worst > DroneModel.LENGTH * 0.8, "it sinks %.2f m into boulder %d" % [DroneModel.LENGTH - worst, k]) and ok
+	for seed_value: int in [3, 0]:                             # 3: a boulder with a deep dip on the way; 0: any
+		var belt := BeltField.new()
+		f.belt.get_parent().add_child(belt)
+		belt.build("akinti", [], seed_value)
+		f.belt.queue_free()
+		f.belt = belt
+		var near := belt.rocks.filter(func(q: Dictionary) -> bool: return q["near"] and float(q["size"]) > 2.0)
+		near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return DroneStation.HOME.distance_to(a["at"]) < DroneStation.HOME.distance_to(b["at"]))
+		for k in 2:
+			var rock: Dictionary = near[k]
+			var at: Vector3 = rock["at"]
+			f.at = at + (DroneStation.HOME - at).normalized() * (float(rock["size"]) * 1.7 + 3.0)
+			while float(belt.near(f.at, 4.0).get("d", 9.0)) < 1.5:       # not out of another one
+				f.at += Vector3(0, 0.5, 0)
+			f.vel = Vector3.ZERO
+			var worst := INF
+			for i in 120:
+				var to := at - f.at
+				f.yaw = atan2(-to.x, -to.z)
+				f.pitch = asin(clampf(to.normalized().y, -1.0, 1.0))
+				f.wish = Vector3(0, 0, -1)
+				f.boost = true
+				f.step(STEP)
+				worst = minf(worst, float(belt.near(f.at, 6.0).get("d", 9.0)))
+			ok = _check(worst > DroneModel.LENGTH * 0.8, "it sinks %.2f m into boulder %d (%d)" % [DroneModel.LENGTH - worst, k, seed_value]) and ok
 	for from: Vector3 in [Vector3(0, 0, -12), Vector3(14, 0, 1), Vector3(0, 12, 0)]:
 		f.at = from
 		f.vel = Vector3.ZERO
@@ -348,4 +356,60 @@ func test_a_drone_comes_back_from_the_file() -> bool:
 		var g := GameState.from_dict(JSON.parse_string(JSON.stringify(d)))
 		ok = _check(g.drones.size() >= 1 and g.drone_whole(0), "an old game has no drone: %s" % old) and ok
 		ok = _check(g.drone_count() == old.size(), "an old game with %s has %d drones at work" % [old, g.drone_count()]) and ok
+	return ok
+
+
+## With the autopilot on a drone rides its lift down, comes home with a stone,
+## unloads and leaves again; whoever wants to work on it gets it back up.
+func test_a_drone_on_its_own_comes_and_goes() -> bool:
+	var s := GameState.new(7)
+	s.rooms = {Vector2i(-1, 0): "dron"}
+	s.flags["drone_two"] = true
+	s.bin.clear()
+	for i in 2:
+		s.add_drone()
+	s.drones[1] = DroneData.fresh()
+	s.drones[1]["parts"].append("pilot")
+	s.set_auto(1, true)
+	var r := _room(s)
+	r.work.set_process(false)
+	for k in r.rooms.stands:
+		k.set_process(false)
+	var st := r.stand_of(1)
+	var box := r.stand_of(2)
+	var ok := _check(st != null and box != null and st.model != null and box.crate != null, "the drone room lacks a stand, a drone or its box")
+	var run := func(stand: DroneStand, seconds: float) -> void:
+		for i in int(seconds / STEP):
+			stand.step(STEP)
+	run.call(st, 4.0)
+	ok = _check(st.away == 1.0 and not st.model.visible and st.lift.position.y < -1.6 and st.screen.status()[0] == "Dışarıda taş arıyor", "it does not leave: %.2f, %s" % [st.away, st.screen.status()]) and ok
+	var had := s.bin.size() + s.on_bench.size()                # the bench helps itself from the bin
+	s.tick(float(s.drones[1]["trip"]) - GameState.DRONE_REST + 1.0)
+	run.call(st, 4.0)
+	ok = _check(st.away == 0.0 and st.model.visible and st.lift.position.y == 0.0 and st.model.cargo.size() == 1 and s.bin.size() + s.on_bench.size() == had, "it does not come home with a stone") and ok
+	s.tick(GameState.DRONE_REST)
+	run.call(st, 4.0)
+	ok = _check(st.away == 1.0 and st.model.cargo.is_empty() and s.bin.size() + s.on_bench.size() == had + 1, "the stone does not reach the bin") and ok
+	# somebody wants to look at it
+	ok = _check(r.work.begin(1) and r.work.targets().is_empty(), "it cannot be called up") and ok
+	for i in int(6.0 / STEP):
+		st.step(STEP)
+		r.work.step(STEP)
+	ok = _check(st.away == 0.0 and r.work.is_still() and s.held_drone == 1 and not s.drone_away(1), "it does not stay for the work") and ok
+	r.work.leave()
+	for i in int(6.0 / STEP):
+		st.step(STEP)
+		r.work.step(STEP)
+	ok = _check(not r.work.open and s.held_drone == -1 and st.away == 1.0, "it does not go back to work") and ok
+	# a full bin keeps it at home
+	while s.bin_room() > 0:
+		s.add_geode(s.roll_geode())
+	run.call(st, 4.0)
+	ok = _check(st.away == 0.0 and st.model.cargo.is_empty() and st.screen.status()[0] == "Cevher kutusu dolu", "it flies with a full bin") and ok
+	# the box is empty once every piece is on
+	for p: String in DroneData.KIT:
+		s.build_piece(2, p)
+	box.refresh()
+	ok = _check(box.crate == null and s.drone_whole(2), "the box stays") and ok
+	r.free()
 	return ok

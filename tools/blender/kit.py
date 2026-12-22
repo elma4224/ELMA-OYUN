@@ -430,6 +430,20 @@ class Kit:
         self.parts = []
         self.stack = [Matrix.Identity(4)]
         self.rnd = random.Random(seed)
+        self.fine = 1.0
+
+    @contextmanager
+    def coarse(self, share=0.55):
+        """Fewer sides on everything round inside the block: a part made to be
+        looked at closely, lying about as one of many."""
+        was, self.fine = self.fine, self.fine * share
+        try:
+            yield self
+        finally:
+            self.fine = was
+
+    def _sides(self, n, least):
+        return max(min(n, least), int(round(n * self.fine)))
 
     # frames
     @contextmanager
@@ -529,6 +543,7 @@ class Kit:
         """Box with big rounded corners around `axis` and a small round on the caps."""
         sx, sy, sz = size
         w, h, d = {"y": (sx, sz, sy), "z": (sx, sy, sz), "x": (sz, sy, sx)}[axis]
+        k, segs = self._sides(k, 2), self._sides(segs, 1)
         return self.prism(kind, rr_pts(w, h, r, k), -d / 2, d / 2, axis, centre, bevel, segs, tint, name)
 
     def tub(self, kind, size, t=0.02, r=0.04, centre=(0, 0, 0), taper=0.0, floor=None, bevel=0.005, k=5, tint=1.0, name="Tub"):
@@ -581,6 +596,7 @@ class Kit:
         return self.add(bm, kind, name, 0.0, tint=tint)
 
     def cyl(self, kind, r1, r2, h, centre=(0, 0, 0), axis=(0, 1, 0), segs=24, bevel=0.003, bsegs=2, tint=1.0, name="Cyl"):
+        segs, bsegs = self._sides(segs, 8), self._sides(bsegs, 1)
         bm = bmesh.new()
         a = [bm.verts.new((r1 * math.cos(t), -h / 2, r1 * math.sin(t))) for t in (math.tau * i / segs for i in range(segs))]
         b = [bm.verts.new((r2 * math.cos(t), h / 2, r2 * math.sin(t))) for t in (math.tau * i / segs for i in range(segs))]
@@ -596,6 +612,9 @@ class Kit:
         """Revolves the profile [(radius, y[, corner radius])] around `axis`.
         bumps = (count, depth): a gently scalloped outline (knobs, wheels).
         A profile that ends where it starts makes a ring with an open middle."""
+        k = self._sides(k, 2)
+        if bumps is None:
+            segs = self._sides(segs, 10)
         ring = tuple(prof[0][:2]) == tuple(prof[-1][:2])
         pts = fillet(prof, k)
         bm = bmesh.new()
@@ -632,6 +651,7 @@ class Kit:
     def tube(self, kind, pts, r, segs=9, sub=6, closed=False, tint=1.0, name="Tube", rfn=None, smooth=True):
         """Round rod along a smooth path (hoses, cables, bent handles). rfn(t)
         scales the radius along the path."""
+        segs, sub = self._sides(segs, 6), self._sides(sub, 3)
         path = smooth_path(pts, sub, closed) if smooth else [Vector(p) for p in pts]
         n = len(path)
         bm = bmesh.new()
@@ -664,12 +684,14 @@ class Kit:
     def torus(self, kind, major, minor, centre=(0, 0, 0), axis=(0, 1, 0), seg=28, ring=8, tint=1.0, name="Torus"):
         b = basis_from(axis)
         c = Vector(centre)
+        seg = self._sides(seg, 14)
         pts = [c + b @ Vector((major * math.cos(math.tau * i / seg), 0, major * math.sin(math.tau * i / seg))) for i in range(seg)]
         return self.tube(kind, pts, minor, ring, 1, True, tint, name, smooth=False)
 
     def blob(self, kind, size, centre=(0, 0, 0), e1=1.0, e2=1.0, seg=24, rings=14, tint=1.0, name="Blob", rot=None, fn=None):
         """Superellipsoid: e = 1 is an ellipsoid, 0.3-0.5 a cushion or soft box.
         fn(co) may push each point around afterwards."""
+        seg, rings = self._sides(seg, 8), self._sides(rings, 5)
         bm = bmesh.new()
         p = lambda c, e: math.copysign(abs(c) ** e, c)  # noqa: E731
         rows = []

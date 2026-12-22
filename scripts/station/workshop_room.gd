@@ -504,6 +504,8 @@ func _build_player() -> void:
 	var body := PlayerBody.new()
 	body.setup(CharacterData.colours(look))
 	player.set_body(body)
+	tools.belt_changed.connect(body.carry)
+	tools.give_belt()
 	wrist = WristScreen.new()
 	wrist.setup(state)
 	add_child(wrist)

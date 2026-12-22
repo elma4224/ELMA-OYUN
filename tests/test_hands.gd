@@ -96,7 +96,6 @@ func test_hands_hold_the_tools_at_the_bench_and_follow_the_blow() -> bool:
 	var room := _room()
 	var gb := room.geode_bench
 	var hammer_home := gb.hammer.transform
-	var chisel_home := gb.chisel.transform
 	room.player.enter_mode(WorkshopPlayer.BENCH)
 	_run(room, 1.0)
 	var ok := _check(not gb.hammer.transform.is_equal_approx(hammer_home), "the hammer is in the hand")
@@ -115,12 +114,12 @@ func test_hands_hold_the_tools_at_the_bench_and_follow_the_blow() -> bool:
 		for pair: Array in [[room.hands.right, gb.hammer, "hammer"], [room.hands.left, gb.chisel, "chisel"]]:
 			var e := _grip_error(pair[0], pair[1], pair[2])
 			ok = _check(e.x < 0.001 and e.y < 0.5, "%s at %s: %.4f m, %.1f deg" % [pair[2], at, e.x, e.y]) and ok
-	# standing up puts everything back where it lay
+	# standing up they go to the belt
 	gb.hammer.transform = gb._hammer_rest
 	gb.chisel.transform = gb._chisel_rest
 	room.player.enter_mode(WorkshopPlayer.WALK)
 	_run(room, 0.2)
-	ok = _check(gb.hammer.transform.is_equal_approx(hammer_home) and gb.chisel.transform.is_equal_approx(chisel_home), "tools back on the bench") and ok
+	ok = _check(not gb.hammer.visible and not gb.chisel.visible and room.player.body.belt.tools().slice(0, 2) == ["hammer", "chisel"], "tools on the belt") and ok
 	ok = _check(room.hands._grips.is_empty(), "empty hands on foot") and ok
 	room.free()
 	return ok
@@ -129,7 +128,7 @@ func test_hands_hold_the_tools_at_the_bench_and_follow_the_blow() -> bool:
 func test_every_tool_has_a_grip_and_the_other_hand_rests() -> bool:
 	var room := _room()
 	var gb := room.geode_bench
-	var chisel_home := gb.chisel.transform
+	var chisel_home := room.tools._rest_blade
 	room.player.enter_mode(WorkshopPlayer.BENCH)
 	_run(room, 0.5)
 	var ok := true
@@ -199,5 +198,42 @@ func test_the_hand_greets_and_every_gesture_is_known() -> bool:
 		for s: Dictionary in scene["steps"]:
 			for c: Dictionary in s.get("choice", []):
 				ok = _check(c.get("hand", "wave") in ["wave", "give", "both"], "unknown gesture in “%s”" % c["text"]) and ok
+	room.free()
+	return ok
+
+
+## The tools in use hang on the belt while the player is about, and lie on the
+## bench or in the hands while the player sits there; never in both places.
+func test_the_small_tools_go_with_the_player() -> bool:
+	var room := _room()
+	var belt := room.player.body.belt
+	var t := room.tools
+	var ok := true
+	t.set_owned(["hammer"])
+	room.player.enter_mode(WorkshopPlayer.WALK)
+	_run(room, 0.6)
+	ok = _check(belt.tools() == ["hammer", "chisel"], "on the belt: %s" % [belt.tools()]) and ok
+	ok = _check(not t.nodes["hammer"].visible and not t._chisel.visible, "they lie on the bench as well") and ok
+	t.set_owned(["hammer", "mallet", "wedge", "brush", "probe", "drill"])
+	_run(room, 0.6)
+	ok = _check(belt.tools() == ["hammer", "chisel", "brush", "probe"], "bought ones are not on the belt: %s" % [belt.tools()]) and ok
+	ok = _check(t.nodes["drill"].visible and t.nodes["mallet"].visible and not t.nodes["brush"].visible, "the rail shows the wrong tools") and ok
+	room.player.enter_mode(WorkshopPlayer.BENCH)
+	_run(room, 0.8)
+	ok = _check(belt.tools().is_empty() and t.nodes["hammer"].visible and t._chisel.visible and t.nodes["brush"].visible, "the belt is not emptied at the bench: %s" % [belt.tools()]) and ok
+	ok = _check(t.choose("mallet"), "no mallet") and ok
+	_run(room, 0.8)
+	room.player.enter_mode(WorkshopPlayer.WALK)
+	_run(room, 0.8)
+	ok = _check(belt.tools().has("mallet") and not belt.tools().has("hammer") and t.nodes["hammer"].visible, "the mallet stays behind: %s" % [belt.tools()]) and ok
+	# they give way to the leg behind them and never go through it
+	for p: String in belt.hung:
+		var h: BeltTools.Hung = belt.hung[p]
+		belt.step(0.02, Basis.IDENTITY, Vector3.ZERO, {"l": Quaternion.IDENTITY, "r": Quaternion.IDENTITY})
+		ok = _check(absf(h.out) < 0.3, "%s stands off the belt" % h.id) and ok
+		var way := 1.0 if BeltTools.PLACES[p][1] < 1.2 else -1.0
+		var leg := Quaternion(Vector3.RIGHT, -0.45 * way)
+		belt.step(0.02, Basis.IDENTITY, Vector3.ZERO, {"l": leg, "r": leg})
+		ok = _check(h.out > 0.12, "%s goes through the leg: %.2f" % [h.id, h.out]) and ok
 	room.free()
 	return ok

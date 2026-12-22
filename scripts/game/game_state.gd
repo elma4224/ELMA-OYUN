@@ -705,7 +705,7 @@ func drone_works(i: int) -> bool:
 
 ## Whether drone `i` is out in the belt just now, looking for a stone by itself.
 func drone_away(i: int) -> bool:
-	return drone_works(i) and bin.size() + on_board < bin_size() and float(drones[i]["trip"]) < trip_time(i) - DRONE_REST
+	return drone_works(i) and bin.size() + on_board < bin_size() and float(drones[i]["trip"]) >= DRONE_REST
 
 
 ## How many drones collect on their own.
@@ -725,9 +725,12 @@ func _run_drones(delta: float) -> void:
 		if not drone_works(i) or bin.size() + on_board >= bin_size():
 			continue
 		d["trip"] = float(d["trip"]) - delta * machine_speed()
+		if float(d["trip"]) < DRONE_REST and not d.has("brings"):      # home: the stone lies in its cage
+			d["brings"] = roll_geode("near_eye" in d["parts"])
 		if d["trip"] <= 0.0:
 			d["trip"] = trip_time(i)
-			add_geode(roll_geode("near_eye" in d["parts"]))
+			add_geode(d["brings"])
+			d.erase("brings")
 			wear_drone(i, DroneData.WEAR_TRIP)
 
 

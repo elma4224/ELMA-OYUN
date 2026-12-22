@@ -68,7 +68,14 @@ func values() -> Array:
 	if index >= state.drones.size():
 		return ["", page, over]
 	var d := state.drones[index]
-	return [ceili(float(d["cell"]) * 100.0), d["fault"], (d["parts"] as Array).duplicate(), d["auto"], state.drone_away(index), (d["missing"] as Array).size(), index == 0 and state.drone_out, page, snappedf(amount, 0.01), over]
+	return [ceili(float(d["cell"]) * 100.0), d["fault"], (d["parts"] as Array).duplicate(), d["auto"], state.drone_away(index), (d["missing"] as Array).size(), index == 0 and state.drone_out, page, snappedf(amount, 0.01), over,
+		snappedf(_trip(), 0.02), state.bin_room() <= 0]
+
+
+## How far the next stone of a drone that flies on its own has come: 0 .. 1.
+func _trip() -> float:
+	var d := state.drones[index]
+	return clampf(1.0 - float(d["trip"]) / state.trip_time(index), 0.0, 1.0) if d["auto"] and state.drone_whole(index) else 0.0
 
 
 ## A line of the state in plain words.
@@ -85,7 +92,7 @@ func status() -> Array:
 	if state.drone_away(index):
 		return ["Dışarıda taş arıyor", WARM]
 	if d["auto"]:
-		return ["Otopilot açık", TEXT]
+		return ["Cevher kutusu dolu" if state.bin_room() <= 0 else "Otopilot açık", TEXT]
 	return ["Uçuşa hazır" if float(d["cell"]) >= 0.3 else "Şarj oluyor", TEXT]
 
 
@@ -110,6 +117,12 @@ func _draw_face() -> void:
 	var d := state.drones[index]
 	var st := status()
 	_face.draw_string(semi, Vector2(26, 122), st[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 40, st[1])
+	if d["auto"] and state.drone_whole(index):                  # nobody waits for its battery, but for its stone
+		_face.draw_string(semi, Vector2(26, 176), "SIRADAKİ TAŞ", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, TEXT)
+		_face.draw_rect(Rect2(232, 150, w - 258, 28), FAINT)
+		_face.draw_rect(Rect2(232, 150, (w - 258) * _trip(), 28), WARM)
+		_draw_parts(semi, d["parts"])
+		return
 	# battery: four cells like the lamps on the drone
 	var share: float = d["cell"]
 	_face.draw_string(semi, Vector2(26, 176), "PİL", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, TEXT)
@@ -120,17 +133,21 @@ func _draw_face() -> void:
 		if k > 0.0:
 			_face.draw_rect(Rect2(r.position, Vector2(r.size.x * k, r.size.y)), ALARM if share < 0.25 else WARM)
 	_face.draw_string(bold, Vector2(360, 176), "%%%d" % ceili(share * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 34, TEXT)
-	var y := 224.0
 	if d["fault"] != "":                                        # what one notices: the hand book starts from here
-		_face.draw_multiline_string(semi, Vector2(26, y + 4), DroneData.FAULTS[d["fault"]]["sign"], HORIZONTAL_ALIGNMENT_LEFT, w - 52.0, 36, 3, ALARM)
+		_face.draw_multiline_string(semi, Vector2(26, 228), DroneData.FAULTS[d["fault"]]["sign"], HORIZONTAL_ALIGNMENT_LEFT, w - 52.0, 36, 3, ALARM)
 		return
-	# what is mounted
-	var names: Array = (d["parts"] as Array).map(func(p: String) -> String: return DroneData.info(p)["name"])
+	_draw_parts(semi, d["parts"])
+
+
+## What is mounted.
+func _draw_parts(semi: Font, parts: Array) -> void:
+	var y := 224.0
+	var names := parts.map(func(p: String) -> String: return DroneData.info(p)["name"])
 	if names.is_empty():
 		names = ["Ek parça yok"]
 	for i in names.size():
 		var x := 26.0 + 250.0 * (i % 2)
-		_face.draw_circle(Vector2(x + 7, y - 11 + 32.0 * (i / 2)), 5.0, WARM if (d["parts"] as Array).size() > 0 else FAINT)
+		_face.draw_circle(Vector2(x + 7, y - 11 + 32.0 * (i / 2)), 5.0, FAINT if parts.is_empty() else WARM)
 		_face.draw_string(semi, Vector2(x + 24, y + 32.0 * (i / 2)), names[i], HORIZONTAL_ALIGNMENT_LEFT, 220, 30, TEXT)
 
 

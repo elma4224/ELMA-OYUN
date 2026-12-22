@@ -13,6 +13,7 @@ extends Node3D
 
 signal tool_changed(id: String)
 signal working(id: String, amount: float)     ## held tool at work, 0 .. 1 toward its end
+signal belt_changed(ids: Array)              ## what hangs on the player's belt now
 
 const MODEL := "res://assets/models/tools/bench_tools.glb"
 ## Hook of each tool on the rail (x, height) and how far the tool hangs below
@@ -55,6 +56,10 @@ const LEAN := {"brush": 60.0, "probe": 62.0, "fork": 60.0, "heat_gun": 55.0, "dr
 ## Resting beside the mat, tip toward the geode.
 const READY := Vector3(0.24, 0.1, 0.2)
 const FLY_TIME := 0.32
+## Tools that go with the player, besides hammer and chisel; and where they go
+## out of sight and come from: the player's belt behind the bench's edge.
+const POCKET := ["brush", "probe"]
+const BELT_AT := Vector3(0.20, -0.30, 0.98)
 const BRUSH_RATE := 1.5                 # cover wiped per second under the brush
 const HEAT_RATE := 1.15
 const DRILL_TIME := 1.5
@@ -74,6 +79,7 @@ var target_tone := 0.5
 var notes := 0                          # notes found on this stone
 var progress := 0.0                     # of the job in hand (drill, probe, note)
 var seated := false                     # the player sits at the bench, the tools are in the hands
+var has_belt := false                   # there is a player who takes the small tools along
 
 var _hammer: Node3D
 var _chisel: Node3D
@@ -91,6 +97,7 @@ var _sfx: ToolSfx
 var _flying := {}                       # node -> tween
 var _places := {}                       # node -> where it belongs now
 var _view: Camera3D
+var _belt: Array[String] = []
 
 
 func setup(bench: GeodeBench) -> void:
@@ -142,14 +149,37 @@ static func hook_transform(id: String, end := -1.0) -> Transform3D:
 func set_owned(list: Array) -> void:
 	owned.assign(list.filter(func(id: String) -> bool: return nodes.has(id)))
 	for id in nodes:
-		(nodes[id] as Node3D).visible = id in owned
+		(nodes[id] as Node3D).visible = id in owned and not _on_belt(nodes[id])
 	if not held in owned:
 		choose("hammer")
+	_send()
 
 
 ## The tools on the rail that the player has, in number-key order.
 func available() -> Array:
 	return ToolData.RAIL.filter(func(id: String) -> bool: return id in owned)
+
+
+## What hangs on the player's belt while nobody sits here (BeltTools).
+func carried() -> Array[String]:
+	var out: Array[String] = []
+	if has_belt and not seated:
+		out.assign([head(), blade()] + POCKET.filter(func(id: String) -> bool: return id in owned))
+	return out
+
+
+## Tells the bench that there is a player with a belt.
+func give_belt() -> void:
+	has_belt = true
+	_send()
+
+
+func _node(id: String) -> Node3D:
+	return _chisel if id == "chisel" else nodes[id]
+
+
+func _on_belt(n: Node3D) -> bool:
+	return carried().any(func(id: String) -> bool: return _node(id) == n)
 
 
 func head() -> String:
@@ -214,14 +244,28 @@ func _send() -> void:
 	else:
 		places[gb.hammer] = _rest_head if gb.hammer == _hammer else _seated_transform(gb.hammer, _rest_head)
 		places[gb.chisel] = _rest_blade if gb.chisel == _chisel else _seated_transform(gb.chisel, _rest_blade)
-	gb._hammer_rest = places[gb.hammer]
-	gb._chisel_rest = places[gb.chisel]
 	if is_touch() and seated:
 		places[nodes[held]] = ready_transform()
+	var gone := carried()
+	for i in gone.size():
+		var side := 1.0 if i % 2 == 0 else -1.0
+		places[_node(gone[i])] = Transform3D(Basis(Vector3.UP, Vector3.BACK, Vector3.RIGHT), Vector3(BELT_AT.x * side, gb.surface_y + BELT_AT.y, BELT_AT.z))
+	gb._hammer_rest = places[gb.hammer]
+	gb._chisel_rest = places[gb.chisel]
+	if gone != _belt:
+		_belt = gone
+		belt_changed.emit(gone)
 	for n: Node3D in places:
 		if not (_places.get(n, Transform3D()) as Transform3D).is_equal_approx(places[n]) or n.transform != places[n]:
 			_places[n] = places[n]
 			_fly(n, places[n])
+		else:
+			_show_tool(n)
+
+
+## A tool is seen when the player has it and it is not on the belt.
+func _show_tool(n: Node3D) -> void:
+	n.visible = not _on_belt(n) and (n == _chisel or nodes.find_key(n) in owned)
 
 
 func _on_hook_of(hook: String, everyday: Node3D) -> Transform3D:
@@ -260,7 +304,9 @@ func _fly(n: Node3D, to: Transform3D) -> void:
 		(_flying[n] as Tween).kill()
 	if gb.instant or not is_inside_tree():
 		n.transform = to
+		_show_tool(n)
 		return
+	n.visible = n == _chisel or nodes.find_key(n) in owned
 	var from := n.transform
 	var qa := from.basis.get_rotation_quaternion()
 	var qb := to.basis.get_rotation_quaternion()
@@ -268,6 +314,7 @@ func _fly(n: Node3D, to: Transform3D) -> void:
 	tw.tween_method(func(t: float) -> void:
 		n.transform = Transform3D(Basis(qa.slerp(qb, t)), from.origin.lerp(to.origin, t) + Vector3(0, 0.05, 0.05) * sin(PI * t)), 0.0, 1.0, FLY_TIME) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(_show_tool.bind(n))
 	_flying[n] = tw
 
 

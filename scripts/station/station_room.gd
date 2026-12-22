@@ -37,6 +37,7 @@ func build(p_id: String, p_cell: Vector2i, hangar: Hangar, light: RoomLight) -> 
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			_module(self, Hangar.WALLS, "CornerPost", Vector3(sx * (RoomSets.W / 2.0 - 0.1), 0, sz * (RoomSets.D / 2.0 - 0.1)))
+	_build_seals(data.get("dome", false))
 	_paint_walls(data.get("walls", Color.WHITE))
 	_build_pieces(data["pieces"], light)
 	_build_light(data, light)
@@ -62,6 +63,27 @@ func _paint_walls(col: Color) -> void:
 			_paint = m.mesh.surface_get_material(0).duplicate() as BaseMaterial3D
 			_paint.albedo_color = col
 		m.material_override = _paint
+
+
+## Strips behind the joints of walls, ceiling and floor, so that no space shows
+## through them. The doorways keep free of the ones on the floor.
+func _build_seals(with_dome: bool) -> void:
+	var g := Node3D.new()
+	g.name = "Seals"
+	add_child(g)
+	var w := RoomSets.W
+	var d := RoomSets.D
+	var free := RoomDoor.WIDTH / 2.0 - 0.06
+	for e: Array in [[Vector3(0, 0, -d / 2.0), Vector3.BACK, w, NAN], [Vector3(0, 0, d / 2.0), Vector3.FORWARD, w, 0.0],
+			[Vector3(-w / 2.0, 0, 0), Vector3.RIGHT, d, RoomSets.DOOR_AT], [Vector3(w / 2.0, 0, 0), Vector3.LEFT, d, RoomSets.DOOR_AT]]:
+		var along := Vector3.RIGHT if (e[1] as Vector3).x == 0.0 else Vector3.BACK
+		if not with_dome:
+			_hangar.seal(g, e[0] + Vector3(0, RoomSets.TOP, 0), e[1], Vector3.DOWN, e[2] + 0.3)
+		var parts := [[-e[2] / 2.0 - 0.1, e[2] / 2.0 + 0.1]]
+		if not is_nan(e[3]):
+			parts = [[-e[2] / 2.0 - 0.1, e[3] - free], [e[3] + free, e[2] / 2.0 + 0.1]]
+		for p: Array in parts:
+			_hangar.seal(g, e[0] + along * (p[0] + p[1]) / 2.0, e[1], Vector3.UP, p[1] - p[0], 0.45)
 
 
 # --- the shell --------------------------------------------------------------------
@@ -155,6 +177,7 @@ func _build_side(s: String, door: RoomDoor) -> void:
 	_columns(w, x + RoomDoor.WIDTH / 2.0, length / 2.0)
 	if door == null:
 		_module(w, RoomDoor.KIT, "DockBlank", Vector3(x, 0, 0))
+		_hangar.seal(w, Vector3(x, 0, 0), Vector3.BACK, Vector3.UP, RoomDoor.WIDTH, 0.45)
 		return
 	w.add_child(door)
 	door.position = Vector3(x, 0, 0)

@@ -8,7 +8,8 @@ the dome (scripts/station/station_rooms.gd places them).
     props_dock      door frame, door leaf, tunnel, closed dock, the signs, the dome
     props_living    storage room and bedroom
     props_growing   greenhouse and laboratory
-    props_flying    drone hangar and dome
+    props_flying    dome
+    props_drones    drone room: the chart, the rack, the repair table
     props_dress     what fills walls and floors: high shelves, garden wall, lamps, pictures, pipes, floor paint
 
 Same rules as build_hangar_props.py (axes, origins, atlas per kit): wall pieces
@@ -26,7 +27,9 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_hangar_props as P  # noqa: E402
+import build_drone as D  # noqa: E402
 import build_machines as M  # noqa: E402
+import build_stand as T  # noqa: E402
 import kit as K  # noqa: E402
 from build_hangar_props import SLATE, X, Y, Z, rx, ry, rz  # noqa: E402
 from build_machines import shard  # noqa: E402
@@ -49,6 +52,7 @@ K.W.KINDS.update({
     "paint_cream": {"c": "b9b2a2", "r": 0.82},
     "paint_orange": {"c": "b7633a", "r": 0.82},
     "paint_teal": {"c": "4c8088", "r": 0.82},
+    "kraft": {"c": "b8966a", "r": 0.93},
     "sign_depo": {"c": "c96f40", "r": 0.7},
     "sign_yatak": {"c": "a97f4e", "r": 0.7},
     "sign_sera": {"c": "5f7d4d", "r": 0.7},
@@ -1154,83 +1158,206 @@ def find_cabinet(k):
 
 # --- drone hangar ---------------------------------------------------------------------------------------------
 
-DOCK_X = (-0.80, 0.0, 0.80)
-DOCK_Y = 1.02                      # where a resting drone's feet are
+## The chart of the drone's parts: what the thing is called, what to do about it,
+## and where its number stands in the picture (shares of width and height).
+CHART = (
+    ("Göz", "Bulanık görüyorsa merceği sil.", ((0.668, 0.016),)),
+    ("Motor", "Yana çekiyorsa ızgarayı çıkar, tozu fırçala.", ((0.020, 0.465), (0.200, 0.590), (0.700, 0.250), (0.880, 0.385))),
+    ("Pil", "Çabuk bitiyorsa uçlarındaki pası sil.", ((0.195, 0.045),)),
+    ("Kablo kutusu", "Tarayıcı çalışmıyorsa fişlerin yerine bak.", ((0.492, 0.055),)),
+    ("Kollar", "Taşı zor tutuyorsa ekleme yağ damlat.", ((0.900, 0.575),)),
+    ("Sepet", "Üç taş alır. Uzun sepete beş taş sığar.", ((0.800, 0.900),)),
+)
 
 
-def drone_dock(k):
-    """Three charging nests side by side: number, cradle, cable, battery
-    drawers below (wall piece, 2.52 m wide)."""
-    w, h, d = 2.52, 1.96, 0.62
-    k.rbox("navy", (w - 0.08, 0.08, d - 0.10), (0, 0.04, d / 2 - 0.02), r=0.04, bevel=0.010)
-    k.rbox("cream", (w, 0.72, d - 0.06), (0, 0.44, (d - 0.06) / 2), r=0.07, bevel=0.018, segs=3)
-    k.rbox("navy", (w - 0.06, 1.12, 0.06), (0, 1.36, 0.032), r=0.08, axis="z", bevel=0.012)
-    k.rbox("cream", (w, 0.10, 0.34), (0, h - 0.03, 0.17), r=0.06, bevel=0.022, segs=3)
-    k.box("orange", (w - 0.14, 0.018, 0.012), (0, h - 0.045, 0.342), 0.004)
-    for i, x in enumerate(DOCK_X):
-        k.decal(k.sheet.draw(170, 170, _nest_art(i + 1)), (0.30, 0.30), (x, 1.62, 0.0632), Z, Y, "navy", r=0.02)
-        # cradle: two padded arms on a plate
-        k.rbox("slate", (0.44, 0.045, 0.42), (x, DOCK_Y - 0.150, 0.33), r=0.06, bevel=0.012)
-        k.cyl("steel_mid", 0.05, 0.07, 0.07, (x, DOCK_Y - 0.195, 0.33), Y, 26, 0.008)
-        for sx in (-1, 1):
-            k.tube("orange", [(x + sx * 0.10, DOCK_Y - 0.135, 0.33), (x + sx * 0.17, DOCK_Y - 0.105, 0.33), (x + sx * 0.20, DOCK_Y - 0.045, 0.33)], 0.018, 12, 7)
-            k.tube("rubber", [(x + sx * 0.20, DOCK_Y - 0.030, 0.20), (x + sx * 0.20, DOCK_Y - 0.030, 0.46)], 0.022, 12, 1, smooth=False)
-        k.rbox("charcoal", (0.10, 0.05, 0.04), (x, DOCK_Y - 0.105, 0.50), r=0.012, bevel=0.005)
-        k.box("glow_green" if i != 1 else "glow_yellow", (0.060, 0.012, 0.006), (x, DOCK_Y - 0.100, 0.522), 0.002)
-        # charging cable from the top
-        k.cable([(x + 0.24, h - 0.09, 0.14), (x + 0.27, 1.55, 0.13), (x + 0.24, 1.24, 0.16), (x + 0.27, 1.02, 0.26), (x + 0.20, 0.90, 0.30)], 0.010, "cloth_orange" if i % 2 == 0 else "rubber")
-        k.cyl("slate", 0.024, 0.020, 0.05, (x + 0.24, h - 0.10, 0.14), Y, 18, 0.004)
-        # battery drawer
-        k.rbox("cream_soft", (0.70, 0.40, 0.024), (x, 0.46, d - 0.052), r=0.04, axis="z", bevel=0.007)
-        k.handle("charcoal", (x - 0.09, 0.585, d - 0.040), (x + 0.09, 0.585, d - 0.040), (0, 0, 0.034), 0.009)
-        for q in range(4):
-            on = q < (4, 2, 3)[i]
-            k.rbox("glow_green" if on else "screen_off", (0.085, 0.045, 0.010), (x - 0.165 + q * 0.11, 0.40, d - 0.037), r=0.010, axis="z", bevel=0.003)
-        k.decal(k.sheet.draw(200, 44, K.stencil("PİL %d" % (i + 1), INK)), (0.20, 0.044), (x, 0.50, d - 0.0395), Z, Y, "cream_soft")
+def _disc(d, x, y, r, n):
+    d.ellipse((x - r, y - r, x + r, y + r), fill=INK)
+    K.text_fit(d, (x - r * 0.62, y - r * 0.62, x + r * 0.62, y + r * 0.62), str(n), "BarlowCondensed-Bold", CREAM, "mm")
 
 
-def _nest_art(n):
-    def fn(d, w, h, im):
-        d.ellipse((w * 0.06, h * 0.06, w * 0.94, h * 0.94), outline=ORANGE, width=int(h * 0.05))
-        K.text_fit(d, (w * 0.2, h * 0.16, w * 0.8, h * 0.84), str(n), "BarlowCondensed-Bold", CREAM, "mm")
-    return fn
+def chart_art(d, w, h, im):
+    d.rectangle((0, 0, w, h), fill="#ece3cf")
+    e, lw = w * 0.016, max(2, int(h * 0.0035))
+    d.rectangle((e, e, w - e, h - e), outline=INK, width=lw)
+    K.text_fit(d, (w * 0.042, h * 0.055, w * 0.60, h * 0.150), "DRONUN PARÇALARI", "BarlowCondensed-Bold", INK, "lm")
+    bs = int(h * 0.085)
+    badge = Image.new("RGBA", (bs, bs), (0, 0, 0, 0))
+    K.eclipse(INK)(ImageDraw.Draw(badge), bs, bs, badge)
+    im.alpha_composite(badge, (int(w * 0.958 - bs), int(h * 0.058)))
+    d.line((w * 0.042, h * 0.178, w * 0.958, h * 0.178), fill=INK, width=lw)
+    # the drone pulled apart; its name is written where the small print loses it
+    x0, y0, x1, y1 = w * 0.040, h * 0.215, w * 0.640, h * 0.945
+    pic = Image.open(os.path.join(K.PICS, "drone_chart.png")).convert("RGBA")
+    pic = pic.crop(pic.getchannel("A").point(lambda q: 255 if q > 40 else 0).getbbox())
+    q = min((x1 - x0) / pic.width, (y1 - y0) / pic.height)
+    pw, ph = pic.width * q, pic.height * q
+    px, py = (x0 + x1 - pw) / 2, (y0 + y1 - ph) / 2
+    im.alpha_composite(pic.resize((round(pw), round(ph)), Image.LANCZOS), (round(px), round(py)))
+    name = Image.new("RGBA", (int(pw * 0.060), int(ph * 0.040)), (222, 212, 193, 255))
+    K.text_fit(ImageDraw.Draw(name), (name.width * 0.04, 0, name.width * 0.96, name.height), "EKLİPS", "BarlowCondensed-Bold", INK, "mm")
+    name = name.rotate(9, expand=True, resample=Image.BICUBIC)
+    im.alpha_composite(name, (round(px + pw * 0.6525 - name.width / 2), round(py + ph * 0.3440 - name.height / 2)))
+    # from the lid to the box it belongs on
+    for i in range(7):
+        t = 0.10 + i * 0.13
+        ax, ay = px + pw * (0.415 + 0.010 * t), py + ph * (0.185 + 0.085 * t)
+        d.ellipse((ax - lw, ay - lw, ax + lw, ay + lw), fill=INK)
+    r = h * 0.0235
+    for n, (_, _, at) in enumerate(CHART):
+        for u, v in at:
+            _disc(d, px + pw * u, py + ph * v, r, n + 1)
+    # the list
+    top, step = h * 0.215, h * 0.1235
+    f1, f2 = K.font("BarlowCondensed-Bold", h * 0.052), K.font("Barlow-Medium", h * 0.0300)
+    for n, (what, tip, _) in enumerate(CHART):
+        y = top + n * step
+        _disc(d, w * 0.664, y + h * 0.030, r * 1.12, n + 1)
+        d.text((w * 0.690, y + h * 0.050), what, font=f1, fill=INK, anchor="ls")
+        words, lines = tip.split(" "), [""]
+        for t in words:
+            longer = (lines[-1] + " " + t).strip()
+            if d.textlength(longer, font=f2) > w * 0.270:
+                lines.append(t)
+            else:
+                lines[-1] = longer
+        for i, t in enumerate(lines):
+            d.text((w * 0.690, y + h * (0.0835 + 0.0335 * i)), t, font=f2, fill=INK, anchor="ls")
 
 
-def launch_hatch(k):
-    """Round iris in the outer wall and the short rail the drones leave on."""
-    y, R = 1.42, 0.78
-    k.lathe("cream", [(R - 0.02, 0.0), (R + 0.20, 0.0), (R + 0.20, 0.06, 0.02), (R + 0.09, 0.17, 0.04), (R - 0.02, 0.17, 0.015), (R - 0.02, 0.0)], (0, y, 0), Z, 72, name="Ring", k=5)
-    k.torus("orange", R + 0.115, 0.014, (0, y, 0.145), Z, 72, 8)
-    k.cyl("gasket", R, R, 0.02, (0, y, 0.012), Z, 64, 0.0, name="Dark")
-    for i in range(12):
-        a = TAU * i / 12 + 0.13
-        k.bolt((math.cos(a) * (R + 0.155), y + math.sin(a) * (R + 0.155), 0.070), Z, 0.017, 0.012)
-    n = 8
-    for i in range(n):
-        with k.at((0, y, 0.040 + 0.0045 * (i % 2)), roll=i * 360 / n):
-            pts = [(0.02, -0.02), (R * 0.98, -0.30), (R * 1.0, 0.05), (R * 0.86, 0.36), (0.30, 0.20)]
-            k.prism("steel_mid" if i % 2 else "slate", K.fillet([(px, py, 0.03) for px, py in pts]), -0.006, 0.006, "z", bevel=0.003, name="Blade")
-    k.cyl("orange", 0.06, 0.05, 0.03, (0, y, 0.066), Z, 30, 0.006)
-    k.decal(k.sheet.draw(520, 60, K.stencil("DRON ÇIKIŞI", INK)), (0.62, 0.072), (0, y + R + 0.30, 0.0305), Z, Y, "cream")
-    k.rbox("cream", (0.74, 0.12, 0.03), (0, y + R + 0.30, 0.015), r=0.03, axis="z", bevel=0.007)
-    # signal lamps
-    for sx in (-1, 1):
-        k.lathe("slate", [(0, 0), (0.06, 0, 0.004), (0.055, 0.03, 0.008), (0, 0.032)], (sx * 0.98, y + 0.62, 0.0), Z, 26, k=2)
-        k.lathe("glow_yellow", [(0.040, 0.0), (0.038, 0.03, 0.014), (0, 0.045)], (sx * 0.98, y + 0.62, 0.032), Z, 24, k=4)
-    # the rail and its legs
-    for sx in (-1, 1):
-        k.rbox("orange", (0.055, 0.07, 1.30), (sx * 0.24, y - 0.56, 0.72), r=0.015, axis="z", bevel=0.007)
-        for z in (0.30, 1.22):
-            k.rbox("slate", (0.05, y - 0.60, 0.05), (sx * 0.24, (y - 0.60) / 2, z), r=0.012, bevel=0.005)
-            k.rbox("rubber", (0.10, 0.02, 0.10), (sx * 0.24, 0.010, z), r=0.02, bevel=0.005)
+def parts_chart(k):
+    """The wall chart over the way between the two lifts: it rolls down from
+    its case like a map in a school, a lamp shines on it."""
+    w, h, top = 1.72, 1.13, 2.36
+    k.cyl("navy", 0.062, 0.062, w + 0.10, (0, top + 0.055, 0.078), X, 32, 0.010, name="Case")
+    for s in (-1, 1):
+        k.lathe("orange", [(0, 0), (0.070, 0, 0.010), (0.070, 0.045, 0.012), (0, 0.045)], (s * (w / 2 + 0.040), top + 0.055, 0.078), (s, 0, 0), 32, k=3, name="Cap")
+        k.rbox("slate", (0.050, 0.150, 0.020), (s * (w / 2 - 0.16), top + 0.075, 0.012), r=0.014, axis="z", bevel=0.005)
+        k.tube("slate", [(s * (w / 2 - 0.16), top + 0.006, 0.018), (s * (w / 2 - 0.16), top - 0.012, 0.070), (s * (w / 2 - 0.16), top + 0.020, 0.140), (s * (w / 2 - 0.16), top + 0.075, 0.150)], 0.0085, 9, 6, name="Hook")
+        k.bolt((s * (w / 2 - 0.16), top + 0.130, 0.022), Z, 0.008)
+        k.bolt((s * (w / 2 - 0.16), top + 0.020, 0.022), Z, 0.008)
+    # the cloth, its rod, the ring it is pulled by
+    k.rbox("cloth_cream", (w, h + 0.04, 0.005), (0, top - h / 2, 0.034), r=0.004, axis="z", bevel=0.001)
+    k.decal(k.sheet.draw(1560, 1025, chart_art), (w, h), (0, top - h / 2 - 0.004, 0.0366), Z, Y, "cloth_cream")
+    k.cyl("wood", 0.017, 0.017, w + 0.02, (0, top - h - 0.026, 0.036), X, 20, 0.004, name="Rod")
+    for s in (-1, 1):
+        k.lathe("orange", [(0, 0), (0.024, 0, 0.004), (0.024, 0.026, 0.006), (0, 0.028)], (s * (w / 2 + 0.006), top - h - 0.026, 0.036), (s, 0, 0), 20, k=3)
+    k.rbox("cloth_orange", (0.026, 0.080, 0.0035), (0, top - h - 0.056, 0.0545), r=0.004, axis="z", bevel=0.001)
+    k.torus("brass", 0.026, 0.0045, (0, top - h - 0.114, 0.052), Z, 28, 8)
+    # picture lamp on two bent arms
+    y = top + 0.30
+    for s in (-1, 1):
+        k.cyl("brass", 0.022, 0.022, 0.012, (s * 0.30, y, 0.006), Z, 20, 0.003)
+        k.tube("brass", [(s * 0.30, y, 0.008), (s * 0.30, y + 0.035, 0.11), (s * 0.30, y + 0.015, 0.25), (s * 0.30, y - 0.030, 0.300)], 0.0075, 10, 5)
+    k.lathe("navy", [(0.030, -0.40), (0.048, -0.40, 0.006), (0.048, 0.40, 0.006), (0.030, 0.40)], (0, y - 0.040, 0.300), X, 28, k=2, name="Shade")
+    k.rbox("glow_warm", (0.74, 0.012, 0.030), (0, y - 0.088, 0.298), r=0.005, axis="x", bevel=0.002)
+
+
+def _bin_front(text):
+    return lambda d, w, h, im: K.text_fit(d, (w * 0.05, h * 0.08, w * 0.95, h * 0.92), text, "BarlowCondensed-Bold", INK, "mm", like=("SÜZGEÇ",))
+
+
+def parts_rack(k):
+    """What the drones need, on one rack (wall piece, 2.10 m wide): a cage and
+    motors below, small things in bins, batteries on the charger at hand height."""
+    w, d = 2.10, 0.46
+    for x in (-w / 2 + 0.03, 0.0, w / 2 - 0.03):
+        for z in (0.035, d - 0.035):
+            k.rbox("navy", (0.050, 1.98, 0.050), (x, 0.99, z), r=0.010, bevel=0.005)
+        for y in (0.10, 0.60, 1.78):
+            k.box("navy", (0.036, 0.030, d - 0.10), (x, y - 0.016, d / 2), 0.004)
+    for y in (0.10, 0.60, 1.78):
+        k.rbox("cream", (w + 0.02, 0.034, d), (0, y + 0.017, d / 2), r=0.020, bevel=0.007)
+        k.rbox("orange", (w - 0.02, 0.014, 0.010), (0, y + 0.017, d + 0.002), r=0.004, axis="z", bevel=0.002)
+    for x in (-w / 2 + 0.03, 0.0, w / 2 - 0.03):
+        for z in (0.035, d - 0.035):
+            k.cyl("rubber", 0.032, 0.028, 0.022, (x, 0.011, z), Y, 20, 0.004)
+    # bottom shelf: a spare cage, two motors in a padded tray
+    with k.at((-0.55, 0.134 + 0.272, 0.235), yaw=90), k.coarse():
+        D.drone_cage(k)
+    k.rbox("slate", (0.80, 0.10, 0.36), (0.53, 0.134 + 0.050, 0.235), r=0.030, bevel=0.010)
+    k.rbox("cloth_orange", (0.74, 0.012, 0.30), (0.53, 0.134 + 0.100, 0.235), r=0.024, bevel=0.003, tint=0.92)
+    for i, (x, roll, grill) in enumerate(((0.30, 0.0, True), (0.53, 180.0, False), (0.76, 0.0, True))):
+        with k.at((x, 0.134 + 0.176, 0.215), roll=roll), k.coarse():
+            D.drone_jet(k)
+            if grill:
+                with k.at((0, 0, 0.112)):
+                    D.jet_grill(k)
+    # second shelf: open bins with a word on each
+    for i, (x, kind, word) in enumerate(((-0.78, "orange", "ÇENE"), (-0.28, "cream_soft", "IZGARA"), (0.28, "navy_soft", "SÜZGEÇ"), (0.78, "orange", "GÖZ"))):
+        y = 0.634
+        _open_bin(k, kind, x, y)
+        k.rbox("cream", (0.19, 0.056, 0.006), (x, y + 0.072, 0.4185), r=0.010, axis="z", bevel=0.002)
+        k.decal(k.sheet.draw(300, 84, _bin_front(word)), (0.176, 0.049), (x, y + 0.072, 0.4218), Z, Y, "cream")
+    y = 0.650
+    for i, (dx, z, yaw) in enumerate(((-0.10, 0.17, 12), (0.02, 0.21, -8), (0.12, 0.16, 20))):
+        with k.at((-0.78 + dx, y + 0.055 + 0.03 * i, z + 0.10), yaw=yaw, pitch=16), k.coarse():
+            D.jaw(k, 1 if i % 2 else -1)
     for i in range(5):
-        k.box("steel_mid", (0.44, 0.022, 0.05), (0, y - 0.555, 0.22 + i * 0.25), 0.005)
-    k.rbox("charcoal", (0.30, 0.05, 0.20), (0, y - 0.515, 1.10), r=0.03, bevel=0.010)
-    k.rbox("rubber", (0.24, 0.02, 0.16), (0, y - 0.485, 1.10), r=0.03, bevel=0.006)
+        with k.at((-0.28 + (-0.09, 0.08, -0.03, 0.10, -0.10)[i], y + 0.018 + 0.020 * i, 0.24 + (0.02, -0.03, 0.05, 0.04, -0.05)[i]), pitch=-90 + (4, -7, 6, -4, 9)[i], roll=(5, -9, 14, 0, -6)[i]), k.coarse(0.5):
+            D.jet_grill(k)
+    for i in range(4):
+        with k.at((0.28 + (-0.10, 0.07, -0.04, 0.10)[i], y + 0.092 + 0.022 * i, 0.24 + (0.03, -0.04, -0.03, 0.05)[i]), pitch=90 + (6, -8, 10, -5)[i]), k.coarse(0.5):
+            D.jet_guard(k)
+    for i, (dx, z, yaw) in enumerate(((-0.10, 0.20, 160), (0.07, 0.26, 205))):
+        with k.at((0.78 + dx, y + 0.012, z), yaw=yaw), k.coarse():
+            D.drone_eye(k)
+            if i:
+                with k.at((0, 0.036, -0.060)):
+                    D.eye_lens(k)
+    # the charger: four nests, one of them empty
+    y0 = 1.02
+    k.rbox("cream", (w - 0.02, 0.46, 0.13), (0, y0 + 0.23, 0.085), r=0.050, axis="z", bevel=0.014, segs=3)
+    k.rbox("navy", (w - 0.16, 0.30, 0.018), (0, y0 + 0.205, 0.152), r=0.036, axis="z", bevel=0.006)
+    k.decal(k.sheet.draw(360, 78, K.stencil("PİLLER", INK)), (0.30, 0.065), (-0.80, y0 + 0.402, 0.1507), Z, Y, "cream")
+    k.box("orange", (1.18, 0.010, 0.006), (0.37, y0 + 0.402, 0.151), 0.002)
+    for i, x in enumerate((-0.735, -0.245, 0.245, 0.735)):
+        k.rbox("slate", (0.300, 0.200, 0.022), (x, y0 + 0.205, 0.168), r=0.030, axis="z", bevel=0.006)
+        k.rbox("cream_dark", (0.300, 0.030, 0.130), (x, y0 + 0.098, 0.225), r=0.012, bevel=0.006)
+        if i != 2:
+            with k.at((x, y0 + 0.205, 0.182)), k.coarse(0.7):
+                D.drone_cell(k)
+                on = (4, 4, 0, 2)[i]
+                for q in range(4):
+                    with k.at((-0.057 + q * 0.038, -0.026, 0.120)):
+                        k.rbox("glow_green" if q < on else "screen_off", (0.030, 0.024, 0.005), (0, 0, 0.0025), r=0.005, axis="z", bevel=0.0018)
+                with k.at((0, 0.0775, 0.062)):
+                    D.drone_latch(k)
+        else:
+            k.rbox("gasket", (0.250, 0.150, 0.008), (x, y0 + 0.205, 0.180), r=0.036, axis="z", bevel=0.002)
+            for cx in (-0.050, 0.0, 0.050):
+                k.rbox("gold", (0.018, 0.018, 0.008), (x + cx, y0 + 0.223, 0.186), r=0.004, axis="z", bevel=0.001)
+        k.lathe("glow_green" if i < 2 else "glow_yellow" if i == 3 else "screen_off", [(0.013, 0), (0.012, 0.008, 0.004), (0, 0.012)], (x + 0.112, y0 + 0.345, 0.150), Z, 18, k=3)
+    k.cable([(w / 2 - 0.10, y0 + 0.02, 0.075), (w / 2 - 0.085, 0.86, 0.060), (w / 2 - 0.095, 0.40, 0.055), (w / 2 - 0.080, 0.16, 0.040)], 0.010, "cloth_orange")
+    # top shelf: cowls, a coil of cable, a box
+    y = 1.814
+    for x, roll in ((-0.86, 0), (-0.66, 45)):
+        with k.at((x, y + 0.104, 0.23), roll=roll), k.coarse(0.6):
+            D.jet_strong(k)
+    for i in range(4):
+        k.torus("cloth_orange", 0.118 - 0.004 * (i % 2), 0.012, (-0.22, y + 0.014 + i * 0.021, 0.23), Y, 40, 8)
+    k.rbox("kraft", (0.52, 0.24, 0.32), (0.34, y + 0.120, 0.225), r=0.010, bevel=0.006)
+    k.box("cream_dark", (0.060, 0.244, 0.324), (0.34, y + 0.120, 0.225), 0.002)
+    for sx in (-1, 1):
+        k.decal(k.sheet.draw(300, 96, K.stencil(("YEDEK", "GÖVDE")[(sx + 1) // 2], INK, like=("GÖVDE",))), (0.17, 0.054), (0.34 + sx * 0.142, y + 0.125, 0.3857), Z, Y, "kraft")
+    k.rbox("navy_soft", (0.30, 0.16, 0.28), (0.82, y + 0.080, 0.23), r=0.030, bevel=0.010)
+    k.rbox("orange", (0.31, 0.030, 0.29), (0.82, y + 0.150, 0.23), r=0.030, bevel=0.008)
+    k.handle("charcoal", (0.76, y + 0.164, 0.23), (0.88, y + 0.164, 0.23), (0, 0.034, 0), 0.008)
+
+
+def _open_bin(k, kind, x, y):
+    """A bin with a low front; the things in it can be seen."""
+    w, h, d, z = 0.42, 0.17, 0.34, 0.245
+    t = 0.012
+    k.rbox(kind, (w, t, d), (x, y + t / 2, z), r=0.020, bevel=0.004)
+    k.rbox(kind, (w, h, t), (x, y + h / 2, z - d / 2 + t / 2), r=0.016, axis="z", bevel=0.004)
+    k.rbox(kind, (w, h * 0.70, t), (x, y + h * 0.35, z + d / 2 - t / 2), r=0.016, axis="z", bevel=0.004)
+    for s in (-1, 1):
+        k.prism(kind, K.fillet([(-d / 2, 0.0, 0.006), (d / 2, 0.0, 0.006), (d / 2, h * 0.70, 0.016), (d / 2 - 0.10, h, 0.030), (-d / 2, h, 0.014)]), x + s * (w / 2 - t / 2) - t / 2, x + s * (w / 2 - t / 2) + t / 2, "x", (0, y, z), 0.004, 2, name="Side")
 
 
 def drone_bench(k):
-    """Repair table: a drone shell without its lid, blades on the wall board."""
+    """Table for small repairs: a motor in a clamp with its grill off, a scanner
+    head taken apart, an arm; behind it the board with the tools."""
     w, d, h = 1.46, 0.66, 0.90
     for sx in (-1, 1):
         k.rbox("slate", (0.06, h - 0.05, d - 0.10), (sx * (w / 2 - 0.09), (h - 0.05) / 2, d / 2), r=0.02, bevel=0.007)
@@ -1240,45 +1367,69 @@ def drone_bench(k):
         k.rbox("orange", (0.12, 0.016, 0.016), (-0.34, 0.755 - i * 0.137, d - 0.040), r=0.006, axis="z", bevel=0.003)
     k.box("slate", (w - 0.24, 0.04, 0.04), (0, 0.20, 0.12), 0.006)
     k.rbox("wood", (w, 0.05, d), (0, h - 0.025, d / 2), r=0.05, bevel=0.012, segs=3)
-    k.rbox("rubber", (0.72, 0.008, 0.42), (0.10, h + 0.003, 0.36), r=0.03, bevel=0.002)
-    # the open drone
-    with k.at((0.10, h + 0.008, 0.36), yaw=22):
-        k.lathe("cream", [(0, 0.02), (0.11, 0.02, 0.02), (0.150, 0.065, 0.02), (0.146, 0.092), (0.136, 0.090), (0.105, 0.040, 0.01), (0, 0.038)], (0, 0, 0), Y, 40, k=4)
-        k.torus("orange", 0.143, 0.008, (0, 0.092, 0), Y, 40, 8)
-        k.rbox("powder_green", (0.13, 0.008, 0.09), (0, 0.062, 0), r=0.008, bevel=0.002)
-        for i in range(5):
-            k.rbox(("charcoal", "copper", "brass", "slate", "charcoal")[i], (0.022, 0.014, 0.018), (-0.048 + i * 0.024, 0.073, 0.012 * (-1) ** i), r=0.003, bevel=0.002, segs=1)
-        for i in range(4):
-            a = TAU * i / 4 + TAU / 8
-            k.tube("slate", [(math.cos(a) * 0.12, 0.060, math.sin(a) * 0.12), (math.cos(a) * 0.20, 0.070, math.sin(a) * 0.20)], 0.011, 10, 3)
-            if i != 1:
-                k.lathe("charcoal", [(0, 0.0), (0.026, 0.0, 0.004), (0.026, 0.040, 0.006), (0, 0.044)], (math.cos(a) * 0.215, 0.050, math.sin(a) * 0.215), Y, 22, k=2)
-        for i in range(3):
-            k.cable([(0.03 * i - 0.03, 0.075, 0.03), (0.06 * i - 0.04, 0.12, 0.09), (0.07 * i, 0.07, 0.17), (0.05 * i + 0.02, 0.004, 0.22)], 0.0032, ("cloth_orange", "powder_blue", "powder_amber")[i])
-    k.lathe("cream", [(0.142, 0.0), (0.138, 0.03, 0.02), (0.07, 0.062, 0.03), (0, 0.068)], (0.50, h, 0.44), Y, 36, k=5)
-    # soldering iron, a coil of tin, screws in a dish
-    k.rbox("slate", (0.11, 0.07, 0.13), (-0.54, h + 0.035, 0.20), r=0.02, bevel=0.007)
-    k.cyl("glow_heat", 0.007, 0.007, 0.006, (-0.54, h + 0.05, 0.267), Z, 12, 0.0)
-    k.coil("steel_soft", (-0.38, h + 0.045, 0.20), 0.030, 0.005, 2, (0.35, 1, 0.2))
-    k.tube("orange", [(-0.52, h + 0.086, 0.17), (-0.44, h + 0.13, 0.13)], 0.011, 10, 1, smooth=False)
-    k.tube("steel_soft", [(-0.44, h + 0.13, 0.13), (-0.405, h + 0.150, 0.112)], 0.004, 8, 1, smooth=False)
-    k.lathe("steel_soft", [(0, 0.002), (0.042, 0.002, 0.004), (0.052, 0.018), (0.049, 0.018), (0.039, 0.006), (0, 0.005)], (-0.50, h, 0.44), Y, 24, k=2)
-    # board with blades
+    k.rbox("rubber", (0.84, 0.008, 0.44), (0.06, h + 0.003, 0.37), r=0.03, bevel=0.002)
+    # a motor in a padded clamp, its bell to the light; grill and dust beside it
+    m = h + 0.007
+    k.lathe("slate", [(0, 0), (0.075, 0, 0.006), (0.070, 0.022, 0.008), (0.026, 0.030, 0.008), (0.020, 0.075, 0.004), (0, 0.075)], (-0.16, m, 0.37), Y, 34, k=3)
+    k.tube("orange", [(-0.236, m + 0.140, 0.37), (-0.234, m + 0.095, 0.37), (-0.16, m + 0.070, 0.37), (-0.086, m + 0.095, 0.37), (-0.084, m + 0.140, 0.37)], 0.011, 10, 8, name="Clamp")
+    with k.at((-0.16, m + 0.150, 0.37), yaw=24, pitch=-34):
+        D.drone_jet(k)
+    with k.at((0.035, m + 0.005, 0.47), pitch=-90, roll=20):
+        D.jet_grill(k)
+    for i in range(16):
+        a, r = k.rnd.uniform(0, TAU), 0.055 * k.rnd.random() ** 0.6
+        q = k.rnd.uniform(0.006, 0.014)
+        k.blob("dust_rock", (q, q * 0.7, q), (-0.045 + math.cos(a) * r, m + q * 0.28, 0.515 + math.sin(a) * r * 0.6), 0.8, 0.8, 10, 7, tint=k.rnd.uniform(0.8, 1.1), name="Grit")
+    # a scanner head and its lens on a cloth
+    k.rbox("cloth_orange", (0.30, 0.005, 0.24), (0.30, m + 0.002, 0.40), r=0.02, bevel=0.001, tint=0.95)
+    with k.at((0.255, m + 0.010, 0.37), yaw=158):
+        D.drone_eye(k)
+    with k.at((0.385, m + 0.005, 0.455), pitch=-90):
+        D.eye_lens(k)
+    # an arm, stretched out
+    with k.at((0.52, m + 0.019, 0.24), yaw=196):
+        D.arm(k, 1)
+        with k.at((0, 0, -D.FORE), yaw=32):
+            D.jaw(k, 1)
+    # oil can, cloth and a dish of screws
+    with k.at((-0.40, h + 0.036, 0.40), yaw=-38), k.at(pitch=-52), k.at((0, -0.020, -0.030)):
+        T.drone_oil(k)
+    k.lathe("steel_soft", [(0, 0.002), (0.042, 0.002, 0.004), (0.052, 0.018), (0.049, 0.018), (0.039, 0.006), (0, 0.005)], (-0.53, h, 0.50), Y, 24, k=2)
+    for i in range(5):
+        with k.at((-0.53 + 0.020 * math.cos(i * 1.3), h + 0.010, 0.50 + 0.020 * math.sin(i * 1.3)), yaw=i * 70, pitch=80), k.coarse(0.5):
+            D.drone_screw(k)
+    # the board: every tool and part has its painted shadow
     k.rbox("cream", (w - 0.06, 0.62, 0.03), (0, h + 0.50, 0.016), r=0.05, axis="z", bevel=0.009)
-    k.rbox("cloth_orange", (w - 0.16, 0.52, 0.010), (0, h + 0.50, 0.032), r=0.03, axis="z", bevel=0.002, tint=0.94)
+    k.rbox("cloth_orange", (w - 0.16, 0.50, 0.010), (0, h + 0.485, 0.032), r=0.03, axis="z", bevel=0.002, tint=0.94)
+    for i, (x, piece) in enumerate(((-0.50, "grill"), (-0.29, "guard"), (-0.06, "strong"))):
+        k.cyl("navy", 0.094, 0.094, 0.0016, (x, h + 0.545, 0.0375), Z, 40, 0.0, name="Shadow")
+        k.tube("steel_soft", [(x, h + 0.620, 0.036), (x, h + 0.620, 0.090), (x, h + 0.628, 0.096)], 0.0050, 8, 2)
+        if piece == "grill":
+            with k.at((x, h + 0.545, 0.048)), k.coarse(0.7):
+                D.jet_grill(k)
+        elif piece == "guard":
+            with k.at((x, h + 0.550, 0.118 - 0.170), yaw=180), k.coarse(0.7):
+                D.jet_guard(k)
+        else:
+            with k.at((x, h + 0.535, 0.042 + 0.078), roll=45), k.coarse(0.7):
+                D.jet_strong(k)
+    for i, (x, tool) in enumerate(((0.19, T.drone_driver), (0.31, T.drone_brush))):
+        k.tube("steel_soft", [(x, h + 0.700, 0.036), (x, h + 0.700, 0.062)], 0.0045, 8, 1, smooth=False)
+        with k.at((x, h + 0.545, 0.062)):
+            tool(k)
+    # lower row: two jaws, a ring of thin cable, a roll of tape
+    y = h + 0.375
+    for x, side in ((-0.52, 1), (-0.42, -1)):
+        k.tube("steel_soft", [(x, y + 0.012, 0.036), (x, y + 0.012, 0.074), (x, y + 0.020, 0.080)], 0.0045, 8, 2)
+        with k.at((x, y, 0.058), pitch=-90), k.coarse(0.7):
+            D.jaw(k, side)
+    k.tube("steel_soft", [(-0.18, y + 0.030, 0.036), (-0.18, y + 0.030, 0.082), (-0.18, y + 0.038, 0.088)], 0.0045, 8, 2)
     for i in range(3):
-        x = -0.44 + i * 0.30
-        for q in range(3 if i != 1 else 2):
-            a = q * (TAU / 3 if i != 1 else math.pi) + i * 0.4 + 0.3
-            with k.at((x, h + 0.54, 0.045), roll=math.degrees(a)):
-                k.prism(("orange", "cream", "navy")[i], K.fillet([(0.015, -0.010, 0.0), (0.085, -0.030, 0.012), (0.118, -0.006, 0.010), (0.10, 0.016, 0.01), (0.015, 0.012, 0.0)]), -0.003, 0.003, "z", bevel=0.001, segs=1)
-        k.cyl("charcoal", 0.020, 0.018, 0.018, (x, h + 0.54, 0.046), Z, 20, 0.004)
-    for i, (kind, ln) in enumerate((("orange", 0.24), ("navy", 0.20), ("wood", 0.17))):
-        x = 0.44 + i * 0.055
-        k.tube("steel_soft", [(x, h + 0.62, 0.05), (x, h + 0.62 - ln * 0.55, 0.05)], 0.0055, 8, 1, smooth=False)
-        k.tube(kind, [(x, h + 0.62, 0.05), (x, h + 0.62 + ln * 0.42, 0.05)], 0.013, 10, 1, smooth=False)
-    k.decal(k.sheet.draw(240, 170, K.note("2 numara sola", "çekiyor. Pervane", "yamuk olabilir.")), (0.17, 0.12), (0.22, h + 0.34, 0.038), Z, Y, "cloth_orange")
-    k.decal(k.sheet.draw(300, 40, K.stencil("ONARIM", INK)), (0.26, 0.035), (-0.02, h + 0.785, 0.0315), Z, Y, "cream")
+        k.torus("cloth_orange" if i != 1 else "navy", 0.066 - 0.003 * i, 0.0052, (-0.18, y - 0.030 + 0.003 * i, 0.047 + i * 0.0104), Z, 34, 7)
+    k.tube("steel_soft", [(0.06, y + 0.010, 0.036), (0.06, y + 0.010, 0.092), (0.06, y + 0.018, 0.098)], 0.0045, 8, 2)
+    k.lathe("cream_dark", [(0.024, -0.017), (0.048, -0.017, 0.002), (0.048, 0.017, 0.002), (0.024, 0.017), (0.024, -0.017)], (0.06, y - 0.010, 0.058), Z, 32, k=2)
+    k.decal(k.sheet.draw(300, 200, K.note("Fırçayı işin", "bitince yerine as.")), (0.180, 0.120), (0.525, h + 0.600, 0.0378), Z, (0.04, 1, 0), "cloth_orange")
+    k.decal(k.sheet.draw(300, 40, K.stencil("ONARIM", INK)), (0.26, 0.035), (-0.02, h + 0.774, 0.0315), Z, Y, "cream")
 
 
 # --- the dome ----------------------------------------------------------------------------------------------------
@@ -1810,24 +1961,21 @@ def mark_lab(k):
     _words(k, "paint_cream", "SESS\u0130Z OL", 0.17, (0, 1.36))
 
 
-def mark_dron(k):
-    """Drone hangar: the landing mark and arrows toward the hatch."""
-    c = (0.0, 0.62)
-    _ring(k, "paint_orange", 0.78, 0.86, c=c)
-    _ring(k, "paint_cream", 0.60, 0.625, 20, 160, c)
-    _ring(k, "paint_cream", 0.60, 0.625, 200, 340, c)
-    for sx in (-1, 1):
-        _bar(k, "paint_cream", (c[0] + sx * 0.18, c[1] - 0.30), (c[0] + sx * 0.18, c[1] + 0.30), 0.09)
-    _bar(k, "paint_cream", (c[0] - 0.135, c[1]), (c[0] + 0.135, c[1]), 0.09)
-    for i in range(3):
-        z = -0.46 - 0.26 * i
-        for sx in (-1, 1):
-            _flat(k, "paint_orange", [(0, z - 0.16), (sx * 0.26, z), (sx * 0.26, z + 0.09), (0, z - 0.07)])
-    for sx in (-1, 1):
-        _bar(k, "paint_orange", (sx * 0.62, -2.40), (sx * 0.62, -0.95), 0.05)
-        for i in range(6):
-            z = -2.30 + 0.24 * i
-            _flat(k, "paint_orange", [(sx * 0.68, z), (sx * 0.68, z + 0.07), (sx * 0.80, z + 0.13), (sx * 0.80, z + 0.06)])
+def mark_lifts(k):
+    """Drone room: a ring round each lift with its number, a lane along the
+    doors. The lifts stand where scripts/station/room_sets.gd puts them."""
+    for n, (x, side) in enumerate(((-1.44, 1), (1.44, -1))):
+        c = (x, -0.36)
+        _ring(k, "paint_cream", 0.735, 0.755, 0, 360, c)
+        for i in range(4):
+            a = math.radians(45 + 90 * i)
+            for q in (-1, 1):
+                b = a + q * 0.115
+                _bar(k, "paint_orange", (c[0] + 0.80 * math.cos(b), c[1] + 0.80 * math.sin(b)), (c[0] + 0.90 * math.cos(b), c[1] + 0.90 * math.sin(b)), 0.045)
+        _words(k, "paint_cream", str(n + 2), 0.30, (x + side * 1.05, -0.21))
+    for i in range(9):
+        x = -3.05 + 0.72 * i
+        _bar(k, "paint_cream", (x, -1.98), (x + 0.36, -1.98), 0.045)
 
 
 def mark_kubbe(k):
@@ -1898,13 +2046,14 @@ KITS = {
     "props_growing": ({"PlantBed": plant_bed, "WaterTank": water_tank, "DryRack": dry_rack, "GrowLamp": grow_lamp,
                        "CrystalReader": crystal_reader, "LabBench": lab_bench, "GlassCabinet": glass_cabinet, "FindCabinet": find_cabinet}, 2048,
                       dict(density={"CrystalReader": 1.35, "LabBench": 1.25, "GlassCabinet": 1.2, "FindCabinet": 1.2}, edge_r=0.004)),
-    "props_flying": ({"DroneDock": drone_dock, "LaunchHatch": launch_hatch, "DroneBench": drone_bench, "Telescope": telescope,
-                      "ChartTable": chart_table, "Recliner": recliner, "StarGlobe": star_globe}, 2048,
+    "props_flying": ({"Telescope": telescope, "ChartTable": chart_table, "Recliner": recliner, "StarGlobe": star_globe}, 2048,
                      dict(density={"ChartTable": 1.35, "StarGlobe": 1.3}, edge_r=0.005)),
+    "props_drones": ({"PartsChart": parts_chart, "PartsRack": parts_rack, "DroneBench": drone_bench, "MarkLifts": mark_lifts}, 2048,
+                     dict(density={"PartsRack": 1.1, "DroneBench": 1.1, "MarkLifts": 0.45}, edge_r=0.004)),
     "props_dress": ({"HighShelfA": high_shelf_a, "HighShelfB": high_shelf_b, "WallGarden": wall_garden, "LightString": light_string, "Sconce": sconce,
                      "PictureWall": picture_wall, "PipeWall": pipe_wall, "Duckboard": duckboard,
-                     "MarkDepo": mark_depo, "MarkLab": mark_lab, "MarkDron": mark_dron, "MarkKubbe": mark_kubbe}, 2048,
-                    dict(density={"MarkDepo": 0.5, "MarkLab": 0.5, "MarkDron": 0.5, "MarkKubbe": 0.5, "PictureWall": 1.3, "LightString": 1.2, "Sconce": 1.4}, edge_r=0.005)),
+                     "MarkDepo": mark_depo, "MarkLab": mark_lab, "MarkKubbe": mark_kubbe}, 2048,
+                    dict(density={"MarkDepo": 0.5, "MarkLab": 0.5, "MarkKubbe": 0.5, "PictureWall": 1.3, "LightString": 1.2, "Sconce": 1.4}, edge_r=0.005)),
 }
 
 

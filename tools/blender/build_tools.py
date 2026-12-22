@@ -1,10 +1,14 @@
 """The workshop's hand tools and small bench machines (docs/oyun-plani.md, 4).
 
     bash tools/blender/blender.sh tools/blender/build_tools.py -- [--draft sheet.png] [--out dir]
+    bash tools/blender/blender.sh tools/blender/build_tools.py -- --gear --size 1024
 
 assets/models/tools/bench_tools.glb, one atlas, one mesh per tool, each with one
 job: Mallet, Wedge, Probe, Drill + DrillBit, HeatGun, Brush, Fork, Loupe, Scale,
 Polisher + PolishWheel, Vacuum.
+
+--gear bakes assets/models/tools/belt_gear.glb: loop, sheaths and clip that
+hold the tools on the player's belt.
 
 Frames (Godot axes): hand tools lie on the table (y = 0) with the handle toward
 +X and the working end toward -X. The mallet shares the hammer's frame (strike
@@ -303,6 +307,88 @@ def vacuum(k):
     k.handle("navy", (0.03, y + 0.043, 0), (0.115, y + 0.036, 0), (0, 0.03, 0), 0.0075)
 
 
+# --- what the tools hang from on the player's belt -------------------------------------
+# Frame: the middle of a steel clip on the belt, +Y up, +Z away from the body,
+# X along the belt. The game puts the tools in (scripts/station/belt_tools.gd).
+
+def _web(k, kind, path, width, t, x=0.0, name="Web"):
+    """A piece of webbing that follows the side view `path` [(z, y)]."""
+    pts = [Vector((-z, y)) for z, y in path]
+    out, back = [], []
+    for i, p in enumerate(pts):
+        a, b = pts[max(i - 1, 0)], pts[min(i + 1, len(pts) - 1)]
+        d = (b - a).normalized()
+        q = Vector((-d.y, d.x)) * t / 2
+        out.append(p + q)
+        back.append(p - q)
+    outline = [tuple(p) for p in out + list(reversed(back))]
+    return k.prism(kind, outline, x - width / 2, x + width / 2, "x", bevel=min(0.0009, t * 0.3), segs=2, name=name)
+
+
+def _stitches(k, x0, x1, y, z, n):
+    for i in range(n):
+        x = x0 + (x1 - x0) * (i + 0.5) / n
+        k.box("cream_dark", (abs(x1 - x0) / n * 0.62, 0.0011, 0.0009), (x, y, z), 0.0003, 1, name="Stitch")
+
+
+def _keeper(k, w=0.034):
+    """The steel tongue that is pushed over the clip."""
+    k.rbox("steel_soft", (w, 0.030, 0.0042), (0, 0.004, 0.0150), 0.006, "z", 0.0012)
+    k.rbox("charcoal", (w * 0.52, 0.0055, 0.0020), (0, 0.0075, 0.0171), 0.0024, "z", 0.0006)
+    k.screw((0, -0.0035, 0.0171), (0, 0, 1), 0.0034)
+
+
+def belt_loop(k):
+    """A loop of webbing for a hammer's neck: the head rests on it."""
+    r, z = 0.0300, 0.0460
+    _keeper(k)
+    _web(k, "cloth_navy", [(0.0128, -0.004), (0.0126, -0.030), (0.0124, -0.060), (0.0126, -0.084), (0.0140, -0.106)], 0.030, 0.0030)
+    ring = [(math.sin(a) * r, z - math.cos(a) * r) for a in (math.tau * i / 30 for i in range(30))]
+    k.strap("cloth_orange", ring, -0.1060, -0.0830, 0.0036)
+    k.strap("cloth_navy", [(x * 1.14, z + (zz - z) * 1.14) for x, zz in ring], -0.0975, -0.0915, 0.0012)
+    _stitches(k, -0.012, 0.012, -0.0345, 0.0143, 5)
+    _stitches(k, -0.012, 0.012, -0.0755, 0.0142, 5)
+    for x in (-0.0085, 0.0085):
+        k.lathe("steel_soft", [(0, 0), (0.0042, 0, 0.0006), (0.0036, 0.0014, 0.0006), (0, 0.0016)], (x, -0.0550, 0.0139), (0, 0, 1), 14)
+
+
+def _sheath(k, w, tall, colour):
+    """A stiff pocket for a blade, its rim held open by a steel frame."""
+    top, z, deep = -0.0860, 0.0370, 0.0310
+    _keeper(k)
+    _web(k, "cloth_navy", [(0.0128, -0.004), (0.0124, -0.040), (0.0126, -0.070), (0.0170, -0.096), (0.0200, -0.118)], 0.026, 0.0030)
+    k.tub("rubber", (w, tall, deep), 0.0036, deep * 0.42, (0, top - tall, z), 0.0045, bevel=0.0012)
+    k.tub(colour, (w + 0.0044, 0.0120, deep + 0.0044), 0.0030, deep * 0.45, (0, top - 0.0100, z), 0.0, 0, bevel=0.0012, name="Rim")
+    k.rbox("steel_soft", (w * 0.62, 0.0125, deep * 0.74), (0, top - tall + 0.0030, z), deep * 0.30, "y", 0.0030, name="Tip")
+    front = z + deep / 2 - 0.0008
+    for sx in (-1, 1):
+        k.screw((sx * (w / 2 - 0.0095), top - 0.0205, front), (0, 0, 1), 0.0030)
+    k.rbox(colour, (w * 0.40, tall * 0.40, 0.0022), (0, top - tall * 0.56, front - 0.0010), 0.0045, "z", 0.0007, name="Patch")
+
+
+def belt_sheath(k):
+    _sheath(k, 0.048, 0.0900, "orange")
+
+
+def belt_sheath_wide(k):
+    _sheath(k, 0.080, 0.0820, "orange")
+
+
+def belt_clip(k):
+    """A sprung steel clip that closes round a thin handle."""
+    _keeper(k, 0.030)
+    r, z = 0.0128, 0.0330
+    for y in (-0.0030, 0.0120):
+        gap = math.radians(52)
+        pts = [(math.sin(a) * r, y, z + math.cos(a) * r) for a in (gap + (math.tau - 2 * gap) * i / 18 for i in range(19))]
+        lips = [(pts[0][0] * 1.28, y, pts[0][2] + 0.0052)] + pts + [(pts[-1][0] * 1.28, y, pts[-1][2] + 0.0052)]
+        k.tube("steel_soft", lips, 0.0021, 8, 2)
+    k.rbox("steel_soft", (0.0110, 0.0230, 0.0030), (0, 0.0045, 0.0182), 0.003, "z", 0.0008)
+
+
+GEAR = {"BeltLoop": belt_loop, "BeltSheath": belt_sheath, "BeltSheathWide": belt_sheath_wide, "BeltClip": belt_clip}
+
+
 TOOLS = {
     "Mallet": mallet, "Wedge": wedge, "Probe": probe, "Drill": drill, "DrillBit": drill_bit, "HeatGun": heat_gun, "Brush": brush, "Fork": fork,
     "Loupe": loupe, "Scale": scale_, "Polisher": polisher, "PolishWheel": polish_wheel, "Vacuum": vacuum,
@@ -316,14 +402,15 @@ def main(argv):
     ap.add_argument("--out", default=OUT)
     ap.add_argument("--only", default="")
     ap.add_argument("--size", type=int, default=2048)
+    ap.add_argument("--gear", action="store_true", help="what the tools hang from on the belt, instead of the tools")
     a = ap.parse_args(argv)
     K.C.clear_scene()
-    mods = {n: f for n, f in TOOLS.items() if not a.only or n in a.only.split(",")}
+    mods = {n: f for n, f in (GEAR if a.gear else TOOLS).items() if not a.only or n in a.only.split(",")}
     if a.draft:
         K.draft("tools", mods, a.draft, views=((-25.0, 40.0), (150.0, 30.0)), cols=6, tile=400, samples=20)
         return
-    objs = K.bake_kit("bench_tools", mods, a.size, a.out, emission=1.0, ao_distance=0.03, grain=160.0, edge=0.2, edge_r=0.0016, floor_shade=0.0,
-                      density={"Polisher": 0.7, "Scale": 0.8})
+    objs = K.bake_kit("belt_gear" if a.gear else "bench_tools", mods, a.size, a.out, emission=1.0, ao_distance=0.03, grain=160.0, edge=0.2, edge_r=0.0016, floor_shade=0.0,
+                      density=None if a.gear else {"Polisher": 0.7, "Scale": 0.8})
     for o in objs:
         print("TOOL", o.name, K.W.tri_count(o))
 
