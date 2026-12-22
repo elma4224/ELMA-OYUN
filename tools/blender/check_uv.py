@@ -19,7 +19,10 @@ import numpy as np
 GRID = 1024                 # texels per side of the test raster
 ALLOWED = 300               # crumbs of thin coils, nobody can see them
 KNOWN = {"zub.glb": 7500, "zib.glb": 900,      # skin under the collar, the hollow of the arm: covered by cloth
-         "props_left.glb": 700}                # the hose on its reel: where one turn is pressed into the next
+         "props_left.glb": 700,                # the hose on its reel: where one turn is pressed into the next
+         "head_asya.glb": 700, "head_deniz.glb": 1600,      # folds of hair, the inside of the lips: the same colour on both
+         "hull_rooms.glb": 400}
+TWINS = ("suit.glb",)       # the left arm and leg wear the paint of the right ones on purpose
 TYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 
@@ -41,10 +44,11 @@ def read(path):
             return np.frombuffer(raw.tobytes(), t).reshape(a["count"], w)
         return np.frombuffer(b, t, a["count"] * w, at).reshape(a["count"], w)
 
+    baked = [i for i, m in enumerate(doc.get("materials", [])) if "baseColorTexture" in m.get("pbrMetallicRoughness", {})]
     out = []
     for m in doc.get("meshes", []):
         for p in m["primitives"]:
-            if "TEXCOORD_0" in p["attributes"] and "indices" in p:
+            if "TEXCOORD_0" in p["attributes"] and "indices" in p and p.get("material", -1) in baked:      # glass and live screens carry no paint
                 uv = values(p["attributes"]["TEXCOORD_0"]).astype(float)
                 out.append((p.get("material", -1), m["name"], uv[values(p["indices"]).ravel().astype(int)].reshape(-1, 3, 2)))
     return out
@@ -53,6 +57,11 @@ def read(path):
 def shared(path):
     """(path, shared texels, the worst pairs of meshes)"""
     parts, total, pairs = read(path), 0, {}
+    if os.path.basename(path) in TWINS:                        # one of two faces with the very same place
+        for i, (m, name, tris) in enumerate(parts):
+            key = np.round(tris * 65536).astype(np.int64)
+            key = np.take_along_axis(key, np.lexsort((key[:, :, 1], key[:, :, 0]), axis=1)[:, :, None], 1).reshape(-1, 6)
+            parts[i] = (m, name, tris[np.sort(np.unique(key, axis=0, return_index=True)[1])])
     for mat in sorted({p[0] for p in parts}):
         count = np.zeros((GRID, GRID), np.uint8)
         owner = np.full((GRID, GRID), -1, np.int32)

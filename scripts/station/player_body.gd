@@ -23,6 +23,11 @@ const SUIT := "res://assets/models/people/suit.glb"
 const HEAD := "res://assets/models/people/head_%s.glb"
 const VISOR := "res://assets/shaders/visor.gdshader"
 
+## The wrist screen in the suit's mesh: the middle of its glass, across, up, out;
+## and the room it takes there.
+const WATCH := Transform3D(Basis(Vector3(0.8951, 0.2946, -0.3346), Vector3(-0.3797, 0.8972, -0.2258), Vector3(0.2336, 0.3291, 0.9149)), Vector3(0.3923, 1.071, 0.0844))
+const WATCH_BOX := AABB(Vector3(-0.055, -0.062, -0.045), Vector3(0.110, 0.110, 0.055))
+
 const SIDES := ["l", "r"]
 const SIGN := {"l": 1.0, "r": -1.0}
 ## Metres per second: what counts as a full walk and as a full run.
@@ -233,6 +238,22 @@ func show_screen(picture: Texture2D) -> void:
 	m.emission_enabled = true
 	m.emission_texture = picture
 	m.emission_energy_multiplier = 1.1
+
+
+## The wrist screen on its own, for the sleeve that the player sees through its
+## own eyes (PlayerHand.wear). The middle of the glass is at the origin, it looks
+## along +Z.
+func watch() -> Node3D:
+	var out := Node3D.new()
+	out.name = "Watch"
+	for i in body.mesh.get_surface_count():
+		if body.mesh.surface_get_material(i).resource_name in ["Fixed", "Wrist"]:
+			var mi := MeshInstance3D.new()
+			mi.mesh = GlbModels.piece(body.mesh, i, WATCH, WATCH_BOX)
+			mi.set_surface_override_material(0, body.get_surface_override_material(i).duplicate())
+			(mi.get_surface_override_material(0) as BaseMaterial3D).distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_DISABLED
+			out.add_child(mi)
+	return out
 
 
 ## The name on the pack.

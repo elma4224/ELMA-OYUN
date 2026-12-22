@@ -6,7 +6,7 @@ extends Node3D
 ##             that answers to E the right hand comes up and presses it
 ##   bench     the right hand holds the tool in use, the left the chisel or
 ##             rests on the bench
-##   gesture() a wave or an open hand for the visitors
+##   gesture() a wave or an open hand for the visitors, a look at the wrist
 ##   at the drone's stand DroneWork says where both hands are
 ## While a page or the drone has the player they are out of sight.
 
@@ -30,6 +30,9 @@ const WAVE_AT := Vector3(0.200, -0.075, -0.470)
 const WAVE_TURN := Vector3(82.0, 6.0, -4.0)
 const GIVE_AT := Vector3(0.120, -0.140, -0.470)
 const GIVE_TURN := Vector3(8.0, 18.0, -172.0)
+const READ_AT := Vector3(-0.078, -0.106, -0.352)         # the left arm across the body, its screen before the eyes
+const READ_TURN := Vector3(9.2, 72.3, 62.1)
+const ELBOW_READ := Vector3(0.44, -0.24, -0.26)
 const REST := Vector3(-0.330, 0.058, 0.255)             # left wrist on the bench (above the mat)
 const REST_TURN := Vector3(0.0, -24.0, 8.0)
 const CATCH_TIME := 0.14
@@ -102,7 +105,8 @@ func _on_used(id: String) -> void:
 		_press = 1.0
 
 
-## "wave" lifts the hand, "give" holds it out open, "both" holds out both.
+## "wave" lifts the hand, "give" holds it out open, "both" holds out both,
+## "wrist" brings the left arm's screen before the eyes.
 func gesture(id: String, seconds := 1.5) -> void:
 	_gesture = id
 	_gesture_t = 0.0
@@ -175,7 +179,13 @@ func _walking(delta: float) -> void:
 		var at := STAND_AT + (LEFT_OFF if h.left else Vector3.ZERO)
 		var turn := STAND_TURN + (LEFT_TURN if h.left else Vector3.ZERO)
 		var pose := "easy"
-		if _gesture != "" and (h == right or _gesture == "both"):
+		var elbow := ELBOW
+		if _gesture == "wrist" and h.left:
+			at = READ_AT
+			turn = READ_TURN
+			elbow = ELBOW_READ
+			pose = "fist"
+		elif _gesture in ["wave", "give"] and h == right or _gesture == "both":
 			var t := _gesture_t
 			if _gesture == "wave":
 				at = WAVE_AT + Vector3(sin(t * 9.0) * 0.022, 0, 0)
@@ -203,7 +213,7 @@ func _walking(delta: float) -> void:
 		want.origin += Vector3(_sway.x, _sway.y, 0)
 		h.set_pose(pose)
 		_drift(h, want, delta, 1.7 if _press > 0.0 and h == right else 1.0)
-		h.aim_arm(global_transform * _mirror(ELBOW, h.left))
+		h.aim_arm(global_transform * _mirror(elbow, h.left))
 
 
 static func _mirror(p: Vector3, is_left: bool) -> Vector3:

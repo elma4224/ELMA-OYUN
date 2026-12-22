@@ -9,10 +9,10 @@ extends RefCounted
 ##   {"choice": [{"text", "trust", "say", "hand"}, ...]}   the player answers;
 ##                                       "hand" is their own gesture (PlayerHands): wave, give, both
 ##   {"give": {...}} / {"take": "memory"}          things change hands
-## "{ad}" in a text is the player's own name.
+## "{ad}" in a text or a line is the player's own name.
 ## `act` is the visitor's gesture: look, count, wrap, nod, listen, sit, point.
 ## A scene may name its place ("stage": door, bench, window, table, sign) and what the
-## visitors carry in ("hold": bundle, stone, hammer).
+## visitors carry in ("hold": bundle, stone; the hammer is the player's, taken at the bench).
 
 const PEOPLE := {
 	"zib": {"name": "Ziravi", "folk": "Zib", "trade": "yolcu, tüccar", "colour": Color("9a7fc4")},
@@ -37,14 +37,14 @@ const SCENES := {
 		{"give": {"money": 40}}]},
 	"usta": {"who": ["zub"], "stage": "bench", "hold": {"zub": "hammer"}, "steps": [
 		{"note": "Bu gelen o kadar iri ki kapıdan yan dönerek geçti."},
-		{"note": "Tezgâha geldi, çekici eline alıp tarttı."},
+		{"note": "Tezgâha geldi. Çekicimi istedi, eline alıp tarttı."},
 		{"who": "zub", "act": "point", "say": [["Uru.", "Ağır.", 1]]},
 		{"who": "zub", "act": "look", "say": [["Zub ba", "Bizim ustalar", 3], ["ziri,", "hafif vurur,", 1], ["uru dela.", "taşı uzun uzun dinler.", 2]]},
 		{"choice": [
 			{"text": "Göster, nasıl tutulur?", "trust": 2, "hand": "give", "say": [["Iya.", "Olur.", 1], ["Dela.", "Dinle.", 2]]},
 			{"text": "Ben böyle alıştım.", "trust": 0, "say": [["Nu.", "Hayır.", 1]]},
 			{"text": "Çay ister misin?", "trust": 1, "say": [["Sela?", "Su mu?", 2]]}]},
-		{"note": "Giderken çekici yerine astı, hem de doğru çiviye."}]},
+		{"note": "Giderken çekici sapı bana dönük uzattı."}]},
 	# --- chapter 3
 	"dinle": {"who": ["zab"], "stage": "bench", "hold": {"zab": "bundle"}, "steps": [
 		{"note": "Bu kez en küçükleri geldi. Elinde tanıdık bir bez vardı."},
@@ -96,7 +96,7 @@ const SCENES := {
 		{"choice": [
 			{"text": "Bir bardak daha?", "trust": 2, "hand": "give", "say": [["Iya, iya.", "Olur, olur.", 1]]},
 			{"text": "Bu ekmeğin şekli nereden geliyor?", "trust": 3, "say": [["Zuva ba.", "Bizim evden.", 2]]}]},
-		{"who": "zab", "act": "nod", "say": [["Numa su", "Senin adın da", 3], ["una tolu.", "bir taşta artık.", 1]]}]},
+		{"who": "zab", "act": "nod", "say": [["Numa su", "Senin adın da", 3], ["una tolu:", "bir taşta artık:", 1], ["{ad}.", "{ad}.", 0]]}]},
 	# --- chapter 6
 	"sokaklar": {"who": ["zib"], "stage": "window", "steps": [
 		{"note": "Ziravi kuşağın haritasını görmek istedi. Kâğıdı pencereye dayadım."},
@@ -124,7 +124,7 @@ const SCENES := {
 		{"note": "Kapı hazır. Üç taşı yuvasına oturtunca hafif bir uğultu başladı."},
 		{"who": "zub", "act": "point", "say": [["Halu.", "Kapı bu.", 3], ["Zuva su.", "Senin evine açılıyor.", 2]]},
 		{"who": "zab", "act": "nod", "say": [["Lumi timu.", "Anılarımızı veriyoruz.", 3], ["Vire, fera.", "Al, git.", 2], ["Zab ba", "Anlattıklarımızı da", 2], ["vire.", "götür.", 1]]},
-		{"who": "zib", "act": "look", "say": [["Vasa?", "Ya da kalır mısın?", 2]]},
+		{"who": "zib", "act": "look", "say": [["{ad}.", "{ad}.", 0], ["Vasa?", "Ya da kalır mısın?", 2]]},
 		{"ending": true}]},
 }
 
@@ -147,6 +147,7 @@ const TALK := {
 		[[["Mi vela,", "Gelirken", 2], ["su dela.", "seni düşündüm.", 2]], [["Uru mora,", "Zor günlerdi,", 3], ["uru zib.", "çok yol gittik.", 1]],
 			[["Halu nu,", "Kapı artık yok,", 3], ["zab ba.", "hâlâ lafını ediyoruz.", 2]],
 			[["Una halu", "Bir kapı", 3], ["vasa,", "beni bekleyince", 2], ["zib ziri.", "yol kısa geldi.", 1]],
+			[["{ad}!", "{ad}!", 0], ["Mi vela.", "Ben geldim.", 2]],
 			{"say": [["Zuva su?", "Senin evin nerede?", 2], ["Uru zib?", "Uzak mı?", 1]], "choice": [
 				{"text": "Uzak. Suyu bol, mavi bir yer.", "trust": 1, "say": [["Uru sela…", "Suyu bol…", 2], ["Zali.", "Güzel olmalı.", 1]]},
 				{"text": "Şu sıra burası.", "trust": 2, "say": [["Iya.", "Evet.", 1], ["Zuva nu una.", "Benimki de bir tane değil.", 2]]},
@@ -154,6 +155,7 @@ const TALK := {
 		[[["Zuva mi", "Benim evim", 2], ["zib.", "yollar.", 1], ["Duva zuva:", "İkinci evim", 2], ["su.", "burası.", 1]],
 			[["Uru halu,", "Çok kapı gördüm,", 3], ["una halu", "beni bekleyen", 3], ["vasa.", "bir bu var.", 2]],
 			[["Sela luma?", "Çay var mı?", 2], ["Nema?", "Kaça?", 1], ["…Nu, nu.", "…Şaka, şaka.", 1]],
+			[["{ad},", "{ad},", 0], ["halu su", "senin kapın", 3], ["uru.", "geniş.", 1]],
 			[["Zuva su", "Evine", 2], ["fera?", "gidecek misin?", 2], ["Nu zab.", "Söyleme.", 1], ["Mi nu dela.", "Duymamış olayım.", 2]]]],
 	"zub": [
 		[[["Uru zubi.", "Sert vuruyorsun.", 2]], [["Nu.", "Olmamış.", 1]], [["Tolu dela.", "Taş seni duyuyor.", 2]], [["Hm.", "Hım.", 0], ["Zub.", "Duvar.", 2]]],
@@ -171,6 +173,7 @@ const TALK := {
 		[[["Su zubi", "Vuruşun", 2], ["zali.", "düzeldi.", 1]], [["Teru ba", "Toprağımız", 3], ["zerru.", "toz oldu.", 1]],
 			[["Teru", "Toprak", 3], ["timu,", "herkese yeterdi,", 1], ["numa nu vire.", "kimsenin adı sorulmazdı.", 3]],
 			[["Una neva,", "Bir çırağım vardı,", 3], ["uru zab.", "hiç susmazdı.", 1], ["Zali.", "İyiydi.", 1]],
+			[["{ad},", "{ad},", 0], ["ziri vasa.", "biraz dur.", 2], ["Tolu nu fera.", "Taş kaçmaz.", 2]],
 			{"say": [["Mora?", "Elin ağrıyor mu?", 3]], "choice": [
 				{"text": "Biraz.", "trust": 1, "say": [["Ziri zubi.", "Az vur.", 2], ["Uru vasa.", "Bol bol dinlen.", 2]]},
 				{"text": "Alıştım.", "trust": 0, "say": [["Nu.", "Alışma.", 1]]},
@@ -178,6 +181,7 @@ const TALK := {
 		[[["Neva mi", "Oğlum olsa", 3], ["su dela.", "sana verirdim, öğretirdin.", 2]],
 			[["Zub su", "Duvarını", 2], ["mi dela.", "dinledim.", 2], ["Zali zab.", "Sesi iyi geliyor.", 1]],
 			[["Mi ziri zab.", "Ben az konuşurum.", 1], ["Su dela.", "Sen yine de anlıyorsun.", 2]],
+			[["{ad}", "{ad}", 0], ["zub ba.", "bizim duvardan.", 2]],
 			[["Halu su", "Kapının sesi", 3], ["zali.", "düzeldi.", 1], ["Mi zub.", "Ben baktım.", 2]]]],
 	"zab": [
 		[[["…", "…", 0]], [["Zab nu.", "Söz yok.", 1]], [["Una, duva…", "Bir, iki…", 1], ["Tera nu.", "Üçüncü yok.", 1]], [["Numa?", "Ad?", 3]]],
@@ -190,6 +194,7 @@ const TALK := {
 				{"text": "(Omuz silk.)", "trust": 0, "say": [["Vasa.", "Beklerim.", 2]]}]}],
 		[[["Una zab", "Bir kelimeni", 1], ["mi vire:", "öğrendim:", 1], ["çay.", "çay.", 0]], [["Lumi nu mora.", "Anılar beni üzmüyor.", 3], ["Mora", "Üzülürüm", 3], ["nu dela.", "dinlemezsen.", 2]],
 			[["“Raf.”", "“Raf.”", 0], ["Zali zab.", "İyi kelime.", 1], ["Ziri zub.", "Küçük duvar.", 2]],
+			[["{ad}.", "{ad}.", 0], ["Iya?", "Doğru mu?", 1], ["…{ad}.", "…{ad}.", 0]],
 			[["Numa nu:", "Adı unuttuysan", 3], ["dela.", "biraz sus, dinle.", 2], ["Vela.", "Aklına gelir.", 2]],
 			{"say": [["“Niye?”", "“Niye?”", 0], ["Una zab,", "Bu kelimeyle", 1], ["uru halu.", "çok kapı açtım.", 3]], "choice": [
 				{"text": "Niye bunu seçtin?", "trust": 2, "say": [["“Niye?”", "“Niye?”", 0], ["…Zali!", "…Güzel!", 1]]},
@@ -202,6 +207,7 @@ const TALK := {
 				{"text": "Keşke bizde de olmasaydı.", "trust": 1, "say": [["…", "…", 0], ["Iya.", "Evet.", 1]]}]}],
 		[[["Su", "Sen artık", 1], ["zab ba.", "bizdensin.", 2]],
 			[["Una lumi", "Bir anı da", 3], ["su timu.", "sen anlat.", 1], ["Mi vire.", "Yazayım.", 1]],
+			[["{ad},", "{ad},", 0], ["una zab", "bir kelime", 1], ["timu.", "ver.", 1], ["Zab su.", "Senin dilinden.", 1]],
 			[["Oru luma nu,", "Uykumda", 3], ["zab su", "senin dilinle", 1], ["mi zab.", "konuşmuşum.", 1]],
 			[["Una zab", "Sana bir kelime", 1], ["mi timu:", "veriyorum:", 1], ["zuva.", "ev.", 2]]]],
 }

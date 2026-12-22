@@ -62,6 +62,7 @@ var speaker: Visitor
 var _t := 0.0
 var _clock := 0.0
 var _stage := "door"
+var _hold := {}                         # who carries what in
 var _place := "door"                     # where this visit is held once the door is behind them
 var _spoken := 0
 var _wait := 0.0
@@ -148,9 +149,10 @@ func begin(v: Dictionary) -> void:
 		p.gaze = _eye("door")
 		people.append(p)
 	speaker = people[0]
-	var hold: Dictionary = {} if v["kind"] == "talk" else VisitData.SCENES[v["id"]].get("hold", {})
-	for w in hold:
-		_give_in_hand(_person(w), hold[w])
+	_hold = {} if v["kind"] == "talk" else VisitData.SCENES[v["id"]].get("hold", {})
+	for w in _hold:
+		if _hold[w] != "hammer":             # that one is the player's own
+			_give_in_hand(_person(w), _hold[w])
 	_t = 0.0
 	if _third:
 		room.player.set_process(false)       # from here on the figure is moved by the scene
@@ -479,6 +481,10 @@ func _set_stage(stage: String) -> void:
 	_look_from(stage, true)
 	if _third:
 		_place_me(stage)
+	for w in _hold:
+		if _hold[w] == "hammer":
+			_give_in_hand(_person(w), "" if stage == "door" else "hammer")
+			room.tools.lend("" if stage == "door" else "hammer")
 	for c in _props.get_children():
 		_props.remove_child(c)
 		c.queue_free()
@@ -543,7 +549,7 @@ func _run() -> void:
 		_say(speaker, s["say"])
 	elif s.has("choice"):
 		_options = (s["choice"] as Array).map(func(c: Dictionary) -> Dictionary:
-			return c.merged({"text": String(c["text"]).replace("{ad}", state.called())}, true))
+			return c.merged({"text": _named(c["text"])}, true))
 		hud.show_choices(_options)
 	elif s.has("ending"):
 		hud.hide_slip()
@@ -553,8 +559,13 @@ func _run() -> void:
 		_advance()
 
 
+func _named(text: String) -> String:
+	return text.replace("{ad}", state.called())
+
+
 func _say(p: Visitor, line: Array) -> void:
 	speaker = p
+	line = line.map(func(w: Array) -> Array: return [_named(w[0]), _named(w[1]), w[2]])
 	_line = line
 	_spoken = 0
 	_wait = 0.25
@@ -674,6 +685,8 @@ func _end() -> void:
 		c.queue_free()
 	var v := visit
 	visit = {}
+	_hold = {}
+	room.tools.lend("")
 	room.player.away = false
 	_shut_visor(false, false)
 	_glass = 0.0

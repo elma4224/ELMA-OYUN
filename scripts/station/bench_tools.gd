@@ -80,6 +80,8 @@ var notes := 0                          # notes found on this stone
 var progress := 0.0                     # of the job in hand (drill, probe, note)
 var seated := false                     # the player sits at the bench, the tools are in the hands
 var has_belt := false                   # there is a player who takes the small tools along
+var lent := ""                          # the tool a visitor holds just now
+var _at_once := false
 
 var _hammer: Node3D
 var _chisel: Node3D
@@ -165,7 +167,16 @@ func carried() -> Array[String]:
 	var out: Array[String] = []
 	if has_belt and not seated:
 		out.assign([head(), blade()] + POCKET.filter(func(id: String) -> bool: return id in owned))
+		out.erase(lent)
 	return out
+
+
+## A visitor has this tool in hand for now ("" gives it back).
+func lend(id: String) -> void:
+	lent = id
+	_at_once = true                         # nobody sees it change hands
+	_send()
+	_at_once = false
 
 
 ## Tells the bench that there is a player with a belt.
@@ -265,7 +276,7 @@ func _send() -> void:
 
 ## A tool is seen when the player has it and it is not on the belt.
 func _show_tool(n: Node3D) -> void:
-	n.visible = not _on_belt(n) and (n == _chisel or nodes.find_key(n) in owned)
+	n.visible = not _on_belt(n) and (n == _chisel or nodes.find_key(n) in owned) and (lent == "" or n != _node(lent))
 
 
 func _on_hook_of(hook: String, everyday: Node3D) -> Transform3D:
@@ -302,7 +313,7 @@ func _seated_transform(n: Node3D, rest: Transform3D) -> Transform3D:
 func _fly(n: Node3D, to: Transform3D) -> void:
 	if _flying.has(n) and (_flying[n] as Tween).is_valid():
 		(_flying[n] as Tween).kill()
-	if gb.instant or not is_inside_tree():
+	if gb.instant or _at_once or not is_inside_tree():
 		n.transform = to
 		_show_tool(n)
 		return

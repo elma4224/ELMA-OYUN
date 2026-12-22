@@ -180,6 +180,40 @@ func test_every_scene_can_be_played_to_its_end() -> bool:
 	return ok
 
 
+## They use the name the player has typed, in what they say and in the answers.
+func test_the_visitors_know_the_name() -> bool:
+	var g := _game()
+	g.start(GameRoot.fresh(3, {}, "Ege"))
+	await _tree().process_frame
+	var v := g.room.visit
+	v.begin({"kind": "talk", "who": "zub"})
+	v._say(v.people[0], [["{ad},", "{ad},", 0], ["ziri vasa.", "biraz dur.", 2]])
+	var ok := _check(ZuvaTongue.spoken(v._line) == "Ege, ziri vasa." and ZuvaTongue.heard(v._line, 3) == "Ege, biraz dur.", "he says %s" % [v._line])
+	for who: String in VisitData.TALK:
+		ok = _check(str(VisitData.TALK[who]).contains("{ad}"), "%s never says the name" % who) and ok
+	v.stop()
+	_end(g)
+	return ok
+
+
+## The mason weighs the player's own hammer: while he holds it, it hangs neither
+## on the belt nor at the bench, and he gives it back.
+func test_the_mason_borrows_the_hammer() -> bool:
+	var g := _game()
+	g.start(GameRoot.fresh(4))
+	await _tree().process_frame
+	var belt := g.room.player.body.belt
+	var v := g.room.visit
+	var ok := _check("hammer" in belt.tools(), "no hammer on the belt: %s" % [belt.tools()])
+	v.begin({"kind": "story", "id": "usta"})
+	ok = _check(_play(v, 0, func() -> bool: return v.phase == VisitStage.Phase.COME) and v.people[0]._held == null, "he brings a hammer along") and ok
+	ok = _check(_play(v, 0, func() -> bool: return v._stage == "bench" and v.phase == VisitStage.Phase.TALK) and v.people[0]._held != null, "he does not take the hammer") and ok
+	ok = _check(not "hammer" in belt.tools() and "chisel" in belt.tools() and not g.room.tools.nodes["hammer"].visible, "there are two hammers: %s" % [belt.tools()]) and ok
+	ok = _check(_play(v) and "hammer" in belt.tools(), "the hammer did not come back: %s" % [belt.tools()]) and ok
+	_end(g)
+	return ok
+
+
 ## Seen from outside, the player's own figure is part of every scene: at the
 ## edge of the picture, nobody's face behind it, the helmet shut while the
 ## airlock stands open.

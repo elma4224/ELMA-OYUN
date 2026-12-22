@@ -202,6 +202,29 @@ func test_the_hand_greets_and_every_gesture_is_known() -> bool:
 	return ok
 
 
+## The suit's wrist screen is on the left sleeve too, and comes before the eyes
+## when the air runs low.
+func test_the_wrist_screen_can_be_read() -> bool:
+	var room := _room()
+	room.player.enter_mode(WorkshopPlayer.WALK)
+	_run(room, 0.6)
+	var watch := room.hands.left._watch
+	var ok := _check(watch != null and room.hands.right._watch == null, "no screen on the sleeve")
+	for mi: MeshInstance3D in watch.get_children():
+		ok = _check(mi.mesh.get_faces().size() / 3 > 500, "%s was cut away: %d faces" % [mi.mesh.surface_get_material(0).resource_name, mi.mesh.get_faces().size() / 3]) and ok
+	var half := tan(deg_to_rad(room.camera.fov) * 0.5)
+	var low := watch.position.y / -watch.position.z / half
+	room._on_upkeep("air", true)
+	_run(room, 0.9)
+	var at := room.hands.global_transform.affine_inverse() * watch.global_position
+	var out := room.hands.global_basis.inverse() * watch.global_basis.z.normalized()
+	ok = _check(Vector2(at.x, at.y).length() / -at.z / half < 0.75 and out.angle_to(-at) < deg_to_rad(30.0), "it cannot be read: at %s, looking %s (before: %.2f)" % [at, out, low]) and ok
+	_run(room, 3.0)
+	ok = _check(room.hands.left.position.y < -0.2, "the arm stays up") and ok
+	room.free()
+	return ok
+
+
 ## The tools in use hang on the belt while the player is about, and lie on the
 ## bench or in the hands while the player sits there; never in both places.
 func test_the_small_tools_go_with_the_player() -> bool:

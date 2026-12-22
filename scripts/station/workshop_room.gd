@@ -510,7 +510,20 @@ func _build_player() -> void:
 	wrist.setup(state)
 	add_child(wrist)
 	body.show_screen(wrist.get_texture())
+	hands.left.wear(body.watch())
 	body.show_name(state.called() if state != null else CharacterData.NO_NAME)
+	if state != null:
+		state.upkeep_changed.connect(_on_upkeep)
+
+
+## The player looks at the wrist screen when energy or air runs low.
+func _on_upkeep(_kind: String, low: bool) -> void:
+	if not low or player.busy or player.mode != WorkshopPlayer.WALK:
+		return
+	if player.is_outside():
+		player.body.look_at_wrist()
+	else:
+		hands.gesture("wrist", 2.6)
 
 
 func _maybe_capture() -> void:

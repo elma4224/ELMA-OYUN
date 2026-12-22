@@ -37,7 +37,7 @@ func build(p_id: String, p_cell: Vector2i, hangar: Hangar, light: RoomLight) -> 
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			_module(self, Hangar.WALLS, "CornerPost", Vector3(sx * (RoomSets.W / 2.0 - 0.1), 0, sz * (RoomSets.D / 2.0 - 0.1)))
-	_build_seals(data.get("dome", false))
+	_build_seals()
 	_paint_walls(data.get("walls", Color.WHITE))
 	_build_pieces(data["pieces"], light)
 	_build_light(data, light)
@@ -67,7 +67,7 @@ func _paint_walls(col: Color) -> void:
 
 ## Strips behind the joints of walls, ceiling and floor, so that no space shows
 ## through them. The doorways keep free of the ones on the floor.
-func _build_seals(with_dome: bool) -> void:
+func _build_seals() -> void:
 	var g := Node3D.new()
 	g.name = "Seals"
 	add_child(g)
@@ -77,8 +77,7 @@ func _build_seals(with_dome: bool) -> void:
 	for e: Array in [[Vector3(0, 0, -d / 2.0), Vector3.BACK, w, NAN], [Vector3(0, 0, d / 2.0), Vector3.FORWARD, w, 0.0],
 			[Vector3(-w / 2.0, 0, 0), Vector3.RIGHT, d, RoomSets.DOOR_AT], [Vector3(w / 2.0, 0, 0), Vector3.LEFT, d, RoomSets.DOOR_AT]]:
 		var along := Vector3.RIGHT if (e[1] as Vector3).x == 0.0 else Vector3.BACK
-		if not with_dome:
-			_hangar.seal(g, e[0] + Vector3(0, RoomSets.TOP, 0), e[1], Vector3.DOWN, e[2] + 0.3)
+		_hangar.seal(g, e[0] + Vector3(0, RoomSets.TOP, 0), e[1], Vector3.DOWN, e[2] + 0.3)
 		var parts := [[-e[2] / 2.0 - 0.1, e[2] / 2.0 + 0.1]]
 		if not is_nan(e[3]):
 			parts = [[-e[2] / 2.0 - 0.1, e[3] - free], [e[3] + free, e[2] / 2.0 + 0.1]]

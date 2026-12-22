@@ -74,6 +74,33 @@ static func with_picture(mesh: Mesh, flat: Transform3D, area: Rect2) -> ArrayMes
 	return out
 
 
+## The faces of surface `s` that lie wholly in `box`, both the box and the new
+## mesh in the space of `frame` (given in mesh space). Keeps the baked material.
+static func piece(mesh: Mesh, s: int, frame: Transform3D, box: AABB) -> ArrayMesh:
+	var a := mesh.surface_get_arrays(s)
+	var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var normal: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var tan4: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
+	var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var to := frame.affine_inverse()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for t in range(0, index.size(), 3):
+		if not (box.has_point(to * at[index[t]]) and box.has_point(to * at[index[t + 1]]) and box.has_point(to * at[index[t + 2]])):
+			continue
+		for k in 3:
+			var i := index[t + k]
+			var side := to.basis * Vector3(tan4[i * 4], tan4[i * 4 + 1], tan4[i * 4 + 2])
+			st.set_normal(to.basis * normal[i])
+			st.set_uv(uv[i])
+			st.set_tangent(Plane(side.x, side.y, side.z, tan4[i * 4 + 3]))
+			st.add_vertex(to * at[i])
+	st.index()
+	st.set_material(mesh.surface_get_material(s))
+	return st.commit()
+
+
 ## A copy of a model's mesh without what lies over `plane` (mesh space). The
 ## cut edge stays open: use it where nobody can look at it.
 static func cut(mesh: Mesh, plane: Plane) -> ArrayMesh:

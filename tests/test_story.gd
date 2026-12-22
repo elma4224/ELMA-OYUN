@@ -210,7 +210,7 @@ func test_the_language_uses_its_own_words() -> bool:
 				continue
 			for word in String(p[0]).to_lower().split(" ", false):
 				var w := word.trim_prefix("…").rstrip(".,:;?!…")
-				if w != "" and not ZuvaTongue.WORDS.has(w) and not w in ours:
+				if w != "" and w != "{ad}" and not ZuvaTongue.WORDS.has(w) and not w in ours:
 					print("not a word: ", word, " in ", l)
 					ok = false
 	return ok

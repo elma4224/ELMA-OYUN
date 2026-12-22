@@ -47,7 +47,7 @@ Süre: deneme oyuncusuyla 6–7 saat, etrafına bakınan biriyle tahminen 8–10
 | Rezonans çatalı | anı taşları | doğru tonu bulunca taş kırılmadan açılır |
 | Lazer platformu | otomatik kırma | oyunun geç bölümünde, pahalı ve zor |
 
-**Karar 11:** Toplama, ayıklama ve kırma zamanla otomatikleşir. İlk dron kaya toplar. İkinci dron tepsideki taşları depoya taşır; raflar türüne göre sıralı durur (tepside son dört taş kalır, oyuncu tezgâhtayken tepsiye dokunmaz). Kırma ancak ileride ve zor alınan lazer platformuyla otomatik olur. Elle kırmak her zaman daha kaliteli sonuç verir.
+**Karar 11:** Toplama, ayıklama ve kırma zamanla otomatikleşir. Otopilotu takılan dron kayaları kendi getirir. İkinci dron kurulunca tepsideki taşlar da depoya taşınır; raflar türüne göre sıralı durur (tepside son dört taş kalır, oyuncu tezgâhtayken tepsiye dokunmaz). Kırma ancak ileride ve zor alınan lazer platformuyla otomatik olur. Elle kırmak her zaman daha kaliteli sonuç verir.
 
 ### Dron (sahibin isteği, 22 Aralık 2026)
 
@@ -55,9 +55,9 @@ Sahibin sözleri: "drone'u biz kontrol edelim, taşları biz toplayalım, sonras
 
 1. **Uçur:** oyuncu dronu kuşakta kendi uçurur, taşı kendi tutar, gemiye kendi getirir. Bu, çekim ışınının yerine geçti ve oyunun başından beri vardır. Dron holün ortasındaki kaidede durur, asansörle iner, geminin önündeki kapaktan çıkar. Fare bakılan yer, W oraya uçar; ilk uçuşta beş adımlık bir öğretme vardır.
 2. **Tara:** tarayıcı 3–5 saniye boyunca taşları uzaktan da rahat seçilir gösterir (küçük göz 3,6, geniş göz 5 saniye).
-3. **Tamir et:** dron arızalanabilir; oyuncu arızayı adım adım öğreten bir rehberle kendi giderir.
-4. **Geliştir:** yeni parçalar satın alınır, dronun üstüne elle takılır.
-5. **Otonom:** dron bilgisayara bağlanıp otonoma geçirilince taşları kendi getirir.
+3. **Tamir et:** her uçuş dronu biraz yıpratır, çarpmak daha çok. Beş arıza var (motor, pil, kablo, kıskaç, göz); her birinin dışarıdan görünen bir belirtisi olur. Oyuncu kaidenin başına geçer ve parçaları eliyle söküp takar: çevirir, çeker, fırçalar, yerine iter. Yanında sayfa sayfa resimli bir el kitabı açık durur; hangi arızanın nasıl anlaşıldığını, sırada ne olduğunu gösterir. Tamir para istemez.
+4. **Geliştir:** yedi parça terminalden alınır (uzun pil, uzun sepet, güçlü motor, yakın göz, geniş göz, toz süzgeci, otopilot kartı) ve aynı kaidede elle takılır. İkinci ve üçüncü dron sandıkta parça parça gelir, sahibi kurar.
+5. **Otonom:** otopilot kartı takılıp kablo kaidenin bilgisayarına bağlanınca dron kendi uçar: asansörüyle iner, taş bulur, sepetinde getirir, kutuya bırakır. Cevher kutusu doluysa evde bekler, arızalanırsa sahibini bekler.
 
 ## 5. Bakım: hafif bir dikkat
 
@@ -83,6 +83,8 @@ Sahibin seçtikleri:
 | Görünüş | **Yürürken 3. kişi, tezgâhta 1. kişi.** V tuşu istenen an değiştirir |
 | Özel parçalar | **Bilekte ekran** (hava, enerji, para gerçekten görünür) ve **kemerde gerçek aletler** (satın alınanlar kemerde ve sırtta asılı durur) |
 | Hareket | **Ağır ve kararlı:** kalın botlarla sağlam adımlar, kıyafetin ağırlığı hissedilir |
+
+Kemer: çekiç halkasında, keski kılıfında, fırça ve taş dinleyici kancasında durur, yürürken sallanır. Tezgâha oturunca aletler tezgâha geçer; bir alet iki yerde birden görünmez. Matkap, ısı tabancası ve çatal büyük olduğu için rayda kalır. Bilek ekranı kendi gözünden bakınca da sol koldadır; hava ya da enerji azalınca oyuncu ona bakar.
 
 Seçim yalnızca görünüştür; hiçbir seçim oyunu kolaylaştırmaz ya da zorlaştırmaz. **Karar 24:** Birinci şahısta eller görünür; aynı kıyafetin eldiveni ve koludur.
 
@@ -135,7 +137,7 @@ Seçim yalnızca görünüştür; hiçbir seçim oyunu kolaylaştırmaz ya da zo
 | **Sera** | bitkiler; hava süzgecini rahatlatır, çay |
 | **Yatak odası** | elle kayıt, dolap (karakterin görünüşü burada değiştirilir) |
 | **Gözlem kubbesi** | istasyonun nereye sürükleneceğini seçersin, gelen jeotlar değişir |
-| **Dron hangarı** | dronlar ve geliştirmeleri |
+| **Dron hangarı** | ikinci ve üçüncü dronun asansörleri, yedek parça rafı, tamir masası, duvarda dronun parça şeması |
 
 **Araştırma ağacı (Karar 21):** 24 düğüm, üç dal: *aletler, toplama, yabancılar*. Üç dal sonunda *Eve Dönüş Kapısı*nda birleşir.
 

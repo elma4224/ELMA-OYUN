@@ -7,6 +7,7 @@ extends Node3D
 ##   set_pose()  bends the fingers toward one of POSES
 ##   around()    where the wrist must be for the closed hand to hold a bar
 ##   aim_arm()   points the sleeve at the elbow
+##   wear()      puts the wrist screen on the sleeve
 
 const MODEL := "res://assets/models/people/hand.glb"
 const FINGERS := ["index", "middle", "ring", "pinky", "thumb"]
@@ -44,6 +45,11 @@ const MAX_BEND := deg_to_rad(68.0)       # of the wrist
 const SLEEVE := 0.60                     # length of the sleeve (m); it is drawn out to reach the elbow
 const SLIM := 0.74                       # and kept slim, so close to the eyes
 const POSE_RATE := 15.0                  # how fast the fingers follow (1/s)
+## The wrist screen on the sleeve, over its stripe: read with the forearm held
+## across the body, so its upper edge lies toward the little finger.
+const WATCH_AT := Vector3(-0.0056, 0.065, 0.1375)
+const WATCH_TURN := Basis(Vector3.FORWARD, Vector3.LEFT, Vector3.UP)
+const WATCH_SIZE := 0.80
 
 var left := false
 var pose := ""
@@ -54,6 +60,7 @@ var _now := {}                           # finger -> its angles
 var _arm := -1
 var _bones := {}                         # finger -> three bone numbers
 var _mats: Array[BaseMaterial3D] = []
+var _watch: Node3D
 
 static var _left_mesh: ArrayMesh
 
@@ -133,7 +140,24 @@ func set_near(on: bool) -> void:
 	for m in _mats:
 		m.use_z_clip_scale = on
 		m.z_clip_scale = 0.42
-	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for mi in [mesh] + ([] if _watch == null else _watch.get_children()):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+## `watch`: PlayerBody.watch().
+func wear(watch: Node3D) -> void:
+	_watch = watch
+	add_child(watch)
+	for mi: MeshInstance3D in watch.get_children():
+		_mats.append(mi.get_surface_override_material(0) as BaseMaterial3D)
+	set_near(_mats[0].use_z_clip_scale)
+	_seat_watch()
+
+
+func _seat_watch() -> void:
+	var arm := skeleton.get_bone_global_pose(_arm)
+	var at := WATCH_AT * Vector3(1, 1, skeleton.get_bone_pose_scale(_arm).z)       # the sleeve is drawn out, the stripe goes with it
+	_watch.transform = skeleton.transform * Transform3D(arm.basis.orthonormalized(), arm.origin) * Transform3D(WATCH_TURN * WATCH_SIZE, at)
 
 
 func set_pose(id: String, at_once := false) -> void:
@@ -186,6 +210,8 @@ func aim_arm(elbow: Vector3) -> void:
 		q = Quaternion(q.get_axis().normalized(), MAX_BEND)
 	skeleton.set_bone_pose_rotation(_arm, q)
 	skeleton.set_bone_pose_scale(_arm, Vector3(SLIM, SLIM, clampf(d.length() / SLEEVE, 0.8, 2.2)))
+	if _watch != null:
+		_seat_watch()
 
 
 ## Where the wrist is when the hand closed as `bar` holds something at `at`
