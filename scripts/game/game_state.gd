@@ -182,7 +182,7 @@ func _run_machines(delta: float) -> void:
 			if carry_wait <= 0.0:
 				carry_wait = CARRY_TIME
 				_carry(here[0])
-	if has_tool("laser") and not bin.is_empty() and tray_free() > 0:
+	if has_tool("laser") and not bin.is_empty() and tray_free() > mini(1, on_bench.size()):          # the player's own stone keeps its place
 		laser_wait -= delta * machine_speed()
 		if laser_wait <= 0.0:
 			laser_wait = LASER_TIME

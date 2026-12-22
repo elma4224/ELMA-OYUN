@@ -792,7 +792,7 @@ func _pick_up() -> void:
 		await process_frame
 		if gb.state == GeodeBench.State.IDLE and not gb.is_busy():
 			return
-	if gb.has_geode() or gb.state != GeodeBench.State.IDLE:
+	if (gb.has_geode() or gb.state != GeodeBench.State.IDLE) and g.state.tray_free() > 0:
 		fail("the opened stone was not taken (state %d)" % gb.state)
 
 

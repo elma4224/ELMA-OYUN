@@ -29,7 +29,7 @@ def store(out, pid, data):
                 arrays[k + n] = p[n].astype(np.int32 if n == "low_f" else np.float32)
         bones = sorted(p["w"])
         arrays[k + "w"] = np.stack([np.asarray(p["w"][b], np.float32) for b in bones], 1)
-        meta["parts"].append({"name": p["name"], "kind": p["kind"], "rough": p["rough"], "low": p["low"], "art": p["art"], "bones": bones})
+        meta["parts"].append({"name": p["name"], "kind": p["kind"], "rough": p["rough"], "low": p["low"], "art": p["art"], "bones": bones, "rings": p.get("rings", [])})
         if p["art"]:
             fp = os.path.join(out, p["art"] + ".png")
             if not os.path.exists(fp):

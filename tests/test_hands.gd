@@ -72,6 +72,75 @@ func test_the_left_hand_mirrors_the_right() -> bool:
 	return ok
 
 
+## A surface of the hand as its bones hold it now.
+static func skinned(mi: MeshInstance3D, bones: Skeleton3D, surface: int) -> PackedVector3Array:
+	var a := mi.mesh.surface_get_arrays(surface)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ids: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	var to: Array[Transform3D] = []
+	for i in mi.skin.get_bind_count():
+		var bone := mi.skin.get_bind_bone(i)
+		to.append(bones.get_bone_global_pose(bone if bone >= 0 else bones.find_bone(mi.skin.get_bind_name(i))) * mi.skin.get_bind_pose(i))
+	var n := ids.size() / v.size()
+	var out := PackedVector3Array()
+	for i in v.size():
+		var p := Vector3.ZERO
+		for k in range(i * n, i * n + n):
+			if weights[k] > 0.0:
+				p += to[ids[k]] * v[i] * weights[k]
+		out.append(p)
+	return out
+
+
+## How many points of the strap's outer side lie under the cuff. Counted in
+## centimetres: TriangleMesh takes triangles of a millimetre or two for lines.
+static func strap_under(mi: MeshInstance3D, bones: Skeleton3D) -> Vector2i:
+	var cuff := PackedVector3Array()
+	var strap := PackedVector3Array()
+	for i in mi.mesh.get_surface_count():
+		var id := mi.mesh.surface_get_material(i).resource_name
+		if id == "Sleeve":
+			continue
+		var rest: PackedVector3Array = mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+		var now := skinned(mi, bones, i)
+		if id == "Glove":
+			for k: int in mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX]:
+				cuff.append(now[k] * 100.0)
+			continue
+		for k in rest.size():
+			var r := Vector2(rest[k].x / 1.14, (rest[k].y + 0.001) / 0.98).length()
+			if absf(rest[k].z - 0.0225) < 0.0085 and r > 0.0425 + 0.1 * rest[k].z:
+				strap.append(now[k] * 100.0)
+	var mid := Vector3.ZERO
+	for p in strap:
+		mid += p / strap.size()
+	var glove := TriangleMesh.new()
+	glove.create_from_faces(cuff)
+	var under := 0
+	for p in strap:
+		if not glove.intersect_segment(p, p + (p - mid).normalized() * 1.2).is_empty():
+			under += 1
+	return Vector2i(under, strap.size())
+
+
+func test_the_strap_stays_on_the_bent_wrist() -> bool:
+	var h := PlayerHand.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(h)
+	h.setup(false, Color.WHITE, Color.WHITE)
+	var ok := true
+	for i in h.mesh.mesh.get_surface_count():
+		ok = _check(not (h.mesh.get_surface_override_material(i) as BaseMaterial3D).vertex_color_use_as_albedo, "the paint is multiplied in twice") and ok
+	for to: Vector3 in [Vector3(0, 0, 1), Vector3(0, -0.5, 0.85), Vector3(0, 0.5, 0.85), Vector3(0.5, 0, 0.85), Vector3(-0.4, -0.25, 0.85), Vector3(0, -0.9, 0.6), Vector3(0.8, 0, 0.6), Vector3(-0.6, -0.3, 0.7)]:
+		h.aim_arm(to * 0.6)
+		var under := strap_under(h.mesh, h.skeleton)
+		# past half a right angle the heel of the hand folds over a little of it, on the inner side
+		var may := under.y / 25 if to.angle_to(Vector3.BACK) > deg_to_rad(40.0) else 0
+		ok = _check(under.y > 150 and under.x <= may, "arm toward %s: %d of %d points of the strap are under the cuff" % [to, under.x, under.y]) and ok
+	h.free()
+	return ok
+
+
 func test_the_closed_hand_goes_round_the_bar() -> bool:
 	var h := PlayerHand.new()
 	h.setup(false, Color.WHITE, Color.WHITE)

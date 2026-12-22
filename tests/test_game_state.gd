@@ -308,11 +308,19 @@ func test_drones_fill_the_bin_and_the_laser_cracks() -> bool:
 	for i in 5:
 		s.energy = 1.0
 		s.tick(GameState.LASER_TIME + 1.0)
-	return one and full and s.stones.size() > seen and s.stones.all(func(x: Dictionary) -> bool: return x["quality"] != "kusursuz")
+	var cracked := s.stones.size() > seen and s.stones.all(func(x: Dictionary) -> bool: return x["quality"] != "kusursuz")
+	while s.tray_free() > 1:
+		s.add_stone(&"quartz")
+	s.on_bench.append(s.roll_geode())                    # the last place in the tray is for the stone on the mat
+	s.energy = 1.0
+	s.tick(GameState.LASER_TIME * 2.0)
+	var kept := s.tray_free() == 1
+	s.on_bench.clear()
+	s.energy = 1.0
+	s.tick(GameState.LASER_TIME * 2.0)
+	return one and full and cracked and kept and s.tray_free() == 0
 
 
-## The second drone lays the tray out on the shelf, but never under somebody's
-## hands, and the last few stones stay in the tray.
 ## Two drones and the player's own flight never bring the same humming stone.
 func test_one_humming_stone_at_a_time() -> bool:
 	var s := GameState.new(5)
@@ -357,6 +365,8 @@ func test_one_humming_stone_at_a_time() -> bool:
 	return ok
 
 
+## The second drone lays the tray out on the shelf, but never under somebody's
+## hands, and the last few stones stay in the tray.
 func test_the_second_drone_tidies_the_tray() -> bool:
 	var s := GameState.new(6)
 	s.rooms = {Vector2i(-1, 0): "dron", Vector2i(-1, 1): "depo"}

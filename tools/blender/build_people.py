@@ -21,6 +21,7 @@ import bpy
 import bmesh
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.kdtree import KDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common as C  # noqa: E402
@@ -113,6 +114,18 @@ def high_material(name, meta, src):
     return m
 
 
+def cut_rings(obj, at):
+    """Loops of edges across the figure, at these z (Godot axes)."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    for z in at:
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=0.0002, plane_co=(0, -z, 0), plane_no=(0, 1, 0))
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.polygons.foreach_set("use_smooth", np.ones(len(obj.data.polygons), bool))
+
+
 def load(src, pid, low=True):
     """Objects of a person: [(meta, high, low, weights)]."""
     z = np.load(os.path.join(src, pid + ".npz"))
@@ -155,7 +168,16 @@ def load(src, pid, low=True):
                     C.select_only([lo])
                     bpy.context.view_layer.objects.active = lo
                     bpy.ops.object.modifier_apply(modifier="Thin")
-                w = None
+                if p.get("rings"):                                # more loops where it bends, each with the weights of the sculpt itself
+                    cut_rings(lo, p["rings"])
+                    tree = KDTree(len(hi.data.vertices))
+                    for q in hi.data.vertices:
+                        tree.insert(q.co, q.index)
+                    tree.balance()
+                    lo.vertex_groups.clear()
+                    w = w[[tree.find(q.co)[1] for q in lo.data.vertices]]
+                else:
+                    w = None
             if w is not None:
                 for n, b in enumerate(p["bones"]):
                     g = lo.vertex_groups.new(name=b)
@@ -368,6 +390,11 @@ def build(src, pid, out):
             body.data.materials[i] = c
         for a in list(body.data.color_attributes):           # the paint is in the texture now; the game would multiply it in once more
             body.data.color_attributes.remove(a)
+    else:                                                    # the visitors: half of it once more, a plain purple, neither pale nor dark
+        for a in body.data.color_attributes:
+            c = np.empty(len(a.data) * 4, np.float32)
+            a.data.foreach_get("color", c)
+            a.data.foreach_set("color", np.sqrt(np.clip(c, 0, 1)))
     arm = skeleton(pid, meta["joints"], body)
     os.makedirs(out, exist_ok=True)
     C.select_only([body, arm])

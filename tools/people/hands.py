@@ -190,6 +190,7 @@ def shell(name, inside, thick, colour, low, h=0.0013, rough=0.7, grow=0.0):
 def hand():
     parts = []
     g = solid("Glove", "cloth", glove, (-0.095, -0.050, -0.200), (0.062, 0.040, 0.075), 6200, weights, glove_colour, h=0.0012, rough=0.78)
+    g["rings"] = [0.0085, 0.0140, 0.0225, 0.0310, 0.0380, 0.0470]               # the cuff bends with the wrist as finely as the strap on it
     parts.append(g)
     leather, dark, orange, navy = hexc("6f5340"), hexc("3a2c26"), hexc("c9551f"), hexc("2f3b52")
 
@@ -224,7 +225,18 @@ def hand():
         a = np.arctan2(v[:, 0], v[:, 1])
         return mix(np.broadcast_to(orange, v.shape).copy(), hexc("f1d9b8"), edge * (np.abs((a * 0.041 / 0.0040) % 1.0 - 0.5) < 0.30) * 0.85)
     only_arm = weights
-    parts.append(solid("Strap", "cloth", strap, (-0.055, -0.050, 0.004), (0.055, 0.050, 0.042), 900, only_arm, strap_col, h=0.0011, rough=0.66))
+    band = solid("Strap", "cloth", strap, (-0.055, -0.050, 0.004), (0.055, 0.050, 0.042), 900, only_arm, strap_col, h=0.0011, rough=0.66)
+    # its light mesh is a plain ring: 48 steps round the wrist, 8 points across
+    side = [(0.0026, -0.0074), (0.0026, 0.0), (0.0026, 0.0074), (0.0012, 0.0090), (-0.0026, 0.0090), (-0.0026, 0.0), (-0.0026, -0.0090), (0.0012, -0.0090)]
+    a = np.linspace(0, 2 * np.pi, 48, endpoint=False)[:, None]
+    z = np.array([q[1] for q in side])[None] + 0.0225
+    r = np.array([q[0] for q in side])[None] + 0.0408 + 0.10 * z
+    band["low_v"] = np.stack([1.14 * r * np.sin(a), 0.98 * r * np.cos(a) - 0.001, np.broadcast_to(z, (48, len(side)))], -1).reshape(-1, 3).astype(np.float32)
+    i, k = [q.ravel() for q in np.meshgrid(np.arange(48), np.arange(len(side)), indexing="ij")]
+    at = lambda i, k: (i % 48) * len(side) + k % len(side)
+    band["low_f"] = np.vstack([np.stack([at(i, k), at(i, k + 1), at(i + 1, k + 1)], 1), np.stack([at(i, k), at(i + 1, k + 1), at(i + 1, k)], 1)]).astype(np.int32)
+    band["w"] = only_arm(band["low_v"])
+    parts.append(band)
 
     def buckle(p):
         q = p - S.V(0.004, 0.0445, 0.0225)
