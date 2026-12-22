@@ -49,6 +49,16 @@ Süre: deneme oyuncusuyla 6–7 saat, etrafına bakınan biriyle tahminen 8–10
 
 **Karar 11:** Toplama, ayıklama ve kırma zamanla otomatikleşir. İlk dron kaya toplar. İkinci dron tepsideki taşları depoya taşır; raflar türüne göre sıralı durur (tepside son dört taş kalır, oyuncu tezgâhtayken tepsiye dokunmaz). Kırma ancak ileride ve zor alınan lazer platformuyla otomatik olur. Elle kırmak her zaman daha kaliteli sonuç verir.
 
+### Dron (sahibin isteği, 22 Aralık 2026; ayrıntıları sahibe sorulacak)
+
+Sahibin sözleri: "drone'u biz kontrol edelim, taşları biz toplayalım, sonrasında biz getirelim; kontrolleri kolay olsun … drone'lar arızalanabilir olsun, arızalandığında biz sorunu çözelim, bir rehber tarzında oyuncuya öğretelim … drone'a ait bir tarayıcı olsun, çalıştırdığımızda 3-5 saniye taşları rahat görünebilir şekilde göstersin … ileride drone'ları kendimiz geliştirip otonom şekilde taş toplatabiliriz, gelişmiş robot malzemeleri satın alırız ve kendimiz monte ederiz, bir bilgisayara bağlayıp otonom sisteme geçtiğimizde drone'lar kendisi getirsin … drone kontrolleri de kolay olmalı ama basit gözükmemeli."
+
+1. **Uçur:** oyuncu dronu kuşakta kendi uçurur, taşı kendi tutar, gemiye kendi getirir.
+2. **Tara:** tarayıcı 3–5 saniye boyunca taşları uzaktan da rahat seçilir gösterir.
+3. **Tamir et:** dron arızalanabilir; oyuncu arızayı adım adım öğreten bir rehberle kendi giderir.
+4. **Geliştir:** yeni parçalar satın alınır, dronun üstüne elle takılır.
+5. **Otonom:** dron bilgisayara bağlanıp otonoma geçirilince taşları kendi getirir.
+
 ## 5. Bakım: hafif bir dikkat
 
 **Karar 12:** Açlık, ölüm, ceza yok. Oyuncu yalnızca istasyona biraz göz kulak olur.
@@ -57,20 +67,24 @@ Süre: deneme oyuncusuyla 6–7 saat, etrafına bakınan biriyle tahminen 8–10
 - **Hava süzgeci:** Oturma köşesinde. Yavaşça tıkanır: kâğıdı kararır, göstergesi düşer. [E] tepsiyi çeker, silkeler, geri takar; iki saniye sürer. Sera kurulunca yükü yarıya iner.
 - İkisi de sıfıra inse bile oyun bitmez, taş ya da para kaybolmaz.
 
-## 6. Karakterler
+## 6. Oyuncunun karakteri
 
-**Karar 13:** 4 kadın, 4 erkek; adlarını biz koyarız. Her birinin mesleği, kısa bir geçmişi ve küçük bir kolaylığı var. **Karar 24:** Birinci şahısta eller görünür; ten ve eldiven rengi karaktere göre değişir.
+**Karar (22 Aralık 2026, 13. kararın yerine):** Oyunda tek insan var, o da oyuncunun kendisi. Mürettebat, vardiya, nöbet, başka insan adı yok. Eski sekiz kişi ve onların çizilmiş portreleri kalktı ("mutlaka bu görseldekiler gibi olmasın"). Karakter, yabancılar gibi gerçek bir 3B model; tasarımı basit durmayacak ve sahibe sorularak şekillenecek.
 
-| Ad | Meslek | Küçük kolaylık |
-|---|---|---|
-| Defne | jeolog | zayıf nokta biraz daha geniş |
-| Mira | makine ustası | enerji daha yavaş azalır |
-| Asya | bitki bilimci | hava süzgeci daha yavaş tıkanır |
-| Leyla | dilbilimci | çevirmene bir kelime önde başlar |
-| Kaan | taş ustası | ıskalar taşı biraz daha az yıpratır |
-| Teo | haritacı | kayalar ışına biraz daha uzaktan görünür |
-| Emir | telsizci | siparişler biraz daha sık gelir |
-| Baran | depocu | tepsi iki taş fazla alır |
+Sahibin seçtikleri:
+
+| Konu | Karar |
+|---|---|
+| Vücut | **Tok astronot:** kalın, dolgun iş kıyafeti, iri bot ve eldiven, sağlam gövde |
+| Kıyafet | **Temiz ve teknolojik:** sert plakalar, hortumlar, küçük ışıklar, göstergeler; yeni verilmiş görev kıyafeti gibi |
+| Baş | **Açılıp kapanan kask:** atölyede camı açık, yüz görünür; hava kilidi açılınca ya da yabancı gelince cam kendiliğinden iner |
+| Başta seçim | **Kendin kur:** kadın ya da erkek vücut, yüz, saç, ten ve kıyafet renkleri ayrı ayrı; 3B karakter karşında döner |
+| Ad | Oyuncu başta kendisi yazar; yabancılar o adla seslenir |
+| Görünüş | **Yürürken 3. kişi, tezgâhta 1. kişi.** V tuşu istenen an değiştirir |
+| Özel parçalar | **Bilekte ekran** (hava, enerji, para gerçekten görünür) ve **kemerde gerçek aletler** (satın alınanlar kemerde ve sırtta asılı durur) |
+| Hareket | **Ağır ve kararlı:** kalın botlarla sağlam adımlar, kıyafetin ağırlığı hissedilir |
+
+Seçim yalnızca görünüştür; hiçbir seçim oyunu kolaylaştırmaz ya da zorlaştırmaz. **Karar 24:** Birinci şahısta eller görünür; aynı kıyafetin eldiveni ve koludur.
 
 ## 7. Yabancılar
 
@@ -119,7 +133,7 @@ Süre: deneme oyuncusuyla 6–7 saat, etrafına bakınan biriyle tahminen 8–10
 | **Depo** *(Karar 8)* | taş rafları (her taş gerçekten görünür) ve kasa istif alanı |
 | **Laboratuvar** | araştırma, kristal okuyucu |
 | **Sera** | bitkiler; hava süzgecini rahatlatır, çay |
-| **Yatak odası** | elle kayıt, karakterin eşyaları, dolap |
+| **Yatak odası** | elle kayıt, dolap (karakterin görünüşü burada değiştirilir) |
 | **Gözlem kubbesi** | istasyonun nereye sürükleneceğini seçersin, gelen jeotlar değişir |
 | **Dron hangarı** | dronlar ve geliştirmeleri |
 
