@@ -22,6 +22,7 @@ var layer: CanvasLayer                 # the pages
 var stack: Array[UiScreen] = []
 var in_menu := true
 var music: MusicBox
+var scope: TelescopeView
 var _curtain: ColorRect
 var _menu_time := 0.0
 var _since_save := 0.0
@@ -110,6 +111,13 @@ func start(s: GameState) -> void:
 	p.on_escape = open_pause
 	p.player_interacted.connect(_on_used)
 	room.beam.closed.connect(func() -> void: hud.show_mode())
+	scope = TelescopeView.new()
+	room.add_child(scope)
+	scope.setup(room)
+	scope.closed.connect(func() -> void:
+		hud.set_shown(true)
+		hud.show_mode())
+	s.room_added.connect(_on_room_added)
 	room.visit.finished.connect(_on_visit_over)
 	room.visit.ending_reached.connect(_on_ending)
 	s.visitor_waiting.connect(_on_waiting)
@@ -171,7 +179,7 @@ func _mood() -> String:
 		return "menu"
 	if room.visit.is_open():
 		return "gate" if room.visit.visit.get("id", "") == "kapi" else "visit"
-	if room.beam.is_open():
+	if room.beam.is_open() or scope != null and is_instance_valid(scope) and scope.open:
 		return "window"
 	return "bench" if room.player.mode == WorkshopPlayer.BENCH else "walk"
 
@@ -259,6 +267,11 @@ func _open_settings() -> void:
 func _open_saves(writing: bool) -> void:
 	var s := SavesScreen.new()
 	s.setup(writing)
+	_wire_saves(s, writing)
+	_push(s)
+
+
+func _wire_saves(s: SavesScreen, writing: bool) -> void:
 	s.picked.connect(func(slot: String) -> void:
 		if writing:
 			if SaveStore.write(slot, state):
@@ -268,7 +281,6 @@ func _open_saves(writing: bool) -> void:
 			var loaded := SaveStore.load_state(slot)
 			if loaded != null:
 				start(loaded))
-	_push(s)
 
 
 func _on_menu(what: String) -> void:
@@ -336,10 +348,35 @@ func _on_used(id: String) -> void:
 			var p := PlanScreen.new()
 			p.setup(state)
 			show_page(p)
-		"storage_crates", "machine_stand":
+		"storage_crates", "machine_stand", "stone_rack", "stone_stack":
 			var s := StoresScreen.new()
-			s.setup(state)
+			var first := "tray"
+			if id.begins_with("stone_") and state.in_place("tray").is_empty():
+				first = "shelf" if id == "stone_rack" else "stack"
+			s.setup(state, first)
 			show_page(s)
+		"order_desk":
+			var o := TerminalScreen.new()
+			o.setup(state, "orders")
+			show_page(o)
+		"save_desk":
+			var w := SavesScreen.new()
+			w.setup(true)
+			_wire_saves(w, true)
+			show_page(w)
+		"tea_rack":
+			hud.note(_tea_text(), "air")
+		"crystal_reader":
+			_read_crystal()
+		"drone_dock":
+			hud.note(_drone_text(), "bolt")
+		"drift_map":
+			var d := DriftScreen.new()
+			d.setup(state)
+			show_page(d)
+		"telescope":
+			hud.set_shown(false)
+			scope.enter()
 		"geode_crate":
 			var b := BinScreen.new()
 			b.setup(state)
@@ -367,6 +404,41 @@ func _on_used(id: String) -> void:
 				room.life.calling = false
 				room.visit.begin(v)
 				hud.set_shown(false)
+
+
+## A new room has docked: say where its door is.
+func _on_room_added(id: String, cell: Vector2i) -> void:
+	hud.note("%s kenetlendi. %s" % [RoomData.info(id)["name"], RoomData.way_to(cell)], "door")
+
+
+## The reader in the laboratory opens the next quiet memory.
+func _read_crystal() -> void:
+	if room.rooms.waiting_crystal() == "":
+		hud.note("Okuyucuda taş yok. Uğuldayan bir taş açınca kristali buraya gelir.", "bolt")
+		return
+	if not room.rooms.read(_on_memory_read):
+		return
+	UiSounds.play("charge", 0.8)
+
+
+func _on_memory_read(id: String) -> void:
+	if not state.open_memory(id) or not stack.is_empty() or room.player.busy:
+		return
+	var m := MemoryScreen.new()
+	m.setup(state, id)
+	show_page(m)
+
+
+func _tea_text() -> String:
+	if state.tea <= 0:
+		return "Yapraklar kuruyor. İlk demlik %s sonra hazır." % UiKit.time_text(state.tea_wait)
+	return "Rafta %d demlik çay var. Gelen misafire demlenir." % state.tea
+
+
+func _drone_text() -> String:
+	if state.bin.size() >= state.bin_size():
+		return "Cevher kutusu dolu. Dronlar yuvada bekliyor."
+	return "%s %d saniye sonra bir kaya bırakacak." % ["İki dron" if state.drone_count() > 1 else "Dron", maxi(1, ceili(state.drone_wait / (state.machine_speed() * state.drone_count())))]
 
 
 ## Somebody knocks: the beacon breathes, the door's own line changes.

@@ -537,7 +537,9 @@ class Kit:
 
     def lathe(self, kind, prof, centre=(0, 0, 0), axis=(0, 1, 0), segs=28, tint=1.0, name="Lathe", k=4, bumps=None):
         """Revolves the profile [(radius, y[, corner radius])] around `axis`.
-        bumps = (count, depth): a gently scalloped outline (knobs, wheels)."""
+        bumps = (count, depth): a gently scalloped outline (knobs, wheels).
+        A profile that ends where it starts makes a ring with an open middle."""
+        ring = tuple(prof[0][:2]) == tuple(prof[-1][:2])
         pts = fillet(prof, k)
         bm = bmesh.new()
         rings = []
@@ -561,9 +563,12 @@ class Kit:
                         u.append(v)
                 if len(u) >= 3:
                     bm.faces.new(u)
-        for row, flip in ((rings[0], False), (rings[-1], True)):
-            if len(row) > 2:
-                bm.faces.new(list(reversed(row)) if flip else row)
+        if ring:
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+        else:
+            for row, flip in ((rings[0], False), (rings[-1], True)):
+                if len(row) > 2:
+                    bm.faces.new(list(reversed(row)) if flip else row)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         return self.add(bm, kind, name, 0.0, tint=tint, local=Matrix.Translation(Vector(centre)) @ basis_from(axis))
 

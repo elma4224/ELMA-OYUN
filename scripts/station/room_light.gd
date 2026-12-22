@@ -29,6 +29,7 @@ var sun: DirectionalLight3D
 var key: DirectionalLight3D
 var quality := Quality.MID
 var power := 1.0
+var hall: Node3D                                  # the workshop's own lamps (out of sight from another room)
 var _strips: Array[Light3D] = []
 var _fills: Array[Light3D] = []
 var _powered := {}                                # ship lamps -> their full energy
@@ -37,6 +38,9 @@ var _powered := {}                                # ship lamps -> their full ene
 func build() -> void:
 	_build_environment()
 	_build_sun()
+	hall = Node3D.new()
+	hall.name = "Hall"
+	add_child(hall)
 	_build_strips()
 	_build_windows()
 	_build_corners()
@@ -67,7 +71,11 @@ func set_quality(q: int) -> void:
 func set_power(level: float) -> void:
 	power = clampf(level, 0.0, 1.0)
 	for l: Light3D in _powered:
-		l.light_energy = float(_powered[l]) * lerpf(0.28, 1.0, power)
+		_dim(l)
+
+
+func _dim(l: Light3D) -> void:
+	l.light_energy = float(_powered[l]) * lerpf(0.28, 1.0, power)
 
 
 func _build_environment() -> void:
@@ -160,18 +168,26 @@ func _build_sun() -> void:
 ## A closed box round the hangar with the window openings cut out. Never seen:
 ## it only casts the sun's shadow, so the sunlight comes in through the glass.
 static func blocker_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var x0 := -Hangar.HALF_W - 0.25
-	var x1 := Hangar.HALF_W + 0.25
-	var y0 := -0.3
-	var y1 := Hangar.HALL_H + 0.3
 	var z0 := Hangar.WIN_Z - 0.16
 	var z1 := Hangar.DOOR_Z + Hangar.ALCOVE_D + 0.25
 	var holes := []
 	for w: Vector2 in Hangar.WINDOWS:
 		holes.append([(w.x + w.y) / 2.0, WINDOW / 2.0, WINDOW_R])
 	holes.append([(Hangar.PORTHOLE.x + Hangar.PORTHOLE.y) / 2.0, Vector2.ONE * PORT_R, PORT_R])
+	return hull_mesh(AABB(Vector3(-Hangar.HALF_W - 0.25, -0.3, z0), Vector3(Hangar.HALL_W + 0.5, Hangar.HALL_H + 0.6, z1 - z0)), holes)
+
+
+## Such a box for any room: `holes` in its -Z side as [x, half size, corner
+## radius], `skylight` = half width of a square opening in the middle of its top.
+static func hull_mesh(box: AABB, holes: Array, skylight := 0.0) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var x0 := box.position.x
+	var x1 := box.end.x
+	var y0 := box.position.y
+	var y1 := box.end.y
+	var z0 := box.position.z
+	var z1 := box.end.z
 	var x := x0
 	for h: Array in holes:
 		var c: float = h[0]
@@ -193,7 +209,14 @@ static func blocker_mesh() -> ArrayMesh:
 	_quad(st, Vector3(x, y0, z0), Vector3(x1, y0, z0), Vector3(x1, y1, z0), Vector3(x, y1, z0))
 	_quad(st, Vector3(x0, y0, z0), Vector3(x0, y0, z1), Vector3(x0, y1, z1), Vector3(x0, y1, z0))
 	_quad(st, Vector3(x1, y0, z0), Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x1, y1, z0))
-	_quad(st, Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x0, y1, z1))
+	if skylight > 0.0:
+		var c := box.get_center()
+		_quad(st, Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y1, c.z - skylight), Vector3(x0, y1, c.z - skylight))
+		_quad(st, Vector3(x0, y1, c.z + skylight), Vector3(x1, y1, c.z + skylight), Vector3(x1, y1, z1), Vector3(x0, y1, z1))
+		_quad(st, Vector3(x0, y1, c.z - skylight), Vector3(c.x - skylight, y1, c.z - skylight), Vector3(c.x - skylight, y1, c.z + skylight), Vector3(x0, y1, c.z + skylight))
+		_quad(st, Vector3(c.x + skylight, y1, c.z - skylight), Vector3(x1, y1, c.z - skylight), Vector3(x1, y1, c.z + skylight), Vector3(c.x + skylight, y1, c.z + skylight))
+	else:
+		_quad(st, Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x0, y1, z1))
 	_quad(st, Vector3(x0, y0, z1), Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x0, y1, z1))
 	var mat := StandardMaterial3D.new()
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -248,7 +271,7 @@ func _build_corners() -> void:
 	work.shadow_blur = 2.2
 	work.shadow_opacity = 0.8
 	work.shadow_caster_mask = 0xFFFFF & ~BLOCKER_LAYER
-	add_child(work)
+	hall.add_child(work)
 	work.look_at_from_position(Vector3(0.5, 4.5, 1.3), Vector3(0.0, 0.7, -0.05), Vector3.FORWARD)
 	_powered[work] = work.light_energy
 	omni("DoorFill", Color("ffe6c8"), 0.35, 3.6, Vector3(0.0, 3.0, Hangar.DOOR_Z - 1.1))
@@ -259,6 +282,33 @@ func _build_corners() -> void:
 
 # --- lamps -----------------------------------------------------------------------------
 
+## A small lamp of a room: it dims with the ship's energy like the others.
+func lamp(n: String, colour: Color, energy: float, reach: float, at: Vector3, parent: Node3D) -> OmniLight3D:
+	var l := omni(n, colour, energy, reach, at, parent)
+	_powered[l] = energy
+	_dim(l)
+	return l
+
+
+## A soft area lamp of a room; on slow computers a plain lamp in its place.
+## `ship` lamps dim with the energy, the light of the sky does not.
+func area_lamp(n: String, colour: Color, energy: float, reach: float, size: Vector2, at: Vector3, turn: Vector3, parent: Node3D, ship: bool) -> Node3D:
+	var hold := Node3D.new()
+	hold.name = n
+	parent.add_child(hold, true)
+	var a := area("Area", colour, energy, reach, size, at, turn, hold)
+	var f := omni("Fill", colour, energy * 0.42, reach * 0.95, at + Basis.from_euler(turn * PI / 180.0) * Vector3(0, 0, -0.5), hold)
+	a.visible = quality >= Quality.MID
+	f.visible = quality == Quality.LOW
+	_strips.append(a)
+	_fills.append(f)
+	if ship:
+		for l: Light3D in [a, f]:
+			_powered[l] = l.light_energy
+			_dim(l)
+	return hold
+
+
 func omni(n: String, colour: Color, energy: float, reach: float, at: Vector3, parent: Node3D = null) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.name = n
@@ -267,7 +317,7 @@ func omni(n: String, colour: Color, energy: float, reach: float, at: Vector3, pa
 	l.omni_range = reach
 	l.position = at
 	l.light_volumetric_fog_energy = 0.25
-	(parent if parent != null else self).add_child(l)
+	(parent if parent != null else hall).add_child(l)
 	return l
 
 
@@ -282,5 +332,5 @@ func area(n: String, colour: Color, energy: float, reach: float, size: Vector2, 
 	l.rotation_degrees = turn
 	l.light_specular = 0.4
 	l.light_volumetric_fog_energy = 0.3
-	(parent if parent != null else self).add_child(l)
+	(parent if parent != null else hall).add_child(l)
 	return l

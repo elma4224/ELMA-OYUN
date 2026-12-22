@@ -1,0 +1,1576 @@
+"""Rooms that dock to the workshop: doors and collars, and what stands in the
+storage room, the bedroom, the greenhouse, the laboratory, the drone hangar and
+the dome (scripts/station/station_rooms.gd places them).
+
+    bash tools/blender/blender.sh tools/blender/build_rooms.py -- [--only props_dock,props_living]
+        [--draft folder] [--module Bunk] [--views "32,22;-60,10"]
+
+    props_dock      door frame, door leaf, tunnel, closed dock, the signs, the dome
+    props_living    storage room and bedroom
+    props_growing   greenhouse and laboratory
+    props_flying    drone hangar and dome
+    props_dress     what fills walls and floors: high shelves, garden wall, lamps, pictures, pipes, floor paint
+
+Same rules as build_hangar_props.py (axes, origins, atlas per kit): wall pieces
+have the wall plane at z = 0 and face +z, floor pieces stand on y = 0.
+"""
+
+import math
+import os
+import random
+import sys
+
+import bmesh
+from mathutils import Matrix, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_hangar_props as P  # noqa: E402
+import build_machines as M  # noqa: E402
+import kit as K  # noqa: E402
+from build_hangar_props import SLATE, X, Y, Z, rx, ry, rz  # noqa: E402
+from build_machines import shard  # noqa: E402
+from kit import CREAM, CYAN, INK, ORANGE, YELLOW  # noqa: E402
+
+C = K.C
+K.W.KINDS.update({
+    "wall": {"c": C.PALETTE["WHITE_PANEL"], "r": 0.86},
+    "seam": {"c": C.PALETTE["SEAM"], "r": 0.9},
+    "baseboard": {"c": C.PALETTE["BASEBOARD"], "r": 0.8},
+    "accent": {"c": C.PALETTE["ORANGE"], "r": 0.8},
+    "ceil": {"c": "cbc7bf", "r": 0.88},
+    "water": {"c": "5f9aa6", "r": 0.10},
+    "tomato": {"c": "c4553a", "r": 0.42},
+    "cloth_teal": {"c": "4a7f86", "r": 0.95, "cloth": 1.0},
+    "cloth_rose": {"c": "b98a86", "r": 0.95, "cloth": 1.0},
+    "tea_leaf": {"c": "5d5a36", "r": 0.9},
+    "paint_cream": {"c": "b9b2a2", "r": 0.82},
+    "paint_orange": {"c": "b7633a", "r": 0.82},
+    "paint_teal": {"c": "4c8088", "r": 0.82},
+    "sign_depo": {"c": "c96f40", "r": 0.7},
+    "sign_yatak": {"c": "a97f4e", "r": 0.7},
+    "sign_sera": {"c": "5f7d4d", "r": 0.7},
+    "sign_lab": {"c": "3f737a", "r": 0.7},
+    "sign_dron": {"c": "41506b", "r": 0.7},
+    "sign_kubbe": {"c": "7a5ea6", "r": 0.7},
+})
+TAU = math.tau
+
+
+# --- the way into a room ------------------------------------------------------------------------
+
+OPEN_W, OPEN_H = 1.10, 2.24            # clear opening of a room door
+DOOR_W = 1.44                          # two wall columns
+
+
+def _frame(k):
+    """Wall columns round a doorway: same rows and orange band as the hangar walls."""
+    k.box("wall", (DOOR_W - 0.004, 0.316, 0.04), (0, 2.60, -0.02), 0.006, name="Panel")
+    k.box("accent", (DOOR_W, 0.10, 0.046), (0, 2.81, -0.017), 0.004, name="Stripe")
+    k.box("wall", (DOOR_W - 0.004, 0.336, 0.04), (0, 3.03, -0.02), 0.006, name="Panel")
+    k.box("seam", (DOOR_W, 0.96, 0.05), (0, 2.72, -0.065), 0.0, name="Hidden")
+    for sx in (-1, 1):
+        x = sx * (OPEN_W / 2 + 0.085)
+        k.rbox("cream", (0.17, OPEN_H + 0.03, 0.17), (x, (OPEN_H + 0.03) / 2, 0.015), r=0.03, axis="x", bevel=0.022, segs=3, name="Jamb")
+        k.box("slate", (0.05, OPEN_H, 0.16), (sx * (OPEN_W / 2 + 0.028), OPEN_H / 2, -0.13), 0.006, name="Pocket")
+        k.box("orange", (0.024, OPEN_H - 0.02, 0.045), (sx * (OPEN_W / 2 + 0.006), OPEN_H / 2, 0.02), 0.006, name="Seal")
+        k.rbox("baseboard", (0.186, 0.15, 0.186), (x, 0.075, 0.015), r=0.02, bevel=0.010)
+        for y in (0.42, 1.12, 1.82):
+            k.bolt((x + sx * 0.03, y, 0.10), Z, 0.010, 0.006)
+    k.rbox("cream", (DOOR_W + 0.012, 0.20, 0.19), (0, OPEN_H + 0.10, 0.015), r=0.04, axis="z", bevel=0.022, segs=3, name="Lintel")
+    k.box("orange", (OPEN_W - 0.02, 0.024, 0.045), (0, OPEN_H - 0.006, 0.02), 0.006, name="Seal")
+
+
+def room_door(k):
+    """Frame of an open way: lamp over it, a hand plate on the right jamb."""
+    _frame(k)
+    k.rbox("slate", (0.34, 0.09, 0.05), (0, OPEN_H + 0.10, 0.120), r=0.02, axis="z", bevel=0.008)
+    k.rbox("glow_cyan", (0.24, 0.028, 0.012), (0, OPEN_H + 0.10, 0.147), r=0.012, axis="z", bevel=0.004)
+    x = OPEN_W / 2 + 0.085
+    k.rbox("slate", (0.11, 0.24, 0.035), (x, 1.24, 0.112), r=0.025, axis="z", bevel=0.008)
+    k.rbox("rubber", (0.075, 0.11, 0.012), (x, 1.21, 0.133), r=0.02, axis="z", bevel=0.004)
+    k.cyl("glow_green", 0.011, 0.010, 0.008, (x, 1.315, 0.132), Z, 14, 0.002)
+    k.box("steel_mid", (OPEN_W + 0.02, 0.014, 0.34), (0, 0.007, -0.07), 0.004, name="Sill")
+    for i in range(9):
+        k.box("charcoal", (0.05, 0.004, 0.20), (-0.44 + i * 0.11, 0.0155, -0.07), 0.001, 1, name="Hidden")
+
+
+def room_leaf(k):
+    """Right half of the sliding door (x from the middle); the left one is the
+    same turned round, so both faces look alike."""
+    w, h = 0.553, OPEN_H - 0.006
+    cx = w / 2 + 0.001
+    k.rbox("cream", (w, h, 0.052), (cx, h / 2 + 0.004, 0), r=0.012, axis="z", bevel=0.007)
+    k.box("accent", (0.016, h - 0.01, 0.060), (0.009, h / 2 + 0.004, 0), 0.004, name="Seal")
+    for s in (-1, 1):
+        z = s * 0.026
+        for y0, y1 in ((0.10, 0.78), (0.88, 1.32)):
+            k.rbox("cream_soft", (w - 0.13, y1 - y0, 0.012), (cx + 0.01, (y0 + y1) / 2, z), r=0.03, axis="z", bevel=0.005)
+        k.rbox("slate", (w - 0.13, 0.52, 0.014), (cx + 0.01, 1.72, z), r=0.10, axis="z", bevel=0.005)
+        k.rbox("tint_glass", (w - 0.21, 0.44, 0.010), (cx + 0.01, 1.72, z + s * 0.006), r=0.07, axis="z", bevel=0.003)
+        k.rbox("charcoal", (0.034, 0.24, 0.022), (0.075, 1.12, z + s * 0.004), r=0.014, axis="z", bevel=0.005)
+        k.box("orange", (w - 0.10, 0.05, 0.010), (cx + 0.01, 0.055, z), 0.003)
+
+
+def collar(k):
+    """0.36 m of the tunnel between two rooms (from z = 0 back to z = -0.36)."""
+    L = 0.36
+    with k.at((0, 1.16, 0), pitch=-90):
+        k.tub("slate", (1.36, L, 2.46), 0.05, 0.16, (0, 0, 0), floor=0, bevel=0.0, name="Shell")
+        for i in range(3):
+            k.tub("charcoal", (1.28, 0.05, 2.38), 0.035, 0.13, (0, 0.035 + i * 0.12, 0), floor=0, bevel=0.010, name="Fold")
+    k.box("steel_mid", (1.22, 0.03, L), (0, -0.012, -L / 2), 0.003, name="Floor")
+    k.rbox("rubber", (0.96, 0.010, L - 0.02), (0, 0.006, -L / 2), r=0.01, bevel=0.002)
+    for i in range(3):
+        k.box("charcoal", (0.94, 0.005, 0.03), (0, 0.0125, -0.06 - i * 0.12), 0.001, 1, name="Hidden")
+    k.rbox("glow_warm", (0.34, 0.014, 0.10), (0, 2.292, -L / 2), r=0.02, bevel=0.004)
+    for sx in (-1, 1):
+        k.tube("orange_soft", [(sx * 0.565, 1.02, 0.0), (sx * 0.565, 1.02, -L)], 0.014, 10, 1, name="Rail", smooth=False)
+        k.box("steel_mid", (0.05, 0.03, 0.02), (sx * 0.588, 1.02, -L / 2), 0.004)
+
+
+def dock_blank(k):
+    """A dock nobody uses yet: the same frame, shut with a round port."""
+    _frame(k)
+    k.rbox("cream_dark", (OPEN_W + 0.02, OPEN_H, 0.05), (0, OPEN_H / 2, -0.045), r=0.01, axis="z", bevel=0.004, name="Plate")
+    y = 1.22
+    k.lathe("slate", [(0.0, 0.0), (0.42, 0.0), (0.43, 0.02, 0.01), (0.40, 0.05, 0.012), (0.0, 0.05)], (0, y, -0.022), Z, 48, name="Port", k=3)
+    k.lathe("cream", [(0.0, 0.0), (0.335, 0.0), (0.33, 0.026, 0.012), (0.20, 0.045, 0.03), (0.0, 0.05)], (0, y, 0.026), Z, 48, name="Lid", k=4)
+    k.torus("orange", 0.375, 0.013, (0, y, 0.030), Z, 56, 8)
+    for i in range(8):
+        a = TAU * i / 8 + 0.2
+        k.bolt((math.cos(a) * 0.40, y + math.sin(a) * 0.40, 0.022), Z, 0.013, 0.010)
+    k.torus("charcoal", 0.115, 0.014, (0, y, 0.105), Z, 36, 8)
+    for i in range(3):
+        with k.at((0, y, 0.098), roll=i * 60 + 15):
+            k.rbox("charcoal", (0.23, 0.02, 0.014), (0, 0, 0), r=0.006, axis="z", bevel=0.003)
+    k.cyl("orange", 0.032, 0.026, 0.07, (0, y, 0.085), Z, 24, 0.006)
+    k.decal(k.sheet.draw(300, 60, K.stencil("BOŞ YUVA", INK)), (0.36, 0.072), (0, 0.55, -0.0195), Z, Y, "cream_dark")
+    k.decal(k.sheet.draw(300, 42, K.hazard()), (OPEN_W - 0.1, 0.05), (0, 0.10, -0.0195), Z, Y, "cream_dark")
+
+
+SIGNS = {"depo": "DEPO", "yatak": "YATAK ODASI", "sera": "SERA", "lab": "LABORATUVAR", "dron": "DRON HANGARI", "kubbe": "GÖZLEM KUBBESİ"}
+
+
+def sign(rid):
+    """Enamel plate over a door (wall plane z = 0, origin: its middle)."""
+    def fn(k):
+        text = SIGNS[rid]
+
+        def art(d, w, h, im):
+            d.rounded_rectangle((h * 0.09, h * 0.09, w - h * 0.09, h * 0.91), h * 0.16, outline=CREAM, width=int(h * 0.035))
+            K.text_fit(d, (h * 0.34, h * 0.16, w - h * 0.34, h * 0.86), text, "BarlowCondensed-Bold", CREAM, "mm")
+        k.rbox("sign_" + rid, (0.86, 0.21, 0.022), (0, 0, 0.016), r=0.035, axis="z", bevel=0.006, segs=3)
+        k.decal(k.sheet.draw(500, 122, art), (0.86, 0.21), (0, 0, 0.0275), Z, Y, "sign_" + rid)
+        for sx in (-1, 1):
+            k.screw((sx * 0.402, 0.0, 0.0275), Z, 0.008)
+    return fn
+
+
+DOME_R, DOME_H = 1.95, 1.18
+
+
+def dome(k):
+    """Ceiling plate with a round opening and the ribs of the dome over it
+    (origin: ceiling plane, middle; the plate is 4.32 x 5.04 m)."""
+    hw, hd = 2.16, 2.52
+    for sx in (-1, 1):                                     # four corner plates, so no face has a hole in it
+        for sz in (-1, 1):
+            arc = [(sx * DOME_R * math.cos(math.pi / 2 * i / 24), -sz * DOME_R * math.sin(math.pi / 2 * i / 24)) for i in range(25)]
+            k.prism("ceil", arc + [(0, -sz * hd), (sx * hw, -sz * hd), (sx * hw, 0)], 0.0, 0.08, "y", bevel=0.004, name="Plate")
+    k.lathe("cream", [(DOME_R - 0.03, 0.09), (DOME_R - 0.03, -0.05, 0.015), (DOME_R + 0.13, -0.05, 0.02), (DOME_R + 0.13, 0.06), (DOME_R + 0.05, 0.09), (DOME_R - 0.03, 0.09)], (0, 0, 0), Y, 96, name="Ring", k=4)
+    k.torus("orange", DOME_R + 0.05, 0.014, (0, -0.052, 0), Y, 96, 8)
+    k.torus("glow_warm", DOME_R - 0.035, 0.012, (0, 0.03, 0), Y, 96, 6)
+    for i in range(24):
+        a = TAU * i / 24
+        k.bolt((math.cos(a) * (DOME_R + 0.095), -0.046, math.sin(a) * (DOME_R + 0.095)), (0, -1, 0), 0.011, 0.008)
+    R = (DOME_R ** 2 + DOME_H ** 2) / (2 * DOME_H)
+    cy = DOME_H - R
+    top = math.asin(min(1.0, DOME_R / R))
+
+    def on(a, th, r=R):
+        return (math.cos(a) * math.sin(th) * r, cy + math.cos(th) * r, math.sin(a) * math.sin(th) * r)
+    for i in range(12):
+        a = TAU * i / 12
+        k.tube("slate", [on(a, top * t) for t in (1.0, 0.8, 0.6, 0.4, 0.2, 0.09)], 0.026, 8, 5, name="Rib")
+        k.tube("cream", [on(a, top * t, R - 0.026) for t in (1.0, 0.8, 0.6, 0.4, 0.2, 0.09)], 0.012, 8, 5, name="RibLine")
+    for t, r in ((0.70, 0.022), (0.38, 0.020)):
+        th = top * t
+        k.torus("slate", math.sin(th) * R, r, (0, cy + math.cos(th) * R, 0), Y, 72, 8)
+    k.lathe("slate", [(0.0, 0.03), (0.20, 0.02, 0.01), (0.22, -0.02, 0.01), (0.15, -0.05, 0.01), (0.0, -0.06)], (0, DOME_H, 0), Y, 36, name="Hub", k=3)
+    k.cyl("glow_cyan", 0.035, 0.03, 0.014, (0, DOME_H - 0.064, 0), Y, 20, 0.004)
+
+
+# --- storage room ----------------------------------------------------------------------------------
+
+RACK_W, RACK_D = 1.92, 0.40
+RACK_ROWS = (0.62, 1.00, 1.38, 1.76)
+RACK_X = tuple(-0.725 + 0.29 * i for i in range(6))
+
+
+def stone_rack(k):
+    """Show rack for 24 stones: drawers below, four lit shelves, a felt nest
+    and a brass tag for every stone (wall piece)."""
+    w, d = RACK_W, RACK_D
+    k.rbox("navy", (w - 0.04, 0.07, d - 0.06), (0, 0.035, d / 2 - 0.01), r=0.03, bevel=0.01)
+    k.rbox("cream", (w, 0.46, d), (0, 0.30, d / 2), r=0.05, bevel=0.016, segs=3)
+    for i in range(3):
+        x = -0.61 + i * 0.61
+        k.rbox("cream_soft" if i != 1 else "orange_soft", (0.575, 0.36, 0.026), (x, 0.30, d + 0.006), r=0.03, axis="z", bevel=0.007)
+        k.handle("charcoal", (x - 0.08, 0.40, d + 0.018), (x + 0.08, 0.40, d + 0.018), (0, 0, 0.03), 0.008)
+        k.decal(k.sheet.draw(210, 60, K.stencil(("KIRINTI", "PAMUK", "ETİKET")[i], INK)), (0.20, 0.057), (x, 0.25, d + 0.0195), Z, Y, "cream_soft" if i != 1 else "orange_soft")
+    # back and sides
+    k.rbox("navy", (w - 0.05, 1.56, 0.03), (0, 1.30, 0.016), r=0.03, axis="z", bevel=0.006)
+    for sx in (-1, 1):
+        k.rbox("cream", (0.055, 1.62, d), (sx * (w / 2 - 0.0275), 1.33, d / 2), r=0.05, axis="x", bevel=0.014, segs=3)
+        k.box("orange", (0.012, 1.44, 0.012), (sx * (w / 2 - 0.0275), 1.32, d + 0.002), 0.003)
+    k.rbox("cream", (w + 0.022, 0.085, d + 0.022), (0, 2.150, (d + 0.022) / 2), r=0.05, bevel=0.018, segs=3)
+    k.decal(k.sheet.draw(520, 64, K.stencil("KUŞAKTAN GELENLER", INK)), (0.52, 0.064), (0, 2.150, d + 0.0225), Z, Y, "cream")
+    tag = k.sheet.draw(64, 30, _tag_art)
+    for i, y in enumerate(RACK_ROWS):
+        k.rbox("wood", (w - 0.115, 0.030, d - 0.05), (0, y - 0.015, d / 2), r=0.012, bevel=0.006)
+        k.box("steel_mid", (w - 0.13, 0.024, 0.008), (0, y + 0.016, d - 0.034), 0.002)
+        k.box("glow_warm", (w - 0.24, 0.007, 0.03), (0, y + 0.335 if i < 3 else 2.103, 0.075), 0.002)
+        k.box("slate", (w - 0.20, 0.014, 0.045), (0, (y + 0.346) if i < 3 else 2.108, 0.075), 0.003)
+        for x in RACK_X:
+            k.lathe("felt", [(0.0, 0.004), (0.046, 0.004), (0.060, 0.016, 0.006), (0.068, 0.010, 0.004), (0.070, 0.0)], (x, y, 0.20), Y, 24, name="Nest", k=2)
+            k.rbox("brass", (0.066, 0.030, 0.004), (x, y - 0.015, d - 0.0225), r=0.005, axis="z", bevel=0.001, name="Bolt")
+            k.decal(tag, (0.054, 0.0225), (x, y - 0.015, d - 0.0200), Z, Y, "brass")
+
+
+def _tag_art(d, w, h, im):
+    d.rounded_rectangle((w * 0.04, h * 0.1, w * 0.96, h * 0.9), h * 0.12, fill="#e9dfc9")
+    d.rectangle((w * 0.16, h * 0.32, w * 0.82, h * 0.42), fill=INK)
+    d.rectangle((w * 0.16, h * 0.60, w * 0.58, h * 0.68), fill="#8b7f70")
+
+
+CRATE = (0.60, 0.235, 0.42)
+
+
+def stack_crate(k):
+    """Stacking case for stones, open at the top (origin: bottom, middle)."""
+    w, h, d = CRATE
+    k.tub("navy_soft", (w, h, d), 0.020, 0.05, (0, 0, 0), taper=0.022, floor=0.02, bevel=0.006)
+    k.tub("orange", (w + 0.026, 0.034, d + 0.026), 0.034, 0.06, (0, h - 0.032, 0), floor=0, bevel=0.007)
+    k.rbox("cloth_cream", (w - 0.075, 0.05, d - 0.075), (0, 0.105, 0), r=0.03, bevel=0.012, segs=3)          # padding the stones lie on
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            k.rbox("navy", (0.05, h - 0.05, 0.05), (sx * (w / 2 - 0.035), h / 2 - 0.02, sz * (d / 2 - 0.035)), r=0.016, bevel=0.006, name="Post")
+    for sz in (-1, 1):
+        with k.at((0, 0, 0), yaw=0 if sz > 0 else 180):
+            z = d / 2 - 0.004
+            k.rbox("charcoal", (0.17, 0.040, 0.012), (0, h - 0.068, z), r=0.016, axis="z", bevel=0.004)
+            k.rbox("cream", (0.20, 0.075, 0.006), (-0.09, h * 0.36, z - 0.010), r=0.010, axis="z", bevel=0.002)
+            k.decal(k.sheet.draw(160, 60, _crate_label if sz > 0 else K.stencil("10'LUK", INK)), (0.185, 0.066), (-0.09, h * 0.36, z - 0.0068), Z, Y, "cream")
+
+
+def _crate_label(d, w, h, im):
+    P.crystal_icon(d, w * 0.16, h * 0.52, h * 0.34, "#8a6cb4", 3)
+    K.text_fit(d, (w * 0.32, h * 0.12, w * 0.97, h * 0.62), "İSTİF", "BarlowCondensed-Bold", INK, "lm")
+    d.rectangle((w * 0.33, h * 0.74, w * 0.84, h * 0.80), fill="#8b7f70")
+
+
+def hand_truck(k):
+    """Two-wheeled hand truck, leaning a little."""
+    for sx in (-1, 1):
+        k.wheel((sx * 0.24, 0.115, -0.05), 0.115, 0.055, X, "orange")
+    k.tube("steel_soft", [(-0.24, 0.115, -0.05), (0.24, 0.115, -0.05)], 0.011, 10, 1, smooth=False)
+    with k.at((0, 0.03, 0.03), pitch=-9):
+        k.rbox("steel_mid", (0.44, 0.012, 0.22), (0, 0.0, 0.10), r=0.02, bevel=0.003)
+        for sx in (-1, 1):
+            k.tube("cloth_orange", [(sx * 0.17, 0.0, 0.0), (sx * 0.17, 0.35, 0.0), (sx * 0.17, 0.80, 0.0), (sx * 0.165, 1.10, -0.02), (sx * 0.13, 1.20, -0.10), (sx * 0.05, 1.23, -0.13), (0.0, 1.23, -0.13)], 0.0165, 12, 6, name="Frame")
+        for y in (0.16, 0.42, 0.68, 0.92):
+            k.tube("steel_soft", [(-0.17, y, 0.0), (0, y, 0.022), (0.17, y, 0.0)], 0.010, 9, 6)
+        k.tube("rubber", [(-0.07, 1.228, -0.128), (0.07, 1.228, -0.128)], 0.021, 12, 1, smooth=False)
+        k.rbox("cream", (0.22, 0.11, 0.008), (0, 0.55, 0.014), r=0.015, axis="z", bevel=0.002)
+        k.decal(k.sheet.draw(200, 96, K.stencil("AĞIR KALDIR", INK)), (0.20, 0.09), (0, 0.55, 0.0185), Z, Y, "cream")
+    for sx in (-1, 1):
+        k.tube("steel_mid", [(sx * 0.17, 0.42, -0.03), (sx * 0.19, 0.25, -0.07), (sx * 0.20, 0.115, -0.05)], 0.009, 8, 4)
+
+
+def tag_desk(k):
+    """Standing desk of the storage room: sloped top with the stock book, a
+    label roll, a little balance and hanging tags."""
+    w, d, h = 0.86, 0.52, 0.94
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            k.rbox("wood", (0.05, h - 0.10, 0.05), (sx * (w / 2 - 0.05), (h - 0.10) / 2, sz * (d / 2 - 0.05)), r=0.014, bevel=0.006)
+    k.rbox("wood", (w - 0.06, 0.025, d - 0.06), (0, 0.22, 0), r=0.02, bevel=0.006)
+    k.rbox("cream", (w, 0.16, d), (0, h - 0.12, 0), r=0.04, bevel=0.013, segs=3)
+    k.rbox("wood_dark", (w + 0.03, 0.032, d + 0.03), (0, h - 0.028, 0), r=0.05, bevel=0.010, segs=3)
+    k.rbox("orange_soft", (0.36, 0.10, 0.018), (-0.18, h - 0.12, d / 2 + 0.006), r=0.02, axis="z", bevel=0.005)
+    P.knob(k, (-0.18, h - 0.12, d / 2 + 0.014), Z, 0.016, 0.016)
+    # the stock book on a slope
+    with k.at((-0.16, h + 0.030, 0.03), pitch=14):
+        k.rbox("wood", (0.44, 0.018, 0.32), (0, 0, 0), r=0.015, bevel=0.005)
+        k.box("cloth_navy", (0.40, 0.012, 0.27), (0, 0.016, 0), 0.003)
+        for sx in (-1, 1):
+            k.rbox("paper", (0.19, 0.016, 0.25), (sx * 0.097, 0.030, 0), r=0.006, bevel=0.004)
+            k.decal(k.sheet.draw(190, 250, _stock_page(sx)), (0.175, 0.235), (sx * 0.097, 0.0382, 0), Y, (0, 0, -1), "paper")
+        k.tube("orange", [(0.02, 0.046, 0.10), (0.16, 0.046, 0.02)], 0.0045, 8, 1, smooth=False)
+    k.prism("wood", [(-0.155, 0.0), (0.155, 0.0), (0.155, 0.078), (-0.155, 0.012)], -0.20, 0.20, "x", (-0.16, h - 0.012, 0.02), 0.004)
+    # balance on the right
+    bx = 0.27
+    k.lathe("brass", [(0, 0), (0.052, 0, 0.004), (0.050, 0.014, 0.006), (0.014, 0.022, 0.008), (0.009, 0.15), (0.014, 0.158, 0.004), (0.0, 0.17)], (bx, h - 0.012, 0.02), Y, 26, k=3)
+    k.tube("brass", [(bx - 0.095, h + 0.128, 0.02), (bx, h + 0.142, 0.02), (bx + 0.095, h + 0.114, 0.02)], 0.0045, 8, 5)
+    for sx, y in ((-1, 0.128), (1, 0.114)):
+        for q in (-1, 1):
+            k.tube("steel_soft", [(bx + sx * 0.095, h + y, 0.02), (bx + sx * 0.095 + q * 0.026, h + y - 0.075, 0.02)], 0.0011, 5, 1, smooth=False)
+        k.lathe("brass", [(0, 0.0), (0.026, 0.004, 0.004), (0.036, 0.014), (0.034, 0.015), (0.024, 0.006), (0, 0.003)], (bx + sx * 0.095, h + y - 0.090, 0.02), Y, 22, k=2)
+    P.rock(k, (bx + 0.095, h + 0.042, 0.02), 0.018, 5)
+    # label roll and strings of tags at the front
+    k.lathe("paper", [(0.014, 0), (0.042, 0, 0.002), (0.042, 0.035, 0.002), (0.014, 0.035)], (0.12, h - 0.012, 0.17), Y, 24, k=2)
+    for i in range(5):
+        x = 0.10 + i * 0.058
+        z = d / 2 + 0.020
+        k.tube("cloth_cream", [(x, h - 0.045, z), (x + 0.004, h - 0.09, z + 0.004)], 0.0012, 5, 1, smooth=False)
+        with k.at((x + 0.004, h - 0.125, z + 0.004), roll=(-8, 5, -3, 9, -6)[i]):
+            k.prism(("paper", "powder_amber", "paper", "powder_teal", "paper")[i], K.fillet([(-0.017, -0.036, 0.003), (0.017, -0.036, 0.003), (0.017, 0.022, 0.0), (0.0, 0.036, 0.0), (-0.017, 0.022, 0.0)]), -0.001, 0.001, "z", bevel=0.0)
+    # rolled sheets and a box on the lower shelf
+    k.rbox("navy_soft", (0.34, 0.20, 0.30), (-0.18, 0.335, 0), r=0.03, bevel=0.010)
+    k.rbox("cream", (0.355, 0.045, 0.315), (-0.18, 0.445, 0), r=0.035, bevel=0.009)
+    k.rbox("cream", (0.16, 0.085, 0.006), (-0.18, 0.330, 0.1515), r=0.010, axis="z", bevel=0.002)
+    k.decal(k.sheet.draw(200, 100, K.stencil("SİPARİŞ", INK)), (0.15, 0.075), (-0.18, 0.330, 0.1548), Z, Y, "cream")
+    for i in range(4):
+        k.cyl("paper", 0.022, 0.022, 0.38, (0.14 + (i % 2) * 0.05, 0.257 + (i // 2) * 0.042, 0), Z, 16, 0.002, tint=0.96 + 0.03 * i)
+
+
+def _stock_page(side):
+    def fn(d, w, h, im):
+        rnd = random.Random(11 + side)
+        d.line((w * 0.10, h * 0.11, w * 0.90, h * 0.11), fill=ORANGE, width=max(2, int(h * 0.008)))
+        for i in range(9):
+            y = h * (0.17 + i * 0.085)
+            P.crystal_icon(d, w * 0.15, y + h * 0.02, h * 0.024, ("#8a6cb4", "#5fb3ac", "#dc9c50", "#a93349")[i % 4], i)
+            K.scribble(d, w * 0.25, y + h * 0.02, w * rnd.uniform(0.45, 0.66), INK, 2, rnd, h * 0.006)
+            for q in range(rnd.randint(1, 5)):
+                x = w * (0.74 + q * 0.035)
+                d.line((x, y, x, y + h * 0.04), fill=INK, width=2)
+    return fn
+
+
+# --- bedroom ----------------------------------------------------------------------------------------
+
+def bunk(k):
+    """Bed built into a rounded shell: patchwork quilt, a shelf of small things,
+    a reading light, a curtain tied to one side (wall piece, 2.10 m wide)."""
+    w, d, h = 2.10, 0.98, 1.86
+    k.rbox("navy", (w - 0.06, 0.08, d - 0.08), (0, 0.04, d / 2), r=0.05, bevel=0.012)
+    k.rbox("cream", (w, 0.36, d), (0, 0.26, d / 2), r=0.07, bevel=0.018, segs=3, name="Base")
+    for i in range(3):
+        x = -0.66 + i * 0.66
+        k.rbox("cream_soft", (0.62, 0.24, 0.024), (x, 0.25, d + 0.004), r=0.035, axis="z", bevel=0.007)
+        k.rbox("charcoal", (0.16, 0.026, 0.014), (x, 0.31, d + 0.018), r=0.010, axis="z", bevel=0.004)
+    # shell: back, two ends with a round window cut look, a roof
+    k.rbox("cloth_navy", (w - 0.10, 1.36, 0.05), (0, 1.11, 0.027), r=0.06, axis="z", bevel=0.010)
+    for sx in (-1, 1):
+        k.rbox("cream", (0.07, 1.42, d), (sx * (w / 2 - 0.035), 1.13, d / 2), r=0.16, axis="x", bevel=0.018, segs=3, k=7)
+        k.lathe("orange", [(0.13, 0.0), (0.155, 0.0, 0.004), (0.155, 0.010, 0.004), (0.13, 0.010), (0.13, 0.0)], (sx * (w / 2 + 0.001), 1.20, d * 0.55), (sx, 0, 0), 40, k=2)
+        k.cyl("tint_glass", 0.13, 0.13, 0.006, (sx * (w / 2 + 0.003), 1.20, d * 0.55), (sx, 0, 0), 36, 0.0)
+    k.rbox("cream", (w + 0.024, 0.09, d + 0.014), (0, 1.830, (d + 0.014) / 2), r=0.09, bevel=0.022, segs=3)
+    k.box("orange", (w - 0.16, 0.020, 0.012), (0, 1.812, d + 0.014), 0.004)
+    k.box("glow_warm", (0.70, 0.010, 0.05), (-0.52, 1.765, 0.30), 0.003)
+    # mattress, pillow, quilt
+    k.blob("cloth_cream", (w - 0.17, 0.20, d - 0.09), (0, 0.51, d / 2 + 0.01), 0.30, 0.22, 44, 14, name="Mattress")
+    k.blob("cloth_cream", (0.40, 0.15, 0.62), (-0.76, 0.665, d / 2), 0.62, 0.42, 30, 14, rot=rz(-9), name="Pillow")
+    k.blob("cloth_rose", (0.30, 0.13, 0.34), (-0.58, 0.700, d / 2 + 0.10), 0.62, 0.45, 26, 12, rot=rz(-26), name="Pillow")
+    rnd = random.Random(5)
+    kinds = ("cloth_orange", "cloth_cream", "cloth_teal", "cloth_navy", "cloth_rose", "cloth_green", "felt")
+    n, m = 8, 6
+    x0, x1, z0, z1 = -0.34, 0.93, 0.09, d + 0.012
+    dx, dz = (x1 - x0) / n, (z1 - z0) / m
+
+    def lie(p):
+        """The quilt lies on the mattress and folds over the front edge."""
+        x, y, z = p
+        edge = z1 - 0.055
+        over = max(0.0, z - edge)
+        wave = 0.010 * math.sin(x * 9.0 + 1.3) + 0.008 * math.sin(z * 13.0 + x * 5.0)
+        if over > 0.0:
+            return Vector((x + 0.006 * math.sin(x * 21), 0.602 + wave - over * 0.98 + y, edge + 0.018 + min(over, 0.03) + 0.006 * math.sin(x * 16)))
+        return Vector((x, 0.612 + wave + y - 0.012 * max(0.0, (x - 0.78) / 0.15), z))
+    for i in range(n):
+        for j in range(m + 1):
+            a, b = x0 + i * dx, z0 + j * dz * 0.985
+            bm = bmesh.new()
+            q = 5
+            grid = [[bm.verts.new(lie((a + dx * (u / q) * 0.985, 0.012 * (1 - (2 * u / q - 1) ** 4) * (1 - (2 * v / q - 1) ** 4), b + dz * (v / q) * 0.985))) for v in range(q + 1)] for u in range(q + 1)]
+            for u in range(q):
+                for v in range(q):
+                    bm.faces.new((grid[u][v], grid[u][v + 1], grid[u + 1][v + 1], grid[u + 1][v]))
+            k.add(bm, kinds[(i * 3 + j * 5 + rnd.randint(0, 1)) % 7], "Patch", 0.0, tint=rnd.uniform(0.92, 1.05))
+    k.tube("cloth_navy", [tuple(lie((x0 - 0.004, 0.006, z0 + (z1 + 0.10 - z0) * t / 12))) for t in range(13)], 0.011, 7, 1, name="Hem", smooth=False)
+    # shelf over the feet end with a few things, photos over the pillow
+    k.rbox("wood", (0.92, 0.024, 0.17), (0.52, 1.36, 0.135), r=0.02, bevel=0.006)
+    for x in (0.16, 0.88):
+        P.bracket(k, x, 1.348, 0.14)
+    for i, (kind, bw, bh) in enumerate((("cloth_orange", 0.032, 0.18), ("cloth_navy", 0.040, 0.20), ("cloth_green", 0.028, 0.165), ("cloth_cream", 0.036, 0.19), ("cloth_teal", 0.030, 0.175))):
+        k.rbox(kind, (bw, bh, 0.13), (0.17 + sum((0.032, 0.040, 0.028, 0.036, 0.030)[:i]) + i * 0.004 + bw / 2, 1.373 + bh / 2, 0.13), r=0.005, bevel=0.003, segs=1)
+    k.rbox("cloth_orange", (0.030, 0.185, 0.13), (0.405, 1.458, 0.13), r=0.005, bevel=0.003, segs=1, tint=0.9)
+    P.plant_pot(k, (0.60, 1.372, 0.13), 0.042, "terracotta", 9, 12, 1.0)
+    k.lathe("brass", [(0, 0), (0.045, 0, 0.004), (0.045, 0.055, 0.012), (0.0, 0.062)], (0.80, 1.402, 0.12), (0.0, 0.35, 1), 30, k=3)
+    k.cyl("paper", 0.036, 0.036, 0.004, (0.80, 1.4225, 0.179), (0.0, 0.35, 1), 26, 0.0)
+    for sx in (-1, 1):
+        k.blob("brass", (0.03, 0.022, 0.03), (0.80 + sx * 0.026, 1.452, 0.128), seg=12, rings=8)
+    for i, (x, y, r) in enumerate(((-0.80, 1.24, -5), (-0.62, 1.30, 4), (-0.44, 1.22, -2), (-0.72, 1.05, 7), (-0.50, 1.02, -6))):
+        with k.at((x, y, 0.0535), roll=r):
+            k.box("paper", (0.135, 0.155, 0.003), (0, 0, 0), 0.0)
+            k.decal(k.sheet.draw(130, 150, (P.photo_card, _snap(1), _snap(2), _snap(3), _snap(4))[i]), (0.13, 0.15), (0, 0, 0.0018), Z, Y, "paper")
+            k.box("powder_amber", (0.05, 0.018, 0.001), (0, 0.076, 0.0032), 0.0, rot=rz(r * 3))
+    # curtain, tied back at the feet end
+    pts = []
+    for i in range(40):
+        t = i / 39
+        pts.append((0.76 + 0.24 * t, 0.030 * math.sin(t * TAU * 5.5)))
+    bm = bmesh.new()
+    rows = []
+    for j in range(15):
+        y = 1.76 - j * 0.080
+        tie = 0.42 + 0.58 * min(1.0, abs(j - 8.5) / 6.0)
+        rows.append([bm.verts.new((1.0 - (1.0 - px) * tie, y, d - 0.035 + pz * tie)) for px, pz in pts])
+    for a, b in zip(rows, rows[1:]):
+        for i in range(len(pts) - 1):
+            bm.faces.new((a[i], b[i], b[i + 1], a[i + 1]))
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.004)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    k.add(bm, "cloth_teal", "Curtain", 0.0)
+    k.tube("brass", [(-0.98, 1.762, d - 0.035), (0.98, 1.762, d - 0.035)], 0.008, 10, 1, smooth=False)
+    k.torus("cloth_orange", 0.062, 0.010, (0.945, 1.075, d - 0.035), Y, 24, 8)
+
+
+def _snap(n):
+    """Instant photos: a sea, a cat on a chair, a street, two mugs."""
+    def fn(d, w, h, im):
+        d.rectangle((0, 0, w, h), fill="#efe7d6")
+        a, b, c, e = w * 0.08, h * 0.07, w * 0.92, h * 0.78
+        if n == 1:
+            d.rectangle((a, b, c, e), fill="#b9d3d6")
+            d.rectangle((a, h * 0.42, c, e), fill="#4a7f86")
+            d.ellipse((w * 0.58, h * 0.16, w * 0.78, h * 0.33), fill="#e8b27a")
+            d.polygon([(w * 0.24, h * 0.44), (w * 0.52, h * 0.44), (w * 0.46, h * 0.52), (w * 0.30, h * 0.52)], fill="#c96f40")
+            d.polygon([(w * 0.38, h * 0.18), (w * 0.38, h * 0.42), (w * 0.53, h * 0.42)], fill="#f3ecdc")
+        elif n == 2:
+            d.rectangle((a, b, c, e), fill="#d9a86c")
+            d.rectangle((w * 0.24, h * 0.50, w * 0.78, h * 0.56), fill="#7d583c")
+            d.ellipse((w * 0.32, h * 0.32, w * 0.66, h * 0.52), fill="#33425c")
+            d.ellipse((w * 0.55, h * 0.22, w * 0.74, h * 0.38), fill="#33425c")
+            d.polygon([(w * 0.57, h * 0.27), (w * 0.59, h * 0.17), (w * 0.64, h * 0.24)], fill="#33425c")
+            d.polygon([(w * 0.66, h * 0.24), (w * 0.71, h * 0.17), (w * 0.73, h * 0.27)], fill="#33425c")
+        elif n == 3:
+            d.rectangle((a, b, c, e), fill="#e8cfa6")
+            for i, col in enumerate(("#c96f40", "#6d7f63", "#4a7f86", "#a97a50")):
+                x = a + (c - a) * i / 4
+                d.rectangle((x, h * (0.30 + 0.05 * (i % 2)), x + (c - a) / 4 - 2, e), fill=col)
+                d.polygon([(x - 1, h * (0.30 + 0.05 * (i % 2))), (x + (c - a) / 8, h * (0.18 + 0.05 * (i % 2))), (x + (c - a) / 4, h * (0.30 + 0.05 * (i % 2)))], fill="#33425c")
+        else:
+            d.rectangle((a, b, c, e), fill="#8fa6ad")
+            d.rectangle((a, h * 0.58, c, e), fill="#a97a50")
+            for x, col in ((0.24, "#c96f40"), (0.54, "#f3ecdc")):
+                d.rounded_rectangle((w * x, h * 0.38, w * (x + 0.2), h * 0.62), w * 0.03, fill=col)
+                d.arc((w * (x + 0.16), h * 0.43, w * (x + 0.27), h * 0.56), -90, 90, fill=col, width=int(w * 0.03))
+    return fn
+
+
+def wardrobe(k):
+    """Two-door wardrobe with a mirror, a coat on its side and boxes on top."""
+    w, h, d = 1.06, 1.92, 0.54
+    k.rbox("navy", (w - 0.05, 0.08, d - 0.06), (0, 0.04, d / 2), r=0.04, bevel=0.010)
+    k.rbox("cream", (w, h - 0.08, d), (0, 0.08 + (h - 0.08) / 2, d / 2), r=0.09, bevel=0.020, segs=3, k=6)
+    for sx in (-1, 1):
+        k.rbox("wood", (w / 2 - 0.045, h - 0.24, 0.026), (sx * (w / 4 - 0.004), 1.0, d + 0.006), r=0.05, axis="z", bevel=0.008)
+        k.rbox("orange_soft", (0.022, 0.30, 0.026), (sx * 0.045, 1.02, d + 0.028), r=0.010, axis="z", bevel=0.006)
+        for i in range(4):
+            k.rbox("wood_dark", (0.22, 0.010, 0.006), (sx * (w / 4 - 0.004), 0.32 + i * 0.030, d + 0.0195), r=0.004, axis="z", bevel=0.001)
+    k.rbox("steel_soft", (0.30, 0.98, 0.010), (w / 4 - 0.004, 1.22, d + 0.021), r=0.12, axis="z", bevel=0.003, k=7)
+    k.rbox("tint_glass", (0.272, 0.95, 0.006), (w / 4 - 0.004, 1.22, d + 0.026), r=0.11, axis="z", bevel=0.002, k=7, tint=1.12)
+    for i, (x, y, r, fn) in enumerate(((-0.33, 1.62, -8, P.cat_sticker), (-0.20, 1.52, 9, P.trader_sticker))):
+        with k.at((x, y, d + 0.0193), roll=r):
+            k.decal(k.sheet.draw(130, 130, fn), (0.13, 0.13), (0, 0, 0), Z, Y, "wood", r=0.03)
+    # on top
+    k.rbox("navy_soft", (0.44, 0.20, 0.36), (-0.24, h + 0.10, d / 2), r=0.04, bevel=0.012)
+    k.rbox("cream", (0.455, 0.05, 0.375), (-0.24, h + 0.205, d / 2), r=0.045, bevel=0.010)
+    k.blob("cloth_orange", (0.34, 0.13, 0.30), (0.27, h + 0.062, d / 2), 0.75, 0.6, 28, 14, name="Bag")
+    k.tube("cloth_orange", [(0.16, h + 0.10, d / 2 + 0.03), (0.22, h + 0.17, d / 2 + 0.05), (0.33, h + 0.17, d / 2 + 0.05), (0.39, h + 0.10, d / 2 + 0.03)], 0.010, 8, 5)
+    # a coat on the side hook, seen from its side: hanging folds, sleeves, collar
+    x = w / 2
+    k.cyl("brass", 0.010, 0.008, 0.05, (x + 0.025, 1.66, d * 0.5), X, 12, 0.002)
+    k.blob("brass", (0.022, 0.022, 0.022), (x + 0.052, 1.66, d * 0.5), seg=12, rings=8)
+    n, m = 56, 22
+    bm = bmesh.new()
+    rows = []
+    for j in range(m + 1):
+        t = j / m
+        y = 1.615 - 0.80 * t
+        half = 0.055 + 0.105 * min(1.0, t * 5.2) ** 0.55 + 0.055 * t
+        deep = 0.036 + 0.036 * min(1.0, t * 5.0) + 0.016 * t
+        row = []
+        for i in range(n):
+            a = TAU * i / n
+            fold = 1 + (0.03 + 0.13 * t) * math.sin(a * 7 + 0.8 + 1.4 * t) * (0.4 + 0.6 * abs(math.sin(a)))
+            row.append(bm.verts.new((x + 0.066 + math.cos(a) * deep * fold, y + 0.012 * math.sin(a * 3) * t, d * 0.5 + math.sin(a) * half * fold)))
+        rows.append(row)
+    for a, b in zip(rows, rows[1:]):
+        for i in range(n):
+            bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    bm.faces.new(rows[0])
+    bm.faces.new(list(reversed(rows[-1])))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    k.add(bm, "cloth_teal", "Coat", 0.0)
+    for sz in (-1, 1):
+        k.tube("cloth_teal", [(x + 0.066, 1.545, d * 0.5 + sz * 0.105), (x + 0.074, 1.44, d * 0.5 + sz * 0.190), (x + 0.078, 1.24, d * 0.5 + sz * 0.232), (x + 0.084, 1.045, d * 0.5 + sz * 0.236)], 0.047, 14, 7, name="Sleeve", rfn=lambda t: 0.92 + 0.10 * math.sin(t * 22) * t)
+        k.lathe("cloth_cream", [(0.0, -0.028), (0.050, -0.028, 0.006), (0.052, 0.020, 0.006), (0.0, 0.020)], (x + 0.084, 1.040, d * 0.5 + sz * 0.236), Y, 20, k=2, name="Cuff")
+        k.rbox("cloth_teal", (0.012, 0.13, 0.12), (x + 0.139, 1.06, d * 0.5 + sz * 0.085), r=0.012, axis="x", bevel=0.004, tint=0.94)
+    k.torus("cloth_cream", 0.060, 0.024, (x + 0.068, 1.600, d * 0.5), (0.25, 1, 0), 24, 10)
+    k.box("cloth_teal", (0.010, 0.66, 0.022), (x + 0.134, 1.18, d * 0.5), 0.003, tint=0.86)
+    for i in range(4):
+        k.cyl("wood", 0.012, 0.012, 0.007, (x + 0.142, 1.44 - i * 0.15, d * 0.5), X, 14, 0.002)
+
+
+def write_desk(k):
+    """Small desk with letters, a lamp and the photo of home (wall piece)."""
+    w, d, h = 1.18, 0.60, 0.75
+    for sx in (-1, 1):
+        k.tube("steel_soft", [(sx * (w / 2 - 0.09), h - 0.03, 0.10), (sx * (w / 2 - 0.05), 0.012, 0.06)], 0.014, 12, 1, smooth=False)
+        k.tube("steel_soft", [(sx * (w / 2 - 0.09), h - 0.03, d - 0.10), (sx * (w / 2 - 0.05), 0.012, d - 0.05)], 0.014, 12, 1, smooth=False)
+        for z in (0.06, d - 0.05):
+            k.cyl("rubber", 0.021, 0.021, 0.02, (sx * (w / 2 - 0.05), 0.010, z), Y, 14, 0.004)
+        k.tube("steel_soft", [(sx * (w / 2 - 0.066), 0.27, 0.075), (sx * (w / 2 - 0.066), 0.27, d - 0.066)], 0.009, 10, 1, smooth=False)
+    k.rbox("wood", (w, 0.034, d), (0, h - 0.017, d / 2), r=0.07, bevel=0.010, segs=3)
+    k.rbox("cream", (0.62, 0.11, d - 0.10), (0.18, h - 0.09, d / 2), r=0.03, bevel=0.010)
+    k.rbox("cream_soft", (0.56, 0.082, 0.018), (0.18, h - 0.09, d - 0.044), r=0.02, axis="z", bevel=0.005)
+    P.knob(k, (0.18, h - 0.09, d - 0.036), Z, 0.015, 0.018, "orange")
+    # things: lamp, letters, frame, pencils, a paper boat
+    lx = -0.42
+    k.lathe("navy", [(0, 0), (0.075, 0, 0.006), (0.070, 0.020, 0.008), (0.016, 0.028, 0.006), (0.012, 0.045)], (lx, h, 0.19), Y, 30, k=3)
+    k.tube("brass", [(lx, h + 0.03, 0.19), (lx - 0.015, h + 0.17, 0.185), (lx + 0.02, h + 0.30, 0.195), (lx + 0.10, h + 0.37, 0.22)], 0.008, 10, 7)
+    k.lathe("orange", [(0.016, 0.0), (0.034, -0.012, 0.01), (0.086, -0.088, 0.010), (0.090, -0.098), (0.080, -0.088), (0.030, -0.018)], (lx + 0.115, h + 0.385, 0.224), (-0.35, 1, -0.1), 32, k=3)
+    k.blob("glow_warm", (0.05, 0.05, 0.05), (lx + 0.138, h + 0.322, 0.232), seg=14, rings=9)
+    for i in range(5):
+        with k.at((-0.05 + 0.006 * i, h + 0.0025 + i * 0.0032, 0.30 - 0.004 * i), yaw=(7, -4, 12, 3, -9)[i]):
+            k.box("paper", (0.21, 0.003, 0.145), (0, 0, 0), 0.0, tint=(1.0, 0.94, 1.02, 0.97, 1.0)[i])
+            if i == 4:
+                k.decal(k.sheet.draw(230, 156, _envelope), (0.205, 0.14), (0, 0.0016, 0), Y, (0, 0, -1), "paper")
+    k.tube("charcoal", [(0.10, h + 0.012, 0.42), (0.24, h + 0.007, 0.36)], 0.0055, 8, 1, smooth=False)
+    k.lathe("cream", [(0, 0), (0.034, 0, 0.004), (0.036, 0.09, 0.004), (0.031, 0.09), (0.030, 0.01), (0, 0.01)], (0.47, h, 0.15), Y, 24, k=2)
+    for i, kind in enumerate(("orange", "powder_teal", "powder_amber", "wood")):
+        a = i * 1.7
+        k.tube(kind, [(0.47 + math.cos(a) * 0.010, h + 0.012, 0.15 + math.sin(a) * 0.010), (0.47 + math.cos(a) * 0.036, h + 0.15 + 0.012 * i, 0.15 + math.sin(a) * 0.036)], 0.004, 7, 1, smooth=False)
+    with k.at((0.24, h, 0.13), yaw=-12, pitch=-14):
+        k.rbox("wood_dark", (0.20, 0.155, 0.014), (0, 0.080, 0), r=0.010, axis="z", bevel=0.004)
+        k.decal(k.sheet.draw(200, 150, _snap(3)), (0.17, 0.1275), (0, 0.080, 0.0073), Z, Y, "wood_dark")
+        k.box("wood_dark", (0.03, 0.12, 0.006), (0, 0.062, -0.034), 0.002, rot=rx(-28))
+    with k.at((-0.18, h, 0.13), yaw=28):
+        k.prism("paper", [(-0.07, 0.030), (-0.035, 0.0), (0.035, 0.0), (0.07, 0.030)], -0.013, 0.013, "z", bevel=0.002)
+        k.prism("paper", [(-0.028, 0.012), (0.028, 0.012), (0.0, 0.066)], -0.004, 0.004, "z", bevel=0.001, tint=0.95)
+
+
+def _envelope(d, w, h, im):
+    d.line((0, 0, w * 0.5, h * 0.56, w, 0), fill="#b9ae9a", width=2)
+    d.rectangle((w * 0.80, h * 0.08, w * 0.94, h * 0.34), fill=ORANGE)
+    rnd = random.Random(2)
+    for i in range(3):
+        K.scribble(d, w * 0.30, h * (0.62 + i * 0.11), w * (0.70 - i * 0.07), INK, 2, rnd, 1.6)
+
+
+# --- greenhouse -----------------------------------------------------------------------------------------
+
+def _bush(k, p, r, seed, leaves=54, fruit=None):
+    """A clipped tea bush: a ball of leaves on a short stem."""
+    rnd = random.Random(seed)
+    c = Vector(p) + Vector((0, r * 1.05, 0))
+    k.tube("wood_dark", [p, (p[0] + 0.01, p[1] + r * 0.5, p[2]), tuple(c)], r * 0.09, 7, 3, name="Stem")
+    k.blob("leaf_dark", (r * 1.35, r * 1.25, r * 1.35), tuple(c), seg=14, rings=9, name="Core", tint=0.8)
+    for i in range(leaves):
+        t = (i + 0.5) / leaves
+        y = 1 - 1.75 * t
+        a = i * 2.39996 + rnd.uniform(-0.2, 0.2)
+        q = math.sqrt(max(0.0, 1 - y * y))
+        n = Vector((q * math.cos(a), y, q * math.sin(a)))
+        kind = "leaf_light" if y > 0.45 and rnd.random() < 0.7 else rnd.choice(["leaf", "leaf", "leaf_dark"])
+        k.leaf(kind, tuple(c + n * r * 0.52), n + Vector((0, 0.35, 0)), r * rnd.uniform(0.52, 0.74), r * rnd.uniform(0.27, 0.36), rnd.uniform(0.3, 1.0), 4)
+    for i in range(3 if fruit else 0):
+        a = i * 2.2 + seed
+        k.blob(fruit, (0.03, 0.03, 0.03), tuple(c + Vector((math.cos(a), 0.1, math.sin(a))) * r * 0.95), seg=12, rings=8)
+
+
+def plant_bed(k):
+    """Raised bed: four tea bushes in front, tomatoes on strings behind them."""
+    w, d, h = 1.80, 0.76, 0.62
+    for sx in (-1, 1):
+        k.rbox("navy", (0.10, 0.10, d - 0.10), (sx * (w / 2 - 0.16), 0.05, 0), r=0.03, bevel=0.010)
+    k.tub("cream", (w, h - 0.08, d), 0.045, 0.12, (0, 0.08, 0), taper=0.03, floor=0.05, bevel=0.012, k=6)
+    k.tub("wood", (w + 0.03, 0.045, d + 0.03), 0.075, 0.13, (0, h - 0.035, 0), floor=0, bevel=0.010, k=6)
+    k.rbox("soil", (w - 0.12, 0.03, d - 0.12), (0, h - 0.055, 0), r=0.07, bevel=0.006)
+    rnd = random.Random(3)
+    for i in range(26):
+        k.blob("soil", (0.05, 0.022, 0.045), (rnd.uniform(-0.8, 0.8), h - 0.04, rnd.uniform(-0.28, 0.28)), seg=8, rings=5, tint=rnd.uniform(0.85, 1.2))
+    for i in range(4):
+        _bush(k, (-0.63 + i * 0.42, h - 0.05, 0.13), 0.175 + 0.012 * (i % 2), 5 + i)
+    # drip hose
+    k.tube("charcoal", [(-0.90, h - 0.02, 0.30), (-0.82, h - 0.022, 0.29), (0.0, h - 0.025, 0.295), (0.82, h - 0.022, 0.29)], 0.009, 8, 6)
+    # trellis with tomatoes
+    for sx in (-1, 1):
+        k.tube("wood", [(sx * 0.84, h - 0.08, -0.27), (sx * 0.84, h + 1.02, -0.27)], 0.012, 9, 1, smooth=False)
+    k.tube("wood", [(-0.86, h + 1.0, -0.27), (0.86, h + 1.0, -0.27)], 0.011, 9, 1, smooth=False)
+    for i in range(6):
+        x = -0.70 + i * 0.28
+        k.tube("cloth_cream", [(x, h - 0.05, -0.27), (x, h + 1.0, -0.27)], 0.0016, 5, 1, smooth=False)
+        top = 0.62 + 0.30 * ((i * 37) % 5) / 4
+        path = [(x + 0.02 * math.sin(t * 9 + i), h - 0.05 + top * t, -0.27 + 0.02 * math.cos(t * 9 + i)) for t in [j / 8 for j in range(9)]]
+        k.tube("leaf", path, 0.006, 6, 2, name="Vine", rfn=lambda t: 1.0 - 0.6 * t)
+        for j in range(9):
+            t = (j + 0.8) / 9.5
+            a = j * 2.5 + i
+            y = h - 0.05 + top * t
+            k.leaf(rnd.choice(["leaf", "leaf_light", "leaf_dark"]), (x, y, -0.27), (math.cos(a), 0.45, math.sin(a) * 0.8), 0.15 - 0.05 * t, 0.085, 1.2, 5)
+        for j in range(3):
+            a = j * 2.1 + i * 1.3
+            y = h + 0.16 + top * 0.24 * j
+            k.blob("tomato" if (i + j) % 4 else "powder_green", (0.046, 0.042, 0.046), (x + math.cos(a) * 0.045, y, -0.27 + abs(math.sin(a)) * 0.05), seg=14, rings=9, name="Fruit")
+    k.decal(k.sheet.draw(300, 72, K.stencil("ÇAY VE DOMATES", "#5f7d4d")), (0.42, 0.10), (-0.52, 0.34, d / 2 - 0.0085), (0, -0.06, 1), Y, "cream")
+    k.cyl("cream_soft", 0.045, 0.045, 0.016, (0.66, 0.36, d / 2 - 0.004), Z, 26, 0.004)
+    k.decal(k.sheet.draw(90, 90, K.gauge(0.62, "#5f7d4d")), (0.076, 0.076), (0.66, 0.36, d / 2 + 0.0042), Z, Y, "cream", r=0.0379)
+
+
+def water_tank(k):
+    """Water tank with a sight glass, a pump and a coiled hose."""
+    r, h = 0.29, 1.46
+    k.lathe("navy", [(0, 0), (r + 0.04, 0, 0.01), (r + 0.04, 0.10, 0.015), (0, 0.10)], (0, 0, 0), Y, 44, k=3)
+    k.lathe("cream", [(0, 0.10), (r, 0.10, 0.02), (r, h - 0.10, 0.10), (0.11, h, 0.03), (0, h)], (0, 0, 0), Y, 48, name="Tank", k=6)
+    for y in (0.30, 1.20):
+        k.torus("orange", r + 0.002, 0.012, (0, y, 0), Y, 48, 8)
+    k.lathe("charcoal", [(0, 0), (0.085, 0, 0.004), (0.08, 0.05, 0.010), (0, 0.055)], (0, h - 0.005, 0), Y, 28, k=3)
+    # sight glass
+    k.tube("tint_glass", [(0, 0.36, r + 0.024), (0, 1.14, r + 0.024)], 0.016, 12, 1, smooth=False)
+    k.tube("water", [(0, 0.36, r + 0.026), (0, 0.92, r + 0.026)], 0.0165, 12, 1, smooth=False)
+    for y in (0.34, 1.16):
+        k.rbox("brass", (0.05, 0.045, 0.06), (0, y, r + 0.014), r=0.012, bevel=0.005)
+    k.decal(k.sheet.draw(60, 260, _levels), (0.075, 0.325), (0.075, 0.75, r - 0.0065), (0.22, 0, 1), Y, "cream")
+    # pump
+    with k.at((0.40, 0, 0.12)):
+        k.rbox("slate", (0.20, 0.05, 0.30), (0, 0.025, 0), r=0.03, bevel=0.008)
+        k.cyl("orange", 0.080, 0.080, 0.20, (0, 0.135, 0.0), Z, 32, 0.012)
+        for i in range(7):
+            k.torus("orange_soft", 0.080, 0.005, (0, 0.135, -0.075 + i * 0.025), Z, 32, 6)
+        k.lathe("slate", [(0, 0), (0.066, 0, 0.008), (0.050, 0.05, 0.014), (0, 0.05)], (0, 0.135, 0.10), Z, 28, k=3)
+        k.tube("copper", [(0, 0.20, -0.03), (0, 0.31, -0.03), (-0.04, 0.38, -0.05), (-0.14, 0.40, -0.10)], 0.017, 12, 7)
+    k.coil("cloth_green", (-0.02, 0.76, -r - 0.03), 0.17, 0.014, 4, Z)
+    k.rbox("charcoal", (0.03, 0.10, 0.09), (-0.02, 0.93, -r - 0.03), r=0.01, bevel=0.004)
+    k.tube("copper", [(-0.20, h - 0.10, 0.0), (-0.24, h + 0.10, 0.0), (-0.24, h + 0.42, -0.03), (-0.24, h + 0.62, -0.06)], 0.015, 12, 6)
+
+
+def _levels(d, w, h, im):
+    for i in range(11):
+        y = h * (0.04 + 0.092 * i)
+        d.line((0, y, w * (0.75 if i % 5 == 0 else 0.42), y), fill=INK, width=max(2, int(h * 0.010)))
+
+
+def dry_rack(k):
+    """Rack where tea dries: four wire trays, bundles hanging from the top bar."""
+    w, d, h = 0.92, 0.42, 1.62
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            k.rbox("wood", (0.042, h, 0.042), (sx * (w / 2 - 0.03), h / 2, sz * (d / 2 - 0.03)), r=0.012, bevel=0.006)
+        k.rbox("wood", (0.030, 0.042, d), (sx * (w / 2 - 0.03), h - 0.03, 0), r=0.010, bevel=0.005)
+    k.tube("wood_dark", [(-w / 2 - 0.02, h - 0.02, 0), (w / 2 + 0.02, h - 0.02, 0)], 0.014, 10, 1, smooth=False)
+    rnd = random.Random(12)
+    for i in range(4):
+        y = 0.16 + i * 0.24
+        with k.at((0, y, 0.0), pitch=6):
+            k.tub("wood", (w - 0.10, 0.045, d - 0.04), 0.018, 0.02, (0, 0, 0), floor=0, bevel=0.004)
+            k.box("steel_soft", (w - 0.13, 0.004, d - 0.07), (0, 0.006, 0), 0.0, name="Mesh", tint=0.8)
+            k.blob("tea_leaf", (w - 0.17, 0.045, d - 0.11), (0, 0.018, 0), 0.5, 0.45, 40, 8, name="Tea", fn=lambda p, s=i: Vector((p.x, p.y * (1 + 0.5 * math.sin(p.x * 23 + s) * math.cos(p.z * 31)), p.z)))
+            for j in range(64):
+                a = rnd.uniform(0, TAU)
+                k.leaf(rnd.choice(["tea_leaf", "leaf_dark", "leaf", "soil"] if i > 1 else ["leaf", "leaf_dark", "leaf_light"]), (rnd.uniform(-0.36, 0.36), 0.036, rnd.uniform(-0.13, 0.13)), (math.cos(a), rnd.uniform(0.15, 0.6), math.sin(a)), rnd.uniform(0.06, 0.09), 0.026, 1.0, 3)
+    for i in range(6):
+        x = -0.35 + i * 0.14
+        k.tube("cloth_orange", [(x, h - 0.02, 0.0), (x, h - 0.09, 0.0)], 0.003, 6, 1, smooth=False)
+        k.torus("cloth_orange", 0.018, 0.005, (x, h - 0.105, 0), Y, 16, 6)
+        for j in range(12):
+            a = j * 2.4 + i
+            k.leaf(("leaf", "tea_leaf", "leaf_dark", "cloth_rose", "leaf_light", "alien_violet")[(i + (j % 3 == 0) * i) % 6], (x, h - 0.10, 0), (math.cos(a) * 0.30, -1.0, math.sin(a) * 0.30), 0.20 + 0.03 * (j % 3), 0.030, 0.0, 4)
+    k.rbox("cream", (0.30, 0.09, 0.008), (0, h + 0.03, d / 2 - 0.026), r=0.015, axis="z", bevel=0.002)
+    k.decal(k.sheet.draw(260, 78, K.stencil("KURUYOR", "#5f7d4d")), (0.28, 0.084), (0, h + 0.03, d / 2 - 0.0215), Z, Y, "cream")
+
+
+def grow_lamp(k):
+    """Long plant lamp on two cords (origin: ceiling)."""
+    k.rbox("cream", (1.46, 0.075, 0.24), (0, -0.72, 0), r=0.05, bevel=0.018, segs=3)
+    k.rbox("cloth_green", (1.30, 0.020, 0.20), (0, -0.680, 0), r=0.04, bevel=0.005)
+    for sz in (-1, 1):
+        k.box("glow_warm", (1.32, 0.012, 0.055), (0, -0.7605, sz * 0.055), 0.003)
+    for sx in (-1, 1):
+        k.tube("charcoal", [(sx * 0.55, -0.68, 0), (sx * 0.52, -0.35, 0), (sx * 0.50, 0.0, 0)], 0.005, 7, 4)
+        k.lathe("slate", [(0, 0), (0.05, 0, 0.004), (0.045, -0.025, 0.008), (0, -0.03)], (sx * 0.50, 0, 0), Y, 22, k=2)
+
+
+# --- laboratory ----------------------------------------------------------------------------------------------
+
+def crystal_reader(k):
+    """The reader for memory stones: a stepped foot, a cradle in a wide tilted
+    ring, three lens barrels looking at the stone, a desk with the trace."""
+    k.lathe("navy", [(0, 0), (0.60, 0, 0.015), (0.60, 0.08, 0.02), (0, 0.08)], (0, 0, 0), Y, 64, k=4)
+    k.lathe("cream", [(0, 0.08), (0.54, 0.08, 0.01), (0.52, 0.15, 0.03), (0.34, 0.20, 0.05), (0.25, 0.52, 0.10), (0.30, 0.84, 0.04), (0.32, 0.90, 0.02), (0, 0.90)], (0, 0, 0), Y, 64, name="Foot", k=6)
+    k.torus("orange", 0.53, 0.011, (0, 0.115, 0), Y, 64, 8)
+    k.torus("glow_cyan", 0.292, 0.011, (0, 0.80, 0), Y, 56, 8)
+    k.lathe("slate", [(0, 0.90), (0.285, 0.90, 0.01), (0.275, 0.935, 0.012), (0, 0.935)], (0, 0, 0), Y, 56, k=3)
+    k.torus("glow_cyan", 0.150, 0.008, (0, 0.937, 0), Y, 44, 8)
+    # cradle: four brass claws round an empty place (the game puts the stone there)
+    k.lathe("brass", [(0, 0.935), (0.085, 0.935, 0.004), (0.075, 0.965, 0.010), (0.045, 0.975), (0, 0.970)], (0, 0, 0), Y, 36, k=3)
+    for i in range(4):
+        a = TAU * i / 4 + TAU / 8
+        c, s = math.cos(a), math.sin(a)
+        k.tube("brass", [(c * 0.055, 0.955, s * 0.055), (c * 0.105, 1.00, s * 0.105), (c * 0.110, 1.07, s * 0.110), (c * 0.078, 1.115, s * 0.078)], 0.0085, 9, 6, rfn=lambda t: 1.1 - 0.5 * t)
+        k.blob("rubber", (0.022, 0.022, 0.022), (c * 0.078, 1.115, s * 0.078), seg=10, rings=7)
+    # the ring on its arm
+    cy, R = 1.13, 0.46
+    ax = Vector((0.0, 0.94, 0.34)).normalized()
+    b = K.basis_from(ax)
+
+    def rim(t, r=R, up=0.0):
+        return Vector((0, cy, 0)) + b @ Vector((math.cos(t) * r, up, math.sin(t) * r))
+    k.lathe("cream", [(R - 0.040, -0.030, 0.012), (R + 0.030, -0.030, 0.012), (R + 0.036, 0.030, 0.012), (R - 0.034, 0.030, 0.012), (R - 0.040, -0.030)], (0, cy, 0), tuple(ax), 72, name="Ring", k=4)
+    k.torus("brass", R + 0.034, 0.007, (0, cy, 0), tuple(ax), 72, 8)
+    k.torus("glow_cyan", R - 0.041, 0.006, (0, cy, 0), tuple(ax), 72, 6)
+    k.wrap(k.sheet.draw(1000, 36, P.ring_ticks), (1.40, 0.050), R + 0.034, (0, cy, 0), tuple(ax), (0, -0.2, 1), "cream", segs=30)
+    k.tube("slate", [(0, 0.30, -0.30), (0, 0.62, -0.50), (0, 0.98, -0.585), tuple(rim(math.pi / 2, R + 0.05))], 0.040, 16, 8, name="Arm", rfn=lambda t: 1.25 - 0.35 * t)
+    k.rbox("slate", (0.20, 0.16, 0.13), tuple(rim(math.pi / 2, R + 0.03)), r=0.04, bevel=0.014)
+    k.rbox("charcoal", (0.26, 0.20, 0.18), (0, 0.27, -0.33), r=0.05, bevel=0.014)
+    # lens barrels
+    stone = Vector((0, 1.05, 0))
+    for i, t in enumerate((math.radians(166), math.radians(14), math.radians(92))):
+        p = rim(t, R - 0.03)
+        dirn = (stone - p).normalized()
+        k.lathe("slate", [(0.0, -0.075), (0.040, -0.075, 0.006), (0.046, 0.0, 0.006), (0.040, 0.075, 0.006), (0.032, 0.150, 0.005), (0.026, 0.152), (0.024, 0.135), (0.0, 0.133)], tuple(p), tuple(dirn), 30, name="Barrel", k=3)
+        for q, kind in ((-0.03, "brass"), (0.05, "orange"), (0.10, "brass")):
+            k.torus(kind, 0.044 if q < 0.06 else 0.038, 0.005, tuple(p + dirn * q), tuple(dirn), 28, 7)
+        k.lathe("glow_cyan", [(0, 0.140), (0.022, 0.137)], tuple(p), tuple(dirn), 22, k=1)
+    # desk with the trace, on the right
+    with k.at((0.60, 0, 0.30), yaw=-32):
+        k.tube("slate", [(0, 0.02, 0), (0, 0.45, 0), (0, 0.86, -0.02)], 0.030, 14, 5)
+        k.lathe("navy", [(0, 0), (0.16, 0, 0.008), (0.15, 0.03, 0.012), (0, 0.035)], (0, 0, 0), Y, 36, k=3)
+        with k.at((0, 0.95, 0.0), pitch=-28):
+            k.rbox("cream", (0.46, 0.31, 0.06), (0, 0, 0), r=0.05, axis="z", bevel=0.014, segs=3)
+            k.rbox("charcoal", (0.36, 0.205, 0.010), (0, 0.030, 0.030), r=0.025, axis="z", bevel=0.003)
+            k.decal(k.sheet.draw(460, 260, _trace_art), (0.345, 0.190), (0, 0.030, 0.0352), Z, Y, "screen", r=0.018)
+            for i, kind in enumerate(("glow_yellow", "orange", "cream_dark", "cream_dark")):
+                P.button(k, (-0.14 + i * 0.052, -0.112, 0.030), Z, 0.014, kind, 0.010)
+            P.knob(k, (0.125, -0.112, 0.030), Z, 0.022, 0.018)
+    k.cable([(0.56, 0.06, 0.22), (0.50, 0.03, 0.10), (0.56, 0.02, -0.10), (0.36, 0.03, -0.40), (0.10, 0.16, -0.40)], 0.012, "cloth_orange")
+    with k.at((0, 0.70, 0.272), pitch=6):
+        k.rbox("navy", (0.30, 0.075, 0.018), (0, 0, 0.008), r=0.018, axis="z", bevel=0.004)
+        k.decal(k.sheet.draw(360, 84, K.stencil("KRİSTAL OKUYUCU", CREAM)), (0.28, 0.065), (0, 0, 0.0175), Z, Y, "navy")
+
+
+def _trace_art(d, w, h, im):
+    d.rectangle((0, 0, w, h), fill=SLATE)
+    for i in range(1, 8):
+        d.line((w * i / 8, h * 0.08, w * i / 8, h * 0.92), fill="#3d4756", width=1)
+    for i in range(1, 5):
+        d.line((w * 0.03, h * i / 5, w * 0.97, h * i / 5), fill="#3d4756", width=1)
+    pts = []
+    for i in range(300):
+        t = i / 299
+        a = math.exp(-((t - 0.34) / 0.13) ** 2) + 0.65 * math.exp(-((t - 0.72) / 0.09) ** 2)
+        pts.append((w * (0.04 + 0.92 * t), h * (0.44 - 0.32 * a * math.sin(t * 96) * (0.7 + 0.3 * math.sin(t * 17)))))
+    d.line(pts, fill=CYAN, width=max(2, int(h * 0.013)), joint="curve")
+    d.line([(w * (0.04 + 0.92 * i / 60), h * (0.80 - 0.07 * math.sin(i * 0.33) - 0.03 * math.sin(i * 0.9))) for i in range(61)], fill=YELLOW, width=max(2, int(h * 0.010)), joint="curve")
+
+
+def lab_bench(k):
+    """Laboratory bench: microscope, a flask over a burner, tubes, a sink."""
+    w, d, h = 1.80, 0.66, 0.92
+    k.rbox("navy", (w - 0.08, 0.09, d - 0.10), (0, 0.045, d / 2 - 0.02), r=0.03, bevel=0.010)
+    k.rbox("cream", (w, h - 0.13, d - 0.03), (0, 0.09 + (h - 0.13) / 2, (d - 0.03) / 2), r=0.05, bevel=0.016, segs=3)
+    k.rbox("slate", (w + 0.04, 0.045, d + 0.01), (0, h - 0.0225, d / 2), r=0.05, bevel=0.012, segs=3)
+    for i in range(4):
+        x = -0.66 + i * 0.44
+        if i in (0, 3):
+            for y, hh in ((0.72, 0.17), (0.52, 0.17), (0.27, 0.27)):
+                k.rbox("cream_soft" if y > 0.3 else "navy_soft", (0.405, hh, 0.022), (x, y, d - 0.022), r=0.02, axis="z", bevel=0.006)
+                k.rbox("orange_soft", (0.12, 0.020, 0.018), (x, y + hh * 0.18, d - 0.006), r=0.008, axis="z", bevel=0.004)
+        else:
+            k.rbox("cream_soft", (0.405, 0.64, 0.022), (x, 0.47, d - 0.022), r=0.03, axis="z", bevel=0.006)
+            k.rbox("orange_soft", (0.020, 0.16, 0.018), (x + (0.15 if i == 1 else -0.15), 0.62, d - 0.006), r=0.008, axis="z", bevel=0.004)
+    # back rail with bottles
+    k.rbox("cream", (w - 0.10, 0.028, 0.15), (0, h + 0.30, 0.080), r=0.02, bevel=0.007)
+    for x in (-0.80, 0.0, 0.80):
+        k.box("slate", (0.022, 0.30, 0.10), (x, h + 0.145, 0.07), 0.004)
+    rnd = random.Random(17)
+    x = -0.80
+    i = 0
+    while x < 0.80:
+        r = rnd.choice((0.024, 0.030, 0.036))
+        x += r + 0.008
+        if abs(x) > 0.035:
+            P.jar(k, (x, h + 0.314, 0.080), r, rnd.choice((0.10, 0.13, 0.16)), K.POWDERS[(i * 3) % 8], rnd.uniform(0.3, 0.8), ("cream", "charcoal", "orange", "wood")[i % 4])
+        x += r
+        i += 1
+    # microscope
+    with k.at((-0.52, h, 0.33), yaw=18):
+        k.rbox("cream", (0.17, 0.030, 0.23), (0, 0.015, 0.01), r=0.04, bevel=0.009)
+        k.tube("cream", [(0, 0.03, -0.08), (0, 0.15, -0.105), (0, 0.27, -0.085), (0, 0.335, -0.02)], 0.024, 14, 8, name="Arm")
+        k.rbox("charcoal", (0.13, 0.012, 0.12), (0, 0.125, 0.025), r=0.015, bevel=0.003)
+        k.cyl("slate", 0.030, 0.034, 0.10, (0, 0.26, 0.022), Y, 24, 0.005)
+        k.lathe("charcoal", [(0, 0), (0.042, 0, 0.004), (0.036, -0.022, 0.006), (0, -0.026)], (0, 0.213, 0.022), Y, 26, k=2)
+        for q in range(3):
+            a = q * TAU / 3 + math.pi / 2
+            k.cyl("brass", 0.008, 0.010, 0.040, (math.cos(a) * 0.018, 0.176, 0.022 + math.sin(a) * 0.018), (math.cos(a) * 0.3, 1, math.sin(a) * 0.3), 14, 0.002)
+        for sx in (-1, 1):
+            k.cyl("slate", 0.013, 0.015, 0.095, (sx * 0.026, 0.355, 0.060), (sx * 0.10, 0.80, 0.60), 18, 0.003)
+            k.cyl("rubber", 0.017, 0.015, 0.018, (sx * 0.0308, 0.393, 0.0885), (sx * 0.10, 0.80, 0.60), 18, 0.004)
+            k.cyl("orange", 0.026, 0.026, 0.016, (sx * 0.032, 0.115, -0.092), X, 22, 0.004)
+        k.cyl("glow_yellow", 0.014, 0.012, 0.010, (0, 0.036, 0.025), Y, 16, 0.002)
+        P.rock(k, (0.004, 0.136, 0.026), 0.010, 3)
+    # flask over a burner
+    with k.at((0.02, h, 0.34)):
+        k.lathe("brass", [(0, 0), (0.045, 0, 0.004), (0.040, 0.012, 0.004), (0.012, 0.020, 0.004), (0.011, 0.075), (0.015, 0.080), (0, 0.080)], (0, 0, 0), Y, 24, k=2)
+        k.lathe("glow_cyan", [(0, 0.0), (0.009, 0.012, 0.006), (0.0, 0.045)], (0, 0.080, 0), Y, 14, k=3)
+        k.torus("steel_soft", 0.048, 0.0035, (0, 0.135, 0), Y, 28, 7)
+        for q in range(3):
+            a = q * TAU / 3
+            k.tube("steel_soft", [(math.cos(a) * 0.048, 0.135, math.sin(a) * 0.048), (math.cos(a) * 0.075, 0.0, math.sin(a) * 0.075)], 0.0035, 7, 1, smooth=False)
+        k.lathe("powder_violet", [(0, 0.140), (0.036, 0.145, 0.02), (0.058, 0.185, 0.02), (0.052, 0.205), (0, 0.206)], (0, 0, 0), Y, 28, k=5)
+        k.lathe("tint_glass", [(0.053, 0.206), (0.045, 0.228, 0.02), (0.016, 0.262, 0.02), (0.015, 0.33), (0.020, 0.336, 0.002), (0.011, 0.336)], (0, 0, 0), Y, 28, k=4)
+        k.tube("tint_glass", [(0, 0.325, 0), (0.01, 0.375, 0), (0.07, 0.395, 0), (0.16, 0.36, 0.01), (0.19, 0.28, 0.01), (0.19, 0.16, 0.01)], 0.006, 8, 7)
+        k.lathe("tint_glass", [(0, 0.004), (0.036, 0.004, 0.006), (0.034, 0.10, 0.01), (0.022, 0.13, 0.008), (0.020, 0.15)], (0.19, 0, 0.01), Y, 24, k=3)
+        k.lathe("powder_teal", [(0, 0.008), (0.034, 0.008, 0.004), (0.0335, 0.050), (0, 0.050)], (0.19, 0, 0.01), Y, 22, k=2)
+    # tubes
+    with k.at((0.44, h, 0.22), yaw=-8):
+        k.rbox("wood", (0.25, 0.018, 0.07), (0, 0.009, 0), r=0.01, bevel=0.004)
+        k.rbox("wood", (0.25, 0.014, 0.07), (0, 0.085, 0), r=0.01, bevel=0.003)
+        for sx in (-1, 1):
+            k.box("wood", (0.012, 0.09, 0.06), (sx * 0.118, 0.045, 0), 0.003)
+        for i in range(6):
+            tx = -0.09 + i * 0.036
+            k.cyl("tint_glass", 0.010, 0.010, 0.125, (tx, 0.083, 0), Y, 14, 0.003)
+            k.cyl(K.POWDERS[(i * 5 + 1) % 8], 0.0104, 0.0104, 0.045 + 0.008 * (i % 3), (tx, 0.045, 0), Y, 14, 0.003)
+    # sink and tap at the right end
+    k.tub("steel_soft", (0.32, 0.03, 0.30), 0.022, 0.05, (0.70, h - 0.006, 0.36), floor=0, bevel=0.006)
+    k.rbox("charcoal", (0.29, 0.006, 0.27), (0.70, h + 0.002, 0.36), r=0.04, bevel=0.0)
+    k.tube("steel_soft", [(0.70, h, 0.17), (0.70, h + 0.20, 0.17), (0.70, h + 0.255, 0.215), (0.70, h + 0.245, 0.285), (0.70, h + 0.205, 0.30)], 0.011, 12, 8)
+    k.rbox("orange", (0.06, 0.012, 0.02), (0.735, h + 0.05, 0.17), r=0.006, bevel=0.003)
+    # open notes
+    with k.at((-0.16, h + 0.002, 0.53), yaw=-14):
+        k.rbox("paper", (0.19, 0.006, 0.14), (0, 0.003, 0), r=0.004, bevel=0.001)
+        k.decal(k.sheet.draw(220, 160, K.note(4, 5, "#e9dfc9")), (0.185, 0.135), (0, 0.0066, 0), Y, (0, 0, -1), "paper")
+
+
+def glass_cabinet(k):
+    """Glazed cabinet with finds from the belt (wall piece)."""
+    w, h, d = 1.00, 1.96, 0.42
+    k.rbox("navy", (w - 0.05, 0.08, d - 0.05), (0, 0.04, d / 2), r=0.03, bevel=0.010)
+    k.rbox("cream", (w, 0.52, d), (0, 0.34, d / 2), r=0.05, bevel=0.016, segs=3)
+    for sx in (-1, 1):
+        k.rbox("cream_soft", (w / 2 - 0.05, 0.42, 0.022), (sx * (w / 4 - 0.006), 0.34, d + 0.004), r=0.03, axis="z", bevel=0.006)
+        P.knob(k, (sx * 0.05, 0.40, d + 0.014), Z, 0.014, 0.018, "orange")
+        k.rbox("cream", (0.05, 1.36, d), (sx * (w / 2 - 0.025), 1.26, d / 2), r=0.03, axis="x", bevel=0.012, segs=3)
+    k.rbox("cream", (w + 0.022, 0.09, d + 0.022), (0, 1.925, (d + 0.022) / 2), r=0.05, bevel=0.018, segs=3)
+    k.rbox("cloth_teal", (w - 0.09, 1.30, 0.014), (0, 1.24, 0.010), r=0.02, axis="z", bevel=0.003)
+    k.box("glow_warm", (w - 0.20, 0.008, 0.03), (0, 1.866, d - 0.07), 0.002)
+    ys = (0.61, 1.04, 1.45)
+    for y in ys:
+        k.rbox("wood", (w - 0.10, 0.022, d - 0.05), (0, y - 0.011, d / 2 - 0.01), r=0.01, bevel=0.004)
+    # door frames, glass is left out so nothing hides what is inside
+    for sx in (-1, 1):
+        cx = sx * (w / 4 - 0.008)
+        for x in (cx - w / 4 + 0.032, cx + w / 4 - 0.032):
+            k.rbox("wood_dark", (0.026, 1.26, 0.020), (x, 1.24, d + 0.002), r=0.007, axis="z", bevel=0.004)
+        for y in (0.623, 1.857):
+            k.rbox("wood_dark", (w / 2 - 0.040, 0.026, 0.020), (cx, y, d + 0.002), r=0.007, axis="z", bevel=0.004)
+    P.knob(k, (-0.036, 1.20, d + 0.012), Z, 0.010, 0.014, "brass")
+    P.knob(k, (0.030, 1.20, d + 0.012), Z, 0.010, 0.014, "brass")
+    # what is inside
+    for i, x in enumerate((-0.34, -0.12, 0.12, 0.33)):
+        k.rbox("wood_dark", (0.12, 0.020, 0.10), (x, ys[0] + 0.010, 0.22), r=0.01, bevel=0.004)
+        if i % 2 == 0:
+            for q in range(6):
+                a = q * 2.4 + i
+                shard(k, ("powder_violet", "powder_teal", "powder_amber")[(i // 2 + (q == 2)) % 3], (x + math.cos(a) * 0.022, ys[0] + 0.018, 0.22 + math.sin(a) * 0.022), (math.cos(a) * 0.45, 1.0, math.sin(a) * 0.45), 0.013, 0.10 + 0.025 * (q % 3), 6, a)
+        else:
+            P.rock(k, (x, ys[0] + 0.075, 0.22), 0.058, 4 + i)
+    x = -0.38
+    for i, (r, hh) in enumerate(((0.045, 0.19), (0.036, 0.14), (0.050, 0.22), (0.036, 0.17))):
+        P.jar(k, (x + r, ys[1], 0.20), r, hh, K.POWDERS[(i * 3 + 1) % 8], 0.62, ("wood", "brass", "cream", "charcoal")[i])
+        x += r * 2 + 0.03
+    k.lathe("brass", [(0, 0), (0.05, 0, 0.004), (0.045, 0.016, 0.006), (0.010, 0.026, 0.006), (0.010, 0.07)], (0.27, ys[1], 0.21), Y, 26, k=3)
+    k.blob("alien_violet", (0.16, 0.16, 0.16), (0.27, ys[1] + 0.15, 0.21), seg=30, rings=18)
+    k.torus("brass", 0.088, 0.005, (0.27, ys[1] + 0.15, 0.21), (0.5, 0.2, 1), 34, 7)
+    for i, (kind, bw, bh) in enumerate((("cloth_navy", 0.050, 0.26), ("cloth_orange", 0.040, 0.24), ("cloth_cream", 0.055, 0.27), ("cloth_green", 0.042, 0.23), ("cloth_teal", 0.046, 0.255))):
+        k.rbox(kind, (bw, bh, 0.19), (-0.40 + i * 0.056, ys[2] + bh / 2, 0.20), r=0.006, bevel=0.004, segs=1)
+        k.decal(k.sheet.draw(40, 90, P.spine(i + 2)), (bw * 0.62, 0.085), (-0.40 + i * 0.056, ys[2] + bh * 0.62, 0.2953), Z, Y, kind)
+    P.plant_pot(k, (0.02, ys[2], 0.20), 0.052, "terracotta", 14, 12, 0.9)
+    k.rbox("navy_soft", (0.24, 0.12, 0.22), (0.30, ys[2] + 0.06, 0.20), r=0.03, bevel=0.008)
+    k.rbox("orange_soft", (0.18, 0.09, 0.17), (0.30, ys[2] + 0.165, 0.20), r=0.025, bevel=0.007)
+
+
+# --- drone hangar ---------------------------------------------------------------------------------------------
+
+DOCK_X = (-0.80, 0.0, 0.80)
+DOCK_Y = 1.02                      # where a resting drone's feet are
+
+
+def drone_dock(k):
+    """Three charging nests side by side: number, cradle, cable, battery
+    drawers below (wall piece, 2.52 m wide)."""
+    w, h, d = 2.52, 1.96, 0.62
+    k.rbox("navy", (w - 0.08, 0.08, d - 0.10), (0, 0.04, d / 2 - 0.02), r=0.04, bevel=0.010)
+    k.rbox("cream", (w, 0.72, d - 0.06), (0, 0.44, (d - 0.06) / 2), r=0.07, bevel=0.018, segs=3)
+    k.rbox("navy", (w - 0.06, 1.12, 0.06), (0, 1.36, 0.032), r=0.08, axis="z", bevel=0.012)
+    k.rbox("cream", (w, 0.10, 0.34), (0, h - 0.03, 0.17), r=0.06, bevel=0.022, segs=3)
+    k.box("orange", (w - 0.14, 0.018, 0.012), (0, h - 0.045, 0.342), 0.004)
+    for i, x in enumerate(DOCK_X):
+        k.decal(k.sheet.draw(170, 170, _nest_art(i + 1)), (0.30, 0.30), (x, 1.62, 0.0632), Z, Y, "navy", r=0.02)
+        # cradle: two padded arms on a plate
+        k.rbox("slate", (0.44, 0.045, 0.42), (x, DOCK_Y - 0.150, 0.33), r=0.06, bevel=0.012)
+        k.cyl("steel_mid", 0.05, 0.07, 0.07, (x, DOCK_Y - 0.195, 0.33), Y, 26, 0.008)
+        for sx in (-1, 1):
+            k.tube("orange", [(x + sx * 0.10, DOCK_Y - 0.135, 0.33), (x + sx * 0.17, DOCK_Y - 0.105, 0.33), (x + sx * 0.20, DOCK_Y - 0.045, 0.33)], 0.018, 12, 7)
+            k.tube("rubber", [(x + sx * 0.20, DOCK_Y - 0.030, 0.20), (x + sx * 0.20, DOCK_Y - 0.030, 0.46)], 0.022, 12, 1, smooth=False)
+        k.rbox("charcoal", (0.10, 0.05, 0.04), (x, DOCK_Y - 0.105, 0.50), r=0.012, bevel=0.005)
+        k.box("glow_green" if i != 1 else "glow_yellow", (0.060, 0.012, 0.006), (x, DOCK_Y - 0.100, 0.522), 0.002)
+        # charging cable from the top
+        k.cable([(x + 0.24, h - 0.09, 0.14), (x + 0.27, 1.55, 0.13), (x + 0.24, 1.24, 0.16), (x + 0.27, 1.02, 0.26), (x + 0.20, 0.90, 0.30)], 0.010, "cloth_orange" if i % 2 == 0 else "rubber")
+        k.cyl("slate", 0.024, 0.020, 0.05, (x + 0.24, h - 0.10, 0.14), Y, 18, 0.004)
+        # battery drawer
+        k.rbox("cream_soft", (0.70, 0.40, 0.024), (x, 0.46, d - 0.052), r=0.04, axis="z", bevel=0.007)
+        k.handle("charcoal", (x - 0.09, 0.585, d - 0.040), (x + 0.09, 0.585, d - 0.040), (0, 0, 0.034), 0.009)
+        for q in range(4):
+            on = q < (4, 2, 3)[i]
+            k.rbox("glow_green" if on else "screen_off", (0.085, 0.045, 0.010), (x - 0.165 + q * 0.11, 0.40, d - 0.037), r=0.010, axis="z", bevel=0.003)
+        k.decal(k.sheet.draw(200, 44, K.stencil("PİL %d" % (i + 1), INK)), (0.20, 0.044), (x, 0.50, d - 0.0395), Z, Y, "cream_soft")
+
+
+def _nest_art(n):
+    def fn(d, w, h, im):
+        d.ellipse((w * 0.06, h * 0.06, w * 0.94, h * 0.94), outline=ORANGE, width=int(h * 0.05))
+        K.text_fit(d, (w * 0.2, h * 0.16, w * 0.8, h * 0.84), str(n), "BarlowCondensed-Bold", CREAM, "mm")
+    return fn
+
+
+def launch_hatch(k):
+    """Round iris in the outer wall and the short rail the drones leave on."""
+    y, R = 1.42, 0.78
+    k.lathe("cream", [(R - 0.02, 0.0), (R + 0.20, 0.0), (R + 0.20, 0.06, 0.02), (R + 0.09, 0.17, 0.04), (R - 0.02, 0.17, 0.015), (R - 0.02, 0.0)], (0, y, 0), Z, 72, name="Ring", k=5)
+    k.torus("orange", R + 0.115, 0.014, (0, y, 0.145), Z, 72, 8)
+    k.cyl("gasket", R, R, 0.02, (0, y, 0.012), Z, 64, 0.0, name="Dark")
+    for i in range(12):
+        a = TAU * i / 12 + 0.13
+        k.bolt((math.cos(a) * (R + 0.155), y + math.sin(a) * (R + 0.155), 0.070), Z, 0.017, 0.012)
+    n = 8
+    for i in range(n):
+        with k.at((0, y, 0.040 + 0.0045 * (i % 2)), roll=i * 360 / n):
+            pts = [(0.02, -0.02), (R * 0.98, -0.30), (R * 1.0, 0.05), (R * 0.86, 0.36), (0.30, 0.20)]
+            k.prism("steel_mid" if i % 2 else "slate", K.fillet([(px, py, 0.03) for px, py in pts]), -0.006, 0.006, "z", bevel=0.003, name="Blade")
+    k.cyl("orange", 0.06, 0.05, 0.03, (0, y, 0.066), Z, 30, 0.006)
+    k.decal(k.sheet.draw(520, 60, K.stencil("DRON ÇIKIŞI", INK)), (0.62, 0.072), (0, y + R + 0.30, 0.0305), Z, Y, "cream")
+    k.rbox("cream", (0.74, 0.12, 0.03), (0, y + R + 0.30, 0.015), r=0.03, axis="z", bevel=0.007)
+    # signal lamps
+    for sx in (-1, 1):
+        k.lathe("slate", [(0, 0), (0.06, 0, 0.004), (0.055, 0.03, 0.008), (0, 0.032)], (sx * 0.98, y + 0.62, 0.0), Z, 26, k=2)
+        k.lathe("glow_yellow", [(0.040, 0.0), (0.038, 0.03, 0.014), (0, 0.045)], (sx * 0.98, y + 0.62, 0.032), Z, 24, k=4)
+    # the rail and its legs
+    for sx in (-1, 1):
+        k.rbox("orange", (0.055, 0.07, 1.30), (sx * 0.24, y - 0.56, 0.72), r=0.015, axis="z", bevel=0.007)
+        for z in (0.30, 1.22):
+            k.rbox("slate", (0.05, y - 0.60, 0.05), (sx * 0.24, (y - 0.60) / 2, z), r=0.012, bevel=0.005)
+            k.rbox("rubber", (0.10, 0.02, 0.10), (sx * 0.24, 0.010, z), r=0.02, bevel=0.005)
+    for i in range(5):
+        k.box("steel_mid", (0.44, 0.022, 0.05), (0, y - 0.555, 0.22 + i * 0.25), 0.005)
+    k.rbox("charcoal", (0.30, 0.05, 0.20), (0, y - 0.515, 1.10), r=0.03, bevel=0.010)
+    k.rbox("rubber", (0.24, 0.02, 0.16), (0, y - 0.485, 1.10), r=0.03, bevel=0.006)
+
+
+def drone_bench(k):
+    """Repair table: a drone shell without its lid, blades on the wall board."""
+    w, d, h = 1.46, 0.66, 0.90
+    for sx in (-1, 1):
+        k.rbox("slate", (0.06, h - 0.05, d - 0.10), (sx * (w / 2 - 0.09), (h - 0.05) / 2, d / 2), r=0.02, bevel=0.007)
+    k.rbox("navy_soft", (0.46, 0.44, d - 0.12), (-0.34, 0.60, d / 2), r=0.04, bevel=0.012)
+    for i in range(3):
+        k.rbox("cream_soft", (0.41, 0.12, 0.02), (-0.34, 0.735 - i * 0.137, d - 0.054), r=0.015, axis="z", bevel=0.005)
+        k.rbox("orange", (0.12, 0.016, 0.016), (-0.34, 0.755 - i * 0.137, d - 0.040), r=0.006, axis="z", bevel=0.003)
+    k.box("slate", (w - 0.24, 0.04, 0.04), (0, 0.20, 0.12), 0.006)
+    k.rbox("wood", (w, 0.05, d), (0, h - 0.025, d / 2), r=0.05, bevel=0.012, segs=3)
+    k.rbox("rubber", (0.72, 0.008, 0.42), (0.10, h + 0.003, 0.36), r=0.03, bevel=0.002)
+    # the open drone
+    with k.at((0.10, h + 0.008, 0.36), yaw=22):
+        k.lathe("cream", [(0, 0.02), (0.11, 0.02, 0.02), (0.150, 0.065, 0.02), (0.146, 0.092), (0.136, 0.090), (0.105, 0.040, 0.01), (0, 0.038)], (0, 0, 0), Y, 40, k=4)
+        k.torus("orange", 0.143, 0.008, (0, 0.092, 0), Y, 40, 8)
+        k.rbox("powder_green", (0.13, 0.008, 0.09), (0, 0.062, 0), r=0.008, bevel=0.002)
+        for i in range(5):
+            k.rbox(("charcoal", "copper", "brass", "slate", "charcoal")[i], (0.022, 0.014, 0.018), (-0.048 + i * 0.024, 0.073, 0.012 * (-1) ** i), r=0.003, bevel=0.002, segs=1)
+        for i in range(4):
+            a = TAU * i / 4 + TAU / 8
+            k.tube("slate", [(math.cos(a) * 0.12, 0.060, math.sin(a) * 0.12), (math.cos(a) * 0.20, 0.070, math.sin(a) * 0.20)], 0.011, 10, 3)
+            if i != 1:
+                k.lathe("charcoal", [(0, 0.0), (0.026, 0.0, 0.004), (0.026, 0.040, 0.006), (0, 0.044)], (math.cos(a) * 0.215, 0.050, math.sin(a) * 0.215), Y, 22, k=2)
+        for i in range(3):
+            k.cable([(0.03 * i - 0.03, 0.075, 0.03), (0.06 * i - 0.04, 0.12, 0.09), (0.07 * i, 0.07, 0.17), (0.05 * i + 0.02, 0.004, 0.22)], 0.0032, ("cloth_orange", "powder_blue", "powder_amber")[i])
+    k.lathe("cream", [(0.142, 0.0), (0.138, 0.03, 0.02), (0.07, 0.062, 0.03), (0, 0.068)], (0.50, h, 0.44), Y, 36, k=5)
+    # soldering iron, a coil of tin, screws in a dish
+    k.rbox("slate", (0.11, 0.07, 0.13), (-0.54, h + 0.035, 0.20), r=0.02, bevel=0.007)
+    k.cyl("glow_heat", 0.007, 0.007, 0.006, (-0.54, h + 0.05, 0.267), Z, 12, 0.0)
+    k.coil("steel_soft", (-0.38, h + 0.045, 0.20), 0.030, 0.005, 2, (0.35, 1, 0.2))
+    k.tube("orange", [(-0.52, h + 0.086, 0.17), (-0.44, h + 0.13, 0.13)], 0.011, 10, 1, smooth=False)
+    k.tube("steel_soft", [(-0.44, h + 0.13, 0.13), (-0.405, h + 0.150, 0.112)], 0.004, 8, 1, smooth=False)
+    k.lathe("steel_soft", [(0, 0.002), (0.042, 0.002, 0.004), (0.052, 0.018), (0.049, 0.018), (0.039, 0.006), (0, 0.005)], (-0.50, h, 0.44), Y, 24, k=2)
+    # board with blades
+    k.rbox("cream", (w - 0.06, 0.62, 0.03), (0, h + 0.50, 0.016), r=0.05, axis="z", bevel=0.009)
+    k.rbox("cloth_orange", (w - 0.16, 0.52, 0.010), (0, h + 0.50, 0.032), r=0.03, axis="z", bevel=0.002, tint=0.94)
+    for i in range(3):
+        x = -0.44 + i * 0.30
+        for q in range(3 if i != 1 else 2):
+            a = q * (TAU / 3 if i != 1 else math.pi) + i * 0.4 + 0.3
+            with k.at((x, h + 0.54, 0.045), roll=math.degrees(a)):
+                k.prism(("orange", "cream", "navy")[i], K.fillet([(0.015, -0.010, 0.0), (0.085, -0.030, 0.012), (0.118, -0.006, 0.010), (0.10, 0.016, 0.01), (0.015, 0.012, 0.0)]), -0.003, 0.003, "z", bevel=0.001, segs=1)
+        k.cyl("charcoal", 0.020, 0.018, 0.018, (x, h + 0.54, 0.046), Z, 20, 0.004)
+    for i, (kind, ln) in enumerate((("orange", 0.24), ("navy", 0.20), ("wood", 0.17))):
+        x = 0.44 + i * 0.055
+        k.tube("steel_soft", [(x, h + 0.62, 0.05), (x, h + 0.62 - ln * 0.55, 0.05)], 0.0055, 8, 1, smooth=False)
+        k.tube(kind, [(x, h + 0.62, 0.05), (x, h + 0.62 + ln * 0.42, 0.05)], 0.013, 10, 1, smooth=False)
+    k.decal(k.sheet.draw(240, 170, K.note(9, 5)), (0.17, 0.12), (0.22, h + 0.34, 0.038), Z, Y, "cloth_orange")
+    k.decal(k.sheet.draw(300, 40, K.stencil("ONARIM", INK)), (0.26, 0.035), (-0.02, h + 0.785, 0.0315), Z, Y, "cream")
+
+
+# --- the dome ----------------------------------------------------------------------------------------------------
+
+def telescope(k):
+    """Big telescope on a pier: cream tube, brass rings, two hand wheels."""
+    k.lathe("navy", [(0, 0), (0.40, 0, 0.012), (0.40, 0.06, 0.018), (0, 0.06)], (0, 0, 0), Y, 56, k=4)
+    k.lathe("cream", [(0, 0.06), (0.30, 0.06, 0.02), (0.17, 0.16, 0.06), (0.125, 0.55, 0.06), (0.135, 0.90, 0.02), (0.16, 0.93, 0.01), (0.16, 0.98, 0.01), (0, 0.98)], (0, 0, 0), Y, 48, name="Pier", k=6)
+    k.torus("orange", 0.300, 0.012, (0, 0.072, 0), Y, 56, 8)
+    for i in range(6):
+        a = TAU * i / 6
+        k.bolt((math.cos(a) * 0.35, 0.060, math.sin(a) * 0.35), Y, 0.016, 0.012)
+    # fork
+    k.lathe("slate", [(0, 0), (0.19, 0, 0.01), (0.18, 0.06, 0.015), (0, 0.06)], (0, 0.98, 0), Y, 44, k=3)
+    piv = Vector((0, 1.40, 0))
+    for sx in (-1, 1):
+        k.prism("slate", K.fillet([(-0.13, 1.02, 0.02), (0.13, 1.02, 0.02), (0.075, 1.40, 0.06), (0.06, 1.47, 0.05), (-0.06, 1.47, 0.05), (-0.075, 1.40, 0.06)]), sx * 0.205 - 0.022, sx * 0.205 + 0.022, "x", (0, 0, 0), 0.010, 3, name="Fork")
+        k.lathe("brass", [(0, 0), (0.060, 0, 0.004), (0.055, 0.022, 0.008), (0, 0.026)], tuple(piv + Vector((sx * 0.227, 0, 0))), (sx, 0, 0), 32, k=3)
+    k.torus("orange", 0.085, 0.011, (0.285, 1.40, 0), X, 34, 8)
+    for i in range(3):
+        a = TAU * i / 3
+        k.tube("orange", [(0.283, 1.40, 0), (0.285, 1.40 + math.sin(a) * 0.082, math.cos(a) * 0.082)], 0.006, 7, 1, smooth=False)
+    k.cyl("brass", 0.014, 0.014, 0.05, (0.262, 1.40, 0), X, 16, 0.003)
+    # tube, looking up and out (toward -z)
+    ax = Vector((0, math.sin(math.radians(52)), -math.cos(math.radians(52))))
+    at = lambda t: tuple(piv + ax * t)  # noqa: E731
+    k.lathe("cream", [(0.0, -0.62), (0.115, -0.62, 0.01), (0.135, -0.56, 0.02), (0.135, 0.20, 0.01), (0.165, 0.26, 0.02), (0.165, 0.92, 0.004), (0.150, 0.92), (0.150, 0.30), (0.0, 0.29)], tuple(piv), tuple(ax), 56, name="Tube", k=4)
+    for t, r in ((-0.54, 0.136), (-0.10, 0.137), (0.10, 0.137), (0.285, 0.166), (0.60, 0.166), (0.905, 0.167)):
+        k.torus("brass", r, 0.008, at(t), tuple(ax), 56, 8)
+    k.lathe("slate", [(0.138, -0.13), (0.158, -0.13, 0.008), (0.158, 0.13, 0.008), (0.138, 0.13)], tuple(piv), tuple(ax), 56, name="Saddle", k=3)
+    k.lathe("tint_glass", [(0, 0.34), (0.148, 0.33)], tuple(piv), tuple(ax), 40, k=1, tint=0.7)
+    # eyepiece with a bend, finder, counterweight
+    up = Vector((0, ax.z, -ax.y)) * -1.0
+    e0 = piv + ax * -0.62
+    k.tube("charcoal", [tuple(e0), tuple(e0 - ax * 0.08), tuple(e0 - ax * 0.13 + up * 0.03), tuple(e0 - ax * 0.14 + up * 0.12)], 0.036, 16, 7, name="Focus")
+    k.lathe("rubber", [(0.030, 0), (0.046, 0.03, 0.01), (0.040, 0.045, 0.006), (0.026, 0.040)], tuple(e0 - ax * 0.14 + up * 0.115), tuple(up), 24, k=3)
+    for sx in (-1, 1):
+        k.cyl("brass", 0.024, 0.024, 0.018, tuple(e0 - ax * 0.055 + Vector((sx * 0.052, 0, 0))), X, 22, 0.004)
+    f0 = piv + up * 0.205 - ax * 0.10
+    k.lathe("slate", [(0, -0.17), (0.020, -0.17, 0.003), (0.024, 0.0, 0.003), (0.030, 0.15, 0.004), (0.024, 0.15), (0, 0.13)], tuple(f0), tuple(ax), 24, k=2)
+    for t in (-0.09, 0.07):
+        k.tube("brass", [tuple(f0 + ax * t), tuple(f0 + ax * t - up * 0.075)], 0.007, 8, 1, smooth=False)
+    k.decal(k.sheet.draw(300, 60, K.stencil("UZAĞI GÖRÜR", INK)), (0.30, 0.060), tuple(piv + ax * 0.45 + up * 0.1652), tuple(up), tuple(ax.cross(up)), "cream")
+
+
+def chart_table(k):
+    """Round table with the lit map of the belt; three brass markers on it."""
+    r, h = 0.66, 0.90
+    k.lathe("navy", [(0, 0), (0.42, 0, 0.012), (0.40, 0.06, 0.02), (0, 0.065)], (0, 0, 0), Y, 56, k=4)
+    k.lathe("cream", [(0, 0.06), (0.30, 0.06, 0.03), (0.15, 0.24, 0.08), (0.15, 0.56, 0.08), (0.44, 0.78, 0.06), (0.62, 0.82, 0.02), (0.62, 0.84), (0, 0.84)], (0, 0, 0), Y, 64, name="Foot", k=6)
+    k.lathe("wood", [(0.52, h - 0.055), (r, h - 0.055, 0.012), (r, h, 0.014), (0.575, h, 0.006), (0.565, h - 0.018), (0.0, h - 0.018)], (0, 0, 0), Y, 72, name="Rim", k=4)
+    k.torus("brass", 0.572, 0.007, (0, h - 0.002, 0), Y, 72, 8)
+    k.decal(k.sheet.draw(900, 900, _belt_art), (1.13, 1.13), (0, h - 0.0172, 0), Y, (0, 0, -1), "screen", r=0.5649, k=18)
+    for i, (x, z, kind) in enumerate(((0.21, -0.17, "brass"), (-0.28, 0.08, "orange"), (0.08, 0.31, "alien_violet"))):
+        k.lathe(kind, [(0, 0), (0.026, 0, 0.003), (0.020, 0.012, 0.004), (0.006, 0.022, 0.004), (0.005, 0.060), (0.014, 0.070, 0.006), (0, 0.082)], (x, h - 0.0165, z), Y, 22, k=3)
+    for i in range(3):
+        a = math.radians(60 + i * 28)
+        P.button(k, (math.cos(a) * 0.617, h, math.sin(a) * 0.617), Y, 0.016, ("orange", "glow_cyan", "cream")[i], 0.010)
+    k.torus("orange", 0.302, 0.010, (0, 0.070, 0), Y, 56, 8)
+
+
+def _belt_art(d, w, h, im):
+    """The belt seen from above: four regions in their own colours."""
+    d.rectangle((0, 0, w, h), fill="#263042")
+    c = w / 2
+    rnd = random.Random(9)
+    for i in range(420):
+        x, y = rnd.uniform(0, w), rnd.uniform(0, h)
+        s = rnd.choice((1, 1, 1, 2))
+        d.ellipse((x, y, x + s, y + s), fill=rnd.choice(("#55627a", "#7c89a0", "#46536a")))
+    for r in (0.12, 0.45):
+        d.ellipse((c - w * r, c - w * r, c + w * r, c + w * r), outline="#4c5a72", width=2)
+    for i, col in enumerate(("#c98a5a", "#7d9ab8", "#a07ac0", "#7fb8a6")):
+        for j in range(330):
+            a = math.radians(i * 90 + rnd.gauss(45, 21))
+            r = rnd.gauss(0.285, 0.055)
+            s = max(1.5, rnd.gauss(3.4, 2.2)) * w / 900
+            x, y = c + math.cos(a) * r * w, c + math.sin(a) * r * w
+            d.ellipse((x - s, y - s, x + s, y + s), fill=col)
+    d.ellipse((c - w * 0.062, c - w * 0.062, c + w * 0.062, c + w * 0.062), fill="#c96f40")
+    d.pieslice((c - w * 0.062, c - w * 0.062, c + w * 0.062, c + w * 0.062), 300, 60, fill="#263042")
+    for r in range(4):
+        q = w * (0.050 - 0.012 * r)
+        d.arc((c - q, c - q, c + q, c + q), 60, 300, fill=("#d99a6a", "#e8cfa6", "#8a6cb4", "#e4dccb")[r], width=int(w * 0.006))
+    for i in range(24):
+        a = TAU * i / 24
+        r0, r1 = 0.455, 0.485 if i % 6 else 0.495
+        d.line((c + math.cos(a) * r0 * w, c + math.sin(a) * r0 * w, c + math.cos(a) * r1 * w, c + math.sin(a) * r1 * w), fill="#8d9bb2", width=3)
+    pts = [(c + math.cos(math.radians(20 + t * 5)) * w * (0.36 - 0.0012 * t), c + math.sin(math.radians(20 + t * 5)) * w * (0.36 - 0.0012 * t)) for t in range(34)]
+    for i in range(0, 33, 2):
+        d.line((pts[i], pts[i + 1]), fill=CYAN, width=4)
+    x, y = pts[-1]
+    d.ellipse((x - 11, y - 11, x + 11, y + 11), outline=CYAN, width=4)
+
+
+def recliner(k):
+    """Low chair to lie back in and look up."""
+    prof = [(-0.86, 0.60), (-0.56, 0.40), (-0.24, 0.30), (0.05, 0.36), (0.32, 0.44), (0.58, 0.36), (0.80, 0.24)]
+    path = K.smooth_path([(0, y, z) for z, y in prof], 6)
+
+    def sheet(kind, half, t0, t1, off, name, puff=0.0):
+        bm = bmesh.new()
+        n = len(path)
+        rows = []
+        for i in range(n):
+            a = Vector(path[min(i + 1, n - 1)]) - Vector(path[max(i - 1, 0)])
+            nrm = Vector((0, a.z, -a.y)).normalized()
+            if nrm.y < 0:
+                nrm = -nrm
+            q = i / (n - 1)
+            wd = half * (1 - 0.18 * abs(2 * q - 1) ** 6)
+            seam = puff * (0.5 + 0.5 * abs(math.sin(q * math.pi * 6)))
+            rows.append([bm.verts.new(Vector(path[i]) + nrm * (off + (t1 + seam * (1 - (x / wd) ** 4)) * s + t0 * (1 - s)) + Vector((x, 0, 0))) for s in (1, 0) for x in ([wd * (-1 + 2 * u / 10) for u in range(11)] if s else [wd * (1 - 2 * u / 10) for u in range(11)])])
+        for a, b in zip(rows, rows[1:]):
+            m = len(a)
+            for j in range(m):
+                bm.faces.new((a[j], a[(j + 1) % m], b[(j + 1) % m], b[j]))
+        bm.faces.new(rows[0])
+        bm.faces.new(list(reversed(rows[-1])))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        return k.add(bm, kind, name, 0.008, 2)
+    sheet("cream", 0.33, -0.030, 0.0, 0.0, "Shell")
+    sheet("cloth_navy", 0.295, 0.0, 0.040, 0.0, "Cushion", 0.026)
+    k.blob("cloth_orange", (0.40, 0.10, 0.17), (0, 0.655, -0.76), 0.6, 0.45, 28, 14, rot=rx(34), name="Pillow")
+    for sx in (-1, 1):
+        k.tube("wood", [(sx * 0.27, 0.014, -0.52), (sx * 0.27, 0.030, 0.0), (sx * 0.27, 0.014, 0.56)], 0.017, 12, 6, name="Skid")
+        for z, y in ((-0.38, 0.30), (0.34, 0.40)):
+            k.tube("wood", [(sx * 0.27, 0.024, z * 0.9), (sx * 0.27, y, z)], 0.014, 10, 1, smooth=False)
+    # folded blanket at the feet
+    for i, kind in enumerate(("cloth_rose", "cloth_cream", "cloth_teal")):
+        k.blob(kind, (0.50, 0.035, 0.20), (0.0, 0.385 + i * 0.026, 0.55), 0.35, 0.3, 26, 8, rot=rx(20), name="Blanket")
+
+
+def star_globe(k):
+    """Dark globe of the sky in a brass ring, on three legs."""
+    y, r = 0.80, 0.235
+    for i in range(3):
+        a = TAU * i / 3 + 0.4
+        k.tube("wood", [(math.cos(a) * 0.05, 0.40, math.sin(a) * 0.05), (math.cos(a) * 0.16, 0.24, math.sin(a) * 0.16), (math.cos(a) * 0.27, 0.012, math.sin(a) * 0.27)], 0.016, 11, 7, rfn=lambda t: 1.2 - 0.35 * t)
+    k.lathe("wood_dark", [(0, 0.36), (0.055, 0.37, 0.012), (0.065, 0.42, 0.012), (0.028, 0.47, 0.02), (0.022, 0.53), (0, 0.53)], (0, 0, 0), Y, 30, k=4)
+    k.torus("brass", r + 0.035, 0.010, (0, y, 0), Z, 56, 9)
+    k.lathe("wood", [(r + 0.018, -0.012, 0.004), (r + 0.095, -0.012, 0.006), (r + 0.095, 0.012, 0.006), (r + 0.018, 0.012, 0.004), (r + 0.018, -0.012)], (0, y, 0), Y, 56, k=2)
+    k.lathe("navy", [(r * math.sin(math.pi * i / 24), -r * math.cos(math.pi * i / 24)) for i in range(25)], (0, y, 0), (0.38, 1, 0), 48, k=1, name="Globe", tint=0.85)
+    rnd = random.Random(4)
+    for i in range(90):
+        v = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized()
+        s = 0.0032 + 0.0035 * rnd.random() ** 3
+        k.cyl("glow_yellow" if i % 5 else "glow_cyan", s, s * 0.8, 0.0016, tuple(Vector((0, y, 0)) + v * (r + 0.0008)), tuple(v), 7, 0.0, name="Bolt")
+    for sy in (-1, 1):
+        p = Vector((0, y, 0)) + Vector((0.38, 1, 0)).normalized() * sy * (r + 0.018)
+        k.blob("brass", (0.030, 0.030, 0.030), tuple(p), seg=14, rings=9)
+
+
+# --- what fills the walls and floors ----------------------------------------------------------------
+
+def _brackets(k, xs, y, depth):
+    for x in xs:
+        k.rbox("orange", (0.030, 0.035, depth - 0.04), (x, y - 0.030, (depth - 0.04) / 2 + 0.004), r=0.008, axis="z", bevel=0.005)
+        k.prism("orange", [(0.0, 0.0), (-0.030, 0.0), (-depth * 0.70, 0.155), (-depth * 0.70, 0.17), (0.0, 0.17)], x - 0.009, x + 0.009, "x", (0, y - 0.205, 0.004), 0.003)
+        k.rbox("orange", (0.045, 0.24, 0.010), (x, y - 0.12, 0.006), r=0.012, axis="z", bevel=0.003)
+        k.bolt((x, y - 0.20, 0.011), Z, 0.008)
+
+
+def _archive_box(k, x, y, w, h, d, kind, label, lid="cream", z=0.17):
+    k.rbox(kind, (w, h, d), (x, y + h / 2, z), r=0.018, bevel=0.008)
+    k.rbox(lid, (w + 0.012, h * 0.26, d + 0.012), (x, y + h * 0.88, z), r=0.022, bevel=0.007)
+    k.rbox("cream", (w * 0.62, h * 0.30, 0.006), (x, y + h * 0.40, z + d / 2 + 0.001), r=0.008, axis="z", bevel=0.002)
+    k.decal(k.sheet.draw(200, 76, K.stencil(label, INK)), (w * 0.56, h * 0.25), (x, y + h * 0.40, z + d / 2 + 0.0045), Z, Y, "cream")
+
+
+def high_shelf_a(k):
+    """High shelf of the working rooms: archive boxes, tins, a coil, a helmet."""
+    w, y, d = 1.92, 2.34, 0.34
+    _brackets(k, (-0.80, 0.0, 0.80), y, d)
+    k.rbox("wood", (w, 0.030, d), (0, y, d / 2 + 0.002), r=0.012, bevel=0.007)
+    t = y + 0.016
+    _archive_box(k, -0.76, t, 0.32, 0.22, 0.26, "navy_soft", "KAYIT 1")
+    _archive_box(k, -0.40, t, 0.32, 0.22, 0.26, "orange_soft", "KAYIT 2")
+    _archive_box(k, -0.66, t + 0.236, 0.30, 0.17, 0.25, "cream", "YEDEK", "navy_soft")
+    for i, (kind, h) in enumerate((("powder_teal", 0.15), ("cream", 0.19), ("orange", 0.13))):
+        x = -0.13 + i * 0.125
+        k.lathe(kind, [(0, 0), (0.052, 0, 0.006), (0.052, h, 0.006), (0.040, h + 0.012, 0.004), (0, h + 0.012)], (x, t, 0.15 + 0.03 * (i % 2)), Y, 26, k=3)
+        k.lathe("steel_soft", [(0.030, h + 0.010), (0.030, h + 0.026, 0.004), (0, h + 0.026)], (x, t, 0.15 + 0.03 * (i % 2)), Y, 20, k=2)
+    k.coil("cloth_orange", (0.44, t + 0.030, 0.17), 0.115, 0.014, 4, Y, 1.05, 22)
+    k.coil("cloth_cream", (0.44, t + 0.120, 0.17), 0.090, 0.011, 3, Y, 1.05, 20)
+    P.helmet(k, (0.77, t + 0.150, 0.17), 0.145)
+
+
+def high_shelf_b(k):
+    """High shelf of the living rooms: books, rolled charts, a trailing plant, a little rocket."""
+    w, y, d = 1.92, 2.34, 0.30
+    _brackets(k, (-0.80, 0.0, 0.80), y, d)
+    k.rbox("wood", (w, 0.030, d), (0, y, d / 2 + 0.002), r=0.012, bevel=0.007)
+    t = y + 0.016
+    rnd = random.Random(21)
+    x = -0.88
+    for i in range(11):
+        bw, bh = rnd.uniform(0.026, 0.046), rnd.uniform(0.17, 0.25)
+        kind = ("cloth_navy", "cloth_orange", "cloth_cream", "cloth_teal", "cloth_green")[i * 2 % 5]
+        lean = 13 if i == 10 else 0
+        with k.at((x + bw / 2 + (0.022 if lean else 0), t, 0.15), roll=lean):
+            k.rbox(kind, (bw, bh, 0.17), (0, bh / 2, 0), r=0.006, bevel=0.004)
+            k.box("paper", (bw * 0.72, bh * 0.96, 0.006), (0, bh / 2, -0.084), 0.001)
+            if i % 2 == 0:
+                k.box("cream", (bw * 1.01, bh * 0.05, 0.172), (0, bh * 0.76, 0), 0.0)
+        x += bw + 0.002
+    for i in range(3):
+        k.rbox(("cloth_orange", "cloth_navy", "cloth_cream")[i], (0.25 - 0.02 * i, 0.034, 0.18), (-0.27, t + 0.017 + 0.035 * i, 0.15), r=0.006, bevel=0.005)
+    # a little rocket on a stand
+    k.lathe("brass", [(0, 0), (0.045, 0, 0.004), (0.043, 0.010, 0.004), (0.006, 0.016, 0.004), (0.005, 0.06), (0, 0.06)], (-0.27, t + 0.106, 0.15), Y, 24, k=3)
+    k.lathe("cream", [(0.022, 0.055), (0.036, 0.085, 0.02), (0.038, 0.15, 0.03), (0.024, 0.215, 0.03), (0.0, 0.255)], (-0.27, t + 0.106, 0.15), Y, 26, k=5)
+    for i in range(3):
+        a = TAU * i / 3 + 0.5
+        k.leaf("orange", (-0.27 + math.cos(a) * 0.028, t + 0.19, 0.15 + math.sin(a) * 0.028), (math.cos(a), -0.9, math.sin(a)), 0.07, 0.032, 0.2, 3)
+    # rolled charts
+    for i in range(5):
+        k.cyl("paper", 0.021, 0.021, 0.27, (0.06 + (i % 3) * 0.045 + (0.022 if i > 2 else 0), t + 0.022 + (0.038 if i > 2 else 0), 0.155), Z, 16, 0.002, tint=0.95 + 0.03 * (i % 3))
+        k.torus("orange" if i % 2 else "navy", 0.0215, 0.0025, (0.06 + (i % 3) * 0.045 + (0.022 if i > 2 else 0), t + 0.022 + (0.038 if i > 2 else 0), 0.155), Z, 18, 6)
+    # a plant that hangs over the edge
+    px = 0.44
+    k.lathe("terracotta", [(0, 0), (0.060, 0, 0.006), (0.082, 0.115, 0.004), (0.090, 0.115, 0.004), (0.090, 0.135, 0.004), (0.074, 0.135)], (px, t, 0.16), Y, 28, k=3)
+    k.cyl("soil", 0.074, 0.074, 0.02, (px, t + 0.115, 0.16), Y, 24, 0.0)
+    for i in range(13):
+        a = i * 2.4
+        k.leaf(("leaf", "leaf_light", "leaf_dark")[i % 3], (px, t + 0.12, 0.16), (math.cos(a), 1.3 - 0.07 * i, math.sin(a) * 0.8 + 0.2), 0.17, 0.07, 1.0, 5)
+    for j in range(3):
+        ln = (0.42, 0.62, 0.30)[j]
+        pts = [(px - 0.05 + 0.055 * j, t + 0.13, 0.20), (px - 0.06 + 0.07 * j, t + 0.14, 0.31), (px - 0.07 + 0.075 * j, t - ln * 0.4, 0.335), (px - 0.06 + 0.08 * j, t - ln, 0.325)]
+        k.tube("leaf", pts, 0.0035, 6, 6, name="Vine")
+        for i in range(int(ln * 20)):
+            q = i / (ln * 20)
+            k.leaf(("leaf", "leaf_light")[i % 2], (px - 0.07 + 0.077 * j + 0.004 * math.sin(i), t + 0.05 - (ln + 0.03) * q, 0.332), (math.cos(i * 2.3), -0.35, 0.65 + 0.3 * math.sin(i)), 0.062, 0.038, 0.6, 4)
+    # a picture of home, a small box
+    with k.at((0.76, t, 0.13), pitch=-9):
+        k.rbox("wood_dark", (0.27, 0.21, 0.018), (0, 0.105, 0), r=0.008, axis="z", bevel=0.005)
+        k.decal(k.sheet.draw(260, 200, _home), (0.225, 0.165), (0, 0.105, 0.0098), Z, Y, "wood_dark")
+
+
+def _home(d, w, h, im):
+    """A small painted picture: a house under a walnut tree by the water."""
+    d.rectangle((0, 0, w, h), fill="#e7c58e")
+    d.ellipse((w * 0.62, h * 0.10, w * 0.80, h * 0.10 + w * 0.18), fill="#efe0c2")
+    d.polygon([(0, h * 0.55), (w * 0.3, h * 0.36), (w * 0.62, h * 0.52), (w, h * 0.40), (w, h), (0, h)], fill="#6d8f8c")
+    d.rectangle((0, h * 0.70, w, h), fill="#4d6f8a")
+    for i in range(6):
+        d.line((w * (0.08 + 0.15 * i), h * (0.78 + 0.05 * (i % 3)), w * (0.18 + 0.15 * i), h * (0.78 + 0.05 * (i % 3))), fill="#c9d8d4", width=max(2, int(h * 0.012)))
+    d.polygon([(0, h * 0.62), (w * 0.58, h * 0.66), (w * 0.50, h * 0.76), (0, h * 0.80)], fill="#7d8a4e")
+    d.rectangle((w * 0.30, h * 0.47, w * 0.46, h * 0.66), fill="#ede4d3")
+    d.polygon([(w * 0.28, h * 0.48), (w * 0.38, h * 0.36), (w * 0.48, h * 0.48)], fill="#b85a2c")
+    d.rectangle((w * 0.36, h * 0.55, w * 0.41, h * 0.66), fill="#26344a")
+    d.rectangle((w * 0.135, h * 0.40, w * 0.165, h * 0.66), fill="#6a4a34")
+    for x, y, r in ((0.15, 0.30, 0.13), (0.08, 0.38, 0.09), (0.23, 0.37, 0.09)):
+        d.ellipse((w * (x - r), h * y - w * r * 0.7, w * (x + r), h * y + w * r * 0.7), fill="#55713f")
+
+
+def wall_garden(k):
+    """Upright garden: pockets on a frame, every row another kind of leaf, a drip line on top."""
+    w, y0, y1 = 1.56, 0.62, 2.42
+    k.rbox("cream", (w, y1 - y0, 0.035), (0, (y0 + y1) / 2, 0.020), r=0.05, axis="z", bevel=0.010, segs=3)
+    k.rbox("navy_soft", (w - 0.10, y1 - y0 - 0.10, 0.012), (0, (y0 + y1) / 2, 0.041), r=0.035, axis="z", bevel=0.004)
+    for sx in (-1, 1):
+        for y in (y0 + 0.035, y1 - 0.035):
+            k.bolt((sx * (w / 2 - 0.035), y, 0.038), Z, 0.010)
+    k.tube("charcoal", [(-w / 2 + 0.06, y1 - 0.08, 0.085), (w / 2 - 0.06, y1 - 0.08, 0.085)], 0.013, 10, 1, smooth=False)
+    k.tube("charcoal", [(w / 2 - 0.06, y1 - 0.08, 0.085), (w / 2 + 0.03, y1 - 0.09, 0.07), (w / 2 + 0.035, y1 - 0.5, 0.045), (w / 2 + 0.035, 0.30, 0.045)], 0.013, 10, 6)
+    rnd = random.Random(8)
+    rows = 5
+    for j in range(rows):
+        y = y0 + 0.10 + j * 0.325
+        n = 5 if j % 2 == 0 else 4
+        for i in range(n):
+            x = (i - (n - 1) / 2) * 0.285
+            k.prism("terracotta" if (i + j) % 3 else "cream", [(0.0, 0.0), (-0.085, 0.045), (-0.125, 0.150), (0.0, 0.150)], x - 0.105, x + 0.105, "x", (0, y, 0.047), 0.010, 2)
+            k.box("soil", (0.185, 0.014, 0.085), (x, y + 0.146, 0.100), 0.002)
+            base = (x, y + 0.145, 0.105)
+            kind = (i * 3 + j * 2) % 5
+            if kind == 0:                                        # grassy tuft
+                for q in range(15):
+                    a = q * 2.4
+                    k.leaf("leaf_light", (x + 0.05 * math.cos(a), base[1], 0.105 + 0.02 * math.sin(a)), (0.55 * math.cos(a), 1.3, 0.45 * math.sin(a) + 0.35), rnd.uniform(0.13, 0.20), 0.016, 1.1, 4)
+            elif kind == 1:                                      # broad leaves
+                for q in range(8):
+                    a = q * 2.4
+                    k.leaf("leaf", (x + 0.03 * math.cos(a), base[1], 0.105), (math.cos(a), 0.75, 0.5 * math.sin(a) + 0.55), rnd.uniform(0.13, 0.17), 0.090, 1.0, 5)
+            elif kind == 2:                                      # trailing down
+                for q in range(9):
+                    a = -1.2 + 2.4 * q / 8
+                    k.leaf("leaf_dark" if q % 2 else "leaf", (x + 0.07 * a, base[1], 0.150), (0.5 * a, 0.25, 1.0), rnd.uniform(0.12, 0.17), 0.055, 2.0, 6)
+            elif kind == 3:                                      # herbs
+                for q in range(16):
+                    a = q * 2.4
+                    r = 0.055 * math.sqrt(q / 16)
+                    k.leaf("leaf_light" if q % 3 else "leaf", (x + r * math.cos(a) * 1.3, base[1] + 0.03 + 0.04 * (1 - q / 16), 0.108 + r * math.sin(a) * 0.7), (math.cos(a), 0.9, math.sin(a) + 0.3), 0.075, 0.042, 0.7, 4)
+            else:                                                # red leaves
+                for q in range(9):
+                    a = q * 2.4
+                    k.leaf("cloth_rose" if q % 3 == 0 else "tomato", (x + 0.03 * math.cos(a), base[1], 0.105), (math.cos(a) * 0.9, 1.0, 0.45 * math.sin(a) + 0.4), rnd.uniform(0.11, 0.15), 0.060, 0.9, 5)
+    k.decal(k.sheet.draw(260, 60, K.stencil("SALATALIK", "#5f7d4d")), (0.26, 0.06), (-0.44, y1 - 0.030, 0.0382), Z, Y, "cream")
+
+
+def light_string(k):
+    """Small warm lamps on a cord, pinned to the wall in three swags."""
+    w, y = 2.70, 2.46
+    n = 3
+    for i in range(n + 1):
+        x = -w / 2 + w * i / n
+        k.cyl("brass", 0.010, 0.010, 0.030, (x, y, 0.015), Z, 12, 0.002)
+        k.blob("brass", (0.026, 0.026, 0.016), (x, y, 0.032), seg=12, rings=8)
+    pts = []
+    for i in range(n):
+        for j in range(8):
+            t = j / 8
+            pts.append((-w / 2 + w * (i + t) / n, y - 0.17 * (1 - (2 * t - 1) ** 2), 0.034))
+    pts.append((w / 2, y, 0.034))
+    k.tube("charcoal", pts, 0.0042, 7, 2)
+    k.tube("charcoal", [(w / 2, y, 0.034), (w / 2 + 0.03, y - 0.5, 0.02), (w / 2 + 0.01, y - 1.1, 0.02)], 0.0042, 7, 6)
+    for i in range(1, len(pts) - 1, 2):
+        x, yy, z = pts[i]
+        k.cyl("charcoal", 0.0105, 0.0085, 0.022, (x, yy - 0.012, z), Y, 12, 0.002)
+        k.blob("glow_warm", (0.032, 0.046, 0.032), (x, yy - 0.045, z), seg=14, rings=10, name="Glow")
+
+
+def sconce(k):
+    """Small wall lamp: a round plate, a brass arm, a shade that glows below."""
+    y = 1.92
+    k.cyl("cream", 0.062, 0.062, 0.018, (0, y, 0.009), Z, 34, 0.005)
+    k.tube("brass", [(0, y, 0.018), (0, y + 0.012, 0.075), (0, y + 0.055, 0.115), (0, y + 0.050, 0.150), (0, y + 0.010, 0.155)], 0.0075, 10, 6)
+    k.lathe("orange", [(0.016, 0.030, 0.004), (0.030, 0.028, 0.006), (0.088, -0.062, 0.006), (0.082, -0.064, 0.002), (0.026, 0.018, 0.004), (0.016, 0.018), (0.016, 0.030)], (0, y, 0.155), Y, 36, k=3)
+    k.blob("glow_warm", (0.062, 0.062, 0.062), (0, y - 0.028, 0.155), seg=20, rings=14, name="Glow")
+
+
+def picture_wall(k):
+    """Five framed pictures of the bedroom."""
+    frames = [(-0.36, 1.72, 0.44, 0.56, "wood", P.poster_ceviz, (300, 390)), (0.10, 1.90, 0.34, 0.26, "wood_dark", _home, (300, 220)), (0.09, 1.56, 0.32, 0.36, "cream", _planet, (270, 310)),
+              (0.47, 1.76, 0.30, 0.40, "wood_dark", _leafs, (240, 330)), (0.45, 1.43, 0.26, 0.20, "wood", _cat, (260, 200))]
+    for i, (x, y, w, h, kind, art, px) in enumerate(frames):
+        with k.at((x, y, 0.0), roll=(0.0, 0.6, -0.8, 0.0, 1.2)[i]):
+            k.rbox(kind, (w, h, 0.022), (0, 0, 0.012), r=0.010, axis="z", bevel=0.006)
+            k.box("paper", (w - 0.05, h - 0.05, 0.004), (0, 0, 0.0235), 0.001)
+            k.decal(k.sheet.draw(px[0], px[1], art), (w - 0.09, h - 0.09), (0, 0, 0.0257), Z, Y, "paper")
+
+
+def _planet(d, w, h, im):
+    d.rectangle((0, 0, w, h), fill="#26344a")
+    rnd = random.Random(2)
+    for _ in range(46):
+        x, y, r = rnd.uniform(0, w), rnd.uniform(0, h), rnd.uniform(0.6, 2.0) * w / 270
+        d.ellipse((x - r, y - r, x + r, y + r), fill="#ede4d3")
+    c, r = (w * 0.5, h * 0.52), w * 0.27
+    d.ellipse((c[0] - r, c[1] - r, c[0] + r, c[1] + r), fill="#c9824b")
+    for i, col in enumerate(("#e0a86a", "#b06a3c", "#e7bd86")):
+        y = c[1] - r * 0.45 + i * r * 0.42
+        q = math.sqrt(max(0, r * r - (y - c[1]) ** 2))
+        d.line((c[0] - q, y, c[0] + q, y), fill=col, width=int(r * 0.17))
+    d.arc((c[0] - r * 1.75, c[1] - r * 0.5, c[0] + r * 1.75, c[1] + r * 0.5), -20, 200, fill="#ede4d3", width=max(3, int(w * 0.016)))
+
+
+def _leafs(d, w, h, im):
+    d.rectangle((0, 0, w, h), fill="#ece2cd")
+    d.line((w * 0.5, h * 0.94, w * 0.5, h * 0.12), fill="#55713f", width=max(3, int(w * 0.016)))
+    for i in range(7):
+        y = h * (0.80 - 0.10 * i)
+        s = w * (0.36 - 0.028 * i)
+        for sx in (-1, 1):
+            d.polygon([(w * 0.5, y), (w * 0.5 + sx * s * 0.55, y - h * 0.080), (w * 0.5 + sx * s, y - h * 0.065), (w * 0.5 + sx * s * 0.6, y - h * 0.012)], fill="#6f8a4e" if (i + (sx > 0)) % 2 else "#55713f")
+
+
+def _cat(d, w, h, im):
+    d.rectangle((0, 0, w, h), fill="#d9b27c")
+    ink = "#26344a"
+    d.ellipse((w * 0.24, h * 0.44, w * 0.74, h * 0.92), fill=ink)
+    d.ellipse((w * 0.58, h * 0.26, w * 0.82, h * 0.60), fill=ink)
+    d.polygon([(w * 0.60, h * 0.36), (w * 0.61, h * 0.14), (w * 0.69, h * 0.29)], fill=ink)
+    d.polygon([(w * 0.72, h * 0.29), (w * 0.80, h * 0.14), (w * 0.81, h * 0.38)], fill=ink)
+    d.arc((w * 0.08, h * 0.50, w * 0.40, h * 0.96), 60, 200, fill=ink, width=max(4, int(w * 0.045)))
+    for x in (0.65, 0.75):
+        d.ellipse((w * x - 4, h * 0.40, w * x + 4, h * 0.40 + 8), fill="#e7c25e")
+
+
+# floor paint: flat shapes 2 mm high
+FP = 0.002
+
+
+def _flat(k, kind, pts, y=FP):
+    """A painted patch from (x, z) corners."""
+    bm = bmesh.new()
+    top = [bm.verts.new((x, y, z)) for x, z in pts]
+    bm.faces.new(top)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if bm.faces[:][0].normal.y < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    k.add(bm, kind, "Paint")
+
+
+def _ring(k, kind, r0, r1, a0=0.0, a1=360.0, c=(0, 0)):
+    n = max(3, int(abs(a1 - a0) / 5))
+    for i in range(n):
+        a, b = (math.radians(a0 + (a1 - a0) * (i + q) / n) for q in (0, 1))
+        _flat(k, kind, [(c[0] + r0 * math.cos(a), c[1] + r0 * math.sin(a)), (c[0] + r1 * math.cos(a), c[1] + r1 * math.sin(a)), (c[0] + r1 * math.cos(b), c[1] + r1 * math.sin(b)), (c[0] + r0 * math.cos(b), c[1] + r0 * math.sin(b))])
+
+
+def _bar(k, kind, a, b, w):
+    a, b = Vector(a), Vector(b)
+    n = Vector((-(b - a).y, (b - a).x)).normalized() * w / 2
+    _flat(k, kind, [tuple(a + n), tuple(b + n), tuple(b - n), tuple(a - n)])
+
+
+def _words(k, kind, text, height, at, yaw=0.0):
+    """Stencil letters lying on the floor, read from +z."""
+    with k.at((at[0], FP, at[1]), yaw=yaw):
+        with k.at((0, 0, 0), pitch=-90):
+            P.letters(k, text, kind, height, (0, 0, -0.0005), 0.0012, 0.0)
+
+
+def mark_depo(k):
+    """Storage room: a hatched frame round the pallets, the room's name, lanes."""
+    x, z0, z1, w = 1.42, -2.44, -1.40, 0.06
+    for a, b in (((-x, z1), (x, z1)), ((-x, z0), (-x, z1)), ((x, z0), (x, z1))):
+        _bar(k, "paint_orange", a, b, w)
+    n = 17
+    for i in range(n):
+        q = -x + 0.10 + (2 * x - 0.2) * i / (n - 1)
+        _flat(k, "paint_orange", [(q - 0.05, z1 + 0.06), (q + 0.01, z1 + 0.06), (q + 0.07, z1 + 0.17), (q + 0.01, z1 + 0.17)])
+    _words(k, "paint_cream", "\u0130ST\u0130F", 0.24, (0, -0.83))
+    for sx in (-1, 1):
+        for i in range(5):
+            _bar(k, "paint_cream", (sx * 2.55, -0.10 + 0.46 * i), (sx * 2.55, 0.16 + 0.46 * i), 0.05)
+
+
+def mark_lab(k):
+    """Laboratory: a measured ring round the reader."""
+    c = (0.0, -0.42)
+    _ring(k, "paint_teal", 1.10, 1.15, c=c)
+    _ring(k, "paint_cream", 1.27, 1.29, c=c)
+    for i in range(48):
+        a = TAU * i / 48
+        r = 1.36 if i % 4 else 1.44
+        _bar(k, "paint_cream", (c[0] + 1.29 * math.cos(a), c[1] + 1.29 * math.sin(a)), (c[0] + r * math.cos(a), c[1] + r * math.sin(a)), 0.014 if i % 4 else 0.026)
+    _words(k, "paint_cream", "SESS\u0130Z OL", 0.17, (0, 1.36))
+
+
+def mark_dron(k):
+    """Drone hangar: the landing mark and arrows toward the hatch."""
+    c = (0.0, 0.62)
+    _ring(k, "paint_orange", 0.78, 0.86, c=c)
+    _ring(k, "paint_cream", 0.60, 0.625, 20, 160, c)
+    _ring(k, "paint_cream", 0.60, 0.625, 200, 340, c)
+    for sx in (-1, 1):
+        _bar(k, "paint_cream", (c[0] + sx * 0.18, c[1] - 0.30), (c[0] + sx * 0.18, c[1] + 0.30), 0.09)
+    _bar(k, "paint_cream", (c[0] - 0.135, c[1]), (c[0] + 0.135, c[1]), 0.09)
+    for i in range(3):
+        z = -0.46 - 0.26 * i
+        for sx in (-1, 1):
+            _flat(k, "paint_orange", [(0, z - 0.16), (sx * 0.26, z), (sx * 0.26, z + 0.09), (0, z - 0.07)])
+    for sx in (-1, 1):
+        _bar(k, "paint_orange", (sx * 0.62, -2.40), (sx * 0.62, -0.95), 0.05)
+        for i in range(6):
+            z = -2.30 + 0.24 * i
+            _flat(k, "paint_orange", [(sx * 0.68, z), (sx * 0.68, z + 0.07), (sx * 0.80, z + 0.13), (sx * 0.80, z + 0.06)])
+
+
+def mark_kubbe(k):
+    """Dome: a compass rose with the ring of the belt round it."""
+    _ring(k, "paint_cream", 1.86, 1.885)
+    _ring(k, "paint_cream", 1.64, 1.655)
+    for i in range(72):
+        a = TAU * i / 72
+        r0 = 1.655 if i % 6 == 0 else 1.76
+        _bar(k, "paint_cream", (r0 * math.cos(a), r0 * math.sin(a)), (1.86 * math.cos(a), 1.86 * math.sin(a)), 0.022 if i % 6 == 0 else 0.010)
+    for ring, (n, r, wd, off) in enumerate(((8, 0.98, 0.20, 22.5), (4, 1.52, 0.26, 0.0))):
+        for i in range(n):
+            a = math.radians(off + 360 * i / n)
+            tip = (r * math.cos(a), r * math.sin(a))
+            for s, kind in ((-1, "paint_cream"), (1, "paint_orange" if ring else "paint_teal")):
+                b = a + s * math.pi / (4 if ring else 8)
+                q = (wd * 1.25 * math.cos(b), wd * 1.25 * math.sin(b))
+                _flat(k, kind, [(0, 0), tip, q] if s > 0 else [(0, 0), q, tip], FP + 0.0015 * ring)
+    rnd = random.Random(9)
+    for i in range(26):
+        a, r = rnd.uniform(0, TAU), rnd.uniform(1.0, 1.58)
+        s = rnd.uniform(0.010, 0.026)
+        x, z = r * math.cos(a), r * math.sin(a)
+        _flat(k, "paint_cream", [(x, z - s * 1.8), (x + s * 0.5, z - s * 0.5), (x + s * 1.8, z), (x + s * 0.5, z + s * 0.5), (x, z + s * 1.8), (x - s * 0.5, z + s * 0.5), (x - s * 1.8, z), (x - s * 0.5, z - s * 0.5)])
+
+
+def duckboard(k):
+    """Slatted walkway of the greenhouse, 1.60 x 0.62."""
+    for sz in (-1, 0, 1):
+        k.box("wood_dark", (1.58, 0.022, 0.05), (0, 0.011, sz * 0.24), 0.004)
+    for i in range(13):
+        k.rbox("wood", (0.092, 0.020, 0.62), (-0.744 + i * 0.124, 0.031, 0), r=0.008, bevel=0.005, tint=0.94 + 0.03 * (i * 7 % 5))
+
+
+def pipe_wall(k):
+    """Pipes along the top of a wall with a valve and a gauge, 2.88 long."""
+    w, y = 2.88, 2.62
+    for i, (kind, r, dy) in enumerate((("cream", 0.050, 0.0), ("orange", 0.030, -0.125), ("steel_mid", 0.022, -0.205))):
+        k.tube(kind, [(-w / 2, y + dy, 0.085), (w / 2, y + dy, 0.085)], r, 18 if i == 0 else 14, 1, smooth=False)
+        for x in (-1.44 + 0.02, -0.48, 0.48, 1.42):
+            k.torus(kind if i else "cream_dark", r + 0.004, 0.007, (x, y + dy, 0.085), X, 24, 8)
+    for x in (-0.98, 0.0, 0.98):
+        k.rbox("navy", (0.055, 0.34, 0.020), (x, y - 0.090, 0.012), r=0.018, axis="z", bevel=0.005)
+        for dy, r in ((0.0, 0.050), (-0.125, 0.030), (-0.205, 0.022)):
+            k.torus("navy", r + 0.008, 0.009, (x, y + dy, 0.085), X, 24, 7)
+        k.bolt((x, y + 0.060, 0.022), Z, 0.008)
+        k.bolt((x, y - 0.240, 0.022), Z, 0.008)
+    # valve on the orange pipe, gauge on the big one
+    k.cyl("brass", 0.036, 0.036, 0.075, (-0.52, y - 0.125, 0.085), X, 20, 0.006)
+    k.tube("brass", [(-0.52, y - 0.125, 0.10), (-0.52, y - 0.125, 0.165)], 0.009, 10, 1, smooth=False)
+    k.torus("orange", 0.048, 0.007, (-0.52, y - 0.125, 0.165), Z, 28, 8)
+    for i in range(3):
+        a = TAU * i / 3
+        k.tube("orange", [(-0.52, y - 0.125, 0.165), (-0.52 + 0.046 * math.cos(a), y - 0.125 + 0.046 * math.sin(a), 0.165)], 0.0045, 7, 1, smooth=False)
+    k.cyl("steel_mid", 0.012, 0.012, 0.05, (0.50, y, 0.150), Z, 12, 0.002)
+    k.cyl("cream_soft", 0.055, 0.055, 0.026, (0.50, y, 0.178), Z, 32, 0.006)
+    k.torus("brass", 0.054, 0.005, (0.50, y, 0.190), Z, 32, 7)
+    k.decal(k.sheet.draw(110, 110, K.gauge(0.44, INK)), (0.090, 0.090), (0.50, y, 0.1918), Z, Y, "cream", r=0.0448)
+
+
+KITS = {
+    "props_dock": ({"RoomDoor": room_door, "RoomLeaf": room_leaf, "Collar": collar, "DockBlank": dock_blank, "Dome": dome,
+                    **{"Sign_" + r: sign(r) for r in SIGNS}}, 2048,
+                   dict(density={"Dome": 0.55, "Collar": 0.8, **{"Sign_" + r: 1.5 for r in SIGNS}}, edge_r=0.005)),
+    "props_living": ({"StoneRack": stone_rack, "StackCrate": stack_crate, "HandTruck": hand_truck, "TagDesk": tag_desk,
+                      "Bunk": bunk, "Wardrobe": wardrobe, "WriteDesk": write_desk}, 2048,
+                     dict(density={"TagDesk": 1.35, "WriteDesk": 1.35, "StackCrate": 1.2}, edge_r=0.005)),
+    "props_growing": ({"PlantBed": plant_bed, "WaterTank": water_tank, "DryRack": dry_rack, "GrowLamp": grow_lamp,
+                       "CrystalReader": crystal_reader, "LabBench": lab_bench, "GlassCabinet": glass_cabinet}, 2048,
+                      dict(density={"CrystalReader": 1.35, "LabBench": 1.25}, edge_r=0.004)),
+    "props_flying": ({"DroneDock": drone_dock, "LaunchHatch": launch_hatch, "DroneBench": drone_bench, "Telescope": telescope,
+                      "ChartTable": chart_table, "Recliner": recliner, "StarGlobe": star_globe}, 2048,
+                     dict(density={"ChartTable": 1.35, "StarGlobe": 1.3}, edge_r=0.005)),
+    "props_dress": ({"HighShelfA": high_shelf_a, "HighShelfB": high_shelf_b, "WallGarden": wall_garden, "LightString": light_string, "Sconce": sconce,
+                     "PictureWall": picture_wall, "PipeWall": pipe_wall, "Duckboard": duckboard,
+                     "MarkDepo": mark_depo, "MarkLab": mark_lab, "MarkDron": mark_dron, "MarkKubbe": mark_kubbe}, 2048,
+                    dict(density={"MarkDepo": 0.5, "MarkLab": 0.5, "MarkDron": 0.5, "MarkKubbe": 0.5, "PictureWall": 1.3, "LightString": 1.2, "Sconce": 1.4}, edge_r=0.005)),
+}
+
+
+if __name__ == "__main__":
+    P.KITS.clear()
+    P.KITS.update(KITS)
+    P.main(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])

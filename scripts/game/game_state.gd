@@ -18,6 +18,7 @@ signal memory_changed(id: String, status: String)
 signal upkeep_changed(kind: String, low: bool)
 signal story_changed
 signal visitor_waiting(on: bool)
+signal zone_changed(id: String)
 signal notice(text: String)
 
 const VERSION := 1
@@ -45,6 +46,9 @@ const VISITORS := ["zib", "zub", "zab"]
 const DRONE_TRIP := 95.0               # seconds a drone needs for one stone
 const LASER_TIME := 60.0               # seconds the laser needs for one stone
 const POLISH_POWDER := 1               # powder a polish uses up
+const ZONE_ENERGY := 0.2               # what drifting to another stretch of the belt takes
+const TEA_TIME := 330.0                # seconds the greenhouse needs for one pot of tea
+const TEA_MAX := 3
 
 ## Shells that drift past, by how many geodes were opened: [from, shell, weight].
 const DRIFT := [
@@ -83,6 +87,8 @@ var visit_wait := 0.0
 var caller := ""                       # who stands at the airlock: "story:<scene>", "talk:<who>" or ""
 var drone_wait := 0.0
 var laser_wait := 0.0
+var tea := 0                           # dried pots waiting on the rack in the greenhouse
+var tea_wait := TEA_TIME
 var story_done: Array[String] = []     # finished story steps
 var ending := ""
 
@@ -137,6 +143,11 @@ func drone_count() -> int:
 
 
 func _run_machines(delta: float) -> void:
+	if has_room("sera") and tea < TEA_MAX:
+		tea_wait -= delta
+		if tea_wait <= 0.0:
+			tea_wait = TEA_TIME
+			tea += 1
 	if drone_count() > 0 and bin.size() < bin_size():
 		drone_wait -= delta * machine_speed() * drone_count()
 		if drone_wait <= 0.0:
@@ -186,13 +197,45 @@ func bin_size() -> int:
 	return BIN_SIZE + (BIN_DEEP if has_flag("deep_bin") else 0)
 
 
-func shell_weights() -> Dictionary:
+func shell_weights(where := "") -> Dictionary:
 	var out := {}
-	var mult: Dictionary = ZONES[zone]["mult"]
+	var mult: Dictionary = ZONES[zone if where == "" else where]["mult"]
 	for row in DRIFT:
 		if int(stats["cracked"]) >= int(row[0]):
 			out[row[1]] = float(row[2]) * float(mult.get(row[1], 1.0))
 	return out
+
+
+## Shell -> its part (0 .. 1) of what floats in a stretch of the belt.
+func shell_share(where: String) -> Dictionary:
+	var w := shell_weights(where)
+	var total := 0.0
+	for id in w:
+		total += w[id]
+	for id in w:
+		w[id] = float(w[id]) / total
+	return w
+
+
+## "" when the station can drift there now, otherwise why not.
+func zone_block(id: String) -> String:
+	if not has_room("kubbe"):
+		return "Rota gözlem kubbesinden verilir"
+	if id == zone:
+		return "Zaten buradayız"
+	if energy < ZONE_ENERGY:
+		return "Enerji yetmiyor, önce üniteye kuvars ver"
+	return ""
+
+
+## Lets the station drift to another stretch of the belt.
+func set_zone(id: String) -> bool:
+	if zone_block(id) != "":
+		return false
+	_drain("energy", ZONE_ENERGY)
+	zone = id
+	zone_changed.emit(id)
+	return true
 
 
 ## A stone from the belt. Memory stones never come by chance alone: the story
@@ -742,6 +785,10 @@ func visit_over(v: Dictionary) -> void:
 		mark_visit(v["id"])
 	else:
 		stats["visits"] += 1
+		if tea > 0:
+			tea -= 1
+			add_trust(v["who"], 1)
+			notice.emit("Seranın çayı demlendi. %s fincanı iki eliyle tuttu." % VisitData.who(v["who"])["name"])
 	if StoryData.waiting_visit(self) != "":
 		visit_wait = minf(visit_wait, STORY_GAP)
 
@@ -781,7 +828,7 @@ func finish(how: String) -> void:
 # --- saving ---------------------------------------------------------------------------------
 
 const PLAIN := ["character", "money", "powder", "play_time", "stones", "bin", "tools", "research", "flags", "orders", "order_wait", "demand",
-	"energy", "air", "trust", "memories", "zone", "stats", "visits", "visit_wait", "caller", "drone_wait", "laser_wait", "story_done", "ending"]
+	"energy", "air", "trust", "memories", "zone", "stats", "visits", "visit_wait", "caller", "drone_wait", "laser_wait", "tea", "tea_wait", "story_done", "ending"]
 
 
 func to_dict() -> Dictionary:
@@ -799,9 +846,9 @@ func to_dict() -> Dictionary:
 static func from_dict(d: Dictionary) -> GameState:
 	var s := GameState.new(String(d.get("character", "defne")))
 	s.money = int(d.get("money", START_MONEY))
-	for k in ["powder"]:
+	for k in ["powder", "tea"]:
 		s.set(k, int(d.get(k, s.get(k))))
-	for k in ["play_time", "order_wait", "energy", "air", "visit_wait", "drone_wait", "laser_wait"]:
+	for k in ["play_time", "order_wait", "energy", "air", "visit_wait", "drone_wait", "laser_wait", "tea_wait"]:
 		s.set(k, float(d.get(k, s.get(k))))
 	for k in ["zone", "ending", "caller"]:
 		s.set(k, String(d.get(k, s.get(k))))

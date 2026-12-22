@@ -4,9 +4,10 @@ extends Node3D
 ## tools/blender/build_hangar_props.py): where each piece stands, what is solid
 ## and what E does there. Hangar space = room space.
 ##
-## Two bays on each long wall (A by the windows, C by the airlock) are where
+## Two bays on each long wall (A by the windows, D by the airlock) are where
 ## the doors to new rooms open: a piece marked with such a bay moves to its
-## `alt` place, or goes away with the move, when that door is built.
+## `alt` place, or goes away with the move, when that door is built. Bay C,
+## between them, takes what has to stay at hand.
 
 const DIR := "res://assets/models/hangar_props/props_%s.glb"
 const WALL := 0.012                      # wall pieces hang this far off the wall plane
@@ -46,7 +47,7 @@ const PLACES := {
 	"SampleShelfA": {"kit": "right", "at": Vector3(5.09, 0, FRONT)},
 	"SampleShelfB": {"kit": "right", "at": Vector3(6.35, 0, FRONT)},
 	# left wall, bay A: supplies under the powder shelf
-	"JarShelf": {"kit": "left", "at": Vector3(LEFT, 0, -3.62), "yaw": 90.0, "bay": "LA", "alt": [Vector3(LEFT, 0, 5.02), 90.0]},
+	"JarShelf": {"kit": "left", "at": Vector3(LEFT, 0, -3.62), "yaw": 90.0, "bay": "LA", "alt": [Vector3(LEFT, 0, 2.16), 90.0]},
 	"CrateLarge": {"kit": "left", "mesh": "CrateL", "at": Vector3(LEFT + 0.3, 0, -4.1), "yaw": 90.0, "hook": "storage_crates", "bay": "LA", "alt": [Vector3(-6.66, 0, FRONT + 0.3), 0.0]},
 	"CrateTop": {"kit": "left", "mesh": "CrateM", "at": Vector3(LEFT + 0.29, 0.509, -4.14), "yaw": 84.0, "hook": "storage_crates", "bay": "LA", "alt": [Vector3(-6.68, 0.509, FRONT + 0.3), -5.0]},
 	"CrateMiddle": {"kit": "left", "mesh": "CrateM", "at": Vector3(LEFT + 0.31, 0, -3.27), "yaw": 95.0, "hook": "storage_crates", "bay": "LA"},
@@ -56,26 +57,26 @@ const PLACES := {
 	# left wall, bay B: trade
 	"TradeKiosk": {"kit": "left", "at": Vector3(-Hangar.HALF_W, 0, Hangar.KIOSK_Z), "yaw": 90.0, "hook": "trade_kiosk"},
 	# left wall, bays C and D: above the parking places
-	"PosterStones": {"kit": "nooks", "at": Vector3(LEFT, 0, 1.72), "yaw": 90.0, "box": false, "bay": "LC"},
-	"PosterCeviz": {"kit": "nooks", "at": Vector3(LEFT, 0, 2.62), "yaw": 90.0, "box": false, "bay": "LC"},
-	"Ladder": {"kit": "left", "at": Vector3(LEFT, 0, 5.02), "yaw": 90.0, "box": false},
+	"PosterStones": {"kit": "nooks", "at": Vector3(LEFT, 0, 1.72), "yaw": 90.0, "box": false, "bay": "LA"},
+	"PosterCeviz": {"kit": "nooks", "at": Vector3(LEFT, 0, 2.62), "yaw": 90.0, "box": false, "bay": "LA"},
+	"Ladder": {"kit": "left", "at": Vector3(LEFT, 0, 5.02), "yaw": 90.0, "box": false, "bay": "LD", "alt": [Vector3(LEFT, 0, 2.16), 90.0]},
 	# right wall, bay A
-	"TallPlant": {"kit": "right", "at": Vector3(6.42, 0, -3.86), "yaw": 40.0, "box": AABB(Vector3(-0.2, 0, -0.2), Vector3(0.4, 0.9, 0.4)), "bay": "RA", "alt": [Vector3(6.5, 0, 6.0), 40.0]},
-	"GasBottles": {"kit": "left", "at": Vector3(RIGHT - 0.24, 0, -2.72), "yaw": -90.0, "bay": "RA", "alt": [Vector3(RIGHT - 0.24, 0, 4.16), -90.0]},
+	"TallPlant": {"kit": "right", "at": Vector3(6.42, 0, -3.86), "yaw": 40.0, "box": AABB(Vector3(-0.2, 0, -0.2), Vector3(0.4, 0.9, 0.4)), "bay": "RA", "alt": [Vector3(6.84, 0, 6.08), 40.0]},
+	"GasBottles": {"kit": "left", "at": Vector3(RIGHT - 0.24, 0, -2.72), "yaw": -90.0, "bay": "RA", "alt": [Vector3(-6.84, 0, BACK - 0.4), 180.0]},
 	# right wall, bay B: research
 	"ResearchConsole": {"kit": "right", "at": Vector3(RIGHT, 0, -1.28), "yaw": -90.0, "hook": "research_desk"},
 	"DeskChair": {"kit": "right", "at": Vector3(5.98, 0, -1.2), "yaw": 74.0, "box": AABB(Vector3(-0.25, 0, -0.25), Vector3(0.5, 0.95, 0.5)), "hook": "research_desk"},
 	"PartsDrawers": {"kit": "left", "at": Vector3(RIGHT, 0, 0.04), "yaw": -90.0},
 	"PartsCrate": {"kit": "left", "mesh": "CrateL", "at": Vector3(RIGHT - 0.3, 0, 0.06), "yaw": -88.0},
 	# right wall, bay C
-	"Barrel": {"kit": "beam", "at": Vector3(RIGHT - 0.27, 0, 1.3), "yaw": -70.0, "box": BARREL, "bay": "RC"},
-	"BarrelB": {"kit": "beam", "mesh": "Barrel", "at": Vector3(RIGHT - 0.29, 0, 1.86), "yaw": -104.0, "box": BARREL, "bay": "RC"},
-	"Canister": {"kit": "beam", "at": Vector3(RIGHT - 0.16, 0, 2.34), "yaw": -82.0, "bay": "RC"},
-	"CableReel": {"kit": "left", "at": Vector3(RIGHT - 0.36, 0, 2.86), "yaw": -86.0, "bay": "RC"},
+	"Barrel": {"kit": "beam", "at": Vector3(RIGHT - 0.27, 0, 1.3), "yaw": -70.0, "box": BARREL, "bay": "RD"},
+	"BarrelB": {"kit": "beam", "mesh": "Barrel", "at": Vector3(RIGHT - 0.29, 0, 1.86), "yaw": -104.0, "box": BARREL, "bay": "RD"},
+	"Canister": {"kit": "beam", "at": Vector3(RIGHT - 0.16, 0, 2.34), "yaw": -82.0, "bay": "RD"},
+	"CableReel": {"kit": "left", "at": Vector3(RIGHT - 0.36, 0, 2.86), "yaw": -86.0, "bay": "RD"},
 	# right wall, bay D: planning
-	"Whiteboard": {"kit": "nooks", "at": Vector3(RIGHT, 0, 5.02), "yaw": -90.0, "box": AABB(Vector3(-0.65, 1.1, 0), Vector3(1.3, 1.0, 0.27)), "hook": "station_plan"},
-	"PlanCrate": {"kit": "left", "mesh": "CrateM", "at": Vector3(RIGHT - 0.27, 0, 5.4), "yaw": -92.0},
-	"PlanCrateB": {"kit": "left", "mesh": "CrateS", "at": Vector3(RIGHT - 0.22, 0, 4.74), "yaw": -81.0},
+	"Whiteboard": {"kit": "nooks", "at": Vector3(RIGHT, 0, 5.02), "yaw": -90.0, "box": AABB(Vector3(-0.65, 1.1, 0), Vector3(1.3, 1.0, 0.27)), "hook": "station_plan", "bay": "RD", "alt": [Vector3(RIGHT, 0, 2.16), -90.0]},
+	"PlanCrate": {"kit": "left", "mesh": "CrateM", "at": Vector3(RIGHT - 0.27, 0, 5.4), "yaw": -92.0, "bay": "RD", "alt": [Vector3(RIGHT - 0.27, 0, 2.54), -92.0]},
+	"PlanCrateB": {"kit": "left", "mesh": "CrateS", "at": Vector3(RIGHT - 0.22, 0, 4.74), "yaw": -81.0, "bay": "RD", "alt": [Vector3(RIGHT - 0.22, 0, 1.88), -81.0]},
 	# airlock wall
 	"Extinguisher": {"kit": "nooks", "at": Vector3(-2.62, 0, BACK), "yaw": 180.0, "box": false},
 	"FirstAid": {"kit": "nooks", "at": Vector3(-3.1, 0, BACK), "yaw": 180.0, "box": false},

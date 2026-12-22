@@ -19,6 +19,15 @@ const ROWS := Vector2i(0, 1)
 const HANGAR := [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]
 
 
+## Which wall of the workshop the way to a room opens in, for a note.
+static func way_to(cell: Vector2i) -> String:
+	var wall := "sol" if cell.x < 0 else "sağ"
+	var end := "pencere" if cell.y == 0 else "hava kilidi"
+	if cell.x == -1 or cell.x == 2:
+		return "Kapısı %s duvarda, %s tarafında." % [wall, end]
+	return "Yolu %s taraftaki odadan geçiyor." % wall
+
+
 static func info(id: String) -> Dictionary:
 	return ROOMS[id]
 

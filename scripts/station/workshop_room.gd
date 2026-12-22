@@ -60,6 +60,7 @@ var life: RoomLife
 var beam: BeamStation
 var visit: VisitStage
 var sound: RoomSound
+var rooms: StationRooms
 var state: GameState
 var tray: Node3D
 var machines := {}                        # tool id -> Node3D on the stand
@@ -105,6 +106,9 @@ func build() -> void:
 	sound = RoomSound.new()
 	sound.setup(self, state)
 	add_child(sound)
+	rooms = StationRooms.new()
+	add_child(rooms)
+	rooms.setup(self, state)
 	if state != null:
 		beam = BeamStation.new()
 		add_child(beam)
@@ -360,9 +364,8 @@ func _build_collisions() -> void:
 	_box(world, "Floor", AABB(all.position, Vector3(all.size.x, t, all.size.z)))
 	_box(world, "Ceiling", AABB(Vector3(all.position.x, Hangar.HALL_H, all.position.z), Vector3(all.size.x, t, all.size.z)))
 	_box(world, "WindowWall", AABB(Vector3(all.position.x, -t, z0 + Hangar.WIN_CLEAR - t), Vector3(all.size.x, tall, t)))
-	var side := hw - Hangar.SIDE_CLEAR
-	_box(world, "SideWallL", AABB(Vector3(-side - t, -t, all.position.z), Vector3(t, tall, all.size.z)))
-	_box(world, "SideWallR", AABB(Vector3(side, -t, all.position.z), Vector3(t, tall, all.size.z)))
+	_side_wall(world, "L", [])
+	_side_wall(world, "R", [])
 	# the vault: two slabs lying on the slopes
 	var slope := Vector2(Hangar.SLOPE_IN, Hangar.HALL_H - Hangar.WALL_H)
 	var ang := atan2(slope.y, slope.x)
@@ -401,6 +404,38 @@ func _build_collisions() -> void:
 	# the closed airlock door: a thin face just in front of the wall face
 	var dw := Hangar.DOOR_OPEN.x / 2.0 + 0.24
 	_prop_body("AirlockDoorBody", "airlock_door", [AABB(Vector3(-dw, 0.0, face - 0.04), Vector3(2.0 * dw, Hangar.DOOR_OPEN.y + 0.24, 0.04))])
+
+
+## The solid face of a long wall, with a doorway at every z in `cuts`.
+func _side_wall(world: StaticBody3D, side: String, cuts: Array) -> void:
+	var t := 0.4
+	var x := Hangar.HALF_W - Hangar.SIDE_CLEAR if side == "R" else -Hangar.HALF_W + Hangar.SIDE_CLEAR - t
+	var gap := RoomDoor.OPEN.x / 2.0 - 0.02
+	var tall := Hangar.HALL_H + 2.0 * t
+	var z := Hangar.WIN_Z - t
+	var n := 0
+	for c: float in cuts + [INF]:
+		var till := c - gap if c < INF else Hangar.DOOR_Z + Hangar.ALCOVE_D + t
+		_box(world, "SideWall%s%s" % [side, "" if n == 0 else str(n)], AABB(Vector3(x, -t, z), Vector3(t, tall, till - z)))
+		if c < INF:
+			_box(world, "SideWall%sTop%d" % [side, n], AABB(Vector3(x, RoomDoor.OPEN.y, c - gap), Vector3(t, tall - RoomDoor.OPEN.y - t, 2.0 * gap)))
+		z = c + gap
+		n += 1
+
+
+## A room docked at this bay: cuts its doorway into the solid wall.
+func open_side_wall(bay: String) -> void:
+	var world := get_node("RoomBounds") as StaticBody3D
+	for c in world.get_children():
+		if String(c.name).begins_with("SideWall" + bay[0]):
+			world.remove_child(c)
+			c.free()
+	var cuts := []
+	for b: String in props.open_bays:
+		if b[0] == bay[0]:
+			cuts.append(Hangar.BAYS[b])
+	cuts.sort()
+	_side_wall(world, bay[0], cuts)
 
 
 func _prop_body(body_name: String, interact_id: String, boxes: Array) -> StaticBody3D:

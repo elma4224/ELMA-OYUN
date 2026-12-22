@@ -39,6 +39,15 @@ const HINTS := {
 	"air_filter": "Hava Süzgeci [E]",
 	"machine_stand": "Makineler [E]",
 	"laser": "Lazer Platformu [E]",
+	"stone_rack": "Taş Rafı [E]",
+	"stone_stack": "İstif [E]",
+	"order_desk": "Sipariş Masası [E]",
+	"save_desk": "Yazı Masası [E]",
+	"tea_rack": "Çay Rafı [E]",
+	"crystal_reader": "Kristal Okuyucu [E]",
+	"drone_dock": "Dron Yuvaları [E]",
+	"drift_map": "Kuşak Haritası [E]",
+	"telescope": "Teleskop [E]",
 }
 ## Key bindings, added to the input map when missing (physical keys, so they
 ## sit in the same place on any keyboard layout).

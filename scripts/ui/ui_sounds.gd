@@ -7,6 +7,10 @@ const DIR := "res://assets/audio/ui/"
 const VOICES := 5
 const LEVEL := {"hover": -20.0, "press": -9.0, "open": -7.0, "close": -9.0, "page": -8.0, "stamp": -5.0, "coin": -7.0, "deny": -11.0, "write": -10.0}
 
+static func path_of(n: String) -> String:
+	return DIR + n + ".ogg"
+
+
 static var _pool: Array[AudioStreamPlayer] = []
 static var _last_hover := 0
 
@@ -19,7 +23,7 @@ static func play(n: String, pitch := 1.0) -> void:
 		if now - _last_hover < 70:
 			return
 		_last_hover = now
-	var path := DIR + n + ".ogg"
+	var path := path_of(n)
 	if not ResourceLoader.exists(path):
 		return
 	var tree := Engine.get_main_loop() as SceneTree

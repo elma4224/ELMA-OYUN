@@ -274,6 +274,8 @@ func _draw_room(c: Vector2i, id: String) -> void:
 			continue
 		var dir := Vector2(n - c)
 		var mid := r.get_center() + dir * (CELL / 2.0)
+		if dir.x != 0.0:                             # side doors stand off the middle, toward the outer wall
+			mid.y += RoomSets.DOOR_AT * (1.0 if c.y == 0 else -1.0) * CELL.y / 5.76
 		var half := Vector2(absf(dir.x) * (CELL.x - ROOM.x) / 2.0 + absf(dir.y) * 9.0, absf(dir.y) * (CELL.y - ROOM.y) / 2.0 + absf(dir.x) * 9.0)
 		p.draw_rect(Rect2(mid - half, half * 2.0), UiKit.INK)
 	p.draw_rect(r, col.lerp(UiKit.PAPER, 0.55))

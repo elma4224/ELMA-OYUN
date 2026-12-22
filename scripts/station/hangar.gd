@@ -174,6 +174,23 @@ func _build_walls() -> void:
 				"CornerPost%s%s" % ["Win" if z < 0.0 else "Door", "L" if sx < 0 else "R"])
 
 
+## Where a room's door stands in each bay of the side walls (bay -> z).
+const BAYS := {"LA": -3.6, "LD": 5.04, "RA": -3.6, "RD": 5.04}
+
+
+## Opens the side wall for a new room: two wall columns give way to `door`.
+## Returns the place of the door in hangar space (its +Z looks into the hall).
+func open_dock(bay: String, door: RoomDoor) -> Transform3D:
+	var side := get_node("SideWall" + bay[0]) as Node3D
+	var x: float = (MID_Z - BAYS[bay]) * (1.0 if bay[0] == "L" else -1.0)
+	for c: Node3D in side.get_children():
+		if String(c.name).begins_with("WallPanel") and absf(c.position.x - x) < GRID:
+			c.visible = false
+	side.add_child(door)
+	door.position = Vector3(x, 0, 0)
+	return side.transform * door.transform
+
+
 ## The recess beside the airlock door: wall columns on its back and sides; the
 ## right one has a closed maintenance hatch.
 func _alcove(k: int, a: Vector2) -> void:

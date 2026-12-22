@@ -170,13 +170,13 @@ func test_parking_places_and_the_hatch_stay_clear() -> bool:
 func test_doorways_to_new_rooms_can_be_cleared() -> bool:
 	var room: WorkshopRoom = await _room()
 	var ok := true
-	for bay: String in ["LA", "LC", "RA", "RC"]:
+	for bay: String in ["LA", "LD", "RA", "RD"]:
 		room.props.open_bay(bay)
 	for i in 2:
 		await _tree().physics_frame
 	var space := room.get_world_3d().direct_space_state
 	for sx: float in [-1.0, 1.0]:
-		for z: float in [-3.6, 2.16]:
+		for z: float in [-3.6, 5.04]:
 			var q := PhysicsShapeQueryParameters3D.new()
 			var box := BoxShape3D.new()
 			box.size = Vector3(1.1, 2.0, 1.3)
