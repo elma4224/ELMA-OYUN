@@ -20,6 +20,7 @@ var rooms := {}                         # cell -> StationRoom
 var ways: Array[Dictionary] = []        # {a, b: cell or HALL, from, to: Vector3, doors, open, bounds, glow, moving}
 var here := HALL                        # where the player is
 var hall_shown := true
+var _all := false                       # the drone is outside: show every room
 var _hall: Array[Node3D] = []
 var _shown_shelf := []
 var _shown_stack := []
@@ -198,9 +199,19 @@ func where(p: Vector3) -> Vector2i:
 	return HALL
 
 
+## Seen from the drone every window is lit: nothing is hidden then.
+func show_everything(on: bool) -> void:
+	_all = on
+	_see()
+
+
 ## Only the place the player is in, and what an open door shows, is drawn.
 func _see() -> void:
 	var seen := {here: true}
+	if _all:
+		seen[HALL] = true
+		for cell: Vector2i in rooms:
+			seen[cell] = true
 	for w: Dictionary in ways:
 		var open: bool = w["open"] > 0.0
 		(w["node"] as Node3D).visible = open
@@ -373,9 +384,9 @@ func _build_drones(r: StationRoom) -> void:
 
 ## How many drones are out in the belt right now.
 func drones_out() -> int:
-	if state == null or state.bin.size() >= state.bin_size():
+	if state == null or state.bin_room() <= 0:
 		return 0
-	return state.drone_count() if state.drone_wait < GameState.DRONE_TRIP * 0.86 else 0
+	return state.drone_count()
 
 
 func _animate(delta: float) -> void:

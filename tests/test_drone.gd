@@ -1,0 +1,341 @@
+extends RefCounted
+## The drone the player flies (scripts/station/drone_station.gd), the belt it
+## flies through, its scanner and claws, and the rules around it: wear,
+## breakdowns, parts, drones that fly on their own. Headless.
+
+const STEP := 1.0 / 60.0
+
+
+func _tree() -> SceneTree:
+	return Engine.get_main_loop() as SceneTree
+
+
+func _check(cond: bool, msg: String) -> bool:
+	if not cond:
+		push_error(msg)
+	return cond
+
+
+func _room(state: GameState) -> WorkshopRoom:
+	var r := (load("res://scenes/workshop_room.tscn") as PackedScene).instantiate() as WorkshopRoom
+	r.state = state
+	_tree().root.add_child(r)
+	r.flight.set_process(false)
+	return r
+
+
+func _until(f: DroneStation, seconds: float, done: Callable) -> bool:
+	for i in int(seconds / STEP):
+		f.step(STEP)
+		if done.call():
+			return true
+	return false
+
+
+## Out of the hatch, until the player has it.
+func _launch(r: WorkshopRoom) -> bool:
+	r.flight.enter()
+	return _until(r.flight, 8.0, func() -> bool: return r.flight.mode == DroneStation.Mode.FLY)
+
+
+## In front of a stone, on the free side of what it lies on.
+func _place_before(f: DroneStation, s: Dictionary, back := 2.0) -> void:
+	var goal: Vector3 = s["at"]
+	var n: Vector3 = f.belt.near(goal, 2.0).get("n", Vector3.BACK)
+	f.at = goal + n * back
+	f.vel = Vector3.ZERO
+	var to := goal - f.at
+	f.yaw = atan2(-to.x, -to.z)
+	f.pitch = asin(clampf(to.normalized().y, -1.0, 1.0))
+	f.facing = Vector2(f.yaw, f.pitch)
+
+
+func test_the_pieces_turn_where_blender_put_them() -> bool:
+	var src := FileAccess.get_file_as_string("res://tools/blender/build_drone.py")
+	src = src.substr(src.find("\nMOUNTS = {"), 900)
+	var rx := RegEx.create_from_string("\"(\\w+)\": \\((-?[\\d.]+), (-?[\\d.]+), (-?[\\d.]+)\\)")
+	var seen := 0
+	var ok := true
+	for m in rx.search_all(src.left(src.find("}"))):
+		seen += 1
+		var at := Vector3(float(m.get_string(2)), float(m.get_string(3)), float(m.get_string(4)))
+		ok = _check(DroneModel.MOUNTS.has(m.get_string(1)) and at.distance_to(DroneModel.MOUNTS[m.get_string(1)]) < 0.0005, "%s is at %s in Blender" % [m.get_string(1), at]) and ok
+	return _check(seen == DroneModel.MOUNTS.size(), "found %d of %d places" % [seen, DroneModel.MOUNTS.size()]) and ok
+
+
+func test_a_flight_out_and_home() -> bool:
+	var state := GameState.new(4)
+	var r := _room(state)
+	var f := r.flight
+	var over := [0]
+	f.closed.connect(func() -> void: over[0] += 1)
+	var ok := _check(f.stand.model != null, "the drone is not on its stand")
+	ok = _check(_launch(r), "the drone does not get out") and ok
+	ok = _check(r.player.busy and f.stand.model == null and state.drone_out and r.camera.environment != null and not r.light.sun.visible, "outside is not outside") and ok
+	var from := f.at
+	f.wish = Vector3(0, 0, -1)
+	for i in 120:
+		f.step(STEP)
+	ok = _check(f.at.distance_to(from) > 8.0, "W does not fly: %.1f m" % f.at.distance_to(from)) and ok
+	f.wish = Vector3.ZERO
+	f.call_home()
+	ok = _check(_until(f, 25.0, func() -> bool: return not f.is_open()), "it does not come home") and ok
+	ok = _check(over[0] == 1 and not r.player.busy and f.stand.model != null and f.belt == null and not state.drone_out and r.camera.environment == null and r.light.sun.visible, "the hall is not as it was") and ok
+	ok = _check(state.stats["flights"] == 1 and f.stand.model.position.distance_to(Vector3.ZERO) < 2.0, "the flight does not count") and ok
+	# out a second time: everything is lit again
+	state.drones[0]["cell"] = 1.0
+	ok = _check(_launch(r) and f.sun.visible and f.sun.light_cull_mask == BeltField.LAYER and f.model.headlight.light_cull_mask == BeltField.LAYER and f.hull.glow.light_cull_mask == BeltField.LAYER, "the second flight is dark") and ok
+	r.free()
+	return ok
+
+
+func test_the_claws_bring_stones_home() -> bool:
+	var state := GameState.new(4)
+	state.bin.clear()
+	var r := _room(state)
+	var f := r.flight
+	var ok := _launch(r)
+	var want := int(f.numbers["cage"])
+	var had := state.on_bench.size()                          # the bench helps itself from the bin
+	for i in want:
+		var s: Dictionary = f.belt.stones[i]
+		_place_before(f, s)
+		f.step(STEP)
+		ok = _check(not f.aim.is_empty(), "stone %d is not seen from two metres" % i) and ok
+		var have := f.cage.size()
+		f.pressing = true
+		ok = _check(_until(f, 9.0, func() -> bool: return f.cage.size() > have), "stone %d is not taken (%s)" % [i, "adrift" if s["adrift"] else "lying"]) and ok
+	ok = _check(f.cage.size() == want and state.on_board == want and f.model.cargo.size() == want, "%d stones in the cage" % f.cage.size()) and ok
+	_place_before(f, f.belt.stones[0])
+	f.step(STEP)
+	ok = _check(f.aim.is_empty(), "a full cage still takes stones") and ok
+	f.call_home()
+	f.call_home()                                             # Q twice: at once
+	ok = _check(_until(f, 12.0, func() -> bool: return not f.is_open()), "it does not come home") and ok
+	var home := state.bin.size() + state.on_bench.size() - had
+	ok = _check(home == want and state.stats["caught"] == want and f.cage.is_empty() and state.on_board == 0, "%d stones came home" % home) and ok
+	r.free()
+	return ok
+
+
+## The owner's wish: for three to five seconds the stones are easy to see.
+func test_the_scanner_shows_the_stones_for_a_few_seconds() -> bool:
+	var state := GameState.new(4)
+	var r := _room(state)
+	var f := r.flight
+	var ok := _launch(r)
+	f.step(STEP)
+	var cell: float = state.drones[0]["cell"]
+	f.scan()
+	ok = _check(f.belt.is_scanning() and float(state.drones[0]["cell"]) < cell, "nothing goes out") and ok
+	var lit := {}
+	for i in int(2.0 / STEP):
+		f.step(STEP)
+		for s in f.belt.stones:
+			if float(s["seen"]) > 0.0:
+				lit[s["at"]] = true
+	var reach := float(f.numbers["scan"])
+	var there := f.belt.stones.filter(func(s: Dictionary) -> bool: return f.at.distance_to(s["at"]) < reach - 1.0)
+	ok = _check(there.size() >= 3 and lit.size() >= there.size(), "%d of %d stones light up" % [lit.size(), there.size()]) and ok
+	for i in int(6.0 / STEP):
+		f.step(STEP)
+	ok = _check(f.belt.stones.all(func(s: Dictionary) -> bool: return float(s["seen"]) <= 0.0) and f.belt.stones.any(func(s: Dictionary) -> bool: return s["known"]), "they glow for ever") and ok
+	for parts: Array in [[], ["wide_eye"]]:
+		var n := DroneData.numbers(parts)
+		ok = _check(n["shown"] >= 3.0 and n["shown"] <= 5.0, "they glow for %.1f s" % n["shown"]) and ok
+	ok = _check(DroneData.numbers(["wide_eye"])["scan"] > DroneData.numbers([])["scan"], "the wide eye sees no farther") and ok
+	r.free()
+	return ok
+
+
+func test_boulders_and_the_ship_are_solid() -> bool:
+	var state := GameState.new(4)
+	var r := _room(state)
+	var f := r.flight
+	var ok := _launch(r)
+	var near := f.belt.rocks.filter(func(q: Dictionary) -> bool: return q["near"] and float(q["size"]) > 2.0)
+	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return DroneStation.HOME.distance_to(a["at"]) < DroneStation.HOME.distance_to(b["at"]))
+	for k in 3:
+		var rock: Dictionary = near[k]
+		var at: Vector3 = rock["at"]
+		f.at = at + (DroneStation.HOME - at).normalized() * (float(rock["size"]) * 1.7 + 3.0)
+		f.vel = Vector3.ZERO
+		var worst := INF
+		for i in 240:
+			var to := at - f.at
+			f.yaw = atan2(-to.x, -to.z)
+			f.pitch = asin(clampf(to.normalized().y, -1.0, 1.0))
+			f.wish = Vector3(0, 0, -1)
+			f.boost = true
+			f.step(STEP)
+			worst = minf(worst, float(f.belt.near(f.at, 6.0).get("d", 9.0)))
+		ok = _check(worst > DroneModel.LENGTH * 0.8, "it sinks %.2f m into boulder %d" % [DroneModel.LENGTH - worst, k]) and ok
+	for from: Vector3 in [Vector3(0, 0, -12), Vector3(14, 0, 1), Vector3(0, 12, 0)]:
+		f.at = from
+		f.vel = Vector3.ZERO
+		f.wish = Vector3(0, 0, -1)
+		var to := Vector3(0, 0, 1) - from
+		f.yaw = atan2(-to.x, -to.z)
+		f.pitch = asin(clampf(to.normalized().y, -1.0, 1.0))
+		for i in 200:
+			f.step(STEP)
+			ok = _check(not ShipHull.HALL.has_point(f.at), "it flies into the ship from %s" % from) and ok
+			if not ok:
+				break
+	r.free()
+	return ok
+
+
+## From the drone the ship is seen whole: no wall of the hall pokes through it.
+func test_the_hall_stays_inside_the_ship() -> bool:
+	var src := FileAccess.get_file_as_string("res://tools/blender/build_hull.py")
+	src = src.substr(src.find("\nSHAPE = ["), 300)
+	var skin := PackedVector2Array()
+	for m in RegEx.create_from_string("\\((-?[\\d.]+), (-?[\\d.]+)\\)").search_all(src.left(src.find("]"))):
+		skin.append(Vector2(float(m.get_string(1)), float(m.get_string(2))))
+	var ok := _check(skin.size() == 8, "the outline has %d corners" % skin.size())
+	var r := _room(GameState.new(4))
+	var tight := Geometry2D.offset_polygon(skin, -0.12)[0]                 # the ends of the ship are round
+	for g in r.hangar.get_children():
+		if g == r.hangar.space:
+			continue
+		for mi: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
+			var worst := Vector3.INF
+			for v in mi.mesh.get_faces():
+				var p := mi.global_transform * v
+				if not Geometry2D.is_point_in_polygon(Vector2(p.x, p.y), tight):
+					worst = p
+			ok = _check(not worst.is_finite(), "%s/%s stands out of the ship at %s" % [g.name, mi.name, worst]) and ok
+	r.free()
+	return ok
+
+
+func test_an_empty_battery_brings_it_home() -> bool:
+	var state := GameState.new(4)
+	var r := _room(state)
+	var f := r.flight
+	var ok := _launch(r)
+	f.at = DroneStation.HOME + Vector3(0, 0.4, -24)
+	f.cage.append(state.roll_geode())
+	state.drones[0]["cell"] = 0.002
+	f.wish = Vector3(0, 0, -1)
+	ok = _check(_until(f, 2.0, func() -> bool: return f.mode == DroneStation.Mode.HOME), "an empty battery changes nothing") and ok
+	f.wish = Vector3.ZERO
+	ok = _check(_until(f, 40.0, func() -> bool: return not f.is_open()), "it stays out there") and ok
+	ok = _check(state.stats["caught"] == 1, "the stone on board is lost") and ok
+	ok = _check(f.refusal() != "", "it starts with an empty battery") and ok
+	for i in 40:
+		state.tick(1.0)
+	ok = _check(float(state.drones[0]["cell"]) > 0.95 and f.refusal() == "", "the stand does not charge it") and ok
+	while state.bin_room() > 0:
+		state.add_geode(state.roll_geode())
+	ok = _check(f.refusal() != "", "it starts though the bin is full") and ok
+	r.free()
+	return ok
+
+
+## In every stretch of the belt: the way out is free and no stone is out of reach.
+func test_every_stone_in_the_belt_can_be_reached() -> bool:
+	var ok := true
+	var state := GameState.new(4)
+	for zone: String in BeltField.LOOK:
+		for seed_value in [3, 14]:
+			var infos := []
+			for i in BeltField.STONES:
+				infos.append(state.roll_geode())
+			var b := BeltField.new()
+			_tree().root.add_child(b)
+			b.build(zone, infos, seed_value)
+			ok = _check(b.clear_way(DroneStation.HOME, DroneStation.HOME + Vector3(0, 0.4, -26), 3.0) >= 1.0, "%s %d: something stands before the hatch" % [zone, seed_value]) and ok
+			ok = _check(b.stones.size() >= BeltField.STONES - 1, "%s %d: only %d stones" % [zone, seed_value, b.stones.size()]) and ok
+			var close := 0
+			for s in b.stones:
+				var at: Vector3 = s["at"]
+				if at.distance_to(DroneStation.HOME) < 36.0:
+					close += 1
+				var ground := b.near(at, 1.0)
+				var out: Vector3 = ground.get("n", Vector3.UP)
+				var place := at + out * 0.5 + Vector3(0, 0.13, 0)
+				ok = _check(float(b.near(place, 1.0).get("d", 1.0)) > DroneModel.LENGTH * 0.7, "%s %d: no room for the claws at %s" % [zone, seed_value, at]) and ok
+				ok = _check(at.distance_to(DroneStation.HOME) < DroneStation.SIGNAL - 6.0, "%s %d: a stone beyond the signal" % [zone, seed_value]) and ok
+			ok = _check(close >= 4, "%s %d: only %d stones close by" % [zone, seed_value, close]) and ok
+			b.free()
+	return ok
+
+
+func test_things_break_only_after_the_first_lesson() -> bool:
+	var s := GameState.new(7)
+	var ok := _check(s.wear_drone(0, 5.0) == "" and s.drones[0]["fault"] == "", "it breaks before the player knows how to mend it")
+	s.break_drone(0, "jet")
+	ok = _check(s.drones[0]["fault"] == "jet" and s.has_flag("repairs") and not s.drone_whole(0), "a broken drone is whole") and ok
+	s.mend_drone(0)
+	ok = _check(s.drone_whole(0) and s.stats["mended"] == 1, "the repair does not count") and ok
+	var last := "jet"
+	for i in 12:
+		var kind := s.wear_drone(0, 3.0)
+		ok = _check(DroneData.FAULTS.has(kind) and kind != last, "%s twice in a row" % kind) and ok
+		last = kind
+		s.mend_drone(0)
+	# every fault can be felt, none of them grounds the drone
+	var whole := DroneData.numbers([])
+	for kind: String in DroneData.FAULTS:
+		var n := DroneData.numbers([], kind)
+		ok = _check(n["speed"] > 4.0 and n["battery"] > 50.0 and n["cage"] == whole["cage"], "%s grounds the drone" % kind) and ok
+		ok = _check(kind == "lens" or n != whole, "%s changes nothing" % kind) and ok
+	ok = _check(DroneData.numbers(["dust_caps"])["wear"] < whole["wear"], "dust caps keep nothing out") and ok
+	return ok
+
+
+func test_parts_are_bought_mounted_and_felt() -> bool:
+	var s := GameState.new(7)
+	s.money = 5000
+	var ok := true
+	for id: String in DroneData.SHELF:
+		ok = _check(not s.sells_part(id) and not s.buy_part(id), "%s is sold before its card" % id) and ok
+	s.research.assign(ResearchData.NODES.keys())
+	s.flags["drone_two"] = true
+	for id: String in DroneData.SHELF:
+		var before := s.money
+		ok = _check(s.buy_part(id) and s.money == before - int(DroneData.info(id)["price"]), "%s cannot be bought" % id) and ok
+		ok = _check(not s.sells_part(id), "a second %s for one drone" % id) and ok
+	ok = _check(s.set_auto(0, true) == false, "a drone without the card flies by itself") and ok
+	var plain := s.trip_time(0)
+	for id: String in DroneData.SHELF:
+		ok = _check(s.mount_part(0, id) and not s.mount_part(0, id), "%s goes on twice" % id) and ok
+	ok = _check(s.parts.is_empty() and s.trip_time(0) < plain and s.set_auto(0, true) and s.drone_works(0), "the parts change nothing") and ok
+	# a drone from the box: nothing works before the last piece is on
+	s.rooms[Vector2i(-1, 0)] = "dron"
+	ok = _check(s.buy_kit() and s.drones.size() == 2 and not s.drone_whole(1), "the box holds a finished drone") and ok
+	for i in DroneData.KIT.size():
+		ok = _check(s.build_piece(1, DroneData.KIT[i]) == (i == DroneData.KIT.size() - 1), "piece %d ends it" % i) and ok
+	return _check(s.drone_whole(1) and s.part_wanted("wide_eye") == 1, "the new drone lacks something") and ok
+
+
+func test_a_drone_comes_back_from_the_file() -> bool:
+	var s := GameState.new(7)
+	s.flags["repairs"] = true
+	s.break_drone(0, "claw")
+	s.drones[0]["parts"].append("big_cage")
+	s.drones[0]["cell"] = 0.4
+	s.add_drone()
+	s.build_piece(1, "cage")
+	s.parts.append("wide_eye")
+	var back := GameState.from_dict(JSON.parse_string(JSON.stringify(s.to_dict())))
+	var ok := _check(back.drones.size() == 2 and back.drones[0]["fault"] == "claw" and back.drones[0]["parts"] == ["big_cage"] and is_equal_approx(back.drones[0]["cell"], 0.4), "the first drone changed: %s" % [back.drones[0]])
+	ok = _check(back.drones[1]["missing"].size() == DroneData.KIT.size() - 1 and back.parts == ["wide_eye"], "the box or the part is lost") and ok
+	# games from before the player could fly it
+	for old: Dictionary in [{}, {"dron": true}, {"dron": true, "drone_two": true}]:
+		var d := GameState.new(7).to_dict()
+		d.erase("drones")
+		d.erase("parts")
+		if old.has("dron"):
+			d["rooms"] = GameState.new(7).to_dict()["rooms"]
+			var t := GameState.new(7)
+			t.rooms[Vector2i(-1, 0)] = "dron"
+			d["rooms"] = t.to_dict()["rooms"]
+		if old.has("drone_two"):
+			(d["flags"] as Dictionary)["drone_two"] = true
+		var g := GameState.from_dict(JSON.parse_string(JSON.stringify(d)))
+		ok = _check(g.drones.size() >= 1 and g.drone_whole(0), "an old game has no drone: %s" % old) and ok
+		ok = _check(g.drone_count() == old.size(), "an old game with %s has %d drones at work" % [old, g.drone_count()]) and ok
+	return ok

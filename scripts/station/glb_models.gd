@@ -58,6 +58,44 @@ static func mesh_instance(path: String, mesh_name: String, node_name := "") -> M
 	return mi
 
 
+## A copy of a model's mesh without what lies over `plane` (mesh space). The
+## cut edge stays open: use it where nobody can look at it.
+static func cut(mesh: Mesh, plane: Plane) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for s in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(s)
+		var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var normal: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var tan4: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
+		var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for t in range(0, index.size(), 3):
+			var face := []                                  # [corner a, corner b, share of b]
+			for k in 3:
+				var i := index[t + k]
+				var j := index[t + (k + 1) % 3]
+				var di := plane.distance_to(at[i])
+				var dj := plane.distance_to(at[j])
+				if di <= 0.0:
+					face.append([i, i, 0.0])
+				if (di <= 0.0) != (dj <= 0.0):
+					face.append([i, j, di / (di - dj)])
+			for k in range(1, face.size() - 1):
+				for c: Array in [face[0], face[k], face[k + 1]]:
+					var i: int = c[0]
+					var j: int = c[1]
+					st.set_normal(normal[i].lerp(normal[j], c[2]).normalized())
+					st.set_uv(uv[i].lerp(uv[j], c[2]))
+					st.set_tangent(Plane(tan4[i * 4], tan4[i * 4 + 1], tan4[i * 4 + 2], tan4[i * 4 + 3]))
+					st.add_vertex(at[i].lerp(at[j], c[2]))
+		st.index()
+		st.set_material(mesh.surface_get_material(s))
+		st.commit(out)
+	return out
+
+
 ## Every mesh of a model, added to `parent` under its own name (sorted).
 static func add_all(parent: Node3D, path: String) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []

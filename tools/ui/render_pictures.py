@@ -23,6 +23,8 @@ import common as C  # noqa: E402
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 M = os.path.join(REPO, "assets", "models")
 TOOLS = "tools/bench_tools.glb"
+DRONE = "drone/drone_parts.glb"
+STAND = "drone/drone_stand.glb"
 UP = (0.0, 90.0)
 FLAT = {"view": (0.0, 62.0), "roll": 32.0}      # hand tools: seen from above, lying across the picture
 
@@ -43,6 +45,19 @@ PICTURES.update({
     "tool_scale": {"parts": [(TOOLS, "Scale", (0, 0, 0))], "view": (28.0, 28.0)},
     "tool_polisher": {"parts": [(TOOLS, "Polisher", (0, 0, 0)), (TOOLS, "PolishWheel", (0.15, 0.19, 0.0))], "view": (32.0, 20.0)},
     "tool_vacuum": {"parts": [(TOOLS, "Vacuum", (0, 0, 0))], "view": (30.0, 26.0)},
+    "drone_wide_eye": {"parts": [(DRONE, "EyeWide", (0, 0, 0))], "view": (208.0, 12.0)},
+    "drone_dust_caps": {"parts": [(DRONE, "JetGuard", (0, 0, 0))], "view": (205.0, 34.0)},
+    "drone_big_cage": {"parts": [(DRONE, "CageLong", (0, 0, 0))], "view": (150.0, 26.0)},
+    "drone_long_cell": {"parts": [(DRONE, "CellBig", (0, 0, 0))], "view": (32.0, 26.0)},
+    "drone_pilot": {"parts": [(DRONE, "PilotCard", (0, 0, 0))], "view": (24.0, 40.0)},
+    "drone_strong_jets": {"parts": [(DRONE, "JetStrong", (0, 0, 0))], "view": (-38.0, 24.0)},
+    "drone_near_eye": {"parts": [(DRONE, "DroneSecondEye", (0, 0, 0))], "view": (205.0, 14.0)},
+    "drone_kit": {"parts": [(STAND, "KitCrate", (0, 0, 0)), (DRONE, "DroneJet", (-0.36, 0.31, -0.16), (90, 0, 0)), (DRONE, "DroneJet", (-0.36, 0.31, 0.12), (90, 20, 0)), (DRONE, "DroneJet", (-0.13, 0.31, 0.14), (90, -30, 0)),
+        (DRONE, "DroneEye", (-0.08, 0.27, -0.14), (0, 200, 0)), (DRONE, "EyeLens", (-0.08, 0.27, -0.14), (0, 200, 0)), ("drone/drone_body.glb", "DroneCell", (0.24, 0.30, 0.0), (-90, 0, 90))], "view": (28.0, 38.0)},
+    "dtool_driver": {"parts": [(STAND, "DroneDriver", (0, 0, 0))], "view": (0.0, 0.0), "roll": 38.0},
+    "dtool_brush": {"parts": [(STAND, "DroneBrush", (0, 0, 0))], "view": (0.0, 0.0), "roll": 38.0},
+    "dtool_oil": {"parts": [(STAND, "DroneOil", (0, 0, 0))], "view": (90.0, 8.0), "roll": 0.0},
+    "dtool_cloth": {"parts": [(STAND, "DroneCloth", (0, 0, 0))], "view": (24.0, 40.0)},
     "icon_geode": {"parts": [("geodes/arduvaz_mavi.glb", "LowerHalf", (0, 0, 0)), ("minerals/amethyst.glb", None, (0.002, -0.036, 0.002), (0, 20, 0), 1.62),
         ("geodes/arduvaz_mavi.glb", "UpperHalf", (0.016, 0.006, -0.062), (-60, 0, -14))], "view": (-10.0, 31.0)},
 })

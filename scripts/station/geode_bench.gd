@@ -656,7 +656,7 @@ func _request(action: Dictionary) -> void:
 	if not input_enabled:
 		return
 	if active == null:
-		said.emit("Cevher kutusu boş. Çekim ışınıyla kaya yakala.")
+		said.emit("Cevher kutusu boş. Dronla taş topla.")
 		return
 	if _busy:
 		_pending = action           # at most one press waits; newer replaces older

@@ -130,7 +130,9 @@ func test_modules_are_blender_kits_with_baked_materials() -> bool:
 		if room.get_node("Hangar/Space").is_ancestor_of(n):
 			continue                                    # outside: SpaceView, see below
 		var mi := n as MeshInstance3D
-		ok = _check(mi != null and known.has(mi.mesh), "%s is not a Blender kit mesh" % n.name) and ok
+		var upper: Mesh = GlbModels.meshes(Hangar.WALLS)["WallUpper"]                # cut along the vault, still the baked one
+		var trimmed := mi != null and String(n.name).begins_with("WallUpper") and mi.mesh.surface_get_material(0) == upper.surface_get_material(0)
+		ok = _check(mi != null and (known.has(mi.mesh) or trimmed), "%s is not a Blender kit mesh" % n.name) and ok
 		if mi == null:
 			continue
 		count += 1

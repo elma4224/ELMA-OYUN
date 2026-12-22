@@ -1,6 +1,6 @@
 # ELMA-OYUN
 
-Godot 4.8 ile yapılan **Jeot Kırıcı** oyunu. Küçük gemin Eklips bir taş kuşağında kaldı. Geçen kayaları çekim ışınıyla yakalar, tezgâhta elle kırar, içinden çıkan taşları saklar ya da satarsın. Sonra mor tenli yabancılar hava kilidine yanaşır. (Repo ve indirme dosyalarının adı eski "Elma Oyun" adıyla kalıyor.)
+Godot 4.8 ile yapılan **Jeot Kırıcı** oyunu. Küçük gemin Eklips bir taş kuşağında kaldı. Dronunu kayaların arasında uçurup taşları kendin toplar, tezgâhta elle kırar, içinden çıkanları saklar ya da satarsın. Sonra mor tenli yabancılar hava kilidine yanaşır. (Repo ve indirme dosyalarının adı eski "Elma Oyun" adıyla kalıyor.)
 
 ## Oyunu indir
 
@@ -32,7 +32,7 @@ Oyun tam ekran açılır; `F11` pencereye alır. İlk açılış, ekran kartı h
 | Fare | bak |
 | `E` | baktığın şeyi kullan |
 | `V` | bakışı değiştir: karakterin arkasından ya da kendi gözünden |
-| `Q` | tezgâhtan ya da ışından kalk |
+| `Q` | tezgâhtan kalk; uçarken dronu eve çağır |
 | `1`–`8` ya da fare tekerleği | tezgâhta alet değiştir |
 | Sol tık | vur; dokunarak kullanılan aletlerde basılı tut |
 | `R` | mattaki taşı kenara koy (uygun alet yoksa) |
@@ -40,7 +40,19 @@ Oyun tam ekran açılır; `F11` pencereye alır. İlk açılış, ekran kartı h
 | `F11` | tam ekran ya da pencere |
 | `Esc` | duraklat |
 
-Yürüme, `Shift`, `E`, `Q`, `R`, `V` ve `J` tuşları Ayarlar sayfasındaki "Tuşlar" bölümünden değiştirilebilir; oklar her zaman da çalışır.
+Dronu uçururken:
+
+| Tuş | Ne yapar |
+|---|---|
+| Fare | dronun baktığı yer |
+| `W` `A` `S` `D` | uç, `Shift` hızlan |
+| `Boşluk` ve `C` | yüksel, alçal |
+| Sağ tık ya da `F` | tara: taşlar birkaç saniye parlar |
+| Sol tık (basılı tut) | kollar taşı alır |
+| `V` | dronun kendi gözü |
+| `Q` | eve dön; bir daha basarsan hemen içeride |
+
+Bu tuşların çoğu Ayarlar sayfasındaki "Tuşlar" bölümünden değiştirilebilir; oklar her zaman da çalışır.
 
 ## İsteğe bağlı: Godot editöründe aç
 

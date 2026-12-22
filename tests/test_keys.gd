@@ -52,7 +52,7 @@ func test_the_usual_keys() -> bool:
 	var seen := {}
 	for a: String in KeyMap.ACTIONS:
 		var k := KeyMap.key_of(a)
-		ok = _check(not seen.has(k) and not k in KeyMap.FIXED, "%s: key %d is taken" % [a, k]) and ok
+		ok = _check(not seen.has(k) and KeyMap.allows(a, k), "%s: key %d is taken" % [a, k]) and ok
 		seen[k] = true
 		ok = _check(KeyMap.CAPTIONS.has(a) and KeyMap.name_of(a) != "", "%s has no name" % a) and ok
 		for one: int in KeyMap.ACTIONS[a]:
@@ -69,8 +69,8 @@ func test_the_usual_keys() -> bool:
 
 func test_a_new_key_is_kept_and_two_actions_change_places() -> bool:
 	_begin()
-	var ok := _check(KeyMap.choose("interact", KEY_F) == "", "nobody had F")
-	ok = _check(_bound()["interact"] == KEY_F and KeyMap.fill("Kullan [E]") == "Kullan [F]", "F does not work") and ok
+	var ok := _check(KeyMap.choose("interact", KEY_G) == "", "nobody had G")
+	ok = _check(_bound()["interact"] == KEY_G and KeyMap.fill("Kullan [E]") == "Kullan [G]", "G does not work") and ok
 	ok = _check(KeyMap.choose("notebook", KEY_Q) == "leave_bench", "it does not say whose key it was") and ok
 	ok = _check(_bound()["notebook"] == KEY_Q and _bound()["leave_bench"] == KEY_J, "they did not change places") and ok
 	GameSettings.save_file()
@@ -78,8 +78,20 @@ func test_a_new_key_is_kept_and_two_actions_change_places() -> bool:
 	ok = _check(_bound()["interact"] == KEY_E and KeyMap.is_usual(), "the usual keys did not come back") and ok
 	GameSettings.load_file()
 	KeyMap.apply()
-	ok = _check(_bound()["interact"] == KEY_F and _bound()["notebook"] == KEY_Q and _bound()["leave_bench"] == KEY_J, "the file lost the keys") and ok
+	ok = _check(_bound()["interact"] == KEY_G and _bound()["notebook"] == KEY_Q and _bound()["leave_bench"] == KEY_J, "the file lost the keys") and ok
 	ok = _check(KeyMap.choose("notebook", KEY_J) == "leave_bench" and KeyMap.choose("interact", KEY_E) == "" and KeyMap.is_usual(), "back by hand should leave nothing in the file") and ok
+	_end()
+	return ok
+
+
+func test_the_space_bar_stays_with_the_drone() -> bool:
+	_begin()
+	var ok := _check(not KeyMap.allows("notebook", KEY_SPACE) and KeyMap.allows("drone_up", KEY_SPACE), "the notebook may have the space bar")
+	ok = _check(KeyMap.choose("drone_up", KEY_R) == "put_aside" and _bound()["drone_up"] == KEY_R, "R was not given away") and ok
+	var got: int = _bound()["put_aside"]
+	ok = _check(got != KEY_SPACE and got != KEY_R and KeyMap.allows("put_aside", got), "the stone at the bench got key %d" % got) and ok
+	var all := _bound().values()
+	ok = _check(all.all(func(k: int) -> bool: return all.count(k) == 1), "one key does two things") and ok
 	_end()
 	return ok
 
@@ -87,7 +99,7 @@ func test_a_new_key_is_kept_and_two_actions_change_places() -> bool:
 func test_a_spoilt_file_gives_the_usual_keys() -> bool:
 	_begin()
 	var ok := true
-	for bad: Dictionary in [{"interact": KEY_Q}, {"interact": KEY_ESCAPE}, {"interact": "F"}, {"uç": KEY_F}, {"interact": KEY_F, "notebook": KEY_F}]:
+	for bad: Dictionary in [{"interact": KEY_Q}, {"interact": KEY_ESCAPE}, {"interact": "F"}, {"uç": KEY_F}, {"notebook": KEY_SPACE}, {"interact": KEY_F, "notebook": KEY_F}]:
 		GameSettings.set_value("keys", bad)
 		KeyMap.apply()
 		ok = _check(KeyMap.is_usual() and _bound()["interact"] == KEY_E, "%s was taken" % bad) and ok
@@ -115,7 +127,7 @@ func test_the_settings_page_changes_a_key() -> bool:
 	ok = _check(use.text == "Tuşa bas" and page._key_note.text.begins_with("Boşluk"), "Space was given away") and ok
 	_press(KEY_J)
 	ok = _check(use.text == "J" and book.text == "E" and said == ["keys"], "J and E did not change places: %s %s %s" % [use.text, book.text, said]) and ok
-	ok = _check(page._key_note.text.contains("Kullan") and page._key_note.text.contains("Defter"), "it does not say so: " + page._key_note.text) and ok
+	ok = _check(page._key_note.text.contains("Defter") and page._key_note.text.ends_with("E."), "it does not say so: " + page._key_note.text) and ok
 	_press(KEY_K)
 	ok = _check(use.text == "J", "a key was taken though nobody asked") and ok
 	page._usual.pressed.emit()

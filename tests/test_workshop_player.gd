@@ -177,7 +177,7 @@ func test_room_is_closed_and_holds_the_player() -> bool:
 			push_error("missing collision: %s" % n)
 			ok = false
 	ok = ok and (room.get_node("RoomBounds") as StaticBody3D).collision_layer == WorkshopPlayer.LAYER_WORLD
-	for b in ["WorkbenchBody", "Props/CrateLarge/CrateLargeBody", "Props/OreBin/OreBinBody", "Props/BeamConsole/BeamConsoleBody", "AirlockDoorBody"]:
+	for b in ["WorkbenchBody", "Props/CrateLarge/CrateLargeBody", "Props/OreBin/OreBinBody", "Props/DroneDesk/DroneDeskBody", "AirlockDoorBody"]:
 		ok = ok and (room.get_node(b) as StaticBody3D).collision_layer == WorkshopPlayer.LAYER_PROPS
 	ok = ok and p.collision_mask == WorkshopPlayer.LAYER_WORLD | WorkshopPlayer.LAYER_PROPS
 	var r := p.body_radius
@@ -207,7 +207,7 @@ func test_room_is_closed_and_holds_the_player() -> bool:
 		[Vector3(-5.6, 0, -3.6), Vector2(-1, 0), "crate stack"],
 		[Vector3(-5.4, 0, -0.7), Vector2(-1, 0), "trade kiosk"],
 		[Vector3(-2.16, 0, -2.6), Vector2(0, -1), "ore bin"],
-		[Vector3(-4.3, 0, -1.6), Vector2(0, -1), "beam seat"],
+		[Vector3(-4.3, 0, -1.6), Vector2(0, -1), "pilot seat"],
 		[Vector3(4.6, 0, -1.2), Vector2(1, 0), "research desk"],
 		[Vector3(5.6, 0, -2.6), Vector2(0, -1), "sample shelf"],
 		[Vector3(1.25, 0, 1.4), Vector2(0, -1), "beside the bench"],
@@ -344,7 +344,7 @@ func test_e_hooks_report_what_the_player_uses() -> bool:
 		[Vector3(-2.16, 0, -3.2), at.call("OreBin"), "geode_crate"],
 		[Vector3(-5.6, 0, -0.72), at.call("TradeKiosk"), "trade_kiosk"],
 		[Vector3(5.4, 0, -0.4), at.call("ResearchConsole"), "research_desk"],
-		[Vector3(-3.4, 0, -3.5), at.call("BeamConsole"), "beam_console"],
+		[Vector3(-3.4, 0, -3.5), at.call("DroneDesk"), "drone_desk"],
 		[Vector3(5.7, 0, 4.9), at.call("Whiteboard"), "station_plan"],
 		[Vector3(3.6, 0, -3.8), at.call("HydroPlanter"), ""],
 		[Vector3(0.4, 0, 5.0), Vector3(0.4, 1.4, Hangar.DOOR_Z), "airlock_door"],

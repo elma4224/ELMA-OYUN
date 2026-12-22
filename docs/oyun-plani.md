@@ -12,7 +12,7 @@ Bu plan, sahibin 21 Aralık 2026'da verdiği cevaplardan çıkarıldı. Bundan s
 
 ## 2. Bir dakikada oyun
 
-Haritacılık görevindeki küçük gemin **Eklips**, dağılmış bir gezegenin taş kuşağında kalır. Geçen kayaları çekim ışınıyla yakalar, tezgâhta elle kırar, içinden çıkan taşları saklar ya da satarsın. Mor tenli yabancılar bir gün hava kilidine yanaşır. Taşlarına bakarlar, az konuşurlar, soruna cevap vermezler. Neden böyle davrandıklarını anladığında artık kırdığın şeyin yalnızca taş olmadığını da biliyorsundur.
+Haritacılık görevindeki küçük gemin **Eklips**, dağılmış bir gezegenin taş kuşağında kalır. Dronunu kayaların arasında uçurup taşları kendin toplar, tezgâhta elle kırar, içinden çıkanları saklar ya da satarsın. Mor tenli yabancılar bir gün hava kilidine yanaşır. Taşlarına bakarlar, az konuşurlar, soruna cevap vermezler. Neden böyle davrandıklarını anladığında artık kırdığın şeyin yalnızca taş olmadığını da biliyorsundur.
 
 Süre: deneme oyuncusuyla 6–7 saat, etrafına bakınan biriyle tahminen 8–10. Sonunda eve dönebilirsin ya da kalabilirsin.
 
@@ -20,7 +20,7 @@ Süre: deneme oyuncusuyla 6–7 saat, etrafına bakınan biriyle tahminen 8–10
 
 ## 3. Oyun döngüsü
 
-1. **Yakala.** Pencerenin yanındaki çekim ışınıyla geçen kayayı tutarsın. İlerleyince dronlar da getirir. *(Karar 5)*
+1. **Topla.** Penceredeki masadan dronu uçurur, tarayıcıyla taş arar, kollarla alıp eve getirirsin. İlerleyince dronlar kendileri de getirir. *(Karar 5 ve sahibin dron isteği; bkz. "Dron")*
 2. **Kır.** Kabuğa uygun aleti seçer, zayıf noktasını bulursun. *(Karar 6)*
 3. **Yerleştir.** Taşlar tepside birikir; depodaki rafa dizilir ya da kasalara istiflenir. *(Karar 8)*
 4. **Sat ya da teslim et.** Terminalden satarsın, siparişleri toplarsın, gelen yabancıyla yüz yüze alışveriş yaparsın. *(Karar 9)*
@@ -49,12 +49,12 @@ Süre: deneme oyuncusuyla 6–7 saat, etrafına bakınan biriyle tahminen 8–10
 
 **Karar 11:** Toplama, ayıklama ve kırma zamanla otomatikleşir. İlk dron kaya toplar. İkinci dron tepsideki taşları depoya taşır; raflar türüne göre sıralı durur (tepside son dört taş kalır, oyuncu tezgâhtayken tepsiye dokunmaz). Kırma ancak ileride ve zor alınan lazer platformuyla otomatik olur. Elle kırmak her zaman daha kaliteli sonuç verir.
 
-### Dron (sahibin isteği, 22 Aralık 2026; ayrıntıları sahibe sorulacak)
+### Dron (sahibin isteği, 22 Aralık 2026)
 
 Sahibin sözleri: "drone'u biz kontrol edelim, taşları biz toplayalım, sonrasında biz getirelim; kontrolleri kolay olsun … drone'lar arızalanabilir olsun, arızalandığında biz sorunu çözelim, bir rehber tarzında oyuncuya öğretelim … drone'a ait bir tarayıcı olsun, çalıştırdığımızda 3-5 saniye taşları rahat görünebilir şekilde göstersin … ileride drone'ları kendimiz geliştirip otonom şekilde taş toplatabiliriz, gelişmiş robot malzemeleri satın alırız ve kendimiz monte ederiz, bir bilgisayara bağlayıp otonom sisteme geçtiğimizde drone'lar kendisi getirsin … drone kontrolleri de kolay olmalı ama basit gözükmemeli."
 
-1. **Uçur:** oyuncu dronu kuşakta kendi uçurur, taşı kendi tutar, gemiye kendi getirir.
-2. **Tara:** tarayıcı 3–5 saniye boyunca taşları uzaktan da rahat seçilir gösterir.
+1. **Uçur:** oyuncu dronu kuşakta kendi uçurur, taşı kendi tutar, gemiye kendi getirir. Bu, çekim ışınının yerine geçti ve oyunun başından beri vardır. Dron holün ortasındaki kaidede durur, asansörle iner, geminin önündeki kapaktan çıkar. Fare bakılan yer, W oraya uçar; ilk uçuşta beş adımlık bir öğretme vardır.
+2. **Tara:** tarayıcı 3–5 saniye boyunca taşları uzaktan da rahat seçilir gösterir (küçük göz 3,6, geniş göz 5 saniye).
 3. **Tamir et:** dron arızalanabilir; oyuncu arızayı adım adım öğreten bir rehberle kendi giderir.
 4. **Geliştir:** yeni parçalar satın alınır, dronun üstüne elle takılır.
 5. **Otonom:** dron bilgisayara bağlanıp otonoma geçirilince taşları kendi getirir.
@@ -155,7 +155,7 @@ Seçim yalnızca görünüştür; hiçbir seçim oyunu kolaylaştırmaz ya da zo
 2. Oyunun temeli: para, taş envanteri, kayıt.
 3. Menüler: ana menü, karakter seçimi, terminal, defter, araştırma, plan, ayarlar.
 4. Yeni aletler ve yeni kabuklar.
-5. Çekim ışını.
+5. Çekim ışını (sonradan yerini oyuncunun uçurduğu dron aldı).
 6. Depo ve öteki odalar.
 7. Yabancılar: modelleri, ziyaretleri, dilleri.
 8. Karakterler ve eller.

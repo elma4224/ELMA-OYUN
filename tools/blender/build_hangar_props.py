@@ -512,8 +512,8 @@ def notebook(k):
 
     def log(d, w, h, im):
         ruled(d, w, h)
-        K.hand(d, (w * 0.08, h * 0.049, w * 0.95, h * 0.841), ["*Kuşakta 15. gün", "Motor yine susuyor.", "Haritada burası boş,", "pencerede dolu.", "", "Çekim ışını sağlam.",
-                                                              "Üç kaya yakaladım.", "Birini açacağım,", "bakalım içinde ne var."], INK, seed=4)
+        K.hand(d, (w * 0.08, h * 0.049, w * 0.95, h * 0.841), ["*Kuşakta 15. gün", "Motor yine susuyor.", "Gemi kıpırdamıyor.", "", "Dron sağlam. Dışarı", "çıktık, üç taş getirdi.",
+                                                              "", "Birini açacağım,", "bakalım içinde ne var."], INK, seed=4)
 
     def how(d, w, h, im):
         ruled(d, w, h)
@@ -1648,7 +1648,7 @@ def plan_art(d, w, h, im):
     K.text_fit(d, (0.585 * w, 0.535 * h, 0.685 * w, 0.6 * h), "yatak", "PatrickHand-Regular", "#6d7f63", like=["sera!!", "depo?"])
     K.text_fit(d, (0.06 * w, 0.06 * h, 0.5 * w, 0.17 * h), "eklips nasıl büyür", "PatrickHand-Regular", INK)
     d.line((0.06 * w, 0.185 * h, 0.5 * w, 0.18 * h), fill=ORANGE, width=lw)
-    todo = ["süzgeci temizle", "ışını ayarla", "eve haber ver"]
+    todo = ["süzgeci temizle", "dronu yağla", "eve haber ver"]
     for i in range(3):
         y = 0.75 + i * 0.075
         d.rectangle((0.07 * w, y * h, 0.07 * w + h * 0.035, y * h + h * 0.035), outline=INK, width=int(lw * 0.8))
@@ -1725,7 +1725,7 @@ def poster_ship(d, w, h, im):
     d.line((sx, sy - sr * 0.7, sx, sy - sr * 1.08), fill="#e6dcc6", width=int(w * 0.007))
     disc(sx, sy - sr * 1.12, w * 0.009, "#ecc76a")
     K.text_fit(d, (w * 0.08, h * 0.77, w * 0.92, h * 0.9), "EKLİPS", "BarlowCondensed-Bold", "#e6dcc6")
-    K.text_fit(d, (w * 0.14, h * 0.915, w * 0.86, h * 0.955), "HARİTASI OLMAYAN YERE", "BarlowCondensed-Medium", "#e6dcc6")
+    K.text_fit(d, (w * 0.14, h * 0.915, w * 0.86, h * 0.955), "TAŞ KUŞAĞI SEFERİ", "BarlowCondensed-Medium", "#e6dcc6")
 
 
 def poster_rules(d, w, h, im):
@@ -1746,9 +1746,10 @@ def poster_rules(d, w, h, im):
 # props_beam
 # ==========================================================================================
 
-def beam_console(k):
-    """Tractor beam station: a low wrap-around desk with a round scope, two
-    sticks, a charge lever, and the seat in front of it."""
+def drone_desk(k):
+    """The drone's flight desk: a low wrap-around desk with a round scope, two
+    sticks, a trim lever, the dish that talks to the drone, and the seat in
+    front of it."""
     k.rbox("navy", (1.5, 0.06, 0.62), (0, 0.03, -0.05), r=0.12, bevel=0.014)
     k.prism("cream", K.fillet([(0.26, 0.05, 0.02), (0.3, 0.72, 0.1), (0.16, 0.86, 0.06), (-0.3, 0.72, 0.05), (-0.3, 0.66, 0.02), (-0.06, 0.6, 0.12), (-0.02, 0.05, 0.02)]), -0.62, 0.62, "x", (0, 0, 0), 0.02, 3, name="Desk")
     for sx in (-1, 1):
@@ -1779,17 +1780,24 @@ def beam_console(k):
     k.tube("steel_soft", [on(0.53, 0.42), on(0.53, 0.42) + n * 0.09 + Vector((0, 0, 0.02))], 0.008, 8, 1)
     k.blob("orange", (0.075, 0.032, 0.036), on(0.53, 0.42) + n * 0.1 + Vector((0, 0, 0.02)), 0.6, 0.6, 18, 10)
     k.decal(k.sheet.draw(60, 330, charge_scale), (0.04, 0.22), on(0.575, 0.55), n, up, "cream")
-    k.decal(k.sheet.draw(330, 60, K.stencil("ÇEKİM IŞINI")), (0.27, 0.049), on(-0.36, 0.09), n, up, "cream")
-    k.decal(k.sheet.draw(200, 200, K.note("kızarırsa", "bir nefes", "bırak")), (0.085, 0.085), on(-0.53, 0.55), n, up + Vector((0.15, 0, 0)), "cream", lift=0.0012)
-    # emitter on the window side: a finned horn aimed out
-    with k.at((0, 0.93, -0.24), pitch=8):
-        k.lathe("navy", [(0, 0.1), (0.07, 0.1, 0.02), (0.085, 0.0, 0.03), (0.055, -0.1, 0.02), (0.08, -0.17, 0.01), (0.072, -0.17), (0.04, -0.1), (0, -0.09)], (0, 0, 0), (0, 0, 1), 34)
-        for i in range(3):
-            k.torus("orange", 0.087 - i * 0.008, 0.009, (0, 0, -0.005 - i * 0.035), Z, 34, 8)
-        k.lathe("glow_cyan", [(0, -0.092), (0.04, -0.098)], (0, 0, 0), (0, 0, 1), 26, k=1)
-    k.prism("steel_mid", K.fillet([(-0.05, 0.72, 0), (0.05, 0.72, 0), (0.03, 0.88, 0.02), (-0.03, 0.88, 0.02)]), -0.27, -0.2, "z", (0, 0, 0), 0.006, 2)
+    k.decal(k.sheet.draw(330, 60, K.stencil("DRON KUMANDASI")), (0.27, 0.049), on(-0.36, 0.09), n, up, "cream")
+    k.decal(k.sheet.draw(200, 200, K.note("pil azsa", "uzağa", "gitme")), (0.085, 0.085), on(-0.53, 0.55), n, up + Vector((0.15, 0, 0)), "cream", lift=0.0012)
+    # the dish on the window side, aimed out at the belt
+    k.prism("steel_mid", K.fillet([(-0.05, 0.72, 0), (0.05, 0.72, 0), (0.026, 0.90, 0.02), (-0.026, 0.90, 0.02)]), -0.27, -0.2, "z", (0, 0, 0), 0.006, 2)
+    k.lathe("slate", [(0, -0.040), (0.034, -0.040, 0.005), (0.034, 0.040, 0.005), (0, 0.040)], (0, 0.915, -0.235), X, 26, k=3, name="Hinge")
     for sx in (-1, 1):
-        k.cable([(sx * 0.05, 0.93, -0.16), (sx * 0.2, 0.9, -0.22), (sx * 0.34, 0.66, -0.3), (sx * 0.4, 0.3, -0.31), (sx * 0.5, 0.03, -0.33)], 0.014, "cloth_orange" if sx < 0 else "rubber")
+        k.lathe("orange", [(0, 0), (0.024, 0, 0.003), (0.022, 0.012, 0.004), (0, 0.013)], (sx * 0.040, 0.915, -0.235), (sx, 0, 0), 22, k=2)
+    with k.at((0, 0.960, -0.285), yaw=-12, pitch=16):
+        k.lathe("cream", [(0, 0.030), (0.040, 0.028, 0.006), (0.098, 0.004, 0.010), (0.150, -0.046, 0.005), (0.143, -0.050), (0.092, -0.008), (0.040, 0.012), (0, 0.014)], (0, 0, 0), Z, 52, k=4, name="Dish")
+        k.torus("orange", 0.1470, 0.0062, (0, 0, -0.047), Z, 52, 8)
+        k.lathe("navy", [(0, 0.028), (0.030, 0.028, 0.004), (0.026, 0.060, 0.006), (0, 0.062)], (0, 0, 0), Z, 26, k=3)
+        tip = Vector((0, 0, -0.118))
+        for i in range(3):
+            a = math.tau * i / 3 + 0.5
+            k.tube("steel_soft", [(math.cos(a) * 0.104, math.sin(a) * 0.104, -0.013), tuple(tip)], 0.0036, 8, 1, smooth=False)
+        k.lathe("orange", [(0, -0.018), (0.014, -0.018, 0.003), (0.017, 0.008, 0.004), (0.010, 0.020, 0.003), (0, 0.021)], tuple(tip), Z, 24, k=3)
+    for sx in (-1, 1):
+        k.cable([(sx * 0.02, 0.90, -0.20), (sx * 0.2, 0.9, -0.22), (sx * 0.34, 0.66, -0.3), (sx * 0.4, 0.3, -0.31), (sx * 0.5, 0.03, -0.33)], 0.014, "cloth_orange" if sx < 0 else "rubber")
 
 
 def scope_art(d, w, h, im):
@@ -1811,7 +1819,7 @@ def charge_scale(d, w, h, im):
         d.line((0, y, w * (0.75 if i % 2 == 0 else 0.45), y), fill=c, width=int(h * 0.012))
 
 
-def beam_seat(k):
+def pilot_seat(k):
     """Low pilot seat on a rail."""
     k.rbox("charcoal", (0.36, 0.05, 0.5), (0, 0.025, 0), r=0.05, bevel=0.01)
     k.lathe("steel_mid", [(0.09, 0), (0.05, 0.05, 0.03), (0.045, 0.28)], (0, 0.05, 0), Y, 26)
@@ -2126,8 +2134,8 @@ KITS = {
                      "WallCables": wall_cables, "Bollard": bollard, "Extinguisher": extinguisher, "FirstAid": first_aid, "WallClock": wall_clock, "Whiteboard": whiteboard,
                      "PosterStones": poster(poster_crystals), "PosterShip": poster(poster_ship), "PosterRules": poster(poster_rules, 0.5, 0.7)}, 2048,
                     dict(density={"SuitRack": 1.2, "PegBoard": 1.2}, edge_r=0.005, sheet_size=3072)),
-    "props_beam": ({"BeamConsole": beam_console, "BeamSeat": beam_seat, "SlingLoad": sling_load, "Pallet": pallet, "Barrel": barrel, "Canister": canister,
-                    "HangingPlant": hanging_plant, "PendantLamp": pendant_lamp}, 2048, dict(density={"BeamConsole": 1.3}, edge_r=0.005)),
+    "props_beam": ({"DroneDesk": drone_desk, "PilotSeat": pilot_seat, "SlingLoad": sling_load, "Pallet": pallet, "Barrel": barrel, "Canister": canister,
+                    "HangingPlant": hanging_plant, "PendantLamp": pendant_lamp}, 2048, dict(density={"DroneDesk": 1.3}, edge_r=0.005)),
     "props_upper": ({"SignShip": sign_ship, "DuctRun": duct_run, "WallFan": wall_fan, "FanBlades": fan_blades, "DockBeacon": dock_beacon, "BeaconDome": beacon_dome},
                     2048, dict(density={"DockBeacon": 1.8, "BeaconDome": 1.5, "DuctRun": 0.8}, edge_r=0.005)),
 }

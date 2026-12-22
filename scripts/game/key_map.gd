@@ -16,15 +16,23 @@ const ACTIONS := {
 	"put_aside": [KEY_R],
 	"notebook": [KEY_J],
 	"view": [KEY_V],
+	"drone_up": [KEY_SPACE],
+	"drone_down": [KEY_C, KEY_CTRL],
+	"scan": [KEY_F],
 }
 const CAPTIONS := {
 	"move_forward": "İleri", "move_back": "Geri", "move_left": "Sola", "move_right": "Sağa", "sprint": "Hızlı yürü",
 	"interact": "Kullan", "leave_bench": "Kalk", "put_aside": "Taşı kenara koy", "notebook": "Defter",
-	"view": "Bakışı değiştir",
+	"view": "Bakışı değiştir", "drone_up": "Dron: yüksel", "drone_down": "Dron: alçal", "scan": "Dron: tara",
 }
 ## Keys with a job of their own: the pages, the tools on the rail, the answers.
-const FIXED := [KEY_NONE, KEY_UNKNOWN, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_F11, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT,
+const FIXED := [KEY_NONE, KEY_UNKNOWN, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_F11, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT,
 	KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_META, KEY_MENU, KEY_PRINT]
+## The space bar also strikes at the bench and turns a visitor's page, so only
+## this action may have it; an action that would get it in a swap takes one of
+## SPARE.
+const ONLY := {KEY_SPACE: "drone_up"}
+const SPARE := [KEY_G, KEY_H, KEY_B, KEY_N, KEY_T, KEY_Y, KEY_U, KEY_K, KEY_L, KEY_M, KEY_P, KEY_X, KEY_Z, KEY_F, KEY_R]
 const NAMES := {
 	KEY_SPACE: "Boşluk", KEY_ESCAPE: "Esc", KEY_CAPSLOCK: "Caps Lock", KEY_BACKSPACE: "Backspace", KEY_PAGEUP: "Page Up", KEY_PAGEDOWN: "Page Down",
 	KEY_COMMA: ",", KEY_PERIOD: ".", KEY_MINUS: "-", KEY_SLASH: "/", KEY_BACKSLASH: "\\", KEY_SEMICOLON: ";", KEY_APOSTROPHE: "'", KEY_QUOTEDBL: "\"",
@@ -56,6 +64,11 @@ static func fill(hint: String) -> String:
 	return hint.replace("[E]", "[%s]" % name_of("interact")).replace("[Q]", "[%s]" % name_of("leave_bench"))
 
 
+## Whether `action` may have this key.
+static func allows(action: String, key: int) -> bool:
+	return not key in FIXED and ONLY.get(key, action) == action
+
+
 ## Puts the bindings into the input map. A settings file somebody spoilt by
 ## hand (unknown names, one key twice) falls back to the usual keys.
 static func apply() -> void:
@@ -63,7 +76,7 @@ static func apply() -> void:
 	var seen := {}
 	for a: String in ACTIONS:
 		seen[key_of(a)] = true
-	if seen.size() < ACTIONS.size() or own.keys().any(func(a: Variant) -> bool: return not ACTIONS.has(a) or not own[a] is int or own[a] in FIXED):
+	if seen.size() < ACTIONS.size() or own.keys().any(func(a: Variant) -> bool: return not ACTIONS.has(a) or not own[a] is int or not allows(a, own[a])):
 		GameSettings.set_value("keys", {})
 	for a: String in ACTIONS:
 		if InputMap.has_action(a):
@@ -85,7 +98,7 @@ static func choose(action: String, key: int) -> String:
 	for a: String in ACTIONS:
 		if a != action and key_of(a) == key:
 			other = a
-			own[a] = before
+			own[a] = before if allows(a, before) else _spare(key)
 	own[action] = key
 	for a: String in ACTIONS:
 		if own.get(a) == ACTIONS[a][0]:
@@ -93,6 +106,14 @@ static func choose(action: String, key: int) -> String:
 	GameSettings.set_value("keys", own)
 	apply()
 	return other
+
+
+## The first key of SPARE that nobody has (`taken` is about to be given away).
+static func _spare(taken: int) -> int:
+	for k: int in SPARE:
+		if k != taken and not ACTIONS.keys().any(func(a: String) -> bool: return key_of(a) == k):
+			return k
+	return KEY_INSERT
 
 
 static func reset() -> void:

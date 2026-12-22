@@ -83,6 +83,14 @@ func _build_deck(with_dome: bool) -> void:
 		_module(g, RoomDoor.KIT, "Dome", Vector3(0, RoomSets.TOP, 0))
 
 
+## Takes the floor tile round `at` out: a drone's lift comes up there.
+func lift_tile(at: Vector3) -> void:
+	for t in get_node("Deck").get_children():
+		if (t as Node3D).position.distance_to(at) < 0.1:
+			t.get_parent().remove_child(t)
+			t.queue_free()
+
+
 func _wall(n: String, at: Vector3, turn: float) -> Node3D:
 	var w := Node3D.new()
 	w.name = n

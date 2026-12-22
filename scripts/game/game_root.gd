@@ -124,7 +124,10 @@ func start(s: GameState) -> void:
 	p.view_changed.connect(func(on: bool) -> void:
 		GameSettings.set_value("third", on)
 		GameSettings.save_file())
-	room.beam.closed.connect(func() -> void: hud.show_mode())
+	room.flight.closed.connect(func() -> void:
+		hud.set_shown(true)
+		hud.show_mode()
+		_save_soon = true)
 	scope = TelescopeView.new()
 	room.add_child(scope)
 	scope.setup(room)
@@ -217,7 +220,7 @@ func _mood() -> String:
 		return "menu"
 	if room.visit.is_open():
 		return "gate" if room.visit.visit.get("id", "") == "kapi" else "visit"
-	if room.beam.is_open() or scope != null and is_instance_valid(scope) and scope.open:
+	if room.flight.is_open() or scope != null and is_instance_valid(scope) and scope.open:
 		return "window"
 	return "bench" if room.player.mode == WorkshopPlayer.BENCH else "walk"
 
@@ -442,6 +445,10 @@ func _on_used(id: String) -> void:
 		"crystal_reader":
 			_read_crystal()
 		"drone_dock":
+			for i in range(1, state.drones.size()):
+				if not state.drone_whole(i) or not state.parts_for(i).is_empty():
+					_stand_work(i)
+					return
 			hud.note(_drone_text(), "bolt")
 		"drift_map":
 			var d := DriftScreen.new()
@@ -454,9 +461,16 @@ func _on_used(id: String) -> void:
 			var b := BinScreen.new()
 			b.setup(state)
 			show_page(b)
-		"beam_console":
-			room.beam.enter()
-			hud.show_mode()
+		"drone_desk":
+			var why := room.flight.refusal()
+			if why != "":
+				UiSounds.play("deny")
+				hud.note(why, "rock" if state.bin_room() <= 0 else "bolt")
+			else:
+				hud.set_shown(false)
+				room.flight.enter()
+		"drone_stand", "drone_stand_1", "drone_stand_2":
+			_stand_work(0 if id == "drone_stand" else int(id.right(1)))
 		"laser":
 			hud.note(_laser_text(), "bolt")
 		"power_unit":
@@ -509,10 +523,41 @@ func _tea_text() -> String:
 	return "Rafta %d demlik çay var. Gelen misafire demlenir." % state.tea
 
 
+## The repair stand: whatever drone `i` needs next.
+func _stand_work(i: int) -> void:
+	if i >= state.drones.size():
+		return
+	var d := state.drones[i]
+	if d["fault"] != "":
+		state.mend_drone(i)
+		UiSounds.play("mended")
+		hud.note("%s tamir edildi." % DroneData.NAMES[i], "bolt")
+	elif not (d["missing"] as Array).is_empty():
+		for p: String in (d["missing"] as Array).duplicate():
+			state.build_piece(i, p)
+		UiSounds.play("mended")
+		hud.note("%s uçmaya hazır." % DroneData.NAMES[i], "bolt")
+	elif not state.parts_for(i).is_empty():
+		var id: String = state.parts_for(i)[0]
+		state.mount_part(i, id)
+		if id == "pilot":
+			state.set_auto(i, true)
+		UiSounds.play("plug")
+		hud.note("%s takıldı." % DroneData.info(id)["name"], "bolt")
+	else:
+		hud.note(_drone_text(), "bolt")
+
+
 func _drone_text() -> String:
-	if state.bin.size() >= state.bin_size():
-		return "Cevher kutusu dolu, yeni kaya aranmıyor." if state.drone_count() > 1 else "Cevher kutusu dolu. Dron yuvada bekliyor."
-	return "%s %d saniye sonra bir kaya bırakacak." % ["İki dron" if state.drone_count() > 1 else "Dron", maxi(1, ceili(state.drone_wait / (state.machine_speed() * state.drone_count())))]
+	if state.drone_count() == 0:
+		return "Kendi başına uçan dron yok."
+	if state.bin_room() <= 0:
+		return "Cevher kutusu dolu, dronlar bekliyor."
+	var soon := INF
+	for i in state.drones.size():
+		if state.drone_works(i):
+			soon = minf(soon, float(state.drones[i]["trip"]))
+	return "Sıradaki taş %d saniyeye gelir." % maxi(1, ceili(soon / state.machine_speed()))
 
 
 ## Somebody knocks: the beacon breathes, the door's own line changes.

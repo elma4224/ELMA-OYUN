@@ -1,6 +1,6 @@
 """Sounds of the game, built from recordings (metal, wood, stone, skin) and a
 little shaped noise for paper and air. Usage: sfx.py <assets/audio> [group ...]
-groups: ui bench room sfx voice"""
+groups: ui bench room drone jets voice"""
 import os
 import re
 import subprocess
@@ -172,11 +172,7 @@ def ui():
         "charge": room(lay(1.6, (0, 0.5, clink(-5, 1.0, 0.5)), (0.07, 0.4, clink(-2, 1.0, 0.5)), (0.12, 0.55, tone(1.3, 82, 128, (1, 0.45, 0.2, 0.08), ((0, 0), (0.35, 0.9), (0.7, 0.7), (1, 0)))), (0.2, 0.16, rec(MET + "windchimes_fastAsc1", 1.2, -9, 700, 7000, b=0.7))), 0.12, 0.9, 0.4),
         "polish": lay(0.95, *[(0.02 + 0.215 * i, 0.55 + 0.1 * (i % 2), noise(0.25, 350 + 120 * (i % 2), 2600 + 500 * (i % 2), r, ((0, 0), (0.45, 1), (1, 0)))) for i in range(4)]),
         "write": lay(0.85, *[(t, g, lay(d, (0, 0.8, noise(d, 1500, 6500, r, ((0, 0), (0.2, 1), (0.8, 0.8), (1, 0)))), (0, 0.6, crackle(d, 260, r, 900, 5000)))) for t, d, g in ((0.0, 0.10, .8), (0.13, 0.07, .6), (0.23, 0.15, .9), (0.43, 0.06, .5), (0.52, 0.09, .7), (0.66, 0.13, .8))]),
-        "beam_on": room(lay(1.0, (0, 0.8, tone(0.85, 46, 82, (1, 0.5, 0.25, 0.1), ((0, 0), (0.4, 1), (1, 0)))), (0, 0.3, noise(0.8, 200, 1600, r, ((0, 0), (0.5, 1), (1, 0)))), (0, 0.6, rec(PC + "BrakeDrum1_Hammer_v1_Sum", 0.3, -12, 60, 1400))), 0.12, 0.9, 0.4),
-        "beam_grab": lay(0.5, (0, 0.9, rec(SKIN + "EthnicLargeHand_hit_mp_1", 0.35, 2, 40, 600)), (0, 0.4, tone(0.32, 110, 196, (1, 0.4, 0.2), ((0, 0), (0.1, 1), (1, 0)))), (0.01, 0.25, crackle(0.25, 120, r, 600, 4000))),
-        "beam_catch": room(lay(1.2, (0, 0.9, rec(M1 + "metal_hit7", 0.6, -4, 40, 1500)), (0.05, 0.6, rec(M1 + "brick_scrape2", 0.45, -5, 120, 3200)), (0.10, 0.35, noise(0.6, 900, 6000, r, ((0, 1), (0.2, 0.6), (1, 0)))), (0.36, 0.55, rec(PC + "BrakeDrum1_Hammer_v1_Sum", 0.5, -7, 90, 2400))), 0.16, 1.1, 0.5),
-        "beam_snap": lay(0.7, (0, 0.9, tone(0.42, 330, 62, (1, 0.6, 0.35, 0.2), ((0, 1), (0.3, 0.5), (1, 0)))), (0, 0.6, rec(WOOD + "slapstick_quiet1", 0.12, -6, 200, 4000)), (0.03, 0.3, noise(0.5, 300, 3000, r, ((0, 1), (1, 0))))),
-        "beam_slip": lay(0.6, (0, 0.8, rec(WOOD + "gurio_long4", 0.5, -11, 120, 1800)), (0, 0.35, tone(0.45, 150, 98, (1, 0.5), ((0, 0), (0.2, 1), (1, 0)), 0.03))),
+        "unload": room(lay(1.2, (0, 0.9, rec(M1 + "metal_hit7", 0.6, -4, 40, 1500)), (0.05, 0.6, rec(M1 + "brick_scrape2", 0.45, -5, 120, 3200)), (0.10, 0.35, noise(0.6, 900, 6000, r, ((0, 1), (0.2, 0.6), (1, 0)))), (0.36, 0.55, rec(PC + "BrakeDrum1_Hammer_v1_Sum", 0.5, -7, 90, 2400))), 0.16, 1.1, 0.5),
         "door": room(lay(2.3, (0, 0.45, noise(0.75, 1400, 8000, r, ((0, 0), (0.05, 1), (0.35, 0.45), (1, 0)))), (0.03, 0.8, rec(M1 + "metal_hit7", 0.7, -5, 35, 900)), (0.26, 0.34, rec(M1 + "chaingrindLoop", 1.35, -7, 50, 900, start=1.0, a=0.25, b=0.4)), (0.26, 0.22, tone(1.35, 58, 74, (1, 0.6, 0.4, 0.2), ((0, 0), (0.2, 1), (0.85, 1), (1, 0)), 0.01)),
                          (1.62, 0.95, rec(M1 + "metal_hit6", 0.6, -7, 35, 1100)), (1.66, 0.2, noise(0.4, 1500, 7000, r, ((0, 1), (1, 0))))), 0.22, 1.5, 0.8, 0.45),
         "filter": shaken(),
@@ -257,11 +253,55 @@ def roomy():
     return out
 
 
+# --- the drone: out there through its own microphone, and on its stand ----------------------
+
+def drone():
+    r = rng(83)
+    rattle = lambda g, s=0: lay(0.55, *[(0.03 * i + 0.012 * (i % 3), g * (0.9 - 0.13 * i), rec(M1 + "metal_hit%d" % (9, 11, 10, 5, 11)[i], 0.16, 6 + s + i, 500, 6000)) for i in range(5)])
+    click = lambda s, g=1.0: lay(0.10, (0, 0.8 * g, rec(M1 + "metal_hit11", 0.08, 10 + s, 1000, 7000)), (0.003, 0.7 * g, rec(WOOD + "wood_click_mp", 0.07, 2 + s, 260, 4300)))
+    servo = lambda d, a, b: tone(d, a, b, (0.55, 0.35, 0.22, 0.12, 0.08), ((0, 0), (0.10, 1), (0.86, 0.9), (1, 0)), 0.01) * 0.6 + noise(d, 900, 4200, r, ((0, 0), (0.15, 1), (0.85, 0.8), (1, 0))) * 0.22
+    thud = lambda s, g=1.0: lay(0.4, (0, 1.0 * g, rec(SKIN + "EthnicLargeHand_hit_mp_4", 0.34, -4 + s, 35, 520)), (0.001, 0.6 * g, rec(PC + "BrakeDrum1_Hammer_v1_Sum", 0.22, -11 + s, 70, 1500)))
+    wipe = lambda d, lo, hi, up: noise(d, lo, hi, r, ((0, 0), (0.35, 1), (0.8, 0.7), (1, 0)) if up else ((0, 0), (0.2, 1), (0.6, 0.6), (1, 0)))
+    notes = lambda *k: lay(0.95, *[(0.115 * i, 0.9, rec(PC + "Marimba/Marimba_hit_Outrigger_F3_loud_01", 0.6, s, 90, 3800, b=0.4)) for i, s in enumerate(k)])
+    out = {
+        # the lift under the stand: a latch, the motor, the platform sits down
+        "lift": room(lay(2.1, (0, 0.55, click(-4)), (0.06, 0.55, servo(1.55, 74, 92)), (0.06, 0.30, rec(M1 + "chaingrindLoop", 1.5, -4, 60, 1100, start=0.6, a=0.2, b=0.4)), (1.58, 0.9, thud(-2)), (1.62, 0.35, click(-6))), 0.20, 1.4, 0.6, 0.45),
+        # the scanner: one struck plate far away, its ring going out
+        "scan": room(lay(2.0, (0, 0.75, rec(MET + "Fing_Cymb", 1.5, -19, 200, 4200, b=1.0)), (0, 0.42, tone(1.5, 415, 262, (1, 0.22, 0.10), ((0, 0), (0.015, 1), (0.4, 0.35), (1, 0)))), (0.02, 0.14, noise(1.7, 700, 3200, r, ((0, 0), (0.08, 1), (0.5, 0.35), (1, 0)))), (0.42, 0.22, rec(MET + "Fing_Cymb", 1.1, -19, 200, 3600, b=0.8))), 0.45, 2.2, 1.2, 0.5, 0.03),
+        "found": room(lay(0.6, (0, 0.9, rec(PC + "temp/Triangle3-HitFM_v1_rr1_Sum", 0.5, -8, 500, 7000, b=0.4)), (0, 0.35, rec(WOOD + "claves_pp1", 0.05, -5, 500, 5000))), 0.25, 1.2, 0.4),
+        "claws": lay(0.62, (0, 0.8, servo(0.50, 168, 236)), (0.47, 0.8, click(-3))),
+        "grab": lay(0.45, (0, 0.9, rec(M1 + "metal_hit7", 0.22, 2, 90, 2400)), (0.004, 0.8, rec(M1 + "glass_break4", 0.12, -14, 300, 4200)), (0.03, 0.45, rec(M1 + "brick_scrape2", 0.24, -3, 200, 3200)), (0.05, 0.35, servo(0.2, 210, 170))),
+        "cage": lay(0.75, (0, 0.8, rec(PC + "LogDrumLo_MedM_v1_rr2_Sum", 0.18, -2, 60, 900)), (0.004, 0.55, rattle(1.0)), (0.17, 0.35, rattle(0.8, 2)), (0.30, 0.30, click(-7))),
+        "bump": room(lay(0.8, (0, 1.0, thud(0)), (0.006, 0.5, rattle(0.9, -5)), (0.01, 0.35, rec(M1 + "brick_scrape", 0.4, -5, 120, 2600, start=0.1))), 0.12, 0.8, 0.3),
+        "low_cell": notes(0, -5),
+        "fault": lay(1.1, (0, 0.8, click(-5)), (0.03, 0.55, rattle(0.8, -3)), (0.05, 0.75, tone(0.85, 190, 62, (0.6, 0.4, 0.3, 0.2, 0.1), ((0, 0), (0.06, 1), (0.3, 0.55), (0.42, 1), (0.6, 0.4), (1, 0)), 0.05)), (0.72, 0.45, click(-9))),
+        # the repair stand
+        "latch": lay(0.30, (0, 0.8, click(-2)), (0.10, 1.0, click(-6)), (0.10, 0.35, rec(PC + "BrakeDrum1_Hammer_v1_Sum", 0.14, -3, 200, 3000))),
+        "slide": lay(0.62, (0, 0.8, rec(M1 + "brick_scrape2", 0.44, -2, 180, 2600, a=0.05, b=0.14)), (0, 0.30, wipe(0.44, 500, 3400, True)), (0.42, 0.75, rec(PC + "LogDrumLo_MedM_v2_rr1_Sum", 0.16, 1, 70, 1200)), (0.43, 0.4, click(-4))),
+        "screw": lay(0.36, *[(0.055 * i, 0.45 + 0.08 * (i % 2), rec(M1 + "metal_hit11", 0.03, 15 + (i % 2), 1800, 8000)) for i in range(6)], (0, 0.35, wipe(0.34, 1300, 5200, False))),
+        "lid": lay(0.34, (0, 0.8, rec(PC + "LogDrumHi_MedM_v1_rr1_Sum", 0.14, -3, 120, 2000)), (0.002, 0.7, click(-5)), (0.05, 0.25, wipe(0.2, 600, 3600, False))),
+        "plug": lay(0.24, (0, 0.8, wipe(0.07, 700, 3800, True)), (0.06, 1.0, click(1)), (0.062, 0.6, rec(PC + "Conga-Tap1_v1_rr1_Sum", 0.08, 2, 90, 2000))),
+        "bristle": lay(0.42, (0, 0.9, wipe(0.38, 1500, 6800, True)), (0, 0.30, crackle(0.38, 160, r, 1700, 6500)), (0.05, 0.25, rec(SKIN + "EthnicLargeHand_brush_1", 0.2, 7, 100, 1700))),
+        "wipe": lay(0.42, (0, 0.9, wipe(0.38, 420, 3000, True)), (0.02, 0.30, rec(SKIN + "EthnicLargeHand_brush_1", 0.26, 2, 80, 1500)), (0.10, 0.07, tone(0.2, 900, 1250, (1, 0.3), ((0, 0), (0.4, 1), (1, 0)), 0.02))),
+        "oil": lay(0.60, (0, 0.8, rec(M1 + "bubbles2", 0.20, 4, 250, 3800)), (0.02, 0.4, rec(M1 + "metal_hit10", 0.12, -3, 200, 1800)), (0.26, 0.7, rec(M1 + "bubbles2", 0.18, 6, 250, 3800, start=0.5)), (0.28, 0.35, rec(M1 + "metal_hit10", 0.12, -2, 200, 1800))),
+        "pebble": lay(0.75, *[(t, g, lay(0.12, (0, 1.0, rec(M1 + "glass_break2", 0.05, -9 + d, 600, 7000)), (0, 0.6, rec(PC + "temp/Triangle3-HitFM_v1_rr1_Sum", 0.10, -13 + d, 400, 5000)))) for t, g, d in ((0, 1.0, 0), (0.16, 0.6, 1), (0.27, 0.4, 2), (0.34, 0.25, 2.5), (0.39, 0.15, 3))]),
+        "servo": lay(0.80, (0, 0.8, servo(0.34, 150, 214)), (0.40, 0.8, servo(0.34, 214, 150)), (0.72, 0.5, click(-5))),
+        "keys": lay(0.62, *[(t, g, lay(0.06, (0, 0.9, rec(WOOD + "wood_click_pp_%d" % (1 + i % 3), 0.05, 6 + i % 2, 500, 5200)), (0, 0.3, rec(M1 + "metal_hit11", 0.02, 16, 2500, 8000)))) for i, (t, g) in enumerate(((0, .8), (0.10, .6), (0.17, .9), (0.30, .7), (0.36, .6), (0.50, 1.0)))]),
+        "mended": room(notes(0, 4, 7, 12), 0.18, 1.2, 0.5),
+    }
+    level = {"found": -9, "claws": -9, "screw": -10, "bristle": -9, "wipe": -9, "keys": -11, "servo": -9, "low_cell": -7, "mended": -6, "scan": -6, "plug": -7, "latch": -7}
+    return {k: (v, level.get(k, -5)) for k, v in out.items()}
+
+
 def loops():
+    """The four jets as the pilot hears them: rumble in the hull, air at the bells."""
     r = rng(31)
-    d = 5.2
-    y = tone(d, 82.4, 82.4, (0.7, 0.4, 0.25, 0.1), ((0, 1), (1, 1)), 0.006) + tone(d, 83.1, 83.1, (0.5, 0.3, 0.2), ((0, 1), (1, 1))) * 0.8 + noise(d, 160, 1100, r, ((0, 1), (1, 1))) * 0.35
-    return {"beam_loop": (looped(y.astype(np.float32), 1.0), -8)}
+    d = 6.0
+    body = tone(d, 58.3, 58.3, (0.55, 0.42, 0.26, 0.16, 0.08), ((0, 1), (1, 1)), 0.004) + tone(d, 87.9, 87.9, (0.30, 0.22, 0.12), ((0, 1), (1, 1)), 0.006) * 0.8
+    slow = ndimage.gaussian_filter1d(r.normal(0, 1, int(d * SR)), 2600)[:, None]
+    slow = 1 + 0.22 * slow / (np.abs(slow).max() + 1e-9)
+    y = body * 0.55 + noise(d, 70, 520, r, ((0, 1), (1, 1))) * 0.75 * slow + noise(d, 1100, 5200, r, ((0, 1), (1, 1))) * 0.20 * slow[::-1]
+    return {"jets": (looped(y.astype(np.float32), 1.2), -9)}
 
 
 # --- the visitors speak --------------------------------------------------------------------------------
@@ -308,7 +348,7 @@ def voice():
     return out
 
 
-GROUPS = {"ui": ("ui", ui, 5), "bench": ("bench", bench, 5), "room": ("room", roomy, 4), "sfx": ("sfx", loops, 5), "voice": ("voice", voice, 5)}
+GROUPS = {"ui": ("ui", ui, 5), "bench": ("bench", bench, 5), "room": ("room", roomy, 4), "drone": ("ui", drone, 5), "jets": ("room", loops, 5), "voice": ("voice", voice, 5)}
 
 
 def save(path, x, peak_db, q):

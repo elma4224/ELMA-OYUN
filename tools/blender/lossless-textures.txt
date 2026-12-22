@@ -1,3 +1,5 @@
 # Textures that stay lossless (compress/mode=0) because VRAM compression left
 # visible blocks in fine lines. One res-relative path per line (as find prints
 # it from the repo root). tools/blender/fix-imports.sh reads this file.
+# numbers, not a picture: how far a boulder's surface stands from its middle
+assets/space/belt_shape.png

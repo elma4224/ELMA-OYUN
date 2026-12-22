@@ -38,9 +38,9 @@ const PLACES := {
 	"PowderRack": {"kit": "bench", "at": Vector3(-0.585, Workbench.TOP_Y, -0.348), "yaw": -3.0, "box": false},
 	"Mug": {"kit": "bench", "at": Vector3(0.7, Workbench.TOP_Y, 0.06), "yaw": -35.0, "box": false},
 	"Goggles": {"kit": "bench", "at": Vector3(0.36, Workbench.TOP_Y + 0.004, 0.37), "yaw": -6.0, "box": false},
-	# the tractor beam at the left window
-	"BeamConsole": {"kit": "beam", "at": Vector3(-4.32, 0, -4.4), "hook": "beam_console"},
-	"BeamSeat": {"kit": "beam", "at": Vector3(-4.3, 0, -3.62), "yaw": -9.0, "hook": "beam_console"},
+	# the drone's desk at the left window (its lift is DroneStand)
+	"DroneDesk": {"kit": "beam", "at": Vector3(-4.32, 0, -4.4), "hook": "drone_desk"},
+	"PilotSeat": {"kit": "beam", "at": Vector3(-4.3, 0, -3.62), "yaw": -9.0, "hook": "drone_desk"},
 	"OreBin": {"kit": "right", "at": Vector3(-2.16, 0, FRONT + 0.41), "hook": "geode_crate"},
 	# right of the middle window
 	"HydroPlanter": {"kit": "right", "at": Vector3(2.16, 0, FRONT + 0.02)},

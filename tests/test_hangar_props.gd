@@ -142,7 +142,7 @@ func test_every_station_can_be_walked_to() -> bool:
 			if p.current_target() == id:
 				done[id] = true
 				break
-	for id in ["trade_kiosk", "research_desk", "beam_console", "geode_crate", "storage_crates", "station_plan", "power_unit"]:
+	for id in ["trade_kiosk", "research_desk", "drone_desk", "geode_crate", "storage_crates", "station_plan", "power_unit"]:
 		ok = _check(done.has(id), "%s cannot be reached" % id) and ok
 		ok = _check(WorkshopPlayer.HINTS.has(id), "%s has no hint" % id) and ok
 	room.free()

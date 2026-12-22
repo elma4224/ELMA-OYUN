@@ -33,7 +33,7 @@ func test_every_sound_named_in_the_code_exists() -> bool:
 		ok = _check(ResourceLoader.exists(RoomSound.DIR % ("creak_%d" % (i + 1))), "creak %d is missing" % (i + 1)) and ok
 	for i in RoomSound.STEPS:
 		ok = _check(ResourceLoader.exists(RoomSound.DIR % ("step_%d" % (i + 1))), "step %d is missing" % (i + 1)) and ok
-	for n in ["hum", "laser", "drone"]:
+	for n in ["hum", "laser", "drone", "jets"]:
 		ok = _check(ResourceLoader.exists(RoomSound.DIR % n), "%s is missing" % n) and ok
 	for who in Visitor.LOOKS:
 		for v in Visitor.VOWELS:

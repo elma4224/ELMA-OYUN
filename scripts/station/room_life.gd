@@ -26,7 +26,7 @@ var needle: Node3D
 var air_needle: Node3D
 var tray: Node3D
 var arms: Node3D
-var drone: Node3D
+var drone: DroneModel
 var _crystals: StandardMaterial3D
 var _crystal_light: OmniLight3D
 var _paper: StandardMaterial3D
@@ -74,10 +74,12 @@ func setup(p_room: WorkshopRoom, p_state: GameState) -> void:
 		var head := Vector3(sin(a) * 0.25, 1.0, cos(a) * 0.25)
 		_beams.append(_beam_mesh(arms, head, LASER_AT))
 	ear = _chalk_ear(laser)
-	drone = Node3D.new()
-	drone.name = "Drone"
+	drone = DroneModel.new()
 	room.add_child(drone)
-	_part(drone, "props_machines", "Drone", Vector3.ZERO)
+	drone.build(["pilot"])
+	drone.name = "PassingDrone"
+	drone.add_cargo(HangarProps.whole_geode("standart_gri", DroneModel.STONE, 70))
+	drone.set_burning(true)
 	drone.visible = false
 	_show()
 
@@ -285,7 +287,7 @@ func _show_laser() -> void:
 		(room.machines["laser"] as Node3D).add_child(_laser_stone)
 
 
-## A drone crosses the windows with a rock under its belly on its way home.
+## A drone crosses the windows with a stone in its cage on its way home.
 func _fly(delta: float) -> void:
 	if state == null or state.drone_count() == 0:
 		return
@@ -308,4 +310,6 @@ func _fly(delta: float) -> void:
 	drone.visible = true
 	drone.position = p + Vector3(0, 0.08 * sin(_t * 2.0), 0)
 	var way := (ahead - p).normalized()
-	drone.basis = Basis.looking_at(-way.lerp(Vector3(0, 0, 1), 0.25), Vector3.UP).rotated(Vector3(0, 0, 1), 0.10 * sin(_t * 1.3)).scaled(Vector3.ONE * 1.7)
+	drone.basis = Basis.looking_at(way.lerp(Vector3(0, 0, -1), 0.25), Vector3.UP) * Basis(Vector3.BACK, 0.10 * sin(_t * 1.3))
+	drone.drive(Vector3(0.2 * sin(_t * 0.9), 0.15 * sin(_t * 1.6), -0.8))
+

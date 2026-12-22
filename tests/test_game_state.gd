@@ -101,7 +101,8 @@ func test_every_research_card_can_be_reached_and_gives_something_real() -> bool:
 	for id in ResearchData.ids():
 		var d := ResearchData.info(id)
 		var g: Dictionary = d["gives"]
-		ok = ok and (g.has("flag") or ToolData.has(g.get("tool", "?")) or RoomData.ROOMS.has(g.get("room", "?")))
+		var part := DroneData.PARTS.values().any(func(p: Dictionary) -> bool: return p["card"] == id)
+		ok = ok and (g.has("flag") or ToolData.has(g.get("tool", "?")) or RoomData.ROOMS.has(g.get("room", "?")) or part)
 		ok = ok and ResearchData.BRANCHES.has(d["branch"]) and String(d["text"]).length() < 130
 		var key := [d["branch"], d["at"]]
 		ok = ok and not places.has(key)
@@ -275,11 +276,23 @@ func test_the_look_and_the_name_are_kept_and_old_saves_still_open() -> bool:
 	return ok and CharacterData.look("nobody", "none") == {"who": "deniz", "suit": "lacivert"} and CharacterData.clean_name("Göktuğ {ad}\n\"<b>12345") == "Göktuğ ad"
 
 
+## `n` drones that fly on their own.
+static func _alone(s: GameState, n: int) -> void:
+	s.drones.clear()
+	for i in n:
+		var d := DroneData.fresh()
+		d["parts"].append("pilot")
+		s.drones.append(d)
+		s.set_auto(i, true)
+
+
 func test_drones_fill_the_bin_and_the_laser_cracks() -> bool:
 	var s := _rich()
-	s.rooms[Vector2i(-1, 0)] = "dron"
+	s.tick(GameState.DRONE_TRIP * 3.0)
+	var none := s.bin.is_empty()                         # by itself the player's drone stays home
+	_alone(s, 1)
 	s.tick(GameState.DRONE_TRIP + 1.0)
-	var one := s.bin.size() == 1
+	var one := none and s.bin.size() == 1
 	for i in 30:
 		s.energy = 1.0
 		s.tick(GameState.DRONE_TRIP)
@@ -297,6 +310,7 @@ func test_drones_fill_the_bin_and_the_laser_cracks() -> bool:
 func test_the_second_drone_tidies_the_tray() -> bool:
 	var s := GameState.new(6)
 	s.rooms = {Vector2i(-1, 0): "dron", Vector2i(-1, 1): "depo"}
+	_alone(s, 1)
 	s.flags["big_tray"] = true
 	while not s.add_stone(&"quartz").is_empty():
 		pass
@@ -306,7 +320,7 @@ func test_the_second_drone_tidies_the_tray() -> bool:
 	for i in 60:
 		s.tick(1.0)
 	var ok := s.in_place("tray").size() == full          # one drone only looks for rocks
-	s.flags["drone_two"] = true
+	_alone(s, 2)
 	s.at_bench = true
 	for i in 60:
 		s.tick(1.0)
@@ -315,7 +329,7 @@ func test_the_second_drone_tidies_the_tray() -> bool:
 	for i in 400:
 		s.tick(1.0)
 	ok = ok and s.in_place("tray").size() == GameState.CARRY_LEAVES and s.in_place("shelf").size() == full - GameState.CARRY_LEAVES
-	ok = ok and told.filter(func(t: String) -> bool: return t.begins_with("İkinci dron")).size() == 1
+	ok = ok and told.filter(func(t: String) -> bool: return t.begins_with("Dronlardan biri")).size() == 1
 	# a full shelf sends the rest to the cases
 	for x in s.stones:
 		x["place"] = "tray"

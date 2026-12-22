@@ -20,6 +20,8 @@ signal upkeep_changed(kind: String, low: bool)
 signal story_changed
 signal visitor_waiting(on: bool)
 signal zone_changed(id: String)
+signal drones_changed                      # bought, built, mounted, broken or mended
+signal drone_broke(i: int, kind: String)
 signal notice(text: String)
 
 const VERSION := 1
@@ -50,9 +52,11 @@ const LOW := 0.25
 const TRUST_STEPS := [0, 4, 10, 19, 32]        # points for Mesafe, Alışveriş, Merak, Güven, Sofra
 const TRUST_NAMES := ["Mesafe", "Alışveriş", "Merak", "Güven", "Sofra"]
 const VISITORS := ["zib", "zub", "zab"]
-const DRONE_TRIP := 95.0               # seconds a drone needs for one stone
+const DRONE_TRIP := 95.0               # seconds a drone on its own needs for one stone
+const MAX_DRONES := 3                  # the player's own and two in the drone room
+const KIT_PRICE := 120                 # the third drone, in its box
 const LASER_TIME := 60.0               # seconds the laser needs for one stone
-const CARRY_TIME := 12.0               # seconds the second drone needs to lay one stone on the shelf
+const CARRY_TIME := 12.0               # seconds a drone needs to lay one stone on the shelf
 const CARRY_LEAVES := 4                # it leaves this many in the tray
 const POLISH_POWDER := 1               # powder a polish uses up
 const ZONE_ENERGY := 0.2               # what drifting to another stretch of the belt takes
@@ -93,11 +97,14 @@ var air := 1.0
 var trust := {"zib": 0, "zub": 0, "zab": 0}
 var memories := {}                     # memory id -> "found" | "open" | "given"
 var zone := "akinti"
-var stats := {"cracked": 0, "perfect": 0, "sold": 0, "earned": 0, "orders": 0, "caught": 0, "visits": 0, "polished": 0, "charged": 0, "cleaned": 0}
+var stats := {"cracked": 0, "perfect": 0, "sold": 0, "earned": 0, "orders": 0, "caught": 0, "visits": 0, "polished": 0, "charged": 0, "cleaned": 0, "flights": 0, "mended": 0}
 var visits: Array[String] = []         # visit scenes already played
 var visit_wait := 0.0
 var caller := ""                       # who stands at the airlock: "story:<scene>", "talk:<who>" or ""
-var drone_wait := 0.0
+var drones: Array[Dictionary] = [DroneData.fresh()]      # the first is the player's own (DroneData.fresh)
+var parts: Array[String] = []          # drone parts bought and not mounted yet
+var drone_out := false                 # the player flies the first drone right now
+var on_board := 0                      # stones in its cage: they have a place in the bin
 var laser_wait := 0.0
 var carry_wait := CARRY_TIME
 var at_bench := false                  # somebody sits before the tray: no drone reaches into it
@@ -157,23 +164,13 @@ func machine_speed() -> float:
 	return 0.5 if energy < LOW else 1.0
 
 
-func drone_count() -> int:
-	if not has_room("dron"):
-		return 0
-	return 2 if has_flag("drone_two") else 1
-
-
 func _run_machines(delta: float) -> void:
 	if has_room("sera") and tea < TEA_MAX:
 		tea_wait -= delta
 		if tea_wait <= 0.0:
 			tea_wait = TEA_TIME
 			tea += 1
-	if drone_count() > 0 and bin.size() < bin_size():
-		drone_wait -= delta * machine_speed() * drone_count()
-		if drone_wait <= 0.0:
-			drone_wait = DRONE_TRIP
-			add_geode(roll_geode(has_flag("careful_drone")))
+	_run_drones(delta)
 	if tidies() and not at_bench:
 		var here := in_place("tray")
 		if here.size() > CARRY_LEAVES:
@@ -188,8 +185,9 @@ func _run_machines(delta: float) -> void:
 			laser_crack()
 
 
-## With a storage room and two drones the second one tidies up: it carries
-## stones from the tray to the shelf, and to the cases when that is full.
+## With a storage room and two drones that fly on their own, one of them
+## tidies up in between: it carries stones from the tray to the shelf, and to
+## the cases when that is full.
 func tidies() -> bool:
 	return drone_count() > 1 and has_room("depo")
 
@@ -202,7 +200,7 @@ func _carry(s: Dictionary) -> void:
 	stones_changed.emit()
 	if not flags.has("tidied"):
 		flags["tidied"] = true
-		notice.emit("İkinci dron tepsiyi topluyor. Taşların depoda, rafta.")
+		notice.emit("Dronlardan biri tepsiyi topluyor. Taşların depoda, rafta.")
 
 
 ## Feeds the power unit with one quartz or one measure of powder.
@@ -296,7 +294,7 @@ func set_zone(id: String) -> bool:
 
 
 ## A stone from the belt. Memory stones never come by chance alone: the story
-## hands them out (StoryData), a careful drone may bring one more.
+## hands them out (StoryData), a drone with a near eye may bring one more.
 func roll_geode(with_memory := false) -> Dictionary:
 	var w := shell_weights()
 	var total := 0.0
@@ -366,7 +364,7 @@ func drop_memory_geode() -> void:
 		memory_geode_gone.emit(id)
 
 
-## The belt gave a rock (the beam caught it).
+## A stone the player's drone brought home.
 func caught(g: Dictionary) -> bool:
 	if g["memory"] != "":
 		add_memory_geode(g["memory"])
@@ -684,9 +682,184 @@ func build_room(id: String, cell: Vector2i) -> bool:
 		return false
 	rooms[cell] = id
 	add_money(-int(RoomData.info(id)["price"]))
-	if id == "dron":
-		drone_wait = DRONE_TRIP * 0.4
+	if id == "dron" and drones.size() < 2:
+		add_drone()
 	room_added.emit(id, cell)
+	check_story()
+	return true
+
+
+# --- drones --------------------------------------------------------------------------
+
+## A drone that is whole: every piece is on it and nothing is broken.
+func drone_whole(i: int) -> bool:
+	return i < drones.size() and (drones[i]["missing"] as Array).is_empty() and drones[i]["fault"] == ""
+
+
+## Whether drone `i` goes out on its own now.
+func drone_works(i: int) -> bool:
+	return drone_whole(i) and drones[i]["auto"] and not (i == 0 and drone_out)
+
+
+## How many drones collect on their own.
+func drone_count() -> int:
+	return range(drones.size()).filter(drone_works).size()
+
+
+func _run_drones(delta: float) -> void:
+	for i in drones.size():
+		var d := drones[i]
+		if i == 0 and drone_out:
+			continue
+		var cell: float = d["cell"]
+		if cell < 1.0:
+			d["cell"] = minf(1.0, cell + delta * machine_speed() / DroneData.CHARGE_TIME)
+			_drain("energy", (float(d["cell"]) - cell) * DroneData.CHARGE_COST)
+		if not drone_works(i) or bin.size() + on_board >= bin_size():
+			continue
+		d["trip"] = float(d["trip"]) - delta * machine_speed()
+		if d["trip"] <= 0.0:
+			d["trip"] = trip_time(i)
+			add_geode(roll_geode("near_eye" in d["parts"]))
+			wear_drone(i, DroneData.WEAR_TRIP)
+
+
+## Seconds drone `i` is away for one stone: every part helps.
+func trip_time(i: int) -> float:
+	return DRONE_TRIP * DroneData.trip_share(drones[i]["parts"])
+
+
+## Places left in the ore bin.
+func bin_room() -> int:
+	return maxi(0, bin_size() - bin.size())
+
+
+## Flying and knocks wear a drone. Returns what broke just now, or "". Nothing
+## breaks before the player has seen the first repair (the story sets "repairs").
+func wear_drone(i: int, amount: float) -> String:
+	var d := drones[i]
+	if d["fault"] != "" or not has_flag("repairs"):
+		return ""
+	d["wear"] = float(d["wear"]) + amount * float(DroneData.numbers(d["parts"])["wear"])
+	if d["wear"] < 1.0:
+		return ""
+	return break_drone(i)
+
+
+## Something comes loose: `kind` (DroneData.FAULTS), or any but the last one.
+func break_drone(i: int, kind := "") -> String:
+	var d := drones[i]
+	if kind == "":
+		var pool := DroneData.FAULTS.keys().filter(func(k: String) -> bool: return k != d["last"])
+		kind = pool[rng.randi_range(0, pool.size() - 1)]
+	d["fault"] = kind
+	d["last"] = kind
+	d["wear"] = 0.0
+	flags["repairs"] = true
+	drones_changed.emit()
+	drone_broke.emit(i, kind)
+	if not (i == 0 and drone_out):
+		notice.emit("%s arızalandı. %s" % [DroneData.NAMES[i], DroneData.FAULTS[kind]["sign"]])
+	return kind
+
+
+## The repair is done.
+func mend_drone(i: int) -> void:
+	var d := drones[i]
+	if d["fault"] == "":
+		return
+	d["fault"] = ""
+	d["wear"] = rng.randf_range(-0.2, 0.2)
+	stats["mended"] += 1
+	drones_changed.emit()
+	check_story()
+
+
+## The player's drone is back on its lift.
+func landed() -> void:
+	drone_out = false
+	on_board = 0
+	stats["flights"] += 1
+	flags["flown"] = true
+	check_story()
+
+
+## A drone in its box: nine pieces the player puts together.
+func add_drone() -> void:
+	drones.append(DroneData.fresh(true))
+	drones_changed.emit()
+
+
+## Whether the terminal sells the box with the third drone.
+func sells_kit() -> bool:
+	return has_flag("drone_two") and has_room("dron") and drones.size() < MAX_DRONES
+
+
+func buy_kit() -> bool:
+	if not sells_kit() or money < KIT_PRICE:
+		return false
+	add_money(-KIT_PRICE)
+	add_drone()
+	return true
+
+
+## One more piece of the box is on. Returns whether that was the last one.
+func build_piece(i: int, piece: String) -> bool:
+	var left: Array = drones[i]["missing"]
+	left.erase(piece)
+	if left.is_empty():
+		drones_changed.emit()
+		check_story()
+	return left.is_empty()
+
+
+## How many drones could still use this part.
+func part_wanted(id: String) -> int:
+	return drones.filter(func(d: Dictionary) -> bool: return not id in d["parts"]).size() - parts.count(id)
+
+
+## Whether the terminal offers this part: its card is open and a drone lacks it.
+func sells_part(id: String) -> bool:
+	return DroneData.info(id)["card"] in research and part_wanted(id) > 0
+
+
+func buy_part(id: String) -> bool:
+	var price: int = DroneData.info(id)["price"]
+	if not sells_part(id) or money < price:
+		return false
+	add_money(-price)
+	parts.append(id)
+	drones_changed.emit()
+	return true
+
+
+## The bought parts that fit on drone `i`.
+func parts_for(i: int) -> Array:
+	var out := []
+	for id: String in DroneData.SHELF:
+		if id in parts and not id in drones[i]["parts"]:
+			out.append(id)
+	return out
+
+
+## The player has mounted a part.
+func mount_part(i: int, id: String) -> bool:
+	if not id in parts_for(i):
+		return false
+	parts.erase(id)
+	(drones[i]["parts"] as Array).append(id)
+	drones_changed.emit()
+	return true
+
+
+## The computer sends the drone out on its own, or keeps it on its stand.
+func set_auto(i: int, on: bool) -> bool:
+	if on and not "pilot" in drones[i]["parts"]:
+		return false
+	drones[i]["auto"] = on
+	if on:
+		drones[i]["trip"] = trip_time(i) * 0.4
+	drones_changed.emit()
 	check_story()
 	return true
 
@@ -944,7 +1117,7 @@ func finish(how: String) -> void:
 # --- saving ---------------------------------------------------------------------------------
 
 const PLAIN := ["look", "player_name", "money", "powder", "play_time", "stones", "bin", "tools", "research", "flags", "orders", "order_wait", "demand",
-	"energy", "air", "trust", "memories", "zone", "stats", "visits", "visit_wait", "caller", "drone_wait", "laser_wait", "tea", "tea_wait", "memory_due", "said",
+	"energy", "air", "trust", "memories", "zone", "stats", "visits", "visit_wait", "caller", "drones", "parts", "laser_wait", "tea", "tea_wait", "memory_due", "said",
 	"story_done", "ending"]
 
 
@@ -968,7 +1141,7 @@ static func from_dict(d: Dictionary) -> GameState:
 	s.money = int(d.get("money", START_MONEY))
 	for k in ["powder", "tea", "memory_due"]:
 		s.set(k, int(d.get(k, s.get(k))))
-	for k in ["play_time", "order_wait", "energy", "air", "visit_wait", "drone_wait", "laser_wait", "tea_wait"]:
+	for k in ["play_time", "order_wait", "energy", "air", "visit_wait", "laser_wait", "tea_wait"]:
 		s.set(k, float(d.get(k, s.get(k))))
 	for k in ["zone", "ending", "caller"]:
 		s.set(k, String(d.get(k, s.get(k))))
@@ -996,8 +1169,36 @@ static func from_dict(d: Dictionary) -> GameState:
 		s.stats[String(k)] = int(d["stats"][k])
 	for r in d.get("rooms", []):
 		s.rooms[Vector2i(int(r[0]), int(r[1]))] = String(r[2])
+	for p in d.get("parts", []):
+		if DroneData.PARTS.has(String(p)):
+			s.parts.append(String(p))
+	if d.has("drones"):
+		s.drones.clear()
+		for dr: Dictionary in d["drones"]:
+			s.drones.append(DroneData.from_dict(dr))
+	else:
+		s._bring_drones()
 	s._next_id = int(d.get("next_id", 1))
 	s._next_order = int(d.get("next_order", 1))
 	if d.has("rng"):
 		s.rng.state = String(d["rng"]).to_int()
 	return s
+
+
+## Saves from before the drone was flown by hand: what the beam and the old
+## drones could do is mounted already, and the first repair counts as seen.
+func _bring_drones() -> void:
+	if "strong_beam" in research:
+		drones[0]["parts"].append("wide_eye")
+	if has_room("dron"):
+		for i in 2 if has_flag("drone_two") else 1:
+			var d := DroneData.fresh()
+			d["parts"].append("pilot")
+			if has_flag("careful_drone"):
+				d["parts"].append("near_eye")
+			d["auto"] = true
+			d["trip"] = DRONE_TRIP
+			drones.append(d)
+	if "ise_gore" in story_done and not "topal_dron" in story_done:
+		story_done.append("topal_dron")
+		flags["repairs"] = true

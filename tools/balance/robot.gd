@@ -187,7 +187,7 @@ func _decide(how: String) -> void:
 ## Presses anything: the pages must stand it.
 func _monkey() -> void:
 	var hooks := ["station_plan", "research_desk", "trade_kiosk", "storage_crates", "geode_crate", "power_unit", "machine_stand", "laser", "air_filter", "stone_rack", "order_desk", "save_desk",
-		"tea_rack", "crystal_reader", "drone_dock", "drift_map", "airlock_door", "beam_console", "telescope", "notebook", "pause", "workbench"]
+		"tea_rack", "crystal_reader", "drone_dock", "drift_map", "airlock_door", "drone_desk", "drone_stand", "telescope", "notebook", "pause", "workbench"]
 	while g.state.play_time < until and did.size() < 100000:
 		var h: String = hooks[rng.randi_range(0, hooks.size() - 1)]
 		if g.in_menu:
@@ -249,7 +249,7 @@ func _calm() -> void:
 		else:
 			await tap(KEY_Q)
 		await frames(20)
-	fail("cannot get back to walking (stack %s, busy %s, mode %s, visit %s, beam %s)" % [g.stack, g.room.player.busy, g.room.player.mode, g.room.visit.phase, g.room.beam.mode])
+	fail("cannot get back to walking (stack %s, busy %s, mode %s, visit %s, drone %s)" % [g.stack, g.room.player.busy, g.room.player.mode, g.room.visit.phase, g.room.flight.mode])
 
 
 ## The middle of a game: every tool but the laser, all rooms but the dome.
@@ -262,6 +262,9 @@ func _late(s: int) -> GameState:
 	for r in ["standart_gri", "kumtasi_kehribar", "arduvaz_mavi", "demir_murdum", "buz_kabuk"]:
 		st.bin.append({"shell": r, "dusty": r != "buz_kabuk", "grams": 90 + st.bin.size() * 7, "memory": ""})
 	st.bin.append({"shell": "ani_tasi", "dusty": false, "grams": 120, "memory": "su_canlari"})
+	for f in ["flown", "repairs", "drone_two"]:
+		st.flags[f] = true
+	st.add_drone()                                     # still in its box
 	for m: StringName in Economy.PRICE:
 		st.add_stone(m)
 	return st
@@ -550,6 +553,9 @@ func _turn() -> String:
 		return ""
 	if st.has_room("lab") and g.room.rooms.waiting_crystal() != "":
 		return await _read()
+	for i in st.drones.size():
+		if st.drones[i]["fault"] != "" or not (st.drones[i]["missing"] as Array).is_empty() or not st.parts_for(i).is_empty():
+			return await _tend(i)
 	if st.tray_free() > 0 and not (st.on_bench.is_empty() and st.bin.is_empty()) and _can_open_something():
 		return await _crack()
 	if st.orders.any(func(o: Dictionary) -> bool: return not st.stones_for(o).is_empty()):
@@ -570,8 +576,13 @@ func _turn() -> String:
 	for id: String in st.buildable_rooms():
 		if not st.has_room(id) and st.money >= int(RoomData.info(id)["price"]):
 			return await _build(id)
+	if st.sells_kit() and st.money >= GameState.KIT_PRICE:
+		return await _buy_part("kit")
+	for id: String in DroneData.SHELF:
+		if st.sells_part(id) and st.money >= int(DroneData.info(id)["price"]):
+			return await _buy_part(id)
 	if st.bin.size() < st.bin_size():
-		return await _catch()
+		return await _fly()
 	if st.is_blocked():
 		return await _release()
 	return ""
@@ -808,61 +819,178 @@ func _rub(kind: String) -> void:
 		fail("%s does not come off (%.2f left)" % [kind, gb.covered(kind)])
 
 
-func _catch() -> String:
-	var b := g.room.beam
-	if not await use("beam_console"):
-		return ""
-	for i in 60:
-		await process_frame
-		if b.mode == BeamStation.Mode.ON:
-			break
-	if b.mode != BeamStation.Mode.ON:
-		fail("the beam does not open")
-		return ""
-	var got := [0]
-	var lost := [0]
-	var on_got := func(_i: Dictionary) -> void: got[0] += 1
-	var on_lost := func(_w: String) -> void: lost[0] += 1
-	b.stone_caught.connect(on_got)
-	b.stone_lost.connect(on_lost)
-	var want := mini(6, g.state.bin_size() - g.state.bin.size())
-	var cam := g.room.camera
-	for i in 30 * 150:
-		if got[0] >= want or not g.state.waiting().is_empty():
+## Out with the drone, as a player flies: scan, go to what shines, hold the
+## button, home when the cage is full.
+func _fly() -> String:
+	var f := g.room.flight
+	for i in 30 * 40:                                  # the stand still charges it
+		if f.refusal() == "":
 			break
 		await process_frame
-		var s: Dictionary = b.held
-		if s.is_empty():
+	if f.refusal() != "":
+		fail("the drone cannot leave: %s" % f.refusal())
+		return ""
+	if not await use("drone_desk"):
+		return ""
+	for i in 30 * 9:
+		await process_frame
+		if f.mode == DroneStation.Mode.FLY:
+			break
+	if f.mode != DroneStation.Mode.FLY:
+		fail("the drone does not get out")
+		return ""
+	var t := g.state.play_time
+	var want := mini(int(f.numbers["cage"]), g.state.bin_room())
+	var skip := {}
+	var goal := {}
+	var since := 0
+	var held := {}
+	var bumps := 0
+	var hold := func(code: Key, down: bool) -> void:
+		if bool(held.get(code, false)) != down:
+			held[code] = down
+			key(code, down)
+	if rng.randf() < 0.3:                              # now and then through its own eye
+		await tap(KEY_V)
+	while f.mode == DroneStation.Mode.FLY and f.cage.size() < want and g.state.play_time - t < 240.0:
+		await process_frame
+		if not g.state.waiting().is_empty() and not f.cage.is_empty():
+			break
+		if f.knock > 0.95:
+			bumps += 1
+		var had := f.cage.size()
+		if goal.is_empty() or not f.belt.stones.any(func(s: Dictionary) -> bool: return is_same(s, goal)) or since > 30 * 22:
+			if since > 30 * 22 and not goal.is_empty():
+				skip[goal["at"]] = true
+			goal = {}
+			since = 0
 			var best := INF
-			for o in b.stones:
-				var d := b.distance_of(o)
-				var n: Node3D = o["node"]
-				if d < b.reach() * 0.97 and d < best and root.get_visible_rect().grow(-60).has_point(cam.unproject_position(n.global_position)):
+			for s: Dictionary in f.belt.stones:
+				var d := f.at.distance_to(s["at"])
+				if s["known"] and not skip.has(s["at"]) and d < best:
 					best = d
-					s = o
-		if s.is_empty():
-			if b.pulling:
-				press(false)
+					goal = s
+			if goal.is_empty():
+				hold.call(KEY_W, false)
+				hold.call(KEY_SHIFT, false)
+				if f.scan_ready() >= 1.0:
+					press(true, MOUSE_BUTTON_RIGHT)
+					press(false, MOUSE_BUTTON_RIGHT)
+				await frames(20)
+				continue
+		since += 1
+		if not f.aim.is_empty() and is_same(f.aim, goal):
+			hold.call(KEY_W, false)
+			hold.call(KEY_SHIFT, false)
+			press(true)
+			for i in 30 * 7:
+				await process_frame
+				if f.cage.size() > had or f.mode != DroneStation.Mode.FLY:
+					break
+			press(false)
+			if f.cage.size() == had:
+				skip[goal["at"]] = true
+			goal = {}
+			await frames(6)
 			continue
-		var to := cam.unproject_position((s["node"] as Node3D).global_position)
-		point(mouse + (to - mouse).limit_length(46.0))           # a hand is not faster than this
-		var pull: bool = b.strain < (0.45 if not b.pulling else 0.86) and b.offset_of(s) < b.ring_angle()
-		if pull != b.pulling:
-			press(pull)
+		var stone: Vector3 = goal["at"]
+		var out: Vector3 = f.belt.near(stone, 2.0).get("n", (f.at - stone).normalized())
+		var to := stone if f.at.distance_to(stone) < 3.4 and f.belt.clear_way(f.at, stone + out * 0.3, 0.2) >= 1.0 else stone + out * 2.0
+		var way := _free_way(f, to)
+		var err := _steer(f, way if to != stone else (stone - f.at).normalized())
+		var far := f.at.distance_to(to)
+		hold.call(KEY_W, err < 0.4 and far > 0.5)
+		hold.call(KEY_SHIFT, err < 0.2 and far > 14.0)
+	for code: Key in held:
+		hold.call(code, false)
 	press(false)
-	b.stone_caught.disconnect(on_got)
-	b.stone_lost.disconnect(on_lost)
-	say("caught %d, lost %d, bin %d" % [got[0], lost[0], g.state.bin.size()])
-	await tap(KEY_Q)
-	for i in 60:
+	var got := f.cage.size()
+	say("flew %d s, %d of %d stones, battery %d, %d knocks, out to %d m" % [g.state.play_time - t, got, want, float(f.drone()["cell"]) * 100, bumps, f.at.distance_to(DroneStation.HOME)])
+	if got == 0 and g.state.waiting().is_empty():
+		fail("nothing found in %d seconds (%d stones left, %d given up)" % [g.state.play_time - t, f.belt.stones.size() if f.belt != null else -1, skip.size()])
+	if f.mode == DroneStation.Mode.FLY:
+		await tap(KEY_Q)
+	var hurry := rng.randf() < 0.5
+	for i in 30 * 45:
 		await process_frame
-		if not b.is_open():
+		if hurry and i == 60 and f.mode == DroneStation.Mode.HOME:
+			await tap(KEY_Q)
+		if not f.is_open():
 			break
-	if b.is_open() or g.room.player.busy:
-		fail("the beam does not let go of the player")
-	if got[0] == 0 and g.state.waiting().is_empty():
-		fail("nothing caught in 150 seconds")
-	return "beam"
+	await frames(3)
+	if f.is_open() or g.room.player.busy:
+		fail("the drone does not come home (mode %d)" % f.mode)
+	return "flight"
+
+
+## The way to `to` round what stands between: a direction.
+func _free_way(f: DroneStation, to: Vector3) -> Vector3:
+	var straight := (to - f.at).normalized()
+	var far := minf(f.at.distance_to(to), 9.0)
+	var up := Vector3.UP if absf(straight.y) < 0.9 else Vector3.RIGHT
+	var right := straight.cross(up).normalized()
+	up = right.cross(straight)
+	var best := straight
+	var most := -1.0
+	for a: float in [0.0, 0.35, 0.7, 1.05, 1.4]:
+		for k in (1 if a == 0.0 else 8):
+			var side := right * cos(k * PI / 4.0) + up * sin(k * PI / 4.0)
+			var dir := straight * cos(a) + side * sin(a)
+			var end := f.at + dir * far
+			var free := f.belt.clear_way(f.at, end, 0.62)
+			for b in f._boxes:
+				if b.grow(0.7).intersects_segment(f.at, end) and not b.grow(0.7).has_point(f.at):
+					free = 0.0
+			if free >= 1.0:
+				return dir
+			if free - a * 0.3 > most:
+				most = free - a * 0.3
+				best = dir
+	return best
+
+
+## Turns the drone by moving the mouse. Returns how far off it still is.
+func _steer(f: DroneStation, dir: Vector3) -> float:
+	var dy := wrapf(atan2(-dir.x, -dir.z) - f.yaw, -PI, PI)
+	var dp := clampf(asin(clampf(dir.y, -1.0, 1.0)), -1.3, 1.3) - f.pitch
+	var e := InputEventMouseMotion.new()
+	e.position = mouse
+	e.global_position = mouse
+	e.relative = (Vector2(-dy, -dp) / DroneStation.SENSITIVITY).limit_length(70.0)
+	Input.parse_input_event(e)
+	return maxf(absf(dy), absf(dp))
+
+
+## What a drone needs, at its stand: a repair, the next pieces, a new part.
+func _tend(i: int) -> String:
+	var d := g.state.drones[i]
+	var before := JSON.stringify([d["fault"], d["missing"], d["parts"]])
+	if not await use("drone_stand" if i == 0 else "drone_dock"):
+		return ""
+	await frames(20)
+	if JSON.stringify([d["fault"], d["missing"], d["parts"]]) == before:
+		fail("nothing happens at the stand of drone %d (%s)" % [i, before])
+	say("drone %d: %s -> %s" % [i, before, JSON.stringify([d["fault"], d["missing"], d["parts"]])])
+	return "drone"
+
+
+func _buy_part(id: String) -> String:
+	if not await _open_page("trade_kiosk", TerminalScreen):
+		return ""
+	await push(button("Dron parçaları"), "the tab Dron parçaları")
+	var name_of: String = "Dron takımı" if id == "kit" else DroneData.info(id)["name"]
+	var card: Control
+	for l: Label in page().find_children("*", "Label", true, false):
+		if l.text == name_of:
+			card = l.get_parent_control().get_parent_control().get_parent_control()
+	var before := g.state.money
+	await push(button("Satın al", card), "Satın al (%s)" % id)
+	if g.state.money >= before:
+		fail("could not buy %s" % id)
+	else:
+		say("bought %s, money %d" % [id, g.state.money])
+	await shut()
+	return "part"
 
 
 func _open_page(hook: String, kind: Variant) -> bool:
@@ -1068,7 +1196,7 @@ func _pages() -> void:
 				await push(b, "the tab " + words(b))
 	await shut()
 	for hook: String in ["station_plan", "research_desk", "trade_kiosk", "storage_crates", "geode_crate", "power_unit", "machine_stand", "laser", "air_filter", "airlock_door",
-			"stone_rack", "stone_stack", "order_desk", "save_desk", "tea_rack", "crystal_reader", "drone_dock", "drift_map", "telescope"]:
+			"stone_rack", "stone_stack", "order_desk", "save_desk", "tea_rack", "crystal_reader", "drone_dock", "drone_stand", "drift_map", "telescope"]:
 		var there := false
 		for b: CollisionObject3D in g.room.find_children("*", "CollisionObject3D", true, false):
 			there = there or (b.has_meta("interact_id") and b.get_meta("interact_id") == hook and b.collision_layer != 0)

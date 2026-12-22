@@ -7,7 +7,7 @@ signal changed(key: String)
 const KEY_CAP := Vector2(100, 29)
 const KEY_HELP := "Değiştirmek için tuşa tıkla, sonra yenisine bas."
 ## Left and right column: the actions, then keys that stay as they are.
-const KEY_ROWS := [["move_forward", "move_back", "move_left", "move_right", "sprint"], ["interact", "leave_bench", "put_aside", "notebook", "view"]]
+const KEY_ROWS := [["move_forward", "move_back", "move_left", "move_right", "sprint", "drone_up", "drone_down"], ["interact", "leave_bench", "put_aside", "notebook", "view", "scan"]]
 const FIXED_ROWS := [[["1 - 8", "Alet seç"]], [["F11", "Tam ekran"], ["Esc", "Duraklat"]]]
 
 ## The piano's recording is free to use only when its maker is named here.
@@ -127,7 +127,7 @@ func _input(event: InputEvent) -> void:
 		var key := int((event as InputEventKey).physical_keycode)
 		if key == KEY_ESCAPE:
 			_ask("")
-		elif key in KeyMap.FIXED:
+		elif not KeyMap.allows(_asking, key):
 			_key_note.text = "%s tuşunun kendi işi var, başkasını seç." % KeyMap.key_name(key)
 		else:
 			var action := _asking
@@ -136,7 +136,7 @@ func _input(event: InputEvent) -> void:
 			changed.emit("keys")
 			_ask("")
 			if other != "":
-				_key_note.text = "“%s” ile “%s” tuşlarını değiş tokuş etti." % [KeyMap.CAPTIONS[action], KeyMap.CAPTIONS[other]]
+				_key_note.text = "Bu tuş “%s” içindi. Onun yeni tuşu: %s." % [KeyMap.CAPTIONS[other], KeyMap.name_of(other)]
 
 
 # --- rows --------------------------------------------------------------------------------

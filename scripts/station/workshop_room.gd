@@ -58,7 +58,7 @@ var props: HangarProps
 var light: RoomLight
 var tools: BenchTools
 var life: RoomLife
-var beam: BeamStation
+var flight: DroneStation
 var visit: VisitStage
 var sound: RoomSound
 var rooms: StationRooms
@@ -111,9 +111,9 @@ func build() -> void:
 	add_child(rooms)
 	rooms.setup(self, state)
 	if state != null:
-		beam = BeamStation.new()
-		add_child(beam)
-		beam.setup(self, state)
+		flight = DroneStation.new()
+		add_child(flight)
+		flight.setup(self, state)
 		visit = VisitStage.new()
 		add_child(visit)
 		visit.setup(self, state)
@@ -319,7 +319,7 @@ func _build_lamps() -> void:
 		"HydroPlanter": ["Grow", Color("ffc9e0"), 0.6, 1.5, Vector3(0, 1.55, 0.3)],
 		"TradeKiosk": ["Screen", Color("8fd0c8"), 0.5, 1.7, Vector3(0, 1.45, 0.75)],
 		"ResearchConsole": ["Screen", Color("8fc7d8"), 0.45, 1.6, Vector3(0, 1.25, 0.6)],
-		"BeamConsole": ["Screen", Color("86cfd8"), 0.45, 1.5, Vector3(0, 1.25, 0.15)],
+		"DroneDesk": ["Screen", Color("86cfd8"), 0.45, 1.5, Vector3(0, 1.25, 0.15)],
 		"JarShelf": ["Strip", RoomLight.LAMP_COLOUR, 0.45, 1.5, Vector3(0, 1.95, 0.45)],
 	}
 	for n: String in glow:

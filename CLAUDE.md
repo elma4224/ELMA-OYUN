@@ -43,7 +43,9 @@ Her 3D varlık ve yüzey malzemesi betikle Blender'da (4.x `bpy`) yapılır, dok
 | Oyuncunun karakteri | `tools/people/get-human.sh`, `player.py --game`, `faces.py --game` -> `tools/blender/bake_player.py` | `assets/models/people/suit.glb`, `head_*.glb` |
 | Karakterin resimleri | `tools/ui/render_looks.py` | `assets/ui/pics/look_*` |
 | Oyuncunun eli | `tools/people/hands.py` -> `build_people.py --only hand`; tutuşlar `hand_poses.py` | `assets/models/people/hand.glb` |
-| Gökyüzü, Zuva | `tools/space/build_space.py` | `assets/space` |
+| Dron, parçaları; kaidesi, el aletleri | `build_drone.py`, `build_stand.py` | `assets/models/drone` |
+| Geminin dıştan görünüşü | `build_hull.py` | `assets/models/ship` |
+| Gökyüzü, Zuva; kuşaktaki kayalar | `tools/space/build_space.py`, `build_belt.py` | `assets/space` |
 | Menü kâğıdı, simgeler | `tools/ui/build_ui_art.py` | `assets/ui` |
 | Oyunun simgesi, açılış resmi | `tools/ui/render_pictures.py --only icon_geode` -> `build_icon.py` | `assets/ui/icon.*`, `splash.png` |
 | Katalog resimleri | `tools/ui/render_pictures.py` -> `print_pictures.py` | `assets/ui/pics` |
@@ -58,7 +60,7 @@ Yeni `.glb` ya da doku gelince: `godot --headless --path . --import`, `bash tool
 ## Kod haritası
 
 - `scripts/game/` oyunun kuralları ve verisi. `GameState` tek bir oyunun her şeyini ve değiştiren her kuralı tutar (sahne bilmez, testleri hızlıdır). Veri tabloları: `ToolData`, `ResearchData`, `RoomData`, `CharacterData`, `StoryData`, `MemoryData`, `VisitData`, `Economy`; dil `ZuvaTongue`; siparişler `OrderBook`; kayıt `SaveStore` (yuva başına bir JSON, `user://`); ayarlar `GameSettings` (grafik üç düzey; `FrameWatch` yavaş bilgisayarı fark eder, oyun kendisi hafifletir); tuşlar `KeyMap` (oyuncu Ayarlar'da değiştirir: kodda `KEY_E` değil `is_action_pressed("interact")`, ekrana yazarken `KeyMap.name_of` ya da `[E]` + `KeyMap.fill`); müzik `MusicBox`; hepsini birleştiren `GameRoot`.
-- `scripts/station/` atölye ve odalar. `WorkshopRoom` hepsini kurar: `Hangar` (duvarlar), `HangarProps`, `RoomLight`, `GeodeBench` (kırma), `BenchTools` (alet rayı ve eldeki alet), `WorkshopPlayer` (yürüme, tezgâh, iki bakış), `PlayerBody` (oyuncunun karakteri: adım, bakış, kask, el hareketi), `WristScreen` (bilek ekranı, sırttaki ad), `PlayerHands` + `PlayerHand` (kendi gözünden görünen eller), `DressingStage` (kapakta ve seçim sayfasında duran karakter), `BeamStation` (çekim ışını), `VisitStage` + `Visitor` + `Airlock` (ziyaretler), `StationRooms` + `StationRoom` + `RoomSets` + `RoomDoor` (odalar), `SpaceView`, `RoomSound`.
+- `scripts/station/` atölye ve odalar. `WorkshopRoom` hepsini kurar: `Hangar` (duvarlar), `HangarProps`, `RoomLight`, `GeodeBench` (kırma), `BenchTools` (alet rayı ve eldeki alet), `WorkshopPlayer` (yürüme, tezgâh, iki bakış), `PlayerBody` (oyuncunun karakteri: adım, bakış, kask, el hareketi), `WristScreen` (bilek ekranı, sırttaki ad), `PlayerHands` + `PlayerHand` (kendi gözünden görünen eller), `DressingStage` (kapakta ve seçim sayfasında duran karakter), `DroneStation` (dronu uçurmak: iniş, uçuş, tarayıcı, kollar, dönüş; `DroneModel` dronun kendisi, `DroneStand` kaidesi, `DroneScreen` bilgisayarı, `BeltField` kayalar ve taşlar, `ShipHull` geminin dışı; göstergeler `scripts/ui/drone_hud.gd`), `VisitStage` + `Visitor` + `Airlock` (ziyaretler), `StationRooms` + `StationRoom` + `RoomSets` + `RoomDoor` (odalar), `SpaceView`, `RoomSound`.
 - `scripts/ui/` sayfalar. Her sayfa `UiScreen`'den türer, `make_sheet()` ile kâğıdını açar ve `UiKit` parçalarını kullanır.
 - `tests/` testler; `tests/run_tests.gd` çalıştırıcı; `tests/fixtures/failing/` çalıştırıcının hatayı yakaladığını deneyen kasıtlı kötü test.
 

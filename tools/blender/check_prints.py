@@ -26,7 +26,7 @@ from mathutils.bvhtree import BVHTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit as K  # noqa: E402
 
-SCRIPTS = ("build_hangar_props", "build_rooms", "build_machines", "build_tools")
+SCRIPTS = ("build_hangar_props", "build_rooms", "build_machines", "build_tools", "build_drone", "build_stand", "build_hull")
 NEAR = 0.012            # m: things farther in front are seen past (a shelf's rail, a hanging coil)
 GAP = 0.004             # m: a print this far off its surface shows a shadow line
 COVER, FLOAT = 0.10, 0.12

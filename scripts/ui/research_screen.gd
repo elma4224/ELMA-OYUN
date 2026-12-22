@@ -145,31 +145,34 @@ func pick(id: String) -> void:
 		_chart.queue_redraw()
 
 
-## What the card opens, in words.
+## What the card opens, in words: its tool, room or rule, and the drone parts
+## the terminal sells from then on.
 static func gives_text(id: String) -> String:
+	var lines: Array[String] = []
 	var g: Dictionary = ResearchData.info(id)["gives"]
 	if g.has("tool"):
-		return "Terminalde satışa çıkar: %s" % ToolData.info(g["tool"])["name"]
+		lines.append("Terminalde satışa çıkar: %s" % ToolData.info(g["tool"])["name"])
 	if g.has("room"):
-		return "Planda açılır: %s" % RoomData.info(g["room"])["name"]
+		lines.append("Planda açılır: %s" % RoomData.info(g["room"])["name"])
 	match String(g.get("flag", "")):
 		"big_tray":
-			return "Tepsiye altı taş daha sığar."
-		"strong_beam":
-			return "Çekim ışını genişler ve hızlanır."
+			lines.append("Tepsiye altı taş daha sığar.")
 		"deep_bin":
-			return "Cevher kutusuna on taş sığar."
+			lines.append("Cevher kutusuna on taş sığar.")
 		"drone_two":
-			return "Hangara ikinci bir dron gelir, tepsiyi rafa dizer."
+			lines.append("Terminale bir dron takımı daha gelir.")
 		"careful_drone":
-			return "Dronlar uğuldayan taşları da getirir."
+			lines.append("Uğuldayan taşları da getirirler.")
 		"words_1", "words_2", "words_3":
-			return "Çevirmen daha çok kelime tanır."
+			lines.append("Çevirmen daha çok kelime tanır.")
 		"tea":
-			return "Konuklarına çay verebilirsin."
+			lines.append("Konuklarına çay verebilirsin.")
 		"gate":
-			return "Eve dönüş kapısı kurulur."
-	return ""
+			lines.append("Eve dönüş kapısı kurulur.")
+	for p: String in DroneData.SHELF:
+		if DroneData.info(p)["card"] == id:
+			lines.append("Dron parçası: %s" % DroneData.info(p)["name"])
+	return "\n".join(lines)
 
 
 func _show_slip() -> void:

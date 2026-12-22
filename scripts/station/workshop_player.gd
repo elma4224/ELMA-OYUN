@@ -14,7 +14,7 @@ extends CharacterBody3D
 ## Q stands up again.
 ## One camera serves both modes, so nothing jumps. While it glides, E, Q,
 ## clicks and Space are ignored, and the geode only takes hand input in BENCH.
-## While a page, a visit or the beam has the player (set_busy), nobody walks
+## While a page, a visit or the drone has the player (set_busy), nobody walks
 ## and the mouse is free.
 
 signal mode_changed(new_mode: String)
@@ -35,7 +35,10 @@ const HINTS := {
 	"storage_crates": "Malzeme Kasası [E]",
 	"trade_kiosk": "Ticaret Terminali [E]",
 	"research_desk": "Araştırma Konsolu [E]",
-	"beam_console": "Çekim Işını [E]",
+	"drone_desk": "Dronu Uçur [E]",
+	"drone_stand": "Dron Kaidesi [E]",
+	"drone_stand_1": "Dron Kaidesi [E]",
+	"drone_stand_2": "Dron Kaidesi [E]",
 	"station_plan": "İstasyon Planı [E]",
 	"airlock_door": "Hava Kilidi (Kilitli)",
 	"power_unit": "Enerji Ünitesi [E]",
@@ -99,7 +102,7 @@ var hud: WorkshopHud
 var geode_bench: GeodeBench
 var bench_view := Transform3D.IDENTITY
 var bench_fov := 52.0
-var busy := false                    # something else has the player: a page, a visit, the beam
+var busy := false                    # something else has the player: a page, a visit, the drone
 var third := false                   # seen from behind the shoulder while walking
 var body: PlayerBody                 # the figure; without one there is only the view through its eyes
 var facing := 0.0                    # yaw the figure turns to (0 looks along +Z)

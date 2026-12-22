@@ -23,7 +23,7 @@ func _show() -> void:
 	if state.is_blocked():
 		_page.add_child(UiKit.para("Kutu dolu ve hepsi alet bekliyor. Birini kuşağa bırakırsan yeni kayaya yer açılır.", 18, UiKit.ORANGE))
 	if state.bin.is_empty() and state.on_bench.is_empty():
-		_page.add_child(UiKit.empty_note("Kutu boş", "Pencerenin önündeki çekim ışınıyla kaya yakala."))
+		_page.add_child(UiKit.empty_note("Kutu boş", "Dronla çıkıp taş topla. Kumandası sol pencerenin önünde."))
 		return
 	var sc := UiKit.scroller(0)
 	_page.add_child(sc[0])

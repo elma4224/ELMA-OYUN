@@ -257,7 +257,7 @@ func _show_geode() -> void:
 	UiKit.clear(_geode_box)
 	if not gb.has_geode():
 		_geode_box.add_child(UiKit.heading("Mat boş", 23))
-		_geode_box.add_child(_geode_tip("Çekim ışınıyla kaya yakala."))
+		_geode_box.add_child(_geode_tip("Dronla taş topla."))
 		geode.reset_size()
 		return
 	var memory := gb.shell == GeodeBench.MEMORY
@@ -356,7 +356,7 @@ func show_mode() -> void:
 	keys.visible = not bench and not room.player.busy and state.chapter() <= 1
 
 
-## Hides everything (visits, beam, menus) or brings it back.
+## Hides everything (visits, the drone, menus) or brings it back.
 func set_shown(on: bool) -> void:
 	visible = on
 

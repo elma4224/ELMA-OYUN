@@ -7,7 +7,7 @@ extends Node3D
 ##   bench     the right hand holds the tool in use, the left the chisel or
 ##             rests on the bench
 ##   gesture() a wave or an open hand for the visitors
-## While a page or the beam has the player they are out of sight.
+## While a page or the drone has the player they are out of sight.
 
 ## Camera space, right hand; the left hand mirrors it. Meant for a view of
 ## VIEW degrees.

@@ -30,7 +30,7 @@ func setup(p_room: WorkshopRoom, p_state: GameState) -> void:
 	_hum = AudioStreamPlayer.new()
 	_hum.name = "Hum"
 	_hum.bus = _bus("Ortam")
-	_hum.stream = _looped("hum")
+	_hum.stream = looped("hum")
 	_hum.volume_db = -13.0
 	add_child(_hum)
 	_creak = _spot("Creak", null, -9.0, 14.0)
@@ -39,9 +39,9 @@ func setup(p_room: WorkshopRoom, p_state: GameState) -> void:
 	_step.bus = _bus("Efekt")
 	_step.volume_db = -17.0
 	add_child(_step)
-	_laser = _spot("Laser", _looped("laser"), -80.0, 2.2)
+	_laser = _spot("Laser", looped("laser"), -80.0, 2.2)
 	_laser.position = WorkshopRoom.LASER_AT + Vector3(0, 0.8, 0)
-	_drone = _spot("DroneSound", _looped("drone"), -80.0, 3.0)
+	_drone = _spot("DroneSound", looped("drone"), -80.0, 3.0)
 	room.player.body.stepped.connect(func(_foot: String, hard: float) -> void:
 		if room.player.mode == WorkshopPlayer.WALK and not room.player.away:
 			foot(hard))
@@ -51,7 +51,7 @@ func _bus(n: String) -> StringName:
 	return StringName(n) if AudioServer.get_bus_index(n) >= 0 else &"Master"
 
 
-func _looped(n: String) -> AudioStream:
+static func looped(n: String) -> AudioStream:
 	if not ResourceLoader.exists(DIR % n):
 		return null
 	var s := load(DIR % n) as AudioStreamOggVorbis

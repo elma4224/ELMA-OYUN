@@ -110,6 +110,14 @@ func _build_floor() -> void:
 	module(self, LINES, "FloorLines", Vector3.ZERO)
 
 
+## Takes the floor tile round `at` out: the drone's lift comes up there.
+func lift_tile(at: Vector3) -> void:
+	for t in get_node("Floor").get_children():
+		if (t as Node3D).position.distance_to(at) < 0.1:
+			t.get_parent().remove_child(t)
+			t.queue_free()
+
+
 ## Wall columns from x0 to x1 (wall space) under `wall`, panels alternating plain / inset.
 func _columns(wall: Node3D, x0: float, x1: float, y := 0.0, mesh_name := "") -> void:
 	var n := int(round((x1 - x0) / GRID))
@@ -119,6 +127,16 @@ func _columns(wall: Node3D, x0: float, x1: float, y := 0.0, mesh_name := "") -> 
 		if m == "":
 			m = "WallPanelInset" if int(round((x + HALF_W) / GRID)) % 3 == 1 else "WallPanel"
 		module(wall, WALLS, m, Vector3(x, y, 0), 0.0, m)
+
+
+## Cuts the upper columns of an end wall along the slope of the vault. Inside
+## nobody sees the rest, but from the drone it would stand out of the ship.
+func _trim_gable(wall: Node3D) -> void:
+	for c: MeshInstance3D in wall.get_children().filter(func(n: Node) -> bool: return String(n.name).begins_with("WallUpper")):
+		if absf(c.position.x) > HALF_W - SLOPE_IN:
+			var out := Vector3(signf(c.position.x) * (HALL_H - WALL_H), SLOPE_IN, 0).normalized()
+			var edge := Vector3(signf(c.position.x) * HALF_W, WALL_H, 0) + out * 0.05
+			c.mesh = GlbModels.cut(c.mesh, Plane(out, edge - c.position))
 
 
 func _wall(n: String, pos: Vector3, yaw: float) -> Node3D:
@@ -144,6 +162,7 @@ func _build_walls() -> void:
 	module(win, GLASS, "PortholeGlass", Vector3(pc, 0, 0), 0.0, "PortholeGlass")
 	_columns(win, PORTHOLE.y, HALF_W)
 	_columns(win, -HALF_W, HALF_W, WALL_H, "WallUpper")
+	_trim_gable(win)
 	# airlock wall: faces -Z, wall x = -hangar x
 	var air := _wall("AirlockWall", Vector3(0, 0, DOOR_Z), 180.0)
 	var cuts := [Vector2(-HALF_W, -HALF_W)]
@@ -164,6 +183,7 @@ func _build_walls() -> void:
 		module(air, OPENINGS, "AlcoveFrame", Vector3(-c, 0, 0), 0.0, "Alcove%s" % ("L" if k == 0 else "R"))
 		_alcove(k, a)
 	_columns(air, -HALF_W, HALF_W, WALL_H, "WallUpper")
+	_trim_gable(air)
 	# long walls: wall x runs along -Z (left) / +Z (right)
 	for sx in [-1.0, 1.0]:
 		var side := _wall("SideWall%s" % ("L" if sx < 0 else "R"), Vector3(sx * HALF_W, 0, MID_Z), -90.0 * sx)
@@ -256,7 +276,7 @@ func _build_seals() -> void:
 	for z in [WIN_Z, DOOR_Z]:
 		seal(g, Vector3(0, HALL_H, z), Vector3(0, 0, -signf(z)), Vector3.DOWN, HALL_W - 2.0 * SLOPE_IN + 0.3)
 	for sx in [-1.0, 1.0]:
-		seal(g, Vector3(sx * HALF_W, WALL_H, MID_Z), Vector3(-sx, 0, 0), Vector3.DOWN, HALL_D + 0.3)
+		seal(g, Vector3(sx * HALF_W, WALL_H, MID_Z), Vector3(-sx, 0, 0), Vector3.DOWN, HALL_D, 0.6)     # narrow: the ship's skin is close there
 	for a: Vector2 in ALCOVES:
 		seal(g, Vector3(a.x, ALCOVE_H / 2.0, DOOR_Z + ALCOVE_D), Vector3(0, 0, -1), Vector3.RIGHT, ALCOVE_H + 0.2)
 		seal(g, Vector3(a.y, ALCOVE_H / 2.0, DOOR_Z + ALCOVE_D), Vector3(0, 0, -1), Vector3.LEFT, ALCOVE_H + 0.2)
@@ -264,9 +284,9 @@ func _build_seals() -> void:
 
 
 ## Closes the edge through `at` between two surfaces that face `a` and `b`.
-func seal(parent: Node3D, at: Vector3, a: Vector3, b: Vector3, length: float) -> void:
+func seal(parent: Node3D, at: Vector3, a: Vector3, b: Vector3, length: float, wide := 1.0) -> void:
 	var mi := module(parent, SEALS, "Seal", at)
-	mi.basis = Basis(b.cross(a).normalized() * -1.0, -b, a) * Basis.from_scale(Vector3(length / SEAL_LEN, 1, 1))
+	mi.basis = Basis(b.cross(a).normalized() * -1.0, -b, a) * Basis.from_scale(Vector3(length / SEAL_LEN, wide, wide))
 
 
 func _build_outside() -> void:

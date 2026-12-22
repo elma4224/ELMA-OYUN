@@ -4,7 +4,8 @@ Zuva. Everything is computed here, no outside pictures.
 
   python3 tools/space/build_space.py [--only sky,zuva] [--small]
 
-sky.png          4096 x 2048 equirectangular sky (u = 0 looks along -Z)
+sky.png          4096 x 2048 equirectangular haze (u = 0.5 looks along -Z); the
+                 stars are drawn by space_sky.gdshader
 zuva_albedo.png  the planet's skin; the bite shows its layers and the crystals
 zuva_bumps.png  normals in the planet's own space (not tangent space)
 zuva.glb         the planet's shape, radius about 1
@@ -303,37 +304,6 @@ def build_sky(small):
         c = c + hexc("e9b48a") * (0.30 * np.exp(-(s / 0.30) ** 2) + 0.12 * np.exp(-(s / 0.85) ** 2))[..., None]
         c = c + np.array([1.0, 0.93, 0.80]) * (np.exp(-(s / 0.030) ** 4) * 0.95 + 0.4 * np.exp(-(s / 0.07) ** 2))[..., None]
         out[y:y + 256] = c
-    # stars: round on the sphere, thicker in the band, a few bright ones
-    rng = np.random.default_rng(301)
-    n = 14000
-    v = rng.normal(size=(n * 3, 3))
-    v /= np.linalg.norm(v, axis=1)[:, None]
-    keep = rng.random(len(v)) < 0.25 + 0.75 * np.exp(-((v @ pole) / 0.34) ** 2)
-    v = v[keep][:n]
-    mag = rng.pareto(2.6, len(v))
-    mag = np.clip(mag / 6.0, 0.02, 1.0)
-    tints = np.array([[1.0, 0.94, 0.86], [0.86, 0.92, 1.0], [1.0, 1.0, 0.98], [1.0, 0.84, 0.72]])
-    tint = tints[rng.choice(4, len(v), p=[0.35, 0.3, 0.25, 0.1])]
-    px = w / 4096.0
-    lat = np.arcsin(v[:, 1])
-    lon = np.arctan2(-v[:, 0], -v[:, 2])                            # matches d above
-    lon = np.arctan2(v[:, 0], -v[:, 2])
-    xs = (lon / (2 * np.pi) + 0.5) * w
-    ys = (0.5 - lat / np.pi) * h
-    for x, y, m, t, la in zip(xs, ys, mag, tint, lat):
-        r = (0.75 + 2.5 * m) * px
-        sq = 1.0 / max(np.cos(la), 0.08)
-        R = r * 3.2
-        y0, y1 = int(max(0, y - R)), int(min(h, y + R + 2))
-        x0, x1 = int(x - R * sq), int(x + R * sq + 2)
-        gx = (np.arange(x0, x1) - x) / (r * sq)
-        gy = (np.arange(y0, y1) - y) / r
-        k = np.exp(-(gy[:, None] ** 2 + gx[None] ** 2))
-        if m > 0.55:                                              # a soft halo round the bright ones
-            k = np.maximum(k, 0.2 * np.exp(-(gy[:, None] ** 2 + gx[None] ** 2) / 5.0))
-        b = 0.28 + 0.72 * min(1.0, m * 1.7)
-        xi = np.arange(x0, x1) % w
-        out[y0:y1, xi] += t * (k * b)[..., None] * (1 - out[y0:y1, xi])
     png("sky.png", np.clip(out, 0.02, 0.97))
 
 

@@ -20,7 +20,7 @@ The game starts calm and hands-on; collecting, sorting and finally cracking can 
 
 Title: **Jeot Kırıcı** (game and window name; the repo and the build files keep the old "Elma Oyun" / `ElmaOyun`).
 
-The player is alone on the small survey ship **Eklips**, stuck in a belt of stones. They catch drifting rocks with a tractor beam, crack them open by hand at a workbench, keep or sell the stones and let the ship grow into a station. Purple visitors dock, look, say little. The belt is what is left of their planet Zuva; its people hid their memories in the stones when the land was taken from them. Whoever sells those stones sells somebody's memories. In the end the way home opens, and the player goes or stays. Both endings are right.
+The player is alone on the small survey ship **Eklips**, stuck in a belt of stones. They fly a small drone out between the boulders and bring rocks home, crack them open by hand at a workbench, keep or sell the stones and let the ship grow into a station. Purple visitors dock, look, say little. The belt is what is left of their planet Zuva; its people hid their memories in the stones when the land was taken from them. Whoever sells those stones sells somebody's memories. In the end the way home opens, and the player goes or stays. Both endings are right.
 
 Target length: 8-15 hours.
 
@@ -34,7 +34,7 @@ A tactile geode-cracking loop, where every tool has exactly one job, combined wi
 
 - One human, the player: a sturdy astronaut in a clean technical suit, one of four people chosen at the start with a suit colour and a typed name. Looks only, never an advantage.
 - Seen from behind the shoulder while walking, through the player's own eyes at the workbench; V switches at any time. A ground plan for docking new rooms on a grid.
-- Ways to get rocks: the tractor beam by hand, later drones. Ways to crack: by hand, very late a laser platform that is never as clean as the hand.
+- Ways to get rocks: the player flies the drone (scanner, claws, cage), mends it when it breaks, fits better parts by hand; with a pilot card drones fly by themselves. Ways to crack: by hand, very late a laser platform that is never as clean as the hand.
 - Research: 24 cards in three branches (tools, collecting, visitors) that meet in the gate home.
 - Upkeep is light: power (burn quartz) and an air filter. Nothing is lost when they run out.
 - Long sessions on a PC monitor; text is large and calm.

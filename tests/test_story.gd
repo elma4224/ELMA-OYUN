@@ -34,6 +34,8 @@ func _play(s: GameState, until := "") -> Array[String]:
 						"sold":
 							var st := s.add_stone(&"quartz")
 							s.sell([st["id"]])
+						"mended":
+							s.mend_drone(0)
 						"charged":
 							s.energy = 0.5
 							s.add_powder(1)
@@ -45,6 +47,12 @@ func _play(s: GameState, until := "") -> Array[String]:
 								for i in int(w["count"]):
 									s.stones.append({"id": 9000 + s.stones.size(), "mineral": w["mineral"], "quality": "kusursuz", "grams": 200, "polished": true, "place": "stack"})
 							s.deliver(o["id"])
+				"auto":
+					for piece: String in (s.drones[1]["missing"] as Array).duplicate():
+						s.build_piece(1, piece)
+					s.buy_part("pilot")
+					s.mount_part(1, "pilot")
+					s.set_auto(1, true)
 				"tool":
 					for id in ResearchData.ids():
 						if s.do_research(id):

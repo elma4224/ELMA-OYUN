@@ -1,6 +1,6 @@
 shader_type spatial;
-// The tractor beam: a soft cone of light with bands running back to the
-// station. UV.y runs along the cone, 0 at the far end.
+// A beam of the laser platform: a soft cone of light with bands running along
+// it. UV.y runs along the cone, 0 at the far end.
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
 uniform vec3 colour : source_color = vec3(0.62, 0.89, 0.86);

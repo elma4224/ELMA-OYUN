@@ -6,7 +6,7 @@ extends RefCounted
 
 ## Seconds a person needs, the walk there included.
 const TAKES := {
-	"sit": 5.0, "catch": 13.0, "catch_strong": 8.5, "lost": 7.0,
+	"sit": 5.0, "fly_out": 12.0, "catch": 17.0, "catch_wide": 12.5, "fly_home": 13.0, "mend": 45.0, "build_drone": 110.0, "mount": 35.0, "load": 20.0,
 	"place": 3.0, "blow": 3.2, "collect": 3.0, "tool": 2.0, "brush": 6.0, "heat": 7.0, "probe": 6.0, "drill": 5.0, "fork": 34.0,
 	"sell": 24.0, "order": 16.0, "buy": 14.0, "research": 24.0, "build": 45.0, "charge": 14.0, "clean": 16.0, "polish": 7.0, "store": 14.0,
 	"visit": 95.0, "talk": 40.0, "read_memory": 40.0, "notes": 14.0, "look_round": 45.0, "drift": 25.0,
@@ -26,6 +26,7 @@ var opened := {}                       # shell -> how many
 var moves: Array[String] = []          # where the station drifted
 var dropped := 0                       # orders given up
 var _seen := {}
+var _flew := -999.0
 
 
 func _init(seed_value := 1) -> void:
@@ -72,7 +73,7 @@ func _pass(what: String, seconds := -1.0) -> void:
 
 func _step() -> void:
 	var before := st.story_done.size()
-	if _visitor() or _upkeep() or _memories() or _orders() or _spend() or _drift() or _crack() or _catch() or _sell(true):
+	if _visitor() or _upkeep() or _drones() or _memories() or _orders() or _spend() or _drift() or _look_for_a_memory() or _crack() or _fly() or _sell(true):
 		pass
 	else:
 		idle += 5.0
@@ -199,6 +200,9 @@ func _wishes() -> Array:
 						_with_needs(id, story)
 				if not st.has_room(c[1]):
 					story.append(["room", c[1], int(RoomData.info(c[1])["price"])])
+			"auto":
+				if st.sells_part("pilot"):
+					story.append(["part", "pilot", int(DroneData.info("pilot")["price"])])
 	var rest := []
 	for id: String in ResearchData.ids():
 		if not id in st.research and (ResearchData.info(id)["needs"] as Array).all(func(n: String) -> bool: return n in st.research):
@@ -208,6 +212,11 @@ func _wishes() -> Array:
 			rest.append(["tool", id, int(ToolData.info(id)["price"])])
 	for id: String in st.buildable_rooms():
 		rest.append(["room", id, int(RoomData.info(id)["price"])])
+	for id: String in DroneData.SHELF:
+		if st.sells_part(id):
+			rest.append(["part", id, int(DroneData.info(id)["price"])])
+	if st.sells_kit():
+		rest.append(["kit", "", GameState.KIT_PRICE])
 	rest.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2])
 	var out := []
 	for w: Array in story + rest:
@@ -245,6 +254,46 @@ func _spend() -> bool:
 					if st.room_block(w[1], c) == "":
 						_pass("build")
 						return st.build_room(w[1], c)
+			"part":
+				if st.money >= int(w[2]):
+					_pass("buy")
+					return st.buy_part(w[1])
+			"kit":
+				if st.money >= int(w[2]):
+					_pass("buy")
+					return st.buy_kit()
+	return false
+
+
+## Repairs, new parts and the drones that come in a box.
+func _drones() -> bool:
+	for i in st.drones.size():
+		var d := st.drones[i]
+		if d["fault"] != "":
+			_pass("mend")
+			st.mend_drone(i)
+			_mark("mend %d" % int(st.stats["mended"]))
+			return true
+		if not (d["missing"] as Array).is_empty():
+			_pass("build_drone")
+			for p: String in (d["missing"] as Array).duplicate():
+				st.build_piece(i, p)
+			_mark("drone %d is built" % (i + 1))
+			return true
+	for id: String in st.parts:
+		# the card goes to a drone of its own, everything else first to the one the player flies
+		var order := range(st.drones.size())
+		if id == "pilot":
+			order.reverse()
+		for i: int in order:
+			if id in st.parts_for(i):
+				_pass("mount")
+				st.mount_part(i, id)
+				_mark("part  %s on %d" % [id, i + 1])
+				if id == "pilot":
+					_pass("load")
+					st.set_auto(i, true)
+				return true
 	return false
 
 
@@ -390,18 +439,38 @@ func _open(g: Dictionary) -> void:
 	st.geode_done(g)
 
 
-func _catch() -> bool:
-	if st.bin.size() >= st.bin_size():
+## Drones that fly on their own do not know the humming stones: the player
+## goes out for them.
+func _look_for_a_memory() -> bool:
+	if StoryData.next_memory(st) == "" or st.drone_count() == 0 or st.play_time - _flew < 240.0:
 		return false
-	_pass("sit")
-	while st.bin.size() < st.bin_size() and st.caller == "":
-		_pass("catch_strong" if st.has_flag("strong_beam") else "catch")
-		if rng.randf() < 0.14:
-			_pass("lost")
-			continue
-		var due := StoryData.next_memory(st)
-		if due != "" and rng.randf() < 0.22:
-			st.caught({"shell": "ani_tasi", "dusty": false, "grams": 120, "memory": due})
+	return _fly()
+
+
+## Out with the drone, home with a full cage.
+func _fly() -> bool:
+	var d := st.drones[0]
+	if st.bin_room() <= 0 or float(d["cell"]) < DroneStation.LAUNCH_CELL + 0.1:
+		return false
+	_flew = st.play_time
+	_pass("fly_out")
+	st.drone_out = true
+	var n := DroneData.numbers(d["parts"], d["fault"])
+	var got := []
+	var due := StoryData.next_memory(st)
+	while got.size() < mini(n["cage"], st.bin_room()) and float(d["cell"]) > 0.12 and st.caller == "":
+		var t: float = TAKES["catch_wide" if "wide_eye" in d["parts"] else "catch"] * rng.randf_range(0.7, 1.4) * 8.5 / float(n["speed"])
+		_pass("catch", t)
+		d["cell"] = maxf(0.0, float(d["cell"]) - t / float(n["battery"]))
+		st.wear_drone(0, DroneData.WEAR_FLYING * t + (DroneData.WEAR_BUMP if rng.randf() < 0.3 else 0.0))
+		if due != "" and rng.randf() < 0.25:
+			got.append({"shell": "ani_tasi", "dusty": false, "grams": 120, "memory": due})
+			due = ""
 		else:
-			st.caught(st.roll_geode())
+			got.append(st.roll_geode())
+		st.on_board = got.size()
+	_pass("fly_home")
+	for g: Dictionary in got:
+		st.caught(g)
+	st.landed()
 	return true

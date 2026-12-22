@@ -11,8 +11,8 @@ const STEPS := [
 	{"id": "ilk_tas", "chapter": 1, "title": "İlk taş", "goal": "Tezgâhta bir jeot kır.",
 		"text": "Motor durdu, kuşağın ortasında kaldım. Cevher kutusunda üç kaya, tezgâhta da bir çekiç var. Bunlarla başlayayım.",
 		"when": [["stat", "cracked", 1]], "gift": {}},
-	{"id": "isin", "chapter": 1, "title": "Pencereden geçen", "goal": "Çekim ışınıyla iki kaya yakala.",
-		"text": "Işın çalışıyor. Kayayı halkada tut, kendi gelir. Acele edersen kaçıyor.",
+	{"id": "isin", "chapter": 1, "title": "Pencereden geçen", "goal": "Dronla çıkıp iki taş getir.",
+		"text": "Geminin küçük bir dronu var, sağlam görünüyor. Kumandası sol pencerenin önünde. Dışarıdaki taşları onunla toplarım.",
 		"when": [["stat", "caught", 2]], "gift": {}},
 	{"id": "terminal", "chapter": 1, "title": "Duvardaki terminal", "goal": "Ticaret terminalinde üç taş sat.",
 		"text": "Terminal dün gece kendi kendine açıldı, kim açtı bilmiyorum. Taşa para veriyormuş. Birkaç tane satıp bakacağım.",
@@ -22,7 +22,10 @@ const STEPS := [
 		"when": [["stat", "charged", 1]], "gift": {}},
 	{"id": "ise_gore", "chapter": 1, "title": "İşe göre alet", "goal": "Araştırma konsolunda bir kart aç, aletini terminalden al.",
 		"text": "Çekiçle hepsi kırılıyor ama temiz çıkmıyor. Kumtaşı için ayrı, tozlu kabuk için ayrı alet lazım.",
-		"when": [["tools", "", 2]], "gift": {}},
+		"when": [["tools", "", 2]], "gift": {"fault": "jet"}},
+	{"id": "topal_dron", "chapter": 1, "title": "Topal dron", "goal": "Dronu kaidesinde tamir et.",
+		"text": "Dron yalpalıyor, motorlarından biri takılıyor galiba. Kaidenin yanında bir el kitabı asılı. Ona baka baka hallederim.",
+		"when": [["stat", "mended", 1]], "gift": {}},
 	{"id": "ugultu", "chapter": 1, "title": "Uğuldayan taş", "goal": "Toplam 12 jeot kır.",
 		"text": "Bugün kayaların arasından bir uğultu geliyor. Kulağım mı çınlıyor, cam mı titriyor, anlamadım.",
 		"when": [["stat", "cracked", 12]], "gift": {"memory_geode": "su_canlari"}},
@@ -60,7 +63,7 @@ const STEPS := [
 		"text": "Öbür taşların sesi daha kısık, çatal yetmiyor. Kristal okuyucu lazım, onu da sarsılmayan bir odaya kurmam gerek.",
 		"when": [["room", "lab", 1]], "gift": {"memory_geode": "teras"}},
 	{"id": "iyi_gunler", "chapter": 4, "title": "İyi günler", "goal": "Dört anı aç.",
-		"text": "Işın artık uğuldayan kayaları da yakalıyor. Onları kırmıyorum, çatalla açıp okuyucuya koyuyorum.",
+		"text": "Kuşakta uğuldayan taşlar da var artık. Onları kırmıyorum, çatalla açıp okuyucuya koyuyorum.",
 		"when": [["memory_open", "", 4]], "gift": {}},
 	{"id": "geri_ver", "chapter": 4, "title": "Sahibine", "goal": "Bir anıyı sahibine geri ver.",
 		"text": "Bu taş, sarı kapıyı boyayanın. Geldiğinde uzatsam alır mı acaba?",
@@ -82,8 +85,11 @@ const STEPS := [
 		"text": "Su kaynadı, gözüm kapıda. Eskiden böyle misafir beklemezdim.",
 		"when": [["visit", "sofra", 1]], "gift": {}, "visit": "sofra"},
 	{"id": "yardimci", "chapter": 5, "title": "Küçük yardımcı", "goal": "Dron hangarını kur.",
-		"text": "Ben konuklarla otururken kayalar pencerenin önünden geçip gidiyor. Onları toplayacak küçük bir dron iyi olur.",
+		"text": "Ben konuklarla otururken taşlar pencerenin önünden geçip gidiyor. Kendi başına uçan bir dron olsa onları toplar.",
 		"when": [["room", "dron", 1]], "gift": {}},
+	{"id": "otopilot", "chapter": 5, "title": "Kendi uçan dron", "goal": "Bir drona otopilot kartı tak, bilgisayardan yükle.",
+		"text": "Yeni dron parça parça bir kutuda geldi. Önce onu toplayacağım. Otopilot kartı terminalde satılıyor.",
+		"when": [["auto", "", 1]], "gift": {}},
 	{"id": "arsiv", "chapter": 5, "title": "Arşiv", "goal": "On iki anıyı aç, Arşiv kartını tamamla.",
 		"text": "Taşları sıraya dizdik. Zaleya sırayı üç kere değiştirdi, üçünde de haklıydı.",
 		"when": [["memory_open", "", 12], ["flag", "words_3", 1]], "gift": {}},
@@ -173,6 +179,8 @@ static func progress(c: Array, state: GameState) -> int:
 			return state.memories_with(["open", "given"]).size()
 		"memory_given":
 			return state.memories_with(["given"]).size()
+		"auto":
+			return state.drone_count()
 		"ending":
 			return 1 if state.ending != "" else 0
 	push_error("unknown story condition %s" % c)
@@ -193,6 +201,8 @@ static func reward(step: Dictionary, state: GameState) -> void:
 		state.add_money(int(g["money"]))
 	if g.has("memory_geode"):
 		state.add_memory_geode(g["memory_geode"])
+	if g.has("fault") and state.drones[0]["fault"] == "":
+		state.break_drone(0, g["fault"])
 
 
 ## The next memory stone the belt may bring, or "". Good days come in chapter

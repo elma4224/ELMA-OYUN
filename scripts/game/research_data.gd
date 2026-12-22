@@ -5,6 +5,7 @@ extends RefCounted
 ## lists the cards before it. `gives` is what it opens:
 ##   tool   the shop starts to sell this tool      room  the plan offers this room
 ##   flag   a rule of the game changes (GameState.has_flag)
+## A card may also bring a drone part to the terminal (DroneData.PARTS, `card`).
 ## `at` is the card's place on the chart (column 0-7, row inside the branch).
 
 const BRANCHES := {
@@ -34,20 +35,20 @@ const NODES := {
 	# --- collecting
 	"big_tray": {"branch": "collect", "at": Vector2i(0, 0), "name": "Geniş tepsi", "text": "Sekiz göz yetmiyor. Tepsiye bir kat daha çık.",
 		"cost": 30, "stones": {}, "needs": [], "gives": {"flag": "big_tray"}},
-	"strong_beam": {"branch": "collect", "at": Vector2i(1, 0), "name": "Güçlü çekim", "text": "Işının halkası genişler, kaya daha çabuk gelir.",
-		"cost": 70, "stones": {&"amethyst": 2}, "needs": ["big_tray"], "gives": {"flag": "strong_beam"}},
+	"strong_beam": {"branch": "collect", "at": Vector2i(1, 0), "name": "Uzağı görmek", "text": "Dronun gözü yalnızca yakını seçiyor. Geniş mercekle tarayıcı uzaktaki taşları da bulur.",
+		"cost": 40, "stones": {&"amethyst": 2}, "needs": ["big_tray"], "gives": {}},
 	"dust": {"branch": "collect", "at": Vector2i(1, 1), "name": "Kristal tozu", "text": "Kırıntıyı çöpe atma. Enerji ünitesi kristal tozuyla da çalışıyor.",
 		"cost": 40, "stones": {&"quartz": 2}, "needs": ["big_tray"], "gives": {"tool": "vacuum"}},
 	"deep_bin": {"branch": "collect", "at": Vector2i(2, 0), "name": "Derin kasa", "text": "Cevher kutusuna on taş sığar.",
 		"cost": 110, "stones": {&"citrine": 2}, "needs": ["strong_beam"], "gives": {"flag": "deep_bin"}},
-	"drone_bay": {"branch": "collect", "at": Vector2i(3, 0), "name": "Dron hangarı", "text": "Sen tezgâhtayken küçük bir dron taş toplar.",
+	"drone_bay": {"branch": "collect", "at": Vector2i(3, 0), "name": "Dron hangarı", "text": "Otopilot kartı takılan dron, sen tezgâhtayken de taş toplar. Yeni dronlar için bir oda gerek.",
 		"cost": 220, "stones": {&"turquoise": 2, &"malachite": 1}, "needs": ["deep_bin"], "gives": {"room": "dron"}},
 	"far_map": {"branch": "collect", "at": Vector2i(3, 1), "name": "Uzak harita", "text": "Kubbeden bakınca kuşağın katları ayırt ediliyor. İstasyonu istediğin yere sürükle.",
 		"cost": 200, "stones": {&"lapis": 1}, "needs": ["dust"], "gives": {"room": "kubbe"}},
-	"drone_two": {"branch": "collect", "at": Vector2i(4, 0), "name": "İkinci dron", "text": "Biri taş ararken öteki tepsiyi depoya taşır, türüne göre rafa dizer.",
-		"cost": 380, "stones": {&"lapis": 2, &"malachite": 2}, "needs": ["drone_bay"], "gives": {"flag": "drone_two"}},
-	"careful_drone": {"branch": "collect", "at": Vector2i(5, 1), "name": "Seçici dron", "text": "Dronlar artık anı taşlarını da tanıyor.",
-		"cost": 520, "stones": {&"ruby": 1, &"lapis": 2}, "needs": ["drone_two", "far_map"], "gives": {"flag": "careful_drone"}},
+	"drone_two": {"branch": "collect", "at": Vector2i(4, 0), "name": "Üçüncü dron", "text": "Kendi uçan iki dronun olursa biri taş ararken öteki tepsiyi depoya taşır, türüne göre rafa dizer.",
+		"cost": 260, "stones": {&"lapis": 2, &"malachite": 2}, "needs": ["drone_bay"], "gives": {"flag": "drone_two"}},
+	"careful_drone": {"branch": "collect", "at": Vector2i(5, 1), "name": "Seçici dron", "text": "Yakın göz takılan dron uğuldayan taşları da tanıyor.",
+		"cost": 420, "stones": {&"ruby": 1, &"lapis": 2}, "needs": ["drone_two", "far_map"], "gives": {"flag": "careful_drone"}},
 	# --- visitors
 	"word_book": {"branch": "visitors", "at": Vector2i(0, 0), "name": "Kelime defteri", "text": "Hep aynı sesleri kullanıyorlar. Yazarsan ne dediklerini çözebilirsin.",
 		"cost": 30, "stones": {}, "needs": [], "gives": {"flag": "words_1"}},
@@ -64,7 +65,7 @@ const NODES := {
 	"archive": {"branch": "visitors", "at": Vector2i(5, 0), "name": "Arşiv", "text": "Anıları sıraya koyunca Zuva'da ne olduğu anlaşılıyor.",
 		"cost": 480, "stones": {&"ruby": 1, &"lapis": 2, &"amethyst": 4}, "needs": ["reader", "tea"], "gives": {"flag": "words_3"}},
 	"gate": {"branch": "visitors", "at": Vector2i(7, 0), "name": "Eve dönüş kapısı", "text": "Şimdiye kadar öğrendiklerinle eve bir kapı açabilirsin.",
-		"cost": 1500, "stones": {&"ruby": 3, &"lapis": 4, &"malachite": 4}, "needs": ["laser", "careful_drone", "archive"], "gives": {"flag": "gate"}},
+		"cost": 1300, "stones": {&"ruby": 3, &"lapis": 4, &"malachite": 4}, "needs": ["laser", "careful_drone", "archive"], "gives": {"flag": "gate"}},
 }
 
 

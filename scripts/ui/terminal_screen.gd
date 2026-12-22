@@ -1,7 +1,7 @@
 class_name TerminalScreen
 extends UiScreen
-## The trade terminal on the wall: stones for sale, the visitors' orders and
-## the tools whose research card is open.
+## The trade terminal on the wall: stones for sale, the visitors' orders, and
+## the tools and drone parts whose research card is open.
 
 var state: GameState
 var basket := {}                       # group key -> how many go on the slip
@@ -21,7 +21,7 @@ func setup(p_state: GameState, first := "sell") -> void:
 	_page = UiKit.column(12)
 	_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(_page)
-	make_tabs([["sell", "Taş sat"], ["orders", "Siparişler"], ["tools", "Aletler"]], show_page)
+	make_tabs([["sell", "Taş sat"], ["orders", "Siparişler"], ["tools", "Aletler"], ["parts", "Dron parçaları"]], show_page)
 	pick_tab(first)
 	show_page(first)
 
@@ -41,6 +41,8 @@ func show_page(id: String) -> void:
 			_orders_page()
 		"tools":
 			_tools_page()
+		"parts":
+			_parts_page()
 
 
 # --- selling ---------------------------------------------------------------------------
@@ -309,7 +311,8 @@ func _drop(o: Dictionary) -> void:
 
 # --- tools -------------------------------------------------------------------------------
 
-func _tools_page() -> void:
+## Three cards to a line, scrolled when there are more than fit.
+func _grid() -> GridContainer:
 	var sc := UiKit.scroller(14)
 	_page.add_child(sc[0])
 	var grid := GridContainer.new()
@@ -317,6 +320,11 @@ func _tools_page() -> void:
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
 	(sc[1] as VBoxContainer).add_child(grid)
+	return grid
+
+
+func _tools_page() -> void:
+	var grid := _grid()
 	var ids := ToolData.TOOLS.keys()
 	ids.sort_custom(func(a: String, b: String) -> bool: return _tool_rank(a) < _tool_rank(b))
 	for id: String in ids:
@@ -332,17 +340,33 @@ func _tool_rank(id: String) -> int:
 	return i + (0 if state.sells_tool(id) else (300 if state.has_tool(id) else 100))
 
 
-func _tool_card(id: String) -> Control:
-	var d := ToolData.info(id)
+## The upper half of a card: the picture (pale while its card is closed), the
+## name and what it is for.
+func _card_top(pic: String, title: String, text: String, open: bool) -> VBoxContainer:
 	var v := UiKit.column(6)
 	var top := UiKit.row(10)
-	var tex := UiKit.pic("tool_" + id)
+	var tex := UiKit.pic(pic)
 	if tex != null:
-		top.add_child(UiKit.image(tex, 92, Color.WHITE if state.has_tool(id) or state.sells_tool(id) else Color(1, 1, 1, 0.45)))
-	var names := UiKit.column(2, [UiKit.para(d["name"], 21, UiKit.INK, UiKit.STRONG), UiKit.para(d["job"], 16, UiKit.INK_SOFT)])
-	top.add_child(UiKit.grow(names))
+		top.add_child(UiKit.image(tex, 92, Color.WHITE if open else Color(1, 1, 1, 0.45)))
+	top.add_child(UiKit.grow(UiKit.column(2, [UiKit.para(title, 21, UiKit.INK, UiKit.STRONG), UiKit.para(text, 16, UiKit.INK_SOFT)])))
 	v.add_child(top)
 	v.add_child(UiKit.gap())
+	return v
+
+
+func _card(v: Control) -> Control:
+	var card := UiKit.boxed(UiKit.card_box(Vector2(16, 12)), v)
+	card.custom_minimum_size = Vector2(340, 168)
+	return UiKit.grow(card)
+
+
+static func _needs_card(card: String) -> Control:
+	return UiKit.row(6, [UiKit.mark("lock", 18, UiKit.INK_SOFT), UiKit.text("Araştırma: %s" % card, 17, UiKit.INK_SOFT)])
+
+
+func _tool_card(id: String) -> Control:
+	var d := ToolData.info(id)
+	var v := _card_top("tool_" + id, d["name"], d["job"], state.has_tool(id) or state.sells_tool(id))
 	if state.has_tool(id):
 		v.add_child(UiKit.row(6, [UiKit.gap(), UiKit.stamp("Sende var", UiKit.GREEN, -4.0, 18)]))
 	elif state.sells_tool(id):
@@ -354,13 +378,57 @@ func _tool_card(id: String) -> Control:
 		for r in ResearchData.NODES:
 			if (ResearchData.NODES[r]["gives"] as Dictionary).get("tool", "") == id:
 				need = ResearchData.NODES[r]["name"]
-		v.add_child(UiKit.row(6, [UiKit.mark("lock", 18, UiKit.INK_SOFT), UiKit.text("Araştırma: %s" % need, 17, UiKit.INK_SOFT)]))
-	var card := UiKit.boxed(UiKit.card_box(Vector2(16, 12)), v)
-	card.custom_minimum_size = Vector2(340, 168)
-	return UiKit.grow(card)
+		v.add_child(_needs_card(need))
+	return _card(v)
 
 
 func _buy(id: String) -> void:
 	if state.buy_tool(id):
 		UiSounds.play("coin")
 	show_page("tools")
+
+
+# --- drone parts ---------------------------------------------------------------------------
+
+func _parts_page() -> void:
+	var grid := _grid()
+	if state.sells_kit():
+		var v := _card_top("drone_kit", "Dron takımı", "Dokuz parça, bir kutuda. Boş kaidenin yanına gelir, sen toplarsın.", true)
+		v.add_child(_price_row(GameState.KIT_PRICE, func() -> void: _buy_part("kit")))
+		grid.add_child(_card(v))
+	var ids: Array = DroneData.SHELF.duplicate()
+	ids.sort_custom(func(a: String, b: String) -> bool: return _part_rank(a) < _part_rank(b))
+	for id: String in ids:
+		grid.add_child(_part_card(id))
+
+
+func _part_rank(id: String) -> int:
+	return DroneData.SHELF.find(id) + (0 if state.sells_part(id) else (300 if state.part_wanted(id) <= 0 else 100))
+
+
+func _price_row(price: int, on_buy: Callable) -> Control:
+	var b := UiKit.button("Satın al", on_buy)
+	b.disabled = state.money < price
+	return UiKit.row(8, [UiKit.money(price, 23), UiKit.gap(), b])
+
+
+func _part_card(id: String) -> Control:
+	var d := DroneData.info(id)
+	var open: bool = d["card"] in state.research
+	var v := _card_top("drone_" + id, d["name"], d["text"], open)
+	var waits := state.parts.count(id)
+	if waits > 0:
+		v.add_child(UiKit.text("%s Dronun kaidesinde tak." % ("Kutuda duruyor." if waits == 1 else "Kutuda %d tane var." % waits), 17, UiKit.GREEN))
+	if state.sells_part(id):
+		v.add_child(_price_row(int(d["price"]), func() -> void: _buy_part(id)))
+	elif not open:
+		v.add_child(_needs_card(ResearchData.info(d["card"])["name"]))
+	elif waits == 0:
+		v.add_child(UiKit.row(6, [UiKit.gap(), UiKit.stamp("Takılı", UiKit.GREEN, -4.0, 18)]))
+	return _card(v)
+
+
+func _buy_part(id: String) -> void:
+	if state.buy_kit() if id == "kit" else state.buy_part(id):
+		UiSounds.play("coin")
+	show_page("parts")
