@@ -209,6 +209,36 @@ func test_the_geode_slip_fits_what_it_says() -> bool:
 	return ok
 
 
+## Once the shell is off, the card says what to watch out for with this crystal.
+func test_the_geode_slip_tells_the_crystals_habits() -> bool:
+	var g := _game()
+	await _tree().process_frame
+	g.start(GameRoot.fresh(5))
+	var gb := g.room.geode_bench
+	gb.instant = true
+	g.room.player.enter_mode(WorkshopPlayer.BENCH)
+	g.hud.show_mode()
+	for i in 24:
+		if not gb.fine.is_open():
+			gb.press()
+	var ok := _check(gb.fine.is_open(), "the stone does not open")
+	var told := 0
+	for id: StringName in Minerals.DATA:
+		gb.mineral = id
+		g.hud._show_geode()
+		await _tree().process_frame
+		var said := ""
+		for l: Label in g.hud.geode.find_children("*", "Label", true, false):
+			said += l.text + "|"
+		var habits := Minerals.habits(id)
+		told += mini(1, habits.size())
+		ok = _check(habits.is_empty() or said.contains(habits[0]), "%s: the card does not say %s (%s)" % [id, habits, said]) and ok
+		ok = _check(g.hud.geode.size.y <= 330.0, "%s: the card is %s" % [id, g.hud.geode.size]) and ok
+	ok = _check(told > 10, "only %d crystals have habits" % told) and ok
+	_end(g)
+	return ok
+
+
 func test_settings_file_keeps_what_was_chosen() -> bool:
 	GameSettings.file = "user://test_ayarlar_%d.cfg" % OS.get_process_id()
 	GameSettings.load_file()

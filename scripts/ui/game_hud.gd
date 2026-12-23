@@ -323,6 +323,10 @@ func _show_geode() -> void:
 		tip = "Toz deseni örtüyor."
 	elif gb.covered(ShellCover.ICE) > GeodeBench.ICE_BLOCKS:
 		tip = "Buzlu. Keski kayar." if gb.workable() else "Buzlu. Isı tabancası lazım."
+	elif inside:
+		var habits := Minerals.habits(gb.mineral)            # what to watch out for with this one
+		if not habits.is_empty():
+			tip = habits[0] + ("" if habits.size() < 2 else ", " + habits[1].to_lower()) + "."
 	if tip != "":
 		_geode_box.add_child(_geode_tip(tip))
 	if not memory:

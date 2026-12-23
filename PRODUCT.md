@@ -20,9 +20,9 @@ The game starts calm and hands-on; collecting, sorting and finally cracking can 
 
 Title: **Jeot Kırıcı** (game and window name; the repo and the build files keep the old "Elma Oyun" / `ElmaOyun`).
 
-The player is alone on the small survey ship **Eklips**, stuck in a belt of stones. They fly a small drone out between the boulders and bring rocks home, crack them open by hand at a workbench, keep or sell the stones and let the ship grow into a station. Purple visitors dock, look, say little. The belt is what is left of their planet Zuva; its people hid their memories in the stones when the land was taken from them. Whoever sells those stones sells somebody's memories. In the end the way home opens, and the player goes or stays. Both endings are right.
+The player is alone on the small survey ship **Eklips**, which is struck by a stone and comes down on a small moon inside a belt of stones (a 49-second opening film shows it). They fly a small drone out between the boulders and bring rocks home, split them, dig the crystal out and clean it by hand at a workbench, keep or sell the stones and let the ship grow into a station. Purple visitors dock, look, say little. The belt is what is left of their planet Zuva; its people hid their memories in the stones when the land was taken from them. Whoever sells those stones sells somebody's memories. In the end the way home opens, and the player goes or stays. Both endings are right.
 
-Target length: 8-15 hours.
+Target length: 20-25 hours.
 
 The full design, with the owner's decisions marked, is `docs/oyun-plani.md` (Turkish).
 

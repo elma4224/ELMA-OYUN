@@ -169,7 +169,7 @@ def shoot(name, spec, out, size):
     nt.nodes.clear()
     rl = nt.nodes.new("CompositorNodeRLayers")
     fo = nt.nodes.new("CompositorNodeOutputFile")
-    fo.base_path = os.path.join(out, "_tmp")
+    fo.base_path = os.path.join(out, "_tmp%d" % os.getpid())
     fo.format.file_format = "OPEN_EXR"
     fo.format.color_depth = "16"
     fo.format.color_mode = "RGBA"
@@ -181,7 +181,7 @@ def shoot(name, spec, out, size):
     bpy.ops.render.render(write_still=False)
     data = {}
     for s in ("Alpha", "Normal", "Depth", "DiffCol", "AO", "GlossCol", "Emit"):
-        f = os.path.join(out, "_tmp", s + "0001.exr")
+        f = os.path.join(out, "_tmp%d" % os.getpid(), s + "0001.exr")
         img = bpy.data.images.load(f)
         a = np.empty(size * size * 4, np.float32)
         img.pixels.foreach_get(a)

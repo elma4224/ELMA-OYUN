@@ -1,6 +1,6 @@
 # ELMA-OYUN
 
-Godot 4.8 ile yapılan **Jeot Kırıcı** oyunu. Küçük gemin Eklips bir taş kuşağında kaldı. Dronunu kayaların arasında uçurup taşları kendin toplar, tezgâhta elle kırar, içinden çıkanları saklar ya da satarsın. Sonra mor tenli yabancılar hava kilidine yanaşır. (Repo ve indirme dosyalarının adı eski "Elma Oyun" adıyla kalıyor.)
+Godot 4.8 ile yapılan **Jeot Kırıcı** oyunu. Küçük gemin Eklips, dağılmış bir gezegenin taş kuşağında vurulup bir uyduya düştü. Dronunu kayaların arasında uçurup taşları kendin toplarsın. Tezgâhta yarar, içindeki kristali kazıp çıkarır, temizlersin. İster sakla ister sat. Sonra mor tenli yabancılar hava kilidine yanaşır. (Repo ve indirme dosyalarının adı eski "Elma Oyun" adıyla kalıyor.)
 
 ## Oyunu indir
 
@@ -34,11 +34,23 @@ Oyun tam ekran açılır; `F11` pencereye alır. İlk açılış, ekran kartı h
 | `V` | bakışı değiştir: karakterin arkasından ya da kendi gözünden |
 | `Q` | tezgâhtan kalk; uçarken dronu eve çağır |
 | `1`–`8` ya da fare tekerleği | tezgâhta alet değiştir |
-| Sol tık | vur; dokunarak kullanılan aletlerde basılı tut |
+| Sol tık | tezgâhta, kısa: kabuğu dinle |
+| Sol tık (basılı tut, bırak) | vur; ne kadar tutarsan o kadar sert |
 | `R` | mattaki taşı kenara koy (uygun alet yoksa) |
 | `J` | defter |
 | `F11` | tam ekran ya da pencere |
 | `Esc` | duraklat |
+
+Kabuk açılınca:
+
+| Tuş | Ne yapar |
+|---|---|
+| Sol tık (basılı tut) | elindeki aletle kazı, sonra fırçala |
+| `A` `D` | taşı çevir |
+| `4` | kristal gevşeyince kıskaç |
+| Sağ tık | kristali elinde çevir |
+| `Boşluk` | su sık |
+| `E` | kristali olduğu gibi bırak |
 
 Dronu uçururken:
 
