@@ -1,6 +1,6 @@
 """Sounds of the game, built from recordings (metal, wood, stone, skin) and a
 little shaped noise for paper and air. Usage: sfx.py <assets/audio> [group ...]
-groups: ui bench room drone jets voice"""
+groups: ui bench fine room drone jets voice"""
 import os
 import re
 import subprocess
@@ -222,6 +222,47 @@ def bench():
     return out
 
 
+# --- listening to the rock, digging the crystal out, cleaning it ------------------------------------
+
+def fine():
+    r = rng(83)
+    out = {}
+    ring = lambda s, g=1.0: lay(0.75, (0, 0.62 * g, rec(WOOD + "claves_mf", 0.10, -7 + s, 400, 5200)), (0.001, 1.0 * g, rec(V1 + "varMetal/various/agogoBell2_mp_1", 0.7, -9 + s, 500, 5200, b=0.55)), (0, 0.30 * g, rec(PC + "LogDrumHi_MedM_v1_rr1_Sum", 0.22, 4 + s, 200, 3000)))
+    for i in range(3):
+        d = (0, 0.5, -0.6)[i]
+        # solid rock swallows the tap, a hollow one answers
+        out["knock_dull_%d" % (i + 1)] = (lay(0.16, (0, 1.0, rec(PC + "Conga-Tap1_v1_rr%d_Sum" % (1 + i % 2), 0.10, -9 + d, 60, 1100)), (0, 0.45, rec(M1 + "metal_hit11", 0.06, 3 + d, 300, 3000)), (0.001, 0.30, rec(M1 + "brick_scrape", 0.05, -3 + d, 200, 1800, start=0.3))), -9)
+        out["knock_ring_%d" % (i + 1)] = (room(ring(d), 0.10, 0.7, 0.3), -8)
+        out["snap_%d" % (i + 1)] = (lay(0.12, (0, 1.0, rec(M1 + "glass_break%d" % (3 + i), 0.05, -9 + 2 * d, 700, 5200)), (0.002, 0.6, crackle(0.10, 160, r, 900, 5200) * np.linspace(1, 0, int(0.10 * SR))[:, None])), -13)
+        out["skip_%d" % (i + 1)] = (lay(0.22, (0, 1.0, rec(M1 + "metal_hit%d" % (11, 13, 14)[i], 0.16, 5 + d, 700, 6000)), (0.018, 0.35, rec(M1 + "metal_hit11", 0.10, 8 + d, 900, 7000))), -12)
+    out["grip"] = (lay(0.14, (0, 0.8, rec(M1 + "metal_hit11", 0.08, 11, 900, 7000)), (0.01, 0.8, rec(SKIN + "EthnicLargeHand_hit_ppp_1", 0.10, 9, 90, 1200))), -10)
+    out["creak"] = (lay(0.45, (0, 0.8, rec(WOOD + "guiro_short", 0.40, -14, 120, 2200)), (0.05, 0.4, rec(M1 + "brick_scrape2", 0.34, -6, 150, 1800, a=0.05))), -9)
+    out["come"] = (room(lay(0.95, (0, 0.9, rec(SKIN + "EthnicLargeHand_hit_mp_1", 0.16, 6, 70, 1200)), (0.0, 0.55, rec(M1 + "brick_scrape", 0.26, -1, 200, 3600, start=0.1)), (0.06, 0.8, ring(3, 0.8)), (0.10, 0.35, crackle(0.55, 60, r, 900, 6000) * np.linspace(1, 0, int(0.55 * SR))[:, None])), 0.12, 0.8, 0.35), -5)
+    out["break"] = (room(lay(1.2, (0, 1.0, rec(M1 + "glass_break6", 0.55, -5, 200, 7000, b=0.35)), (0, 0.7, rec(M1 + "glass_break3", 0.20, -12, 150, 4200)), (0.0, 0.7, rec(SKIN + "EthnicLargeHand_hit_mp_3", 0.22, 3, 60, 800)), (0.12, 0.35, crackle(0.8, 45, r, 1500, 8000) * np.linspace(1, 0, int(0.8 * SR))[:, None])), 0.12, 0.8, 0.35), -4)
+    for i in range(2):
+        out["spray_%d" % (i + 1)] = (lay(0.34, (0, 0.35, rec(WOOD + "wood_click_pp_%d" % (1 + i), 0.05, 3, 300, 4000)), (0.012, 1.0, noise(0.27, 2200, 9500, r, ((0, 0), (0.10, 1), (0.45, 0.75), (1, 0)))), (0.02, 0.35, noise(0.22, 500, 2200, r, ((0, 0), (0.2, 1), (1, 0))))), -10)
+    # loops: what the edge does in each kind of rock, then the other hands' work
+    n = 2.0
+    dur = n + 0.6
+    flow = lambda lo, hi, slow=0.35: noise(dur, lo, hi, r, ((0, 1), (1, 1))) * (1 - slow + slow * (ndimage.gaussian_filter1d(r.normal(0, 1, int(dur * SR)), 1500)[:, None] * 50).clip(-1, 1)).astype(np.float32)
+    rough = lambda s, lo, hi: np.concatenate([rec(M1 + "brick_scrape", 0.7, s + d, lo, hi, start=0.05 + 0.1 * k, a=0.08, b=0.12) for k, d in enumerate((0, 0.8, -0.6, 0.3, -0.2))])[:int(dur * SR)]
+    fit = lambda x: np.pad(x, ((0, max(0, int(dur * SR) - len(x))), (0, 0)))[:int(dur * SR)]
+    out["loop_peel"] = (looped((flow(250, 1900) * 0.75 + fit(rough(-7, 150, 1800)) * 0.45).astype(np.float32)), -12)
+    out["loop_grain"] = (looped((flow(1500, 7500) * 0.8 + crackle(dur, 420, r, 1800, 8000) * 0.6).astype(np.float32)), -13)
+    out["loop_sheet"] = (looped((fit(rough(-1, 500, 5200)) * 0.7 + crackle(dur, 130, r, 900, 5200) * 0.8).astype(np.float32)), -12)
+    out["loop_dust"] = (looped((fit(rough(4, 900, 7000)) * 0.85 + flow(1500, 6000) * 0.35).astype(np.float32)), -13)
+    saw = tone(dur, 96, 96, tuple(0.9 / (k + 1) for k in range(14)), ((0, 1), (1, 1)), 0.004)
+    out["loop_airpen"] = (looped((cut(saw, 180, 5200) * 0.5 + flow(2500, 9000, 0.1) * 0.28 + crackle(dur, 95, r, 700, 4200) * 0.45).astype(np.float32)), -11)
+    squeal = tone(dur, 2350, 2350, (0.6, 0.25, 0.1), ((0, 1), (1, 1)), 0.03)
+    out["loop_squeak"] = (looped((squeal * (0.55 + 0.45 * (ndimage.gaussian_filter1d(r.normal(0, 1, int(dur * SR)), 700)[:, None] * 40).clip(-1, 1)) * 0.5 + fit(rough(9, 1500, 8000)) * 0.4).astype(np.float32)), -15)
+    teeth = lambda lo, hi: lay(dur, *[(0.13 * i, 0.75 + 0.2 * (i % 2), noise(0.16, lo + 300 * (i % 2), hi, r, ((0, 0), (0.4, 1), (0.7, 0.7), (1, 0)))) for i in range(int(dur / 0.13))])
+    out["loop_teeth"] = (looped(teeth(1700, 7500)), -13)
+    out["loop_wet"] = (looped((teeth(700, 4200) * 0.85 + fit(np.concatenate([rec(M1 + "bubbles2", 1.4, 5, 300, 3000, a=0.1, b=0.3, whole=True)] * 2)) * 0.18).astype(np.float32)), -13)
+    whirr = tone(dur, 118, 118, (0.8, 0.5, 0.28, 0.16, 0.08), ((0, 1), (1, 1)), 0.006)
+    out["loop_turn"] = (looped((whirr * 0.7 + flow(250, 1500, 0.15) * 0.18).astype(np.float32)), -20)
+    return out
+
+
 # --- the room --------------------------------------------------------------------------------------
 
 def roomy():
@@ -348,7 +389,7 @@ def voice():
     return out
 
 
-GROUPS = {"ui": ("ui", ui, 5), "bench": ("bench", bench, 5), "room": ("room", roomy, 4), "drone": ("ui", drone, 5), "jets": ("room", loops, 5), "voice": ("voice", voice, 5)}
+GROUPS = {"ui": ("ui", ui, 5), "bench": ("bench", bench, 5), "fine": ("bench", fine, 5), "room": ("room", roomy, 4), "drone": ("ui", drone, 5), "jets": ("room", loops, 5), "voice": ("voice", voice, 5)}
 
 
 def save(path, x, peak_db, q):

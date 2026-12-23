@@ -16,6 +16,8 @@ extends Node3D
 const VIEW := 68.0
 const ELBOW := Vector3(0.31, -0.52, 0.16)
 const ELBOW_BENCH := Vector3(0.56, -0.62, -0.06)
+const ELBOW_BLOW := Vector3(0.62, 0.10, -0.12)     # leaning in to split: up at the side, or the arms would hide the stone
+const ELBOW_HOLD := Vector3(0.66, -0.06, -0.24)
 const STAND_AT := Vector3(0.262, -0.300, -0.405)
 const STAND_TURN := Vector3(15.0, 9.0, -58.0)           # degrees
 const LEFT_OFF := Vector3(0.010, -0.014, 0.012)         # no two hands hang alike
@@ -37,6 +39,7 @@ const ELBOW_READ := Vector3(0.44, -0.24, -0.26)
 const REST := Vector3(-0.330, 0.058, 0.255)             # left wrist on the bench (above the mat)
 const REST_TURN := Vector3(0.0, -24.0, 8.0)
 const CATCH_TIME := 0.14
+const LIFT_TIME := 0.45                  # the elbows go up while the player leans in
 const FOLLOW := 13.0                                     # how fast a free hand gets where it wants (1/s)
 
 var player: WorkshopPlayer
@@ -47,7 +50,7 @@ var left: PlayerHand
 var work: DroneWork                       # the repair stand
 var hold: StoneHold                       # looking at a stone
 
-var _grips := {}                          # hand -> {"node", "id", "catch", "from"}
+var _grips := {}                          # hand -> {"node", "grip", "catch", "from"}
 var _pins := {}                           # hand -> Pin on the held tool
 var _seated := false
 var _lent := false                        # DroneWork or StoneHold has the hands
@@ -59,6 +62,7 @@ var _still := 0.0                         # seconds without a step
 var _sway := Vector2.ZERO
 var _last_look := Vector2.ZERO
 var _clock := 0.0
+var _lifted := 0.0                       # how far the elbows are up (0..1)
 
 
 ## Rides on a held tool and tells the hand at once when the tool moves (the
@@ -234,6 +238,10 @@ func _drift(h: PlayerHand, want: Transform3D, delta: float, hurry := 1.0) -> voi
 
 func _at_bench(delta: float) -> void:
 	_still = 0.0
+	_lifted = move_toward(_lifted, 1.0 if gb.leaning() == "split" and not tools.is_touch() else 0.0, delta / LIFT_TIME)
+	if gb.fine.is_open():
+		gb.fine.place_hands(self, delta)
+		return
 	if tools.is_touch():
 		_hold(right, tools.nodes[tools.held], tools.held, delta)
 		_let_go(left)
@@ -251,17 +259,22 @@ func _at_bench(delta: float) -> void:
 ## The hand waits open where the tool will arrive, then closes round it and
 ## goes wherever the tool goes.
 func _hold(h: PlayerHand, node: Node3D, id: String, delta: float) -> void:
-	var g: Array = BenchTools.GRIPS[id]
+	hold_node(h, node, BenchTools.GRIPS[id], tools.is_flying(node), gb.global_transform * tools.place_of(node), delta)
+
+
+## The same for any tool: how it is held (BenchTools.GRIPS), whether it is still
+## on its way, and the place it will arrive at (world).
+func hold_node(h: PlayerHand, node: Node3D, g: Array, flying: bool, place: Transform3D, delta: float) -> void:
 	var now: Dictionary = _grips.get(h, {})
 	if now.get("node") != node:
 		_let_go(h)
-		if tools.is_flying(node):
+		if flying:
 			h.set_pose("open")
-			var want := _grip_place(h, g, gb.global_transform * tools.place_of(node))
+			var want := _grip_place(h, g, place)
 			_drift(h, global_transform.affine_inverse() * want, delta)
 			h.aim_arm(_elbow(h))
 			return
-		now = {"node": node, "id": id, "catch": 0.0, "from": h.global_transform}
+		now = {"node": node, "grip": g, "catch": 0.0, "from": h.global_transform}
 		_grips[h] = now
 		var pin := Pin.new()
 		pin.name = "HandPin"
@@ -283,7 +296,7 @@ func _let_go(h: PlayerHand) -> void:
 
 
 func _elbow(h: PlayerHand) -> Vector3:
-	return global_transform * _mirror(ELBOW_BENCH, h.left)
+	return global_transform * _mirror(ELBOW_BENCH.lerp(ELBOW_HOLD if h.left else ELBOW_BLOW, smoothstep(0.0, 1.0, _lifted)), h.left)
 
 
 func _grip_place(h: PlayerHand, g: Array, tool: Transform3D) -> Transform3D:
@@ -295,7 +308,7 @@ func _follow(h: PlayerHand) -> void:
 		return
 	var g: Dictionary = _grips[h]
 	var node: Node3D = g["node"]
-	var want := _grip_place(h, BenchTools.GRIPS[g["id"]], node.global_transform)
+	var want := _grip_place(h, g["grip"], node.global_transform)
 	var k: float = smoothstep(0.0, 1.0, g["catch"])
 	h.global_transform = want if k >= 1.0 else (g["from"] as Transform3D).interpolate_with(want, k)
 	h.aim_arm(_elbow(h))

@@ -174,15 +174,15 @@ func test_hands_hold_the_tools_at_the_bench_and_follow_the_blow() -> bool:
 	# a blow moves the tools without the hands being asked
 	var dir := GeodeBench._dir(Vector2(20, 35))
 	var surf := gb._surface(gb.active, dir)
-	var plan := gb._plan(gb.active, {"sweet": true, "dir": dir, "p": surf[0], "n": surf[1]})
-	for at: String in ["windup", "strike", "lift"]:
-		gb.hammer.transform = plan[at]
+	var plan := gb.plan(gb.active, {"dir": dir, "p": surf[0], "n": surf[1]})
+	for at: float in [0.0, SplitWork.LOW_DEG, SplitWork.HIGH_DEG]:
+		gb.hammer.transform = GeodeBench.swung(plan, at)
 		gb.chisel.transform = plan["hold"]
 		for pin: Node3D in room.hands._pins.values():
 			pin.force_update_transform()
 		for pair: Array in [[room.hands.right, gb.hammer, "hammer"], [room.hands.left, gb.chisel, "chisel"]]:
 			var e := _grip_error(pair[0], pair[1], pair[2])
-			ok = _check(e.x < 0.001 and e.y < 0.5, "%s at %s: %.4f m, %.1f deg" % [pair[2], at, e.x, e.y]) and ok
+			ok = _check(e.x < 0.001 and e.y < 0.5, "%s at %d deg: %.4f m, %.1f deg" % [pair[2], at, e.x, e.y]) and ok
 	# standing up they go to the belt
 	gb.hammer.transform = gb._hammer_rest
 	gb.chisel.transform = gb._chisel_rest

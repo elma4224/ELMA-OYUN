@@ -21,6 +21,7 @@ const MAT_POS := Vector2(-0.02, 0.06)
 const POSTER_POS := Vector2(-0.765, -0.2)  # crack guide clamp on the left bench edge (x, z)
 const SPECIMEN_SIZE := 0.036
 const ACTIVE_SLOT := Vector3(-0.04, 0.0, 0.03)  # the geode being cracked, on the mat
+const SAMPLE_SLOTS := [Vector3(0.200, 0.0, 0.205), Vector3(0.290, 0.0, 0.220), Vector3(0.232, 0.0, 0.128), Vector3(0.316, 0.0, 0.140)]
 const QUEUE_SLOTS := [Vector3(0.1, 0.0, -0.3), Vector3(0.24, 0.0, -0.3), Vector3(0.38, 0.0, -0.3)]
 
 ## BENCH camera: position, the point it looks at, vertical field of view.
@@ -167,11 +168,11 @@ func _build_desk_props() -> void:
 	left.name = "GeodeAmethyst"
 	var right := place(BenchProps.geode_half(0.08, 8, &"quartz"), Vector3(-0.1, top, -0.29), top, -25.0, 32.0)
 	right.name = "GeodeQuartz"
-	# sample row in front of the mat
+	# samples on the right front corner of the mat, out of the way of the work
 	var row := [&"citrine", &"rose_quartz", &"ruby", &"turquoise"]
 	for i in row.size():
 		var sp := Minerals.specimen(row[i], SPECIMEN_SIZE, 30 + i)
-		samples.append(place(sp, Vector3(-0.14 + i * 0.12, top, 0.185), mat_top, -20.0 + i * 25.0))
+		samples.append(place(sp, SAMPLE_SLOTS[i] + Vector3(0, top, 0), mat_top, -20.0 + i * 25.0))
 	var hammer := place(BenchProps.hammer(), Vector3(0.53, top, 0.12), top, -60.0)
 	tray = place(BenchProps.sorting_tray(4, state == null), Vector3(-0.56, top, -0.17), top, 4.0)
 	# the geode on the mat and the closed ones waiting behind it
@@ -183,6 +184,7 @@ func _build_desk_props() -> void:
 		geode_bench.tray_room = state.tray_free
 		geode_bench.tray_target = func() -> Vector3: return BenchProps.tray_spot(_free_tray_spot())
 	geode_bench.setup(hammer, chisel, tray, mat_top, top, ACTIVE_SLOT, QUEUE_SLOTS, randi() % 100000 + 1)
+	geode_bench.warm_up()
 	tools = BenchTools.new()
 	tools.name = "BenchTools"
 	add_child(tools)
@@ -233,6 +235,7 @@ func _build_machines() -> void:
 func _bind_state() -> void:
 	if state == null:
 		tools.set_owned(ToolData.RAIL)
+		geode_bench.fine.set_owned(["needle", "airpen"])
 		_show_machines(["polisher", "scale", "vacuum"])
 		props.show_bin(["standart_gri", "arduvaz_mavi", "kumtasi_kehribar", "standart_gri", "demir_murdum", "kumtasi_kehribar", "standart_gri", "arduvaz_mavi", "standart_gri"])
 		return
@@ -246,26 +249,23 @@ func _bind_state() -> void:
 	state.bin_changed.connect(_on_bin_changed)
 	state.memory_geode_gone.connect(geode_bench.take_away)
 	geode_bench.put_back = func(info: Dictionary) -> void: state.geode_done(info, true)
-	geode_bench.geode_opened.connect(_on_geode_opened)
 	geode_bench.mineral_collected.connect(_on_mineral_collected)
 	geode_bench.memory_opened.connect(func(id: String, _at: Vector3) -> void: state.find_memory(id))
 	geode_bench.memory_taken.connect(func(_id: String) -> void: state.geode_done(geode_bench.info_of(geode_bench.active)))
 
 
-func _on_geode_opened(_mineral: String, _shell: String, _rarity: String, _integrity: int, q: String, _mult: float, _at: Vector3) -> void:
+func _on_mineral_collected(mineral: String, _shell: String, _rarity: String, _integrity: int, q: String, _mult: float) -> void:
+	var info := geode_bench.info_of(geode_bench.active)
 	state.record_crack(q)
 	if state.has_tool("vacuum"):
 		state.add_powder(1)
-
-
-func _on_mineral_collected(mineral: String, _shell: String, _rarity: String, _integrity: int, q: String, _mult: float) -> void:
-	var info := geode_bench.info_of(geode_bench.active)
-	state.add_stone(StringName(mineral), q, int(info.get("grams", 100)))
+	state.add_stone(StringName(mineral), q, int(info.get("grams", 100)), geode_bench.cleaned)
 	state.geode_done(info)
 
 
 func _show_tools() -> void:
 	tools.set_owned(state.tools)
+	geode_bench.fine.set_owned(state.tools)
 	_show_machines(state.tools)
 
 
@@ -324,6 +324,7 @@ func _show_tray() -> void:
 			continue
 		var k := _free_tray_spot()
 		var sp := Minerals.specimen(StringName(s["mineral"]), BenchProps.TRAY_STONE, int(s["id"]))
+		GeodeBench.apply_quality(sp, s["quality"], float(s.get("clean", 1.0)))
 		tray.add_child(sp)
 		sp.position = BenchProps.tray_spot(k)
 		sp.rotation_degrees.y = float(posmod(int(s["id"]) * 67, 360))
@@ -507,6 +508,7 @@ func _build_player() -> void:
 	player.name = "Player"
 	player.start_mode = start_mode
 	player.setup(camera, bench_transform(), BENCH_VIEW[2], geode_bench, SPAWN, SPAWN_LOOK)
+	geode_bench.lean = player.lean
 	add_child(player)
 	var look: Dictionary = state.look if state != null else {}
 	hands = PlayerHands.new()

@@ -196,7 +196,7 @@ func test_the_geode_slip_fits_what_it_says() -> bool:
 		for i in 4:
 			await _tree().process_frame
 		var need := g.hud.geode.get_combined_minimum_size()
-		ok = _check(g.hud.geode.visible and g.hud.geode.size.y <= need.y + 1.0 and need.y < 200.0, "the slip is %s, it needs %s" % [g.hud.geode.size, need]) and ok
+		ok = _check(g.hud.geode.visible and g.hud.geode.size.y <= need.y + 1.0 and need.y < (330.0 if bare == 0 else 120.0), "the slip is %s, it needs %s" % [g.hud.geode.size, need]) and ok
 		if bare == 0:
 			ok = _check(g.hud.find_child("Aside", true, false) != null, "no button to put the ice aside") and ok
 			g.room.geode_bench.active = null

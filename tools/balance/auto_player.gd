@@ -7,12 +7,18 @@ extends RefCounted
 ## Seconds a person needs, the walk there included.
 const TAKES := {
 	"sit": 5.0, "fly_out": 12.0, "catch": 17.0, "catch_wide": 12.5, "fly_home": 13.0, "mend": 45.0, "build_drone": 110.0, "mount": 35.0, "load": 20.0,
-	"place": 3.0, "blow": 3.2, "collect": 3.0, "tool": 2.0, "brush": 6.0, "heat": 7.0, "probe": 6.0, "drill": 5.0, "fork": 34.0,
+	"place": 3.0, "blow": 3.4, "open": 1.5, "dig": 1.0, "wash": 34.0, "collect": 4.0, "tool": 2.0, "brush": 6.0, "heat": 7.0, "probe": 6.0, "drill": 5.0, "fork": 34.0,
 	"sell": 24.0, "order": 16.0, "buy": 14.0, "research": 24.0, "build": 45.0, "charge": 14.0, "clean": 16.0, "polish": 7.0, "store": 14.0,
 	"visit": 95.0, "talk": 40.0, "read_memory": 40.0, "notes": 14.0, "look_round": 45.0, "drift": 25.0,
 }
-## Chance that a blow lands on the right spot, with the right tool in hand.
+## Seconds of tapping until the weak place is found, and of digging until the
+## crystal comes loose. The mouse hand (bench_hand.gd) needs about half of it.
+const FIND := {"standart_gri": 9.0, "kumtasi_kehribar": 4.0, "arduvaz_mavi": 4.0, "demir_murdum": 22.0, "buz_kabuk": 4.0}
+const DIG := {"standart_gri": 34.0, "kumtasi_kehribar": 26.0, "arduvaz_mavi": 36.0, "demir_murdum": 70.0, "buz_kabuk": 30.0}
+## Chance that a blow drives the crack on, with the right tool in hand, and how
+## much a stone suffers from start to end (percent, for a beginner).
 const AIM := {"standart_gri": 0.84, "kumtasi_kehribar": 0.80, "arduvaz_mavi": 0.72, "demir_murdum": 0.78, "buz_kabuk": 0.80}
+const HURT := {"standart_gri": 18.0, "kumtasi_kehribar": 20.0, "arduvaz_mavi": 26.0, "demir_murdum": 26.0, "buz_kabuk": 22.0}
 const RIGHT := {"kumtasi_kehribar": "mallet", "arduvaz_mavi": "wedge", "demir_murdum": "probe", "buz_kabuk": "heat_gun"}
 const TICK := 1.0
 
@@ -143,7 +149,7 @@ func _orders() -> bool:
 		if not st.stones_for(o).is_empty():
 			_pass("order")
 			return st.deliver(o["id"])
-		if st.play_time > float(o["bonus_until"]) + 900.0:      # nothing came of it: let it go
+		if st.play_time > float(o["bonus_until"]) + 2400.0:     # nothing came of it: let it go
 			dropped += 1
 			st.drop_order(o["id"])
 	return false
@@ -387,60 +393,71 @@ func _crack() -> bool:
 	return true
 
 
+## Split, dig out, clean: the same steps as at the bench.
 func _open(g: Dictionary) -> void:
 	var shell: String = g["shell"]
 	opened[shell] = int(opened.get(shell, 0)) + 1
 	var d: Dictionary = GeodeBench.SHELLS[shell]
-	var skill := 0.86 + 0.14 * minf(1.0, float(st.stats["cracked"]) / 50.0)
-	var p: float = float(AIM[shell]) * skill
+	var learned := minf(1.0, float(st.stats["cracked"]) / 60.0)
+	var p: float = float(AIM[shell]) * lerpf(0.86, 1.0, learned)
+	var hurt: float = float(HURT[shell]) * lerpf(1.0, 0.40, learned)
+	var pace := lerpf(1.15, 0.80, learned)
 	_pass("place")
 	if g["dusty"]:
 		if st.has_tool("brush"):
 			_pass("brush")
 		else:
 			p *= 0.6
-	var hits: int = d["max_hits"]
 	var right: String = RIGHT.get(shell, "")
-	var soft := 1.0
+	if right != "" and st.has_tool(right):
+		_pass("tool")
+	elif right != "":
+		p *= 0.8
+		hurt *= 1.3
+	var share := 0.0                          # degrees the crack has gone round
 	match right:
-		"mallet":
-			soft = 0.4 if st.has_tool("mallet") else 1.0
-			p *= 1.0 if st.has_tool("mallet") else 0.85
 		"probe":
 			if st.has_tool("probe"):
 				_pass("probe")
 			else:
-				p *= 0.5
+				_pass("find", float(FIND[shell]) * pace)
 			if st.has_tool("drill"):
 				_pass("drill")
-				hits -= 2
+				share = SplitWork.DRILL_RUN
 		"heat_gun":
-			if st.has_tool("heat_gun"):
-				_pass("heat")
-			else:
-				p = 0.0
-	if right != "" and st.has_tool(right):
-		_pass("tool")
-	var at := 0
-	var whole := 100
-	var misses := 0
-	while at < hits:
-		_pass("blow")
+			_pass("heat")
+		_:
+			_pass("find", float(FIND[shell]) * pace)
+	var run: float = SplitWork.RUN[shell] * (2.0 if right == "wedge" and st.has_tool("wedge") else 1.0)
+	while share < 359.0:
+		_pass("blow", float(TAKES["blow"]) * pace)
 		if rng.randf() < p:
-			at += 2 if shell == "arduvaz_mavi" and st.has_tool("wedge") else 1
-			misses = 0
+			share += run
 		else:
-			whole = maxi(40, whole - roundi(15.0 * soft))
-			misses += 1
-			if misses >= 2:
-				at += 1
-				misses = 0
-	var q := "kusursuz" if whole >= 100 else ("temiz" if whole >= 70 else "catlak")
+			hurt += 3.0 if st.has_tool(right) else 5.0
+	_pass("open")
+	var dig: float = DIG[shell]
+	if st.has_tool("airpen"):
+		dig *= 0.75
+	elif st.has_tool("needle"):
+		dig *= 0.9
+	elif shell == "demir_murdum":
+		dig *= 2.0
+	_pass("dig", dig * pace)
+	if st.has_tool("needle"):
+		hurt *= 0.8
+	var whole := clampf(100.0 - hurt * rng.randf_range(0.2, 1.9), 0.0, 100.0)
+	var q: String = GeodeBench.quality_for(roundi(whole))[0]
+	# whoever has the wheel lets it do the washing of the better stones
+	var mineral := GeodeBench.roll_pool(d["pool"], rng)
+	var by_wheel := st.has_tool("polisher") and int(Economy.PRICE[mineral]) >= 14
+	if not by_wheel:
+		_pass("wash", float(TAKES["wash"]) * pace)
 	_pass("collect")
 	st.record_crack(q)
 	if st.has_tool("vacuum"):
 		st.add_powder(1)
-	st.add_stone(GeodeBench.roll_pool(d["pool"], rng), q, int(g["grams"]))
+	st.add_stone(mineral, q, int(g["grams"]), 0.35 if by_wheel else 1.0)
 	st.geode_done(g)
 
 

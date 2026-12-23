@@ -60,8 +60,8 @@ const FLY_TIME := 0.32
 ## out of sight and come from: the player's belt behind the bench's edge.
 const POCKET := ["brush", "probe"]
 const BELT_AT := Vector3(0.20, -0.30, 0.98)
-const BRUSH_RATE := 1.5                 # cover wiped per second under the brush
-const HEAT_RATE := 1.15
+const BRUSH_RATE := 2.2                 # cover wiped per second under the brush
+const HEAT_RATE := 1.7
 const DRILL_TIME := 1.5
 const PROBE_TIME := 0.55
 const NOTE_TIME := 0.9                  # a note must be held this long
@@ -81,6 +81,7 @@ var progress := 0.0                     # of the job in hand (drill, probe, note
 var seated := false                     # the player sits at the bench, the tools are in the hands
 var has_belt := false                   # there is a player who takes the small tools along
 var lent := ""                          # the tool a visitor holds just now
+var laid := false                       # out of the hands: FineWork has them
 var _at_once := false
 
 var _hammer: Node3D
@@ -232,6 +233,15 @@ func sit(on: bool) -> void:
 	_send()
 
 
+## The tools leave the hands and lie down beside the mat; or come back.
+func lay_down(on: bool) -> void:
+	if laid == on:
+		return
+	laid = on
+	release()
+	_send()
+
+
 func is_flying(n: Node3D) -> bool:
 	return _flying.has(n) and (_flying[n] as Tween).is_valid() and (_flying[n] as Tween).is_running()
 
@@ -252,13 +262,13 @@ func _send() -> void:
 		places[_hammer] = _on_hook_of("mallet", _hammer)
 	if blade() == "wedge":
 		places[_chisel] = _on_hook_of("wedge", _chisel)
-	if seated and not is_touch():
+	if seated and not is_touch() and not laid:
 		places[gb.hammer] = _held_transform(head(), HOLD_HEAD)
 		places[gb.chisel] = _held_transform(blade(), HOLD_BLADE)
 	else:
 		places[gb.hammer] = _rest_head if gb.hammer == _hammer else _seated_transform(gb.hammer, _rest_head)
 		places[gb.chisel] = _rest_blade if gb.chisel == _chisel else _seated_transform(gb.chisel, _rest_blade)
-	if is_touch() and seated:
+	if is_touch() and seated and not laid:
 		places[nodes[held]] = ready_transform()
 	var gone := carried()
 	for i in gone.size():
@@ -381,13 +391,14 @@ func handle_input(event: InputEvent) -> bool:
 			var was := pressing
 			release()
 			return was
-		var picked := _pick(event.position)
+		var picked := "" if gb.points_at_geode(event.position) else _pick(event.position)
 		if picked != "" and picked != held:
 			choose(picked)
 			return true
 		if is_touch() and gb.has_geode() and gb.state in [GeodeBench.State.IDLE, GeodeBench.State.CRACKING]:
 			pressing = _aim(event.position)
 			_job_done = false
+			gb.lean_in()
 			return true
 	if event is InputEventMouseMotion and is_touch():
 		_aim(event.position)
@@ -413,8 +424,7 @@ func touch_at(world_pos: Vector3) -> void:
 	_on = true
 	_point = gb._from_world(world_pos)
 	var g := gb.active
-	var dir := (_point - g.position).normalized()
-	_normal = (gb._surface(g, dir)[1] as Vector3)
+	_normal = (g.basis * (gb._surface(g, gb.dir_of(_point))[1] as Vector3)).normalized()
 	var r: float = g.get_meta("radius")
 	tone = clampf((_point.x - g.position.x) / (1.7 * r) + 0.5, 0.0, 1.0)
 
@@ -515,8 +525,7 @@ func work(delta: float) -> void:
 			_glow.visible = false
 		return
 	_wiggle += delta
-	var g := gb.active
-	var dir := (_point - g.position).normalized()
+	var dir := gb.dir_of(_point)
 	match held:
 		"brush":
 			_work_brush(delta, dir)
@@ -540,7 +549,7 @@ func _work_brush(delta: float, dir: Vector3) -> void:
 	_tick -= delta
 	if _tick <= 0.0 and not gb.instant:
 		_tick = 0.07
-		gb._mote(_point + _normal * 0.004, _point + _normal * 0.02 + Vector3(randf_range(-0.05, 0.05), randf_range(-0.01, 0.03), randf_range(0.0, 0.04)), Color("b8ab92"), 0.0016, 0.0, 0.5)
+		gb.crumbs.puff(_point + _normal * 0.004, _normal * 0.02 + Vector3(randf_range(-0.05, 0.05), randf_range(-0.01, 0.03), randf_range(0.0, 0.04)), 2, Color("b8ab92"), 0.0040, 0.6)
 
 
 func _work_heat(delta: float, dir: Vector3) -> void:
@@ -558,7 +567,7 @@ func _work_heat(delta: float, dir: Vector3) -> void:
 		_tick = 0.16
 		# a drop runs down and dries on the mat
 		var foot := Vector3(_point.x, gb.surface_y + 0.001, _point.z) + Vector3(_normal.x, 0, _normal.z) * 0.01
-		gb._mote(_point, foot, Color("bcd3db"), 0.0019, 0.0, 0.4)
+		gb.crumbs.mote(_point, foot, Color("bcd3db"), 0.0017, 0.3, 0.4)
 
 
 ## The listener ticks faster the nearer the hidden spot; held there it draws a
@@ -606,11 +615,11 @@ func _work_drill(delta: float, dir: Vector3) -> void:
 	_tick -= delta
 	if _tick <= 0.0 and not gb.instant:
 		_tick = 0.05
-		gb._mote(_point, _point + _normal * 0.02 + Vector3(randf_range(-0.03, 0.03), randf_range(-0.02, 0.02), randf_range(0.0, 0.03)), Color("9e4b49"), 0.0012, 0.0, 0.35)
+		gb.crumbs.chip(_point, _normal * 0.35 + Vector3(randf_range(-0.2, 0.2), randf_range(0.0, 0.3), randf_range(0.0, 0.2)), 0.0008, Color("9e4b49"), 0.8, 0.9)
 	if progress >= 1.0:
 		gb.active.set_meta("drilled", true)
 		gb.mark_drilled(dir)
-		gb.push_crack(2, dir)
+		gb.push_crack(dir)
 		_sfx.stop_all()
 		gb.said.emit("Delik açıldı, çatlak yürüdü.")
 		progress = 0.0

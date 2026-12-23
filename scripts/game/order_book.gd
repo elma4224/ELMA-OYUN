@@ -49,7 +49,7 @@ static func make(state: GameState, rng: RandomNumberGenerator) -> Dictionary:
 		worth += price * n * _wish_mult(w)
 	var pay := roundi(worth * PAY_MULT * (1.0 + 0.05 * level))
 	return {"id": 0, "who": who, "wants": wants, "pay": pay, "bonus": maxi(2, roundi(pay * BONUS_SHARE)),
-		"bonus_until": state.play_time + rng.randf_range(240.0, 480.0), "note": _note(state, who, wants, rng)}
+		"bonus_until": state.play_time + rng.randf_range(900.0, 1500.0), "note": _note(state, who, wants, rng)}
 
 
 ## A line that suits the wishes and is not on the board already.
@@ -107,7 +107,7 @@ static func fits(stone: Dictionary, want: Dictionary) -> bool:
 		"kusursuz":
 			return stone["quality"] == "kusursuz"
 		"temiz":
-			return stone["quality"] != "catlak"
+			return not stone["quality"] in ["catlak", "kirik"]
 	return true
 
 

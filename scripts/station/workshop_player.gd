@@ -87,6 +87,7 @@ const HINTS := {
 @export_group("Bench")
 @export var transition_time := 0.5   ## camera glide between WALK and BENCH (ease in-out)
 @export var transition_dip := 0.03   ## the camera sinks this much mid-glide: sitting down, standing up
+@export var lean_time := 0.75        ## bending over the work, and back
 @export var interact_distance := 2.0 ## the centre dot reaches this far
 @export var start_mode := WALK
 
@@ -113,6 +114,12 @@ var on_escape := Callable()
 ## (StoneHold). Then the target is "stone".
 var finder := Callable()
 
+var leaning := false                 # bent over the work on the bench
+
+var _lean_from := Transform3D.IDENTITY
+var _lean_to := Transform3D.IDENTITY
+var _lean_fov := Vector2.ZERO        # from, to
+var _lean_t := 1.0
 var _moving_to := ""                 # mode the camera glides to, "" when still
 var _t := 0.0
 var _from := Transform3D.IDENTITY
@@ -209,6 +216,7 @@ func set_busy(on: bool) -> void:
 func enter_mode(m: String) -> void:
 	_moving_to = ""
 	mode = BENCH if m == BENCH else WALK
+	_stop_leaning()
 	if mode == BENCH:
 		camera.transform = bench_view
 		camera.fov = bench_fov
@@ -250,6 +258,28 @@ func leave_bench() -> bool:
 		return false
 	_glide_to(WALK)
 	return true
+
+
+## At the bench the eyes go down to `view` (room coordinates), where the work
+## is; with p_fov 0 back to where the whole bench is seen.
+func lean(view: Transform3D, p_fov: float) -> void:
+	if mode != BENCH or is_transitioning():
+		return
+	leaning = p_fov > 0.0
+	_lean_from = camera.transform
+	_lean_to = view if leaning else bench_view
+	_lean_fov = Vector2(camera.fov, p_fov if leaning else bench_fov)
+	_lean_t = 0.0
+	if transition_time <= 0.0:
+		_lean(1.0)
+
+
+func _lean(by: float) -> void:
+	_lean_t = minf(1.0, _lean_t + by)
+	var k := 0.5 - 0.5 * cos(PI * _lean_t)
+	camera.transform = Transform3D(Basis(_lean_from.basis.get_rotation_quaternion().slerp(_lean_to.basis.get_rotation_quaternion(), k)),
+		_lean_from.origin.lerp(_lean_to.origin, k))
+	camera.fov = lerpf(_lean_fov.x, _lean_fov.y, k)
 
 
 ## V: from behind the shoulder to the player's own eyes and back.
@@ -422,6 +452,8 @@ func _show_body() -> void:
 
 func _process(delta: float) -> void:
 	advance(delta)
+	if _lean_t < 1.0 and not busy:
+		_lean(delta / maxf(lean_time, 0.001))
 	if mode == WALK and not is_transitioning() and not busy:
 		_lag = _went * (Engine.get_physics_interpolation_fraction() - 1.0)
 		_follow(minf(delta, 0.05))
@@ -463,6 +495,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			pitch = clampf(pitch - event.relative.y * mouse_sensitivity, -deg_to_rad(pitch_limit_deg), deg_to_rad(pitch_limit_deg))
 			camera.transform = eye_transform()
 		return
+	if mode == BENCH and still and geode_bench.takes_key(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("interact"):
 		get_viewport().set_input_as_handled()
 		interact()
@@ -493,6 +528,7 @@ func _glide_to(m: String) -> void:
 	BlackBox.note("tezgâha oturuyor" if m == BENCH else "tezgâhtan kalkıyor")
 	_moving_to = m
 	_t = 0.0
+	_stop_leaning()
 	geode_bench.set_input_enabled(false)
 	hud.show_none()
 	_from = camera.transform
@@ -508,6 +544,12 @@ func _glide_to(m: String) -> void:
 		_to_fov = view_fov()
 	if transition_time <= 0.0:
 		_arrive()
+
+
+func _stop_leaning() -> void:
+	leaning = false
+	_lean_t = 1.0
+	geode_bench.sat_up()
 
 
 func _arrive() -> void:

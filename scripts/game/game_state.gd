@@ -34,15 +34,15 @@ const BIN_SIZE := 5
 const BIN_DEEP := 5
 const ICE_EARLY := 0.35                 # ice drifts by less often while nothing on board can melt it
 const MAX_ORDERS := 3
-const ORDER_EVERY := 210.0             # seconds between new orders
+const ORDER_EVERY := 480.0             # seconds between new orders
 ## Upkeep: the station loses this share of a full charge per second, and what
 ## refills it. Every room, drone and the laser take a little more. Nothing
 ## breaks at zero, it only gets dim and slow.
-const ENERGY_DRAIN := 1.0 / 1700.0
+const ENERGY_DRAIN := 1.0 / 4000.0
 const ROOM_DRAIN := 0.03
 const DRONE_DRAIN := 0.08
 const LASER_DRAIN := 0.16
-const AIR_DRAIN := 1.0 / 2000.0
+const AIR_DRAIN := 1.0 / 4600.0
 const QUARTZ_CHARGE := 0.22
 const POWDER_CHARGE := 0.05
 const VISIT_GAP := Vector2(380, 600)     # seconds between two callers
@@ -84,7 +84,7 @@ var player_name := ""                  # typed at the start
 var money := START_MONEY
 var powder := 0
 var play_time := 0.0
-var stones: Array[Dictionary] = []     # {id, mineral, quality, grams, polished, place}
+var stones: Array[Dictionary] = []     # {id, mineral, quality, grams, polished, clean, place}
 var bin: Array[Dictionary] = []        # uncracked: {shell, dusty, grams, memory}
 var on_bench: Array[Dictionary] = []   # taken out of the bin, not opened yet (saved back into it)
 var tools: Array[String] = ["hammer"]
@@ -475,18 +475,19 @@ func spoken_for() -> Dictionary:
 	return out
 
 
-## A stone out of an opened geode goes to the tray. Returns {} when it is full.
-func add_stone(mineral: StringName, quality := "temiz", grams := 100) -> Dictionary:
+## A stone out of an opened geode goes to the tray, `clean` of it (0 .. 1)
+## brushed free of rock. Returns {} when the tray is full.
+func add_stone(mineral: StringName, quality := "temiz", grams := 100, clean := 1.0) -> Dictionary:
 	if tray_free() <= 0:
 		return {}
-	var s := {"id": _next_id, "mineral": String(mineral), "quality": quality, "grams": grams, "polished": false, "place": "tray"}
+	var s := {"id": _next_id, "mineral": String(mineral), "quality": quality, "grams": grams, "polished": false, "clean": snappedf(clean, 0.01), "place": "tray"}
 	_next_id += 1
 	stones.append(s)
 	stones_changed.emit()
 	return s
 
 
-## The bench reports an opened geode.
+## The bench reports a stone taken out of its geode.
 func record_crack(quality: String) -> void:
 	stats["cracked"] += 1
 	if quality == "kusursuz":
@@ -535,6 +536,7 @@ func polish(id: int) -> bool:
 	if s.is_empty() or s["polished"] or not has_tool("polisher"):
 		return false
 	s["polished"] = true
+	s["clean"] = 1.0                      # the wheel takes the last of the rock with it
 	stats["polished"] += 1
 	stones_changed.emit()
 	return true
@@ -611,7 +613,7 @@ func sells_tool(id: String) -> bool:
 	for r in research:
 		if (ResearchData.info(r)["gives"] as Dictionary).get("tool", "") == id:
 			return true
-	return false
+	return ToolData.info(id).get("card", "") in research
 
 
 func buy_tool(id: String) -> bool:
@@ -1192,9 +1194,14 @@ static func from_dict(d: Dictionary) -> GameState:
 		s.set(k, list)
 	for st in d.get("stones", []):
 		s.stones.append({"id": int(st["id"]), "mineral": String(st["mineral"]), "quality": String(st["quality"]), "grams": int(st["grams"]),
-			"polished": bool(st["polished"]), "place": String(st["place"])})
+			"polished": bool(st["polished"]), "clean": float(st.get("clean", 1.0)), "place": String(st["place"])})
 	for g in d.get("bin", []):
-		s.bin.append({"shell": String(g["shell"]), "dusty": bool(g["dusty"]), "grams": int(g["grams"]), "memory": String(g.get("memory", ""))})
+		var rock := {"shell": String(g["shell"]), "dusty": bool(g["dusty"]), "grams": int(g["grams"]), "memory": String(g.get("memory", ""))}
+		if g.has("whole"):                 # it was on the bench already (GeodeBench.info_of)
+			rock["whole"] = float(g["whole"])
+		if g.has("mineral"):
+			rock["mineral"] = String(g["mineral"])
+		s.bin.append(rock)
 	for o in d.get("orders", []):
 		s.orders.append(OrderBook.from_dict(o))
 	for m in d.get("demand", {}):

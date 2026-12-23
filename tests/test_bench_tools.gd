@@ -32,11 +32,27 @@ func _free(t: BenchTools) -> void:
 	t.get_parent().free()
 
 
-## The tool's tip on the shell in direction `dir`.
+## The tool's tip on the shell in direction `dir` (the geode's own space, as it
+## stands turned on the turntable).
 func _touch(t: BenchTools, dir: Vector3) -> void:
 	var g := t.gb.active
-	t.touch_at(t.gb.to_global(g.position + (t.gb._surface(g, dir.normalized())[0] as Vector3)))
+	t.touch_at(t.gb.to_global(g.transform * (t.gb._surface(g, dir.normalized())[0] as Vector3)))
 	t.pressing = true
+
+
+## Whether the geode on the mat stands in the turntable's ring.
+func _seated(gb: GeodeBench) -> bool:
+	var low := MeshKit.lowest_y(gb.active)
+	return low > gb.surface_y + GeodeBench.PLATE_TOP - 0.001 and low < gb.surface_y + GeodeBench.RING_TOP + 0.001
+
+
+## Good blows until the shell is open. Returns how many it took.
+func _split(gb: GeodeBench) -> int:
+	for i in 24:
+		if not gb.state in [GeodeBench.State.IDLE, GeodeBench.State.CRACKING]:
+			return i
+		gb.press_hit(true)
+	return 24
 
 
 func _work(t: BenchTools, seconds: float) -> void:
@@ -45,9 +61,9 @@ func _work(t: BenchTools, seconds: float) -> void:
 			t.work(STEP)
 
 
-## Sweeps the tool over the whole side facing the player.
+## Sweeps the tool all over the geode, as if it were turned round once.
 func _sweep(t: BenchTools, seconds_each := 0.5) -> void:
-	for az: float in [-60.0, -20.0, 20.0, 60.0]:
+	for az in range(-180, 180, 40):
 		for el: float in [-10.0, 25.0, 60.0]:
 			if t.gb.cover_of(t.gb.active) == null:
 				return
@@ -121,23 +137,29 @@ func test_mallet_is_kind_and_wedge_counts_double() -> bool:
 	t.choose("mallet")
 	var ok := _check(t.gb.sweet_tolerance_deg() > plain, "wider aim with the mallet")
 	t.gb.press_hit(false)
-	ok = _check(t.gb.integrity == 94, "a miss costs %d" % (100 - t.gb.integrity)) and ok
+	var kind := 100 - t.gb.integrity
+	t.choose("hammer")
+	t.gb.set_active_shell("kumtasi_kehribar")
+	t.gb.press_hit(false)
+	ok = _check(kind > 0 and kind < 100 - t.gb.integrity, "a slip costs %d, with the hammer %d" % [kind, 100 - t.gb.integrity]) and ok
+	_free(t)
+	t = _tools("arduvaz_mavi")
+	t.gb.press_hit(true)
+	var run := t.gb.split.share()
 	_free(t)
 	t = _tools("arduvaz_mavi")
 	t.choose("wedge")
 	t.gb.press_hit(true)
-	ok = _check(t.gb.hit_index == 2, "wedge moved %d" % t.gb.hit_index) and ok
-	t.gb.press_hit(true)
-	t.gb.press_hit(true)
-	ok = _check(t.gb.state == GeodeBench.State.REVEALED, "open after three") and ok
+	ok = _check(is_equal_approx(t.gb.split.share(), run * 2.0), "the wedge drives the crack %.2f, the chisel %.2f" % [t.gb.split.share(), run]) and ok
+	ok = _check(_split(t.gb) == 2 and t.gb.state == GeodeBench.State.DIGGING, "open after three") and ok
 	_free(t)
 	return ok
 
 
 func test_dust_hides_the_spot_until_it_is_brushed_away() -> bool:
-	var t := _tools("standart_gri", {"shell": "standart_gri", "dusty": true, "grams": 100, "memory": ""})
+	var t := _tools("arduvaz_mavi", {"shell": "arduvaz_mavi", "dusty": true, "grams": 100, "memory": ""})
 	var gb := t.gb
-	var clean := gb.sweet_spot_angle_deg * 1.1
+	var clean := gb.sweet_spot_angle_deg * float(GeodeBench.SHELLS["arduvaz_mavi"]["sweet_mult"])
 	var ok := _check(gb.covered(ShellCover.DUST) > 0.99 and gb.active.get_node_or_null("Bottom/SweetSpot") == null \
 			and gb.active.get_node_or_null("Top/SweetSpot") == null, "dust hides the mark")
 	ok = _check(gb.sweet_tolerance_deg() < clean * 0.6, "blind blows are harder") and ok
@@ -158,7 +180,7 @@ func test_dust_hides_the_spot_until_it_is_brushed_away() -> bool:
 func test_ice_turns_the_chisel_away_until_it_melts() -> bool:
 	var t := _tools("buz_kabuk", {"shell": "buz_kabuk", "dusty": false, "grams": 110, "memory": ""})
 	var gb := t.gb
-	var ok := _check(gb.active.has_node("Ice") and absf(MeshKit.lowest_y(gb.active) - gb.surface_y) < 0.001, "ice rests on the mat")
+	var ok := _check(gb.active.has_node("Ice") and _seated(gb), "ice rests in the ring")
 	gb.press_hit(true)
 	ok = _check(gb.hit_index == 0 and gb.integrity == 100 and said.size() == 1, "no blow through the ice") and ok
 	t.choose("brush")
@@ -168,11 +190,9 @@ func test_ice_turns_the_chisel_away_until_it_melts() -> bool:
 	t.choose("heat_gun")
 	_sweep(t, 0.7)
 	ok = _check(gb.cover_of(gb.active) == null and not gb.active.has_node("Ice"), "ice left %.2f" % gb.covered(ShellCover.ICE)) and ok
-	ok = _check(absf(MeshKit.lowest_y(gb.active) - gb.surface_y) < 0.001, "the rock settled on the mat") and ok
+	ok = _check(_seated(gb), "the rock settled in the ring") and ok
 	t.choose("hammer")
-	for i in gb.max_hits:
-		gb.press_hit(true)
-	ok = _check(gb.state == GeodeBench.State.REVEALED, "opens like any other") and ok
+	ok = _check(_split(gb) == gb.max_hits and gb.state == GeodeBench.State.DIGGING, "opens like any other") and ok
 	_free(t)
 	return ok
 
@@ -193,14 +213,13 @@ func test_listener_finds_the_hidden_vein_and_the_drill_helps() -> bool:
 	ok = _check(gb.hit_index == 0, "no hole in the thick side") and ok
 	_touch(t, gb.sweet_dir())
 	_work(t, 1.7)
-	ok = _check(gb.hit_index == 2 and gb.state == GeodeBench.State.CRACKING and gb.integrity == 100, "two steps, no damage (%d)" % gb.hit_index) and ok
+	var bored := gb.split.share()
+	ok = _check(gb.split.started and bored > 0.3 and gb.state == GeodeBench.State.CRACKING and gb.integrity == 100, "a third of the way, no damage (%.2f)" % bored) and ok
 	_touch(t, gb.sweet_dir())
 	_work(t, 2.0)
-	ok = _check(gb.hit_index == 2, "once per geode") and ok
+	ok = _check(gb.split.share() == bored, "once per geode") and ok
 	t.choose("hammer")
-	for i in 3:
-		gb.press_hit(true)
-	ok = _check(gb.state == GeodeBench.State.REVEALED, "three blows finish it") and ok
+	ok = _check(gb.split.tool_key() == "drilled" and _split(gb) == 4 and gb.state == GeodeBench.State.DIGGING, "four blows finish it") and ok
 	_free(t)
 	return ok
 
@@ -246,16 +265,16 @@ func test_bench_empties_and_fills_from_the_bin() -> bool:
 	gb.supply = func() -> Dictionary: return pile.pop_front() if not pile.is_empty() else {}
 	gb.refill()
 	var ok := _check(gb.shell == "standart_gri" and gb.queue.size() == 1 and pile.is_empty(), "two geodes came out")
-	ok = _check(gb.waiting().size() == 2, "both still belong to the bin") and ok
-	for i in gb.max_hits:
-		gb.press_hit(true)
-	gb.press()
+	ok = _check(gb.info_of(gb.active)["grams"] == 90 and gb.info_of(gb.queue[0])["grams"] == 130, "both are what the bin gave") and ok
+	_split(gb)
+	for i in 3:
+		gb.press()
 	ok = _check(gb.state == GeodeBench.State.IDLE and gb.shell == "kumtasi_kehribar" and gb.queue.is_empty(), "the next one came up") and ok
 	var full := [0]
 	gb.tray_room = func() -> int: return full[0]
-	for i in gb.max_hits:
-		gb.press_hit(true)
-	gb.press()
+	_split(gb)
+	for i in 3:
+		gb.press()
 	ok = _check(gb.state == GeodeBench.State.REVEALED, "a full tray keeps the stone here") and ok
 	full[0] = 1
 	gb.press()
@@ -282,7 +301,7 @@ func test_a_geode_can_be_put_aside_until_its_tool_is_there() -> bool:
 	var ok := _check(gb.hit_index == 0 and not gb.workable(), "ice without the heat gun")
 	ok = _check(gb.set_aside(), "it can be put aside") and ok
 	ok = _check(gb.active == row[0] and gb.queue[-1] == ice, "the next one lies on the mat, the ice at the end of the row") and ok
-	ok = _check(absf(MeshKit.lowest_y(gb.active) - gb.surface_y) < 0.001 and absf(MeshKit.lowest_y(ice) - gb.bench_y) < 0.004, "both lie on something") and ok
+	ok = _check(_seated(gb) and absf(MeshKit.lowest_y(ice) - gb.bench_y) < 0.004, "both lie on something") and ok
 	for i in gb.queue.size():
 		ok = _check(Vector2(gb.queue[i].position.x - gb.queue_slots[i].x, gb.queue[i].position.z - gb.queue_slots[i].z).length() < 0.001, "place %d of the row" % i) and ok
 	# others wait in the bin: it goes back there and a new one comes up
@@ -293,6 +312,14 @@ func test_a_geode_can_be_put_aside_until_its_tool_is_there() -> bool:
 	gb.set_active_shell("ani_tasi", {"shell": "ani_tasi", "dusty": false, "grams": 120, "memory": "su_canlari"})
 	ok = _check(not gb.workable() and gb.set_aside(), "a humming stone without the fork goes aside") and ok
 	ok = _check(back.size() == 1 and back[0]["memory"] == "su_canlari" and gb.queue.size() == 3 and pile.is_empty(), "back in the bin: %s" % [back]) and ok
+	# what a bad blow did to a rock stays with it, in the bin too
+	gb.set_active_shell("standart_gri", {"shell": "standart_gri", "dusty": false, "grams": 100, "memory": ""})
+	gb.press_hit(false)
+	var left := gb.integrity
+	pile.append({"shell": "standart_gri", "dusty": false, "grams": 90, "memory": ""})
+	ok = _check(gb.set_aside() and roundi(back[-1].get("whole", 100.0)) == left and gb.integrity == 100, "a hurt rock goes back hurt") and ok
+	gb.set_active_shell("standart_gri", back[-1])
+	ok = _check(gb.integrity == left and String(gb.mineral) == back[-1]["mineral"], "and comes back the same") and ok
 	# once a crack runs through it, it stays
 	gb.set_active_shell("standart_gri")
 	gb.press_hit(true)

@@ -330,8 +330,8 @@ func _tools_page() -> void:
 	for id: String in ids:
 		if id == "laser" and not state.sells_tool(id) and not state.has_tool(id):
 			continue                                  # a surprise for later
-		if id == "fork" and not state.has_tool(id):
-			continue                                  # not for sale: a gift
+		if int(ToolData.info(id)["price"]) == 0 and not state.has_tool(id):
+			continue                                  # a gift, or there from the start
 		grid.add_child(_tool_card(id))
 
 
@@ -376,7 +376,7 @@ func _tool_card(id: String) -> Control:
 	else:
 		var need := ""
 		for r in ResearchData.NODES:
-			if (ResearchData.NODES[r]["gives"] as Dictionary).get("tool", "") == id:
+			if (ResearchData.NODES[r]["gives"] as Dictionary).get("tool", "") == id or d.get("card", "") == r:
 				need = ResearchData.NODES[r]["name"]
 		v.add_child(_needs_card(need))
 	return _card(v)

@@ -67,7 +67,7 @@ func _finish_glide(p: WorkshopPlayer) -> int:
 
 ## World point on the active geode's shell at its sweet spot.
 func _sweet_point(gb: GeodeBench) -> Vector3:
-	return gb.to_global(gb.active.position + gb.sweet_dir() * float(gb.active.get_meta("radius")))
+	return gb.to_global(gb.active.transform * (gb._surface(gb.active, gb.sweet_dir())[0] as Vector3))
 
 
 func test_walk_to_bench_and_back_glides_and_ignores_spam() -> bool:
@@ -134,8 +134,7 @@ func test_geode_takes_hand_input_only_at_the_bench() -> bool:
 	var room: WorkshopRoom = await _room()
 	var p := room.player
 	var gb := room.geode_bench
-	gb.instant = true
-	gb.set_active_shell("demir_murdum")
+	gb.set_active_shell("standart_gri")
 	var hits := [0]
 	gb.geode_hit.connect(func(_i: int, _m: int, _s: bool, _g: String, _r: String, _p: Vector3) -> void: hits[0] += 1)
 	var spot := _sweet_point(gb)
@@ -144,21 +143,31 @@ func test_geode_takes_hand_input_only_at_the_bench() -> bool:
 	_click(room, Vector2(640, 360))
 	_hover(room, p.camera.unproject_position(spot))
 	gb.press()
-	var ok: bool = hits[0] == 0 and gb.hit_index == 0 and gb.state == GeodeBench.State.IDLE
-	ok = ok and gb._last_probe < -999.0 and not gb.probe_at(spot, 50.0)
-	# BENCH: the same input works as before
+	var free := func() -> bool: return gb.split.phase == SplitWork.Phase.FREE and gb.split.taps == 0
+	var ok: bool = hits[0] == 0 and gb.hit_index == 0 and gb.state == GeodeBench.State.IDLE and free.call()
+	# BENCH: a short press is a light tap, a held one strikes
 	p.enter_mode("bench")
-	_key(room, KEY_SPACE)
+	_finish_glide(p)
+	for i in 2000:                                 # hammer and chisel come off the belt
+		if not room.tools.is_flying(gb.hammer) and not room.tools.is_flying(gb.chisel):
+			break
+		await _tree().process_frame
+	var at := p.camera.unproject_position(gb.to_global(gb.active.position + Vector3(0, 0.01, 0.05)))
+	_hover(room, at)
+	_click(room, at)
+	ok = ok and gb.split.phase == SplitWork.Phase.DOWN
+	for i in 60:
+		gb.split.step(STEP)
+	ok = ok and gb.split.taps == 1 and hits[0] == 0 and gb.integrity == 100
+	gb.press()                                     # a whole good blow, without the hand
+	for i in 90:
+		gb.split.step(STEP)
 	ok = ok and hits[0] == 1 and gb.hit_index == 1
-	_click(room, p.camera.unproject_position(spot))
-	ok = ok and hits[0] == 2 and gb.hit_index == 2
-	_hover(room, p.camera.unproject_position(spot))
-	ok = ok and gb._last_probe > -999.0
-	ok = ok and gb.probe_at(spot, gb._last_probe + gb.probe_cooldown + 0.1)
 	# back to WALK: locked again, and a waiting press is dropped
 	p.enter_mode("walk")
 	_key(room, KEY_SPACE)
-	ok = ok and hits[0] == 2 and not gb.has_pending()
+	gb.press()
+	ok = ok and hits[0] == 1 and gb.split.taps == 1 and not gb.has_pending()
 	room.free()
 	return ok
 

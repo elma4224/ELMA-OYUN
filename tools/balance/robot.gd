@@ -28,6 +28,7 @@ var mouse := Vector2(640, 360)
 var did := {}                          # what was done how often
 var until := 0.0
 var _sat := 0                           # times at the bench since anything else was done
+var _hand := BenchHand.new()             # splits, digs and cleans
 var errors := Errors.new()
 
 
@@ -49,6 +50,7 @@ class Errors extends Logger:
 
 
 const RepairHand := preload("res://tools/balance/repair_hand.gd")
+const BenchHand := preload("res://tools/balance/bench_hand.gd")
 
 
 func _initialize() -> void:
@@ -677,9 +679,48 @@ func _take(id: String) -> void:
 ## Where a point of the shell lies in the picture.
 func seen(dir: Vector3) -> Vector2:
 	var gb := g.room.geode_bench
-	var a := gb.active
-	var at: Vector3 = gb._surface(a, dir)[0]
-	return g.room.camera.unproject_position(gb._world(a.position + at))
+	return g.room.camera.unproject_position(gb._world(gb.active.transform * (gb._surface(gb.active, dir)[0] as Vector3)))
+
+
+## A or D until `dir` (on the shell) looks at the player.
+func _face(dir: Vector3) -> void:
+	var gb := g.room.geode_bench
+	var way := 0
+	for i in 200:
+		var w := gb.active.basis * dir
+		var eye := gb._from_world(g.room.camera.global_position) - gb.active.position
+		var a := wrapf(atan2(w.x, w.z) - atan2(eye.x, eye.z), -PI, PI)
+		var to := 0 if Vector2(w.x, w.z).length() < 0.35 or absf(a) < 0.7 else (KEY_A if a > 0.0 else KEY_D)
+		if to != way:
+			if way != 0:
+				key(way, false)
+			way = to
+			if way != 0:
+				key(way, true)
+		if way == 0:
+			return
+		await process_frame
+	key(way, false)
+	fail("the turntable does not bring a place to the front")
+
+
+## The listener or the drill on the weak place until `mark` is on the stone.
+func _touch(tool: String, mark: String, what: String) -> void:
+	var gb := g.room.geode_bench
+	if not g.state.has_tool(tool) or gb.active.has_meta(mark):
+		return
+	await _take(tool)
+	await _face(gb.sweet_dir())
+	point(seen(gb.sweet_dir()))
+	press(true)
+	for i in 160:
+		await process_frame
+		point(seen(gb.sweet_dir()))
+		if gb.active.has_meta(mark):
+			break
+	press(false)
+	if not gb.active.has_meta(mark):
+		fail(what)
 
 
 func _open_one() -> bool:
@@ -703,7 +744,7 @@ func _open_one() -> bool:
 				break
 			var r: float = gb.active.get_meta("radius")
 			var x := (g.room.tools.target_tone - 0.5) * 1.7 * r
-			var dir := Vector3(x, sqrt(maxf(0.0001, r * r - x * x)) * 0.8, 0.5 * r).normalized()
+			var dir := gb.active.basis.inverse() * Vector3(x, sqrt(maxf(0.0001, r * r - x * x)) * 0.8, 0.5 * r).normalized()
 			point(seen(dir))
 			if not g.room.tools.pressing:
 				press(true)
@@ -723,56 +764,44 @@ func _open_one() -> bool:
 		await _take("brush")
 		await _rub(ShellCover.DUST)
 	if gb.shell == "demir_murdum":
-		if st.has_tool("probe"):
-			await _take("probe")
-			point(seen(gb.sweet_dir()))
-			press(true)
-			for i in 120:
-				await process_frame
-				if gb.active.has_meta("found"):
-					break
-			press(false)
-			if not gb.active.has_meta("found"):
-				fail("the listener does not find the vein")
-		if st.has_tool("drill"):
-			await _take("drill")
-			point(seen(gb.sweet_dir()))
-			press(true)
-			for i in 120:
-				await process_frame
-				if gb.active.has_meta("drilled"):
-					break
-			press(false)
-			if not gb.active.has_meta("drilled"):
-				fail("the drill does not get through")
-	await _take({"kumtasi_kehribar": "mallet", "arduvaz_mavi": "wedge"}.get(gb.shell, "hammer") if st.has_tool({"kumtasi_kehribar": "mallet", "arduvaz_mavi": "wedge"}.get(gb.shell, "hammer")) else "hammer")
+		await _touch("probe", "found", "the listener does not find the vein")
+		await _touch("drill", "drilled", "the drill does not get through")
+	var best: String = {"kumtasi_kehribar": "mallet", "arduvaz_mavi": "wedge"}.get(gb.shell, "hammer")
+	await _take(best if st.has_tool(best) else "hammer")
 	var shell := gb.shell
-	var blows := 0
-	while gb.state in [GeodeBench.State.IDLE, GeodeBench.State.CRACKING] and blows < 24:
-		var hits := gb.hit_index
-		await click(seen(gb.sweet_dir()))
-		blows += 1
-		for i in 120:
-			await process_frame
-			if not gb.is_busy() and not gb.has_pending():
-				break
-		if gb.hit_index == hits and gb.state in [GeodeBench.State.IDLE, GeodeBench.State.CRACKING]:
-			say("a blow on %s did nothing (%s)" % [shell, g.hud._said_label.text])
-	if gb.state in [GeodeBench.State.IDLE, GeodeBench.State.CRACKING]:
-		fail("%s does not open after %d blows" % [shell, blows])
+	var rock := gb.active
+	var t := 0
+	_hand.steady = rng.randf_range(0.45, 0.95)
+	_hand.at = mouse
+	while is_instance_valid(rock) and gb.active == rock and t < 30 * 600:
+		_hand.drive(root, gb, get_root().get_process_delta_time())
+		await process_frame
+		t += 1
+	_hand.rest(root)
+	mouse = _hand.at
+	did["bench seconds"] = float(did.get("bench seconds", 0.0)) + t / 30.0
+	if is_instance_valid(rock) and gb.active == rock:
+		fail("%s was not worked out in ten minutes (%s, %s)" % [shell, GeodeBench.State.keys()[gb.state], _hand.did])
 		return false
-	await _pick_up()
+	for i in 60:
+		if not gb.is_busy():
+			break
+		await process_frame
 	if st.stones.size() <= before:
 		fail("the stone of %s did not reach the tray" % shell)
 		return false
+	say("%s in %.0f s, steady %.2f: %s %s, clean %.2f" % [shell, t / 30.0, _hand.steady, st.stones[-1]["mineral"], st.stones[-1]["quality"], float(st.stones[-1]["clean"])])
 	return true
 
 
 func _aside() -> bool:
 	var gb := g.room.geode_bench
 	var was := gb.active
-	await click(seen(Vector3(0, 0.6, 0.8).normalized()))          # a blow must not harm it
-	await frames(4)
+	point(seen(gb.active.basis.inverse() * Vector3(0, 0.6, 0.8)))
+	press(true)                                                  # a blow must not harm it
+	await frames(20)
+	press(false)
+	await frames(16)
 	if gb.active != was or gb.hit_index > 0:
 		fail("a blow on %s without its tool changed something" % gb.shell)
 	if rng.randf() < 0.5:
@@ -787,6 +816,7 @@ func _aside() -> bool:
 	return true
 
 
+## The memory stone lies open: a click takes it.
 func _pick_up() -> void:
 	var gb := g.room.geode_bench
 	for i in 200:
@@ -804,27 +834,43 @@ func _pick_up() -> void:
 		fail("the opened stone was not taken (state %d)" % gb.state)
 
 
-## Strokes the shell until the cover is gone.
+## Strokes the shell until the cover is gone, turning it as needed.
 func _rub(kind: String) -> void:
 	var gb := g.room.geode_bench
 	press(false)
-	point(seen(Vector3(0, 0.5, 0.86).normalized()))
+	point(seen(gb.active.basis.inverse() * Vector3(0, 0.5, 0.86)))
 	await frames(2)
-	press(true)
 	var t := 0
-	while gb.covered(kind) > 0.0 and t < 900:
+	while gb.covered(kind) > 0.0 and t < 1500:
 		# over to where the most is left of what can be seen
 		var c := gb.cover_of(gb.active)
-		var eye := gb._from_world(g.room.camera.global_position) - gb.active.position
+		var eye := gb.active.basis.inverse() * (gb._from_world(g.room.camera.global_position) - gb.active.position)
 		var best := Vector3.ZERO
 		var most := 0.0
+		var hidden := Vector3.ZERO
+		var worst := 0.0
 		for i in ShellCover.N:
 			var d := ShellCover.dirs()[i]
-			if d.angle_to(eye) < deg_to_rad(66.0) and d.y > -0.1 and c.left[i] * (1.2 - 0.3 * d.distance_to(gb.active.get_meta("at_dir", d))) > most:
-				most = c.left[i] * (1.2 - 0.3 * d.distance_to(gb.active.get_meta("at_dir", d)))
-				best = d
-		if best == Vector3.ZERO:
-			break
+			if d.y <= -0.36:
+				continue
+			var left: float = c.left[i] * (1.2 - 0.3 * d.distance_to(gb.active.get_meta("at_dir", d)))
+			if d.angle_to(eye) < deg_to_rad(62.0):
+				if left > most:
+					most = left
+					best = d
+			elif left > worst:
+				worst = left
+				hidden = d
+		if best == Vector3.ZERO or most < 0.12 and worst > 0.3:
+			if hidden == Vector3.ZERO:
+				break
+			press(false)
+			await _face(hidden)
+			await frames(1)
+			t += 12
+			continue
+		if not g.room.tools.pressing:
+			press(true)
 		gb.active.set_meta("at_dir", best)
 		var to := seen(best)
 		for k in 9:

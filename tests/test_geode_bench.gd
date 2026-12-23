@@ -1,7 +1,9 @@
 extends RefCounted
-## Hand cracking on the work mat (GeodeBench). Runs headless in instant mode:
-## every step finishes at once, so states, signals, scores and resting poses
-## can be checked without waiting for animations.
+## A geode's way over the work mat (GeodeBench): split (SplitWork), dug out and
+## cleaned (FineWork), put on the tray. Runs headless in instant mode: every step
+## finishes at once, so states, signals, scores and resting poses can be checked
+## without waiting for animations. The hand's own work with a real mouse is
+## played by the robot (tools/balance/bench_hand.gd).
 
 const TOLERANCE := 0.001
 const BENCH_Y := 0.9
@@ -10,10 +12,11 @@ const SLOT := Vector3(-0.04, 0.0, 0.03)
 const QUEUE := [Vector3(0.1, 0.0, -0.3), Vector3(0.24, 0.0, -0.3), Vector3(0.38, 0.0, -0.3)]
 ## Work mat footprint (x, z) as placed in the workshop.
 const MAT_RECT := Rect2(-0.38, -0.16, 0.72, 0.44)
-const SHELL_HITS := {"standart_gri": 3, "kumtasi_kehribar": 4, "arduvaz_mavi": 5, "demir_murdum": 5, "buz_kabuk": 4}
+const SHELL_HITS := {"standart_gri": 4, "kumtasi_kehribar": 5, "arduvaz_mavi": 5, "demir_murdum": 6, "buz_kabuk": 4}
 
 
 func _bench(seed_value := 7, shell_id := "") -> GeodeBench:
+	KeyMap.apply()
 	var root := Node3D.new()
 	root.name = "TestRoom"
 	(Engine.get_main_loop() as SceneTree).root.add_child(root)
@@ -105,18 +108,28 @@ func _specimens(n: Node) -> int:
 ## World point on the active geode's shell in direction `dir` from its centre.
 func _shell_point(gb: GeodeBench, dir: Vector3) -> Vector3:
 	var r: float = gb.active.get_meta("radius")
-	return gb.active.position + dir.normalized() * r
+	return gb.active.transform * (dir.normalized() * r)
+
+
+## Good blows until the shell is open.
+func _split(gb: GeodeBench) -> void:
+	for i in 24:
+		if not gb.state in [GeodeBench.State.IDLE, GeodeBench.State.CRACKING]:
+			return
+		gb.press()
 
 
 func test_full_cycle_runs_states_and_signals_in_order() -> bool:
 	var gb := _bench(7, "standart_gri")
 	var events := _listen(gb)
 	var states := [gb.state]
-	for i in 4:
+	for i in 7:
 		gb.press()
 		states.append(gb.state)
 	var S := GeodeBench.State
-	var ok := states == [S.IDLE, S.CRACKING, S.CRACKING, S.REVEALED, S.IDLE]
+	var ok := states == [S.IDLE, S.CRACKING, S.CRACKING, S.CRACKING, S.DIGGING, S.CLEANING, S.REVEALED, S.IDLE]
+	if not ok:
+		push_error("states %s" % [states])
 	var opened := _last(events, "opened")
 	var id: String = opened.get("id", "")
 	var tier: String = opened.get("rarity", "")
@@ -131,9 +144,10 @@ func test_full_cycle_runs_states_and_signals_in_order() -> bool:
 			"opened", "collected":
 				order.append("%s:%s:%s:%s:%d:%s:%.2f" % [e["kind"], e["id"], e["shell"], e["rarity"], e["integrity"], e["quality"], e["mult"]])
 	var tail := ":%s:standart_gri:%s:100:kusursuz:1.20" % [id, tier]
+	var hit := ":true:standart_gri:" + tier
 	var want := [
-		"state:%d" % S.CRACKING, "hit:1/3:true:standart_gri:" + tier, "hit:2/3:true:standart_gri:" + tier,
-		"state:%d" % S.OPENING, "hit:3/3:true:standart_gri:" + tier, "opened" + tail, "state:%d" % S.REVEALED,
+		"state:%d" % S.CRACKING, "hit:1/4" + hit, "hit:2/4" + hit, "hit:3/4" + hit, "hit:4/4" + hit,
+		"state:%d" % S.OPENING, "opened" + tail, "state:%d" % S.DIGGING, "state:%d" % S.CLEANING, "state:%d" % S.REVEALED,
 		"state:%d" % S.COLLECTING, "collected" + tail, "state:%d" % S.IDLE]
 	if order != want:
 		push_error("signal order %s, expected %s" % [order, want])
@@ -145,9 +159,9 @@ func test_full_cycle_runs_states_and_signals_in_order() -> bool:
 func test_each_shell_opens_in_its_own_blows_with_a_stone_from_its_pool() -> bool:
 	var ok := true
 	var gb := _bench(11)
-	for shell_id in GeodeBench.SHELLS:
+	for shell_id: String in GeodeBench.SHELLS:
 		var want: int = SHELL_HITS[shell_id]
-		ok = ok and int(GeodeBench.SHELLS[shell_id]["max_hits"]) == want
+		ok = ok and int(GeodeBench.SHELLS[shell_id]["max_hits"]) == want and SplitWork.blows(shell_id) == want
 		var pool: Dictionary = GeodeBench.SHELLS[shell_id]["pool"]
 		var total := 0
 		for id in pool:
@@ -161,141 +175,207 @@ func test_each_shell_opens_in_its_own_blows_with_a_stone_from_its_pool() -> bool
 				push_error("%s opened early" % shell_id)
 				ok = false
 			gb.press()
-			if gb.state != GeodeBench.State.REVEALED or gb.hit_index != want:
+			if gb.state != GeodeBench.State.DIGGING or gb.hit_index != want:
 				push_error("%s did not open on blow %d" % [shell_id, want])
 				ok = false
 			if not pool.has(gb.mineral) or _specimens(gb) != 1:
 				push_error("%s gave %s (%d stones)" % [shell_id, gb.mineral, _specimens(gb)])
 				ok = false
-			gb.press()
+			for i in 3:
+				gb.press()
+			ok = ok and gb.state == GeodeBench.State.IDLE
 	_done(gb)
 	return ok
 
 
-func test_sweet_hits_keep_the_stone_flawless() -> bool:
+func test_good_work_keeps_the_stone_flawless() -> bool:
 	var ok := true
 	var gb := _bench(5)
 	var events := _listen(gb)
-	for shell_id in GeodeBench.SHELLS:
+	for shell_id: String in GeodeBench.SHELLS:
 		gb.set_active_shell(shell_id)
-		for i in SHELL_HITS[shell_id] + 1:
+		for i in SHELL_HITS[shell_id] + 3:
+			ok = ok and gb.integrity == 100
 			gb.press()
-			ok = ok and (gb.integrity == 100 or gb.state == GeodeBench.State.IDLE)
 		var opened := _last(events, "opened")
 		var got := _last(events, "collected")
-		for e in [opened, got]:
+		for e: Dictionary in [opened, got]:
 			if e.get("integrity") != 100 or e.get("quality") != "kusursuz" or not is_equal_approx(e.get("mult", 0.0), 1.2) or e.get("shell") != shell_id:
 				push_error("%s: %s" % [shell_id, e])
 				ok = false
-	for e in events:
+	for e: Dictionary in events:
 		if e["kind"] == "hit" and not e["sweet"]:
 			ok = false
 	_done(gb)
 	return ok
 
 
-func test_misses_never_break_the_stone_or_lock_the_game() -> bool:
+## What a blow does: where it lands and how hard it is both count.
+func test_a_blow_is_judged_by_its_place_and_its_force() -> bool:
 	var ok := true
-	# every blow a miss: two misses in a row move the crack on, so it still opens
-	for shell_id in GeodeBench.SHELLS:
+	for shell_id: String in GeodeBench.SHELLS:
+		var gb := _bench(3, shell_id)
+		var s := gb.split
+		var b := s.band()
+		var fine := s.good_force()
+		ok = ok and b.x >= 0.1 and b.y <= 1.0 and b.y - b.x >= 0.10
+		# far from the weak place: nothing cracks, the stone inside suffers
+		var off := s.judge(gb._miss_dir(), fine)
+		ok = ok and off["place"] == "off" and off["run"] == 0.0 and off["hurt"] > 0.0
+		# too light: it bounces off, no harm and no gain
+		var soft := s.judge(gb.sweet_dir(), b.x - 0.06)
+		ok = ok and soft["feel"] == "soft" and soft["run"] == 0.0 and soft["hurt"] == 0.0
+		var good := s.judge(gb.sweet_dir(), fine)
+		ok = ok and good["place"] == "good" and good["feel"] == "good" and is_equal_approx(good["run"], s.run_length()) and good["hurt"] == 0.0
+		if b.y < 0.94:                       # too hard: the crack runs, but it is felt inside
+			var hard := s.judge(gb.sweet_dir(), 1.0)
+			ok = ok and hard["feel"] == "hard" and hard["run"] > good["run"] and hard["hurt"] >= 4.0 and hard["hurt"] <= 12.0
+		if not ok:
+			push_error("%s: off %s, soft %s, good %s" % [shell_id, off, soft, good])
+		# the crack is there: from now on its ends count
+		gb.press()
+		ok = ok and s.started and s.share() > 0.1 and s.share() < 0.5
+		for side: int in [-1, 1]:
+			var v := s.judge(s.end_dir(side), fine)
+			ok = ok and v["place"] == "good" and v["end"] == side
+			var beside := s.judge(Basis(Vector3.UP, -side * deg_to_rad(20.0)) * s.end_dir(side), fine)
+			ok = ok and beside["place"] == "weak" and beside["run"] < v["run"] and beside["hurt"] > 0.0
+			var high := s.judge((s.end_dir(side) + Vector3(0, 0.9, 0)).normalized(), fine)
+			ok = ok and high["place"] == "off"
+		_done(gb)
+		if not ok:
+			push_error("%s is judged wrongly" % shell_id)
+			return false
+	return ok
+
+
+func test_bad_blows_spoil_the_stone_but_never_lock_the_game() -> bool:
+	var ok := true
+	for shell_id: String in GeodeBench.SHELLS:
 		var gb := _bench(3, shell_id)
 		var events := _listen(gb)
-		var presses := 0
-		while gb.state != GeodeBench.State.REVEALED and presses < 40:
+		var last := gb.integrity
+		for i in 14:                         # a stubborn player
 			gb.press_hit(false)
-			presses += 1
-			ok = ok and gb.integrity >= gb.integrity_floor
+			ok = ok and gb.integrity <= last and gb.integrity >= 0 and gb.hit_index == 0
+			last = gb.integrity
+		ok = ok and gb.integrity <= 5 and gb.state == GeodeBench.State.IDLE and not gb.split.started
+		_split(gb)
 		var opened := _last(events, "opened")
-		var want_presses: int = SHELL_HITS[shell_id] * gb.max_consecutive_misses_before_advance
-		if presses != want_presses or opened.get("integrity") != 40 or opened.get("quality") != "catlak" or not is_equal_approx(opened.get("mult", 0.0), 0.75):
-			push_error("%s all misses: %d presses, %s" % [shell_id, presses, opened])
+		if gb.state != GeodeBench.State.DIGGING or opened.get("quality") != "kirik" or not is_equal_approx(opened.get("mult", 0.0), 0.25):
+			push_error("%s after bad blows: %s" % [shell_id, opened])
 			ok = false
-		for e in events:
-			ok = ok and (e["kind"] != "hit" or e["sweet"] == false)
 		_done(gb)
-	# one miss, then good blows: still a clean stone
+	# one bad blow, then good ones: still a clean stone
 	var gb2 := _bench(4, "kumtasi_kehribar")
 	var ev2 := _listen(gb2)
 	gb2.press_hit(false)
-	ok = ok and gb2.hit_index == 0 and gb2.integrity == 85 and gb2.misses_in_row == 1
-	gb2.press_hit(true)
-	ok = ok and gb2.hit_index == 1 and gb2.misses_in_row == 0
-	while gb2.state != GeodeBench.State.REVEALED:
-		gb2.press()
+	ok = ok and gb2.hit_index == 0 and gb2.integrity < 100 and gb2.integrity >= 88
+	_split(gb2)
 	var o2 := _last(ev2, "opened")
-	ok = ok and o2.get("integrity") == 85 and o2.get("quality") == "temiz" and is_equal_approx(o2.get("mult", 0.0), 1.0)
+	ok = ok and o2.get("quality") in ["temiz", "kusursuz"] and int(o2.get("integrity")) == gb2.integrity
 	_done(gb2)
-	# with miss_advances_stage every miss also moves the crack on
-	var gb3 := _bench(6, "standart_gri")
-	gb3.miss_advances_stage = true
-	var ev3 := _listen(gb3)
-	for i in 3:
-		gb3.press_hit(false)
-	var o3 := _last(ev3, "opened")
-	ok = ok and gb3.state == GeodeBench.State.REVEALED and o3.get("integrity") == 55 and o3.get("quality") == "catlak"
-	_done(gb3)
 	# a click is judged by where it lands
 	var gb4 := _bench(8, "standart_gri")
 	var ev4 := _listen(gb4)
-	gb4.press_at(_shell_point(gb4, gb4.sweet_dir()))
-	ok = ok and _last(ev4, "hit").get("sweet") == true
 	gb4.press_at(_shell_point(gb4, gb4._miss_dir()))
-	ok = ok and _last(ev4, "hit").get("sweet") == false and gb4.integrity == 85
+	ok = ok and _last(ev4, "hit").get("sweet") == false and gb4.integrity < 100
+	gb4.press_at(_shell_point(gb4, gb4.sweet_dir()))
+	ok = ok and _last(ev4, "hit").get("sweet") == true and gb4.hit_index == 1
 	_done(gb4)
 	return ok
 
 
-func test_wandering_sweet_spot_moves_on_every_good_blow_and_faces_the_viewer() -> bool:
+func test_quality_follows_what_is_left_of_the_stone() -> bool:
+	var want := {100: "kusursuz", 95: "kusursuz", 94: "temiz", 70: "temiz", 69: "catlak", 40: "catlak", 39: "kirik", 0: "kirik"}
+	for n: int in want:
+		if GeodeBench.quality_for(n)[0] != want[n]:
+			push_error("%d gives %s" % [n, GeodeBench.quality_for(n)])
+			return false
+	for q: Array in GeodeBench.QUALITY:           # the shop pays the same shares
+		if not is_equal_approx(float(Economy.QUALITY_MULT[q[1]]), float(q[2])):
+			push_error("%s is worth %s here and %s in the shop" % [q[1], q[2], Economy.QUALITY_MULT[q[1]]])
+			return false
+	return true
+
+
+## The hollow sound leads to the weak place from anywhere round the stone.
+func test_tapping_leads_to_the_weak_place() -> bool:
 	var ok := true
-	for seed_value in [1, 9, 21, 33]:
+	for shell_id: String in GeodeBench.SHELLS:
+		for seed_value: int in [2, 5]:
+			var gb := _bench(seed_value, shell_id)
+			var s := gb.split
+			var sweet := gb.sweet_dir()
+			var axis := sweet.cross(Vector3.UP).normalized()
+			var last := 2.0
+			for deg: int in [0, 8, 20, 35, 50, 65, 100]:
+				var near := s.tap(sweet.rotated(axis, deg_to_rad(deg)))
+				ok = ok and near < last + 0.0001
+				last = near
+			ok = ok and last == 0.0 and gb.active.has_meta("found")            # the first tap was right on it
+			ok = ok and gb.integrity == 100 and gb.hit_index == 0 and gb.state == GeodeBench.State.IDLE
+			_done(gb)
+			var gb2 := _bench(seed_value, shell_id)
+			gb2.split.tap(sweet.rotated(axis, deg_to_rad(40.0)))
+			ok = ok and not gb2.active.has_meta("found")
+			_done(gb2)
+	return ok
+
+
+func test_slate_wants_the_end_that_glints() -> bool:
+	var ok := true
+	var ends := {}
+	for seed_value: int in [1, 9, 21, 33]:
 		var gb := _bench(seed_value, "arduvaz_mavi")
-		var prev := gb.sweet_dir()
-		ok = ok and rad_to_deg(prev.angle_to(GeodeBench.FRONT)) <= gb.front_cone_deg + 0.01
 		for i in SHELL_HITS["arduvaz_mavi"] - 1:
 			gb.press()
-			var now := gb.sweet_dir()
-			var moved := rad_to_deg(now.angle_to(prev))
-			var facing := rad_to_deg(now.angle_to(GeodeBench.FRONT))
-			var marker := gb.active.get_node_or_null("Top/SweetSpot") if now.y > 0.0 else gb.active.get_node_or_null("Bottom/SweetSpot")
-			if moved < gb.wander_min_deg - 0.01 or facing > gb.front_cone_deg + 0.01 or now.dot(GeodeBench.FRONT) <= 0.0 or marker == null:
-				push_error("seed %d blow %d: moved %.1f deg, %.1f deg from the viewer, marker %s" % [seed_value, i + 1, moved, facing, marker])
-				ok = false
-			prev = now
+			var s := gb.split
+			ok = ok and s.good_end in [-1, 1]
+			ends[s.good_end] = true
+			var good := s.judge(s.end_dir(s.good_end), s.good_force())
+			var other := s.judge(s.end_dir(-s.good_end), s.good_force())
+			ok = ok and good["run"] > other["run"] * 1.8 and s.next_dir().is_equal_approx(s.end_dir(s.good_end))
+			ok = ok and (gb.active.get_node_or_null("Top/SweetSpot") != null or gb.active.get_node_or_null("Bottom/SweetSpot") != null)
 		_done(gb)
-	# the other shells keep their spot, also on the side facing the viewer
-	for shell_id in ["standart_gri", "kumtasi_kehribar", "demir_murdum"]:
+	ok = ok and ends.size() == 2
+	# the other shells keep the place that was found
+	for shell_id: String in ["standart_gri", "kumtasi_kehribar", "demir_murdum"]:
 		var gb := _bench(2, shell_id)
 		var before := gb.sweet_dir()
 		gb.press()
-		ok = ok and gb.sweet_dir().is_equal_approx(before) and before.dot(GeodeBench.FRONT) > 0.0
+		ok = ok and gb.sweet_dir().is_equal_approx(before) and gb.split.good_end == 0
 		_done(gb)
 	return ok
 
 
-func test_glow_before_opening_matches_the_stone() -> bool:
+func test_right_tools_make_the_shells_easier() -> bool:
+	var ok := true
+	for pair: Array in [["kumtasi_kehribar", "mallet"], ["arduvaz_mavi", "wedge"], ["demir_murdum", "drilled"]]:
+		var bands: Dictionary = SplitWork.BANDS[pair[0]]
+		var plain: Vector2 = bands["hammer"]
+		var better: Vector2 = bands[pair[1]]
+		ok = ok and better.y - better.x > (plain.y - plain.x) * 1.4
+	return ok
+
+
+func test_glow_in_the_crack_matches_the_stone() -> bool:
 	var ok := true
 	var seen := {}
-	for shell_id in GeodeBench.SHELLS:
+	for shell_id: String in GeodeBench.SHELLS:
 		for seed_value in range(1, 9):
 			var gb := _bench(seed_value, shell_id)
-			var hits: int = SHELL_HITS[shell_id]
-			for i in hits - 1:
-				if gb.active.get_node_or_null("Hint") != null:
-					push_error("%s: glow before blow %d" % [shell_id, hits - 1])
-					ok = false
+			var hint := gb.split.get_node("Hint") as MeshInstance3D
+			ok = ok and not hint.visible
+			for i in int(SHELL_HITS[shell_id]) - 1:
 				gb.press()
-			var hint := gb.active.get_node_or_null("Hint") as MeshInstance3D
-			var glow := hint.material_override as StandardMaterial3D if hint else null
-			var opened := [""]
-			gb.geode_opened.connect(func(id: String, _g: String, _r: String, _i: int, _q: String, _m: float, _p: Vector3) -> void: opened[0] = id)
-			gb.press()
-			var id := StringName(opened[0])
-			if glow == null or not Minerals.ids().has(id):
-				push_error("%s seed %d: no glow or no stone" % [shell_id, seed_value])
-				ok = false
-			elif not glow.emission.is_equal_approx(Minerals.hint_color(id)) or glow.emission_energy_multiplier > 0.6:
+			var id := gb.mineral
+			var glow := hint.material_override as StandardMaterial3D
+			if not hint.visible or not glow.emission.is_equal_approx(Minerals.hint_color(id)) or glow.emission_energy_multiplier > 0.9:
 				push_error("%s seed %d: glow %s does not match %s" % [shell_id, seed_value, glow.emission, id])
 				ok = false
+			gb.press()
+			ok = ok and not hint.visible and gb.mineral == id
 			seen[id] = true
 			_done(gb)
 	# the glow is the stone's own tone: on (or right next to) the line from its
@@ -332,7 +412,8 @@ func test_spam_presses_never_break_the_cycle() -> bool:
 	gb._end()
 	ok = ok and gb.state == GeodeBench.State.CRACKING and gb.hit_index == 1 and not gb.is_busy() and not gb.has_pending()
 	# a long run of presses: always at most one stone, tools back home, geodes seated
-	for i in 79:
+	var parts := gb.get_child_count()
+	for i in 119:
 		if i % 3 == 0:
 			gb.press_hit(false)
 		else:
@@ -341,72 +422,41 @@ func test_spam_presses_never_break_the_cycle() -> bool:
 			push_error("press %d: %d stones at once" % [i, _specimens(gb)])
 			ok = false
 		ok = ok and gb.hammer.transform.is_equal_approx(hammer_rest) and gb.chisel.transform.is_equal_approx(chisel_rest)
-		ok = ok and gb.queue.size() == 3 and gb.get_child_count() == 2 + 1 + 3
+		ok = ok and gb.queue.size() == 3 and gb.get_child_count() == parts
 		if gb.state == GeodeBench.State.IDLE:
-			ok = ok and absf(_bounds(gb.active, gb).position.y - MAT_Y) < TOLERANCE and gb.specimen == null
+			var low := _bounds(gb.active, gb).position.y
+			# it stands in the turntable's ring, a little over the plate
+			ok = ok and low >= gb.surface_y + GeodeBench.PLATE_TOP - TOLERANCE and low < gb.surface_y + GeodeBench.RING_TOP
 			for q in gb.queue:
 				ok = ok and absf(_bounds(q, gb).position.y - BENCH_Y) < TOLERANCE
-	ok = ok and collected[0] >= 10
+	if not ok:
+		push_error("children %d of %d, lowest %.4f over %.4f" % [gb.get_child_count(), parts, _bounds(gb.active, gb).position.y, gb.surface_y])
+	ok = ok and collected[0] >= 8
 	_done(gb)
 	return ok
 
 
-func test_opened_halves_stay_on_the_mat_and_the_stone_rests_in_the_shell() -> bool:
+func test_the_lid_lies_on_the_mat_and_the_stone_stands_in_the_lower_half() -> bool:
 	var ok := true
-	for shell_id in GeodeBench.SHELLS:
-		for seed_value in [2, 11, 23]:
+	for shell_id: String in GeodeBench.SHELLS:
+		for seed_value: int in [2, 11, 23]:
 			var gb := _bench(seed_value, shell_id)
-			ok = ok and is_equal_approx(gb.stone_size, 0.62) and gb.halves_face_deg >= 24.0
-			for i in SHELL_HITS[shell_id]:
-				gb.press()
-			ok = ok and gb.state == GeodeBench.State.REVEALED
+			_split(gb)
+			ok = ok and gb.state == GeodeBench.State.DIGGING
 			var bowl := gb.active.get_node("Bottom") as Node3D
 			var lid := gb.active.get_node("Top") as Node3D
-			for h in [bowl, lid]:
+			for h: Node3D in [bowl, lid]:
 				var box := _bounds(h, gb)
 				var foot := Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
-				if absf(box.position.y - MAT_Y) > TOLERANCE or not MAT_RECT.encloses(foot):
+				if box.position.y < gb.surface_y - TOLERANCE or not MAT_RECT.encloses(foot):
 					push_error("%s seed %d: %s at y %.4f, footprint %s" % [shell_id, seed_value, h.name, box.position.y, foot])
 					ok = false
-			# bowl on the left, lid on the right
-			ok = ok and _bounds(bowl, gb).get_center().x < _bounds(lid, gb).get_center().x
-			# the whole stone lies in the open bottom shell: it touches the hollow,
-			# never dips through it and stays inside the rim
-			var sp := gb.specimen
-			ok = ok and sp.get_parent() == bowl and sp.scale.is_equal_approx(Vector3.ONE)
-			var tris: PackedVector3Array = gb.active.get_meta("inner")     # the Blender shell's hollow
-			var gap := INF
-			for p in MeshKit.points(sp):          # in the bowl's own space
-				var hgt := MeshKit.height_on(tris, p.x, p.z)
-				if not is_finite(hgt):
-					push_error("%s seed %d: stone sticks out past the shell rim" % [shell_id, seed_value])
-					ok = false
-					break
-				gap = minf(gap, p.y - hgt)
-			if gap < -TOLERANCE or gap > 0.002:
-				push_error("%s seed %d: stone sits %.4f above the shell's hollow" % [shell_id, seed_value, gap])
-				ok = false
+			# the bowl stays on the turntable, the lid lies on its back beside it
+			var there := _bounds(lid, gb)
+			ok = ok and _bounds(bowl, gb).end.x < there.position.x + 0.004 and there.position.y < gb.surface_y + TOLERANCE
+			ok = ok and (lid.global_transform.basis * Vector3.UP).y < -0.9
+			ok = ok and gb.specimen.get_parent() == bowl and gb.specimen.visible
 			_done(gb)
-	return ok
-
-
-func test_demir_probe_answers_near_the_hidden_spot_without_spamming() -> bool:
-	var gb := _bench(5, "demir_murdum")
-	var near := _shell_point(gb, gb.sweet_dir())
-	var far := _shell_point(gb, gb._miss_dir())
-	var ok := gb.probe_at(near, 10.0)
-	ok = ok and not gb.probe_at(near, 10.1)          # cooldown: no tick spam
-	ok = ok and gb.probe_at(near, 10.0 + gb.probe_cooldown + 0.01)
-	ok = ok and not gb.probe_at(far, 20.0)
-	# a little off the spot, but within hover_probe_mult x tolerance, still answers
-	var side := gb.sweet_dir().cross(Vector3.UP).normalized()
-	var off := gb.sweet_dir().rotated(side, deg_to_rad(gb.sweet_tolerance_deg() * 1.3))
-	ok = ok and gb.probe_at(_shell_point(gb, off), 30.0)
-	_done(gb)
-	# other shells do not probe
-	var gb2 := _bench(5, "standart_gri")
-	ok = ok and not gb2.probe_at(_shell_point(gb2, gb2.sweet_dir()), 10.0)
-	_done(gb2)
 	return ok
 
 
@@ -498,29 +548,29 @@ func test_queue_follows_the_shell_and_pool_weights() -> bool:
 	return ok
 
 
-func test_cracked_stone_is_whole_but_rougher() -> bool:
-	var gb := _bench(9, "standart_gri")
-	while gb.state != GeodeBench.State.REVEALED:
-		gb.press_hit(false)
-	var ok: bool = gb.quality == "catlak" and gb.specimen.get_meta("quality") == "catlak" and _specimens(gb) == 1
-	var mi := gb.specimen.get_node("Stone") as MeshInstance3D
-	for s in mi.mesh.get_surface_count():
-		var base := mi.mesh.surface_get_material(s) as BaseMaterial3D
-		var look := mi.get_surface_override_material(s) as BaseMaterial3D
-		if base == null:
-			continue
-		# the baked maps stay; the mean roughness rises by cracked_rough_add
-		var mean := GeodeModels.rough_mean(base)
-		ok = ok and look != null and look.albedo_texture == base.albedo_texture and look.roughness_texture == base.roughness_texture and look.normal_texture == base.normal_texture
-		ok = ok and absf(look.roughness * mean - minf(1.0, base.roughness * mean + gb.cracked_rough_add)) < 0.001
-	_done(gb)
-	# a flawless stone keeps its own look
-	var gb2 := _bench(9, "standart_gri")
-	for i in 3:
-		gb2.press()
-	var mi2 := gb2.specimen.get_node("Stone") as MeshInstance3D
-	ok = ok and gb2.quality == "kusursuz" and mi2.get_surface_override_material(0) == null
-	_done(gb2)
+func test_worn_stones_look_worn() -> bool:
+	var ok := true
+	for look: Array in [["catlak", 1.0, 0.18], ["kirik", 1.0, 0.32], ["temiz", 0.3, 0.30]]:
+		var sp := Minerals.specimen(&"amethyst", 0.04, 3)
+		GeodeBench.apply_quality(sp, look[0], look[1])
+		var mi := sp.get_node("Stone") as MeshInstance3D
+		ok = ok and sp.get_meta("quality") == look[0]
+		for s in mi.mesh.get_surface_count():
+			var base := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			var now := mi.get_surface_override_material(s) as BaseMaterial3D
+			if base == null:
+				continue
+			# the baked maps stay; the mean roughness rises
+			var mean := GeodeModels.rough_mean(base)
+			ok = ok and now != null and now.albedo_texture == base.albedo_texture and now.roughness_texture == base.roughness_texture and now.normal_texture == base.normal_texture
+			ok = ok and absf(now.roughness * mean - minf(1.0, base.roughness * mean + float(look[2]))) < 0.001
+		sp.free()
+	# a flawless or a clean stone keeps its own look
+	for q: String in ["kusursuz", "temiz"]:
+		var sp := Minerals.specimen(&"amethyst", 0.04, 3)
+		GeodeBench.apply_quality(sp, q)
+		ok = ok and (sp.get_node("Stone") as MeshInstance3D).get_surface_override_material(0) == null
+		sp.free()
 	return ok
 
 

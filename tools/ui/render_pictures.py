@@ -23,6 +23,7 @@ import common as C  # noqa: E402
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 M = os.path.join(REPO, "assets", "models")
 TOOLS = "tools/bench_tools.glb"
+FINE = "tools/fine_tools.glb"
 DRONE = "drone/drone_parts.glb"
 STAND = "drone/drone_stand.glb"
 BODY = "drone/drone_body.glb"
@@ -43,6 +44,12 @@ PICTURES.update({
     "tool_drill": {"parts": [(TOOLS, "Drill", (0, 0, 0)), (TOOLS, "DrillBit", (0, 0, 0))], **FLAT},
     "tool_heat_gun": {"parts": [(TOOLS, "HeatGun", (0, 0, 0))], **FLAT},
     "tool_fork": {"parts": [(TOOLS, "Fork", (0, 0, 0))], **FLAT},
+    "tool_scraper": {"parts": [(FINE, "Scraper", (0, 0, 0))], **FLAT},
+    "tool_needle": {"parts": [(FINE, "Needle", (0, 0, 0))], **FLAT},
+    "tool_airpen": {"parts": [(FINE, "AirPen", (0, 0, 0))], **FLAT},
+    "tool_tongs": {"parts": [(FINE, "TongsL", (0.0005, 0, 0.0072), (0, 8, 0)), (FINE, "TongsR", (0.0005, 0, -0.0072), (0, -8, 0))], **FLAT},
+    "tool_toothbrush": {"parts": [(FINE, "Toothbrush", (0, 0, 0))], "view": (0.0, 28.0), "roll": 32.0},
+    "tool_spray": {"parts": [(FINE, "SprayBottle", (0, 0, 0)), (FINE, "SprayTrigger", (0, 0, 0))], "view": (24.0, 12.0)},
     "tool_scale": {"parts": [(TOOLS, "Scale", (0, 0, 0))], "view": (28.0, 28.0)},
     "tool_polisher": {"parts": [(TOOLS, "Polisher", (0, 0, 0)), (TOOLS, "PolishWheel", (0.15, 0.19, 0.0))], "view": (32.0, 20.0)},
     "tool_vacuum": {"parts": [(TOOLS, "Vacuum", (0, 0, 0))], "view": (30.0, 26.0)},

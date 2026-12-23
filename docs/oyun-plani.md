@@ -14,14 +14,14 @@ Bu plan, sahibin 21 Aralık 2026'da verdiği cevaplardan çıkarıldı. Bundan s
 
 Haritacılık görevindeki küçük gemin **Eklips**, dağılmış bir gezegenin taş kuşağında kalır. Dronunu kayaların arasında uçurup taşları kendin toplar, tezgâhta elle kırar, içinden çıkanları saklar ya da satarsın. Mor tenli yabancılar bir gün hava kilidine yanaşır. Taşlarına bakarlar, az konuşurlar, soruna cevap vermezler. Neden böyle davrandıklarını anladığında artık kırdığın şeyin yalnızca taş olmadığını da biliyorsundur.
 
-Süre: deneme oyuncusuyla 7,5–8,5 saat, etrafına bakınan biriyle tahminen 10–13. Sonunda eve dönebilirsin ya da kalabilirsin.
+Süre: deneme oyuncusuyla 16,5–17 saat, etrafına bakınan biriyle tahminen 20–25. Sonunda eve dönebilirsin ya da kalabilirsin.
 
 **Karar, geminin adı:** Eklips (22 Aralık; önce Ceviz'di). Tutulma demek: ışığın önünden bir gölge geçer, sonra gider. Amblemi turuncu halkanın içinde kararmış güneş; adın anlamını hikâyede Zaleya söyler.
 
 ## 3. Oyun döngüsü
 
 1. **Topla.** Penceredeki masadan dronu uçurur, tarayıcıyla taş arar, kollarla alıp eve getirirsin. İlerleyince dronlar kendileri de getirir. *(Karar 5 ve sahibin dron isteği; bkz. "Dron")*
-2. **Kır.** Kabuğa uygun aleti seçer, zayıf noktasını bulursun. *(Karar 6)*
+2. **Yar, kaz, temizle.** Damarı dinleyip taşı yararsın, kristali kayanın içinden kazıp çıkarır, elinde temizlersin. *(Karar 6 ve sahibin zorluk isteği; bkz. "Taş işçiliği")*
 3. **Yerleştir.** Taşlar tepside birikir; depodaki rafa dizilir ya da kasalara istiflenir. *(Karar 8)*
 4. **Sat ya da teslim et.** Terminalden satarsın, siparişleri toplarsın, gelen yabancıyla yüz yüze alışveriş yaparsın. *(Karar 9)*
 5. **Geliştir.** Alet, araştırma, oda, dron. *(Karar 19, 21)*
@@ -31,15 +31,18 @@ Süre: deneme oyuncusuyla 7,5–8,5 saat, etrafına bakınan biriyle tahminen 10
 
 ## 4. Aletler
 
-**Karar:** Kırma sistemi aynı kalır; aletler çoğalır ve her biri tek bir işe yarar. Aletler tezgâhın çevresinde düzenli asılı durur. Henüz alınmamış aletin yeri panoda boş siluet olarak görünür.
+**Karar:** Her alet tek bir işe yarar. Aletler tezgâhın çevresinde düzenli asılı durur. Henüz alınmamış aletin yeri panoda boş siluet olarak görünür.
 
 | Alet | Yalnızca ne için | Etkisi |
 |---|---|---|
 | Çekiç ve yassı keski | her kabuk, başlangıç | temel vuruş |
-| Kauçuk tokmak | kumtaşı | yumuşak vurur, ıska taşı daha az yıpratır |
-| Yarma kaması | arduvaz | katmanları ayırır, isabet iki kat ilerletir |
-| Taş dinleyici | demir damarlı | gizli zayıf noktayı sesle ve halkayla buldurur |
-| Elmas uçlu matkap | demir damarlı | kılavuz delik açar, kabuk daha az vuruşta açılır |
+| Kauçuk tokmak | kumtaşı | doğru güç aralığı genişler, ıska taşı daha az yıpratır |
+| Yarma kaması | arduvaz | çatlak her vuruşta iki kat yürür |
+| Taş dinleyici | demir damarlı | damar uzaktan duyulur |
+| Elmas uçlu matkap | demir damarlı | kılavuz delik açar, taş daha hafif vuruşla yarılır |
+| Kazıyıcı, kıskaç, ince fırça, su şişesi | taşın içi, başlangıç | kazır, çıkarır, temizler |
+| İğne | taşın içi | dar yerleri kristali çizmeden kazır |
+| Hava kalemi | taşın içi, en çok demirli kaya | sert kayayı tozutarak hızlı kazır |
 | Isı tabancası | buzlu jeot | buzu eritmeden kabuğa vurulmaz |
 | Kıl fırça | tozlu kabuklar | desenleri ve zayıf noktayı ortaya çıkarır |
 | Parlatma çarkı | çıkan taş | taşı parlatır, değerini artırır |
@@ -48,6 +51,18 @@ Süre: deneme oyuncusuyla 7,5–8,5 saat, etrafına bakınan biriyle tahminen 10
 | Lazer platformu | otomatik kırma | oyunun geç bölümünde, pahalı ve zor |
 
 **Karar 11:** Toplama, ayıklama ve kırma zamanla otomatikleşir. Otopilotu takılan dron kayaları kendi getirir. İkinci dron kurulunca tepsideki taşlar da depoya taşınır; raflar türüne göre sıralı durur (tepside son dört taş kalır, oyuncu tezgâhtayken tepsiye dokunmaz). Kırma ancak ileride ve zor alınan lazer platformuyla otomatik olur. Elle kırmak her zaman daha kaliteli sonuç verir.
+
+### Taş işçiliği (sahibin isteği, 23 Aralık 2026)
+
+Sahibin sözleri: "en önemli sorun taşlar çok kolay kırılıyor … kırdıktan sonra içindeki taşların detaylı olmasını ve dümdüz çıkmasını değil de bizim çıkartmamızı isteyen bir sistem." Örnek verdiği şey *Potato, Please* oyunundaki el işçiliği; o oyundan bir şey kopyalanmaz.
+
+Sahibin seçtikleri: el işleri **yarma, kazıyıp çıkarma, temizleme**. Hata **çizer, zorlarsan kırar**. İlk taşlar **bir iki dakika**, değerliler **dört beş dakika**. Kota **olsun, cezası olmasın**.
+
+1. **Yar.** Kısa tık keskiye hafifçe vurur: ses tok gelirse damar uzaktadır, tınlarsa yakındır. Tuşu basılı tutunca çekiç kalkar, bırakınca iner; ne kadar kalktıysa o kadar sert vurur. İyi vuruş dikiş boyunca bir çatlak başlatır, sonraki vuruşlar çatlağın ucuna yapılır. Çok sert vuruş içerideki kristale zarar verir, zayıf vuruş keskiyi sektirir. Beş kabuğun beşi de başka güç ve başka ipucu ister.
+2. **Kaz.** Kapak açılınca içi kaya doludur; kristalin yalnızca uçları görünür. Kazıyıcıyla etrafı azar azar kazılır, kristale değen alet onu çizer. Yeterince gevşeyince kıskaçla tutulup yukarı çekilir, erken çekilirse kırılır.
+3. **Temizle.** Kristal avuçta durur, üstünde kaya tozu vardır. İnce fırçayla ovulur, su sıkılınca daha çabuk çıkar. Kirli satmak serbesttir ama ucuza gider.
+
+Sağlamlık hep görünür: kusursuz, temiz, çatlak, kırık. Kırık kristal dörtte bir fiyatına satılır, oyun hiçbir hatada kilitlenmez.
 
 ### Dron (sahibin isteği, 22 Aralık 2026)
 
@@ -141,7 +156,7 @@ Seçim yalnızca görünüştür; hiçbir seçim oyunu kolaylaştırmaz ya da zo
 
 **Araştırma ağacı (Karar 21):** 24 düğüm, üç dal: *aletler, toplama, yabancılar*. Üç dal sonunda *Eve Dönüş Kapısı*nda birleşir.
 
-**Siparişler (Karar 10):** Süre sınırı yok. İstersen süreli bonus için acele edersin; kaçırırsan yalnızca bonus gider.
+**Siparişler (Karar 10):** Süre sınırı yok. İstersen süreli bonus için acele edersin (15–25 dakika); kaçırırsan yalnızca bonus gider.
 
 ## 10. Görünüş, menüler, ses
 
@@ -169,17 +184,18 @@ Hepsi yapıldı. Bundan sonrası oynandıkça çıkan istekler ve ince ayardır.
 
 ## 12. Ölçülen denge
 
-Oyunu kurallarıyla baştan sona oynayan bir deneme oyuncusu var (`tools/balance`). On iki oyunun sonucu:
+Oyunu kurallarıyla baştan sona oynayan bir deneme oyuncusu var (`tools/balance`). Taş işçiliği geldikten sonraki oyunların sonucu:
 
 | Ne | Ölçülen | Hedef |
 |---|---|---|
-| Oyunun süresi | deneme oyuncusunda 7,5–8,5 saat; duraklayan, bakınan bir insanda 10–13 saat (tahmin) | 8–15 saat |
-| Kırılan jeot | 479–552 | |
-| Kazanılan | 10.000–13.000 zerre | son oda ve lazer ancak oyunun sonlarında alınabilsin |
-| Ziyaret | 52–59 | |
-| Yeni bir şey açılmadan geçen en uzun süre | yarım saat dolayı | yarım saat dolayı |
-| Enerjinin düşük kaldığı süre | bütün oyunda 8–51 dakika | dikkat istesin, yormasın *(Karar 12)* |
-| Süzgeç temizliği | 12–15 kez | |
+| Oyunun süresi | deneme oyuncusunda 16,5–17 saat; duraklayan, bakınan bir insanda 20–25 saat (tahmin) | 20–25 saat |
+| Bir taşın işi | robotun eliyle gri taş 40, kumtaşı 32, arduvaz 47, demirli 62 saniye; insan eli bunun iki katı kadar sürer | başta 1–2 dakika |
+| Kırılan jeot | 535–553 | |
+| Kazanılan | 10.700–11.800 zerre | son oda ve lazer ancak oyunun sonlarında alınabilsin |
+| Ziyaret | 105–108 | |
+| Yeni bir şey açılmadan geçen en uzun süre | 35–47 dakika | yarım saat dolayı |
+| Enerjinin düşük kaldığı süre | bütün oyunda 29–58 dakika | dikkat istesin, yormasın *(Karar 12)* |
+| Süzgeç temizliği | 12 kez | |
 | Dronu tamir etme | 14–16 kez | yarım saatte bir, sıkmasın |
 
 - **Uğultulu taşlar** arka arkaya gelmez; ikisi arasında en az 16 jeot kırılır. Böylece hikâye oyunun tamamına yayılır.

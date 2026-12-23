@@ -11,8 +11,8 @@ const ICE := "ice"
 const ICE_MODEL := "res://assets/models/geodes/buz_ortu.glb"
 const DUST_SHADER := preload("res://assets/shaders/shell_dust.gdshader")
 const ICE_SHADER := preload("res://assets/shaders/shell_ice.gdshader")
-## Directions within this angle of the viewer count: the back is out of reach.
-const REACH_DEG := 78.0
+## The turntable shows every side; only the underside is out of reach.
+const LOWEST := -0.42
 
 static var _dirs := PackedVector3Array()
 
@@ -32,12 +32,12 @@ static func dirs() -> PackedVector3Array:
 	return _dirs
 
 
-func _init(p_kind: String, front: Vector3) -> void:
+func _init(p_kind: String) -> void:
 	kind = p_kind
 	left.resize(N)
 	left.fill(1.0)
 	for i in N:
-		if rad_to_deg(dirs()[i].angle_to(front)) <= REACH_DEG:
+		if dirs()[i].y > LOWEST:
 			_front.append(i)
 
 
@@ -92,7 +92,7 @@ func rub(dir: Vector3, amount: float, reach_deg := 34.0) -> float:
 	return off
 
 
-## 1 = fully covered, 0 = the side the player sees is clean.
+## 1 = fully covered, 0 = every side within reach is clean.
 func remaining() -> float:
 	var s := 0.0
 	for i in _front:

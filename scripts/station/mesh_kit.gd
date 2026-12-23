@@ -113,6 +113,15 @@ static func height_tree(t: TriangleMesh, x: float, z: float) -> float:
 	return -INF
 
 
+## The underside at (x, z): the lowest height of the surface there, INF beside it.
+static func under_tree(t: TriangleMesh, x: float, z: float) -> float:
+	for off in [Vector2.ZERO, Vector2(0.00002, 0.00001), Vector2(-0.00002, -0.00001)]:
+		var hit := t.intersect_ray(Vector3(x + off.x, -1.0, z + off.y) * TREE_SCALE, Vector3.UP)
+		if not hit.is_empty():
+			return (hit["position"] as Vector3).y / TREE_SCALE
+	return INF
+
+
 ## Basis whose Y axis points along `axis`.
 static func basis_y(axis: Vector3) -> Basis:
 	var y := axis.normalized()
@@ -133,6 +142,22 @@ static func add_mesh(parent: Node, mesh: Mesh, mat: Material, pos := Vector3.ZER
 	return mi
 
 
+static var _corners := {}                # model -> its vertices
+
+
+## Every vertex of a mesh. A model from a file is read back from the graphics
+## card once and kept: that reading stops the picture for a moment.
+static func corners(mesh: Mesh) -> PackedVector3Array:
+	if _corners.has(mesh):
+		return _corners[mesh]
+	var out := PackedVector3Array()
+	for s in mesh.get_surface_count():
+		out.append_array(mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX])
+	if mesh.resource_path != "":
+		_corners[mesh] = out
+	return out
+
+
 ## Lowest Y of every visible mesh vertex under `node`, measured in the space of
 ## node's parent (bolts excluded). Walks local transforms, so it also works
 ## before the node enters the scene tree.
@@ -149,10 +174,9 @@ static func lowest_y(node: Node3D) -> float:
 		var mi := n as MeshInstance3D
 		if mi == null or mi.mesh == null or not mi.visible:
 			continue
-		for s in mi.mesh.get_surface_count():
-			var verts: PackedVector3Array = mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
-			for v in verts:
-				best = minf(best, (xf * v).y)
+		var y := Vector4(xf.basis.x.y, xf.basis.y.y, xf.basis.z.y, xf.origin.y)
+		for v in corners(mi.mesh):
+			best = minf(best, v.x * y.x + v.y * y.y + v.z * y.z + y.w)
 	return best
 
 
@@ -170,9 +194,7 @@ static func points(node: Node3D) -> PackedVector3Array:
 		var mi := n as MeshInstance3D
 		if mi == null or mi.mesh == null or not mi.visible:
 			continue
-		for s in mi.mesh.get_surface_count():
-			for v in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
-				out.append(xf * v)
+		out.append_array(xf * corners(mi.mesh))
 	return out
 
 

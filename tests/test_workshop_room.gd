@@ -52,7 +52,8 @@ func test_geode_bench_waits_on_the_mat() -> bool:
 	var mat_top := Workbench.TOP_Y + BenchProps.MAT_THICK
 	var ok := gb.state == GeodeBench.State.IDLE and gb.queue.size() == 3
 	ok = ok and gb.hammer == room.get_node("Hammer") and gb.chisel == room.get_node("Chisel")
-	ok = ok and absf(MeshKit.lowest_y(gb.active) - mat_top) < TOLERANCE
+	var low := MeshKit.lowest_y(gb.active)                 # it stands in the turntable's ring
+	ok = ok and low > mat_top + GeodeBench.PLATE_TOP - TOLERANCE and low < mat_top + GeodeBench.RING_TOP
 	for q in gb.queue:
 		ok = ok and absf(MeshKit.lowest_y(q) - Workbench.TOP_Y) < TOLERANCE
 	room.free()

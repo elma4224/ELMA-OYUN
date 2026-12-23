@@ -943,9 +943,9 @@ def build_poster_face(m: Matrix):
 
 ## What the guide says: catalogue picture, name, what to do, where the mark sits (parts of the picture).
 GUIDE = (
-    ("shell_standart_gri", "GRİ TAŞ", "Çentiğe vur.", (0.33, 0.675)),
-    ("shell_kumtasi_kehribar", "KUMTAŞI", "Düğüme vur.", (0.435, 0.52)),
-    ("shell_arduvaz_mavi", "ARDUVAZ", "Parıltıya vur.", (0.61, 0.595)),
+    ("shell_standart_gri", "GRİ TAŞ", "Dikişi dinle.", (0.33, 0.675)),
+    ("shell_kumtasi_kehribar", "KUMTAŞI", "Düğüme hafif vur.", (0.435, 0.52)),
+    ("shell_arduvaz_mavi", "ARDUVAZ", "Parlayan uca vur.", (0.61, 0.595)),
     ("shell_demir_murdum", "DEMİR DAMARLI", "Damarı dinle.", (0.265, 0.545)),
 )
 
@@ -973,18 +973,16 @@ def poster_art(px: int):
         shell = Image.open(os.path.join(K.PICS, pic + ".png")).convert("RGBA").resize((int(size), int(size)), Image.LANCZOS)
         im.alpha_composite(shell, (int(x0), int(y0)))
         cx, cy, r = x0 + sx * size, y0 + sy * size, 0.0088 * m
-        if i == 0:                                      # the pale notch across the seam
-            d.line((cx, cy - r * 0.62, cx, cy + r * 0.62), fill="#f0e8d8", width=int(0.0026 * m))
-        elif i == 2:                                    # the warm glint that wanders
+        if i == 2:                                    # the warm glint that wanders
             glow = Image.new("RGBA", im.size, (0, 0, 0, 0))
             ImageDraw.Draw(glow).ellipse((cx - r * 0.75, cy - r * 0.75, cx + r * 0.75, cy + r * 0.75), fill=(255, 205, 120, 255))
             im.alpha_composite(glow.filter(ImageFilter.GaussianBlur(r * 0.28)))
         for col, wd in (("#f0e8d8", 0.0040), (orange, 0.0022)):
             rr = r + wd * m / 2
             box = (cx - rr, cy - rr, cx + rr, cy + rr)
-            if i < 3:
+            if i in (1, 2):
                 d.ellipse(box, outline=col, width=int(wd * m))
-            else:                                       # hidden: a broken ring
+            else:                                       # only to be heard: a broken ring
                 for q in range(8):
                     d.arc(box, q * 45 + 6, q * 45 + 34, fill=col, width=int(wd * m))
         tx = 0.079 * m

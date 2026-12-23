@@ -7,7 +7,8 @@ extends Node
 ## they have to beat exactly.
 
 const RATE := 22050
-const LOOP_DB := {"brush": -20.0, "heat": -21.0, "drill": -19.0}
+const LOOP_DB := {"brush": -20.0, "heat": -21.0, "drill": -19.0, "peel": -13.0, "grain": -13.0, "sheet": -13.0, "dust": -14.0,
+	"airpen": -16.0, "squeak": -15.0, "teeth": -15.0, "wet": -14.0, "turn": -15.0}
 const TONE_LOW := 196.0                 # Hz at the left edge of the stone
 const TONE_SPAN := 1.0                  # octaves across it
 
@@ -20,10 +21,11 @@ var _loops := {}
 var _stone: AudioStreamPlayer
 var _fork: AudioStreamPlayer
 var _quiet := 0
+var _asked := {}                        # loop -> frames since somebody asked for it
 
 
 func _ready() -> void:
-	for i in 3:
+	for i in 4:
 		_hits.append(_player("Hit%d" % i))
 	for id in LOOP_DB:
 		_loops[id] = _player("Loop_" + id)
@@ -40,7 +42,7 @@ func _player(node_name: String) -> AudioStreamPlayer:
 
 
 func _hit(stream: AudioStream, pitch: float, db: float) -> void:
-	if not enabled or not is_inside_tree() or _hits.is_empty():
+	if stream == null or not enabled or not is_inside_tree() or _hits.is_empty():
 		return
 	var p := _hits[_next]
 	_next = (_next + 1) % _hits.size()
@@ -63,17 +65,23 @@ func found() -> void:
 	_hit(load(path) if ResourceLoader.exists(path) else GeodeSfx.chime_stream("common"), 1.5, -14.0)
 
 
-## Keeps a working loop going; it stops by itself when no longer called.
-func loop(id: String, pitch: float) -> void:
+## A sound from assets/audio/bench; one of its takes when it has several.
+func once(id: String, pitch := 1.0, db := -9.0) -> void:
+	_hit(GeodeSfx.take(id, func() -> AudioStream: return null), pitch * randf_range(0.97, 1.03), db)
+
+
+## Keeps a working loop going, `loud` 0 .. 1; it stops by itself when no longer
+## called.
+func loop(id: String, pitch: float, loud := 1.0) -> void:
 	if not enabled or not is_inside_tree():
 		return
 	var p: AudioStreamPlayer = _loops[id]
 	if not p.playing:
 		p.stream = _loop_stream(id)
-		p.volume_db = LOOP_DB[id]
 		p.play()
+	p.volume_db = float(LOOP_DB[id]) + linear_to_db(clampf(loud, 0.03, 1.0))
 	p.pitch_scale = pitch
-	_quiet = 3
+	_asked[id] = 0
 
 
 ## Both tones at once: the nearer the fork, the slower they beat.
@@ -91,6 +99,7 @@ func sing(tone: float, target: float) -> void:
 
 
 func stop_all() -> void:
+	_asked.clear()
 	for id in _loops:
 		(_loops[id] as AudioStreamPlayer).stop()
 	if _stone:
@@ -98,11 +107,20 @@ func stop_all() -> void:
 		_fork.stop()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _quiet > 0:
 		_quiet -= 1
 		if _quiet == 0:
-			stop_all()
+			_stone.stop()
+			_fork.stop()
+	for id: String in _asked.keys():
+		_asked[id] = int(_asked[id]) + 1
+		if _asked[id] > 2:                  # it dies away in a moment, not with a click
+			var p: AudioStreamPlayer = _loops[id]
+			p.volume_db -= delta * 260.0
+			if p.volume_db < -52.0:
+				p.stop()
+				_asked.erase(id)
 
 
 # --- synthesis ------------------------------------------------------------------------

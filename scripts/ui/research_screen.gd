@@ -149,8 +149,12 @@ func pick(id: String) -> void:
 static func gives_text(id: String) -> String:
 	var lines: Array[String] = []
 	var g: Dictionary = ResearchData.info(id)["gives"]
-	if g.has("tool"):
-		lines.append("Terminalde satışa çıkar: %s" % ToolData.info(g["tool"])["name"])
+	var sold: Array[String] = []
+	for t: String in ToolData.TOOLS:
+		if t == g.get("tool", "") or ToolData.info(t).get("card", "") == id:
+			sold.append(ToolData.info(t)["name"])
+	if not sold.is_empty():
+		lines.append("Terminalde satışa çıkar: %s" % ", ".join(sold))
 	if g.has("room"):
 		lines.append("Planda açılır: %s" % RoomData.info(g["room"])["name"])
 	match String(g.get("flag", "")):

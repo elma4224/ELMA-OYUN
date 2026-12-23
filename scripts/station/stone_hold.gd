@@ -251,11 +251,11 @@ func _fetch() -> void:
 	_hide(e, true)
 
 
-## How the stone looks: a cracked one is duller.
+## How the stone looks: a cracked one is duller, one that was left dirty dusty.
 func _dress(n: Node3D, e: Dictionary) -> void:
 	var s: Dictionary = e["stone"]
-	if s.get("quality", "") == "catlak":
-		GeodeBench.dull(n, 0.18)
+	if not s.is_empty():
+		GeodeBench.apply_quality(n, s["quality"], float(s.get("clean", 1.0)))
 
 
 func _send_back() -> void:
@@ -279,7 +279,8 @@ static func outline(mineral: StringName) -> PackedVector3Array:
 	if not _outlines.has(mineral):
 		var n := Minerals.specimen(mineral, 1.0)
 		var mi := n.get_node("Stone") as MeshInstance3D
-		var pts := (mi.mesh.create_convex_shape(true, true) as ConvexPolygonShape3D).points
+		# not simplified: that would stop the picture for a tenth of a second
+		var pts := (mi.mesh.create_convex_shape(true, false) as ConvexPolygonShape3D).points
 		for i in pts.size():
 			pts[i] = mi.transform * pts[i]
 		_outlines[mineral] = pts
@@ -462,7 +463,9 @@ func _over_stone(mouse: Vector2) -> bool:
 
 ## At the bench: the pointer finds stones, a click takes one.
 func _bench_input(event: InputEvent) -> void:
-	if room == null or room.player.mode != WorkshopPlayer.BENCH or room.player.is_transitioning() or room.player.busy or not room.geode_bench.input_enabled:
+	if room == null or room.player.mode != WorkshopPlayer.BENCH or room.player.is_transitioning() or room.player.busy or not room.geode_bench.input_enabled \
+			or room.geode_bench.leaning() != "":
+		hovered = {}
 		return
 	if event is InputEventMouseMotion:
 		hovered = under(event.position)
@@ -521,6 +524,8 @@ func _build_card() -> void:
 		v.add_child(_line("Durumu", UiKit.text(Economy.QUALITY_NAME[s["quality"]], 19, UiKit.INK, UiKit.STRONG)))
 		if s["polished"]:
 			v.add_child(_line("Yüzü", UiKit.text("Parlatılmış", 19, UiKit.INK, UiKit.STRONG)))
+		elif float(s.get("clean", 1.0)) < 0.9:
+			v.add_child(_line("Yüzü", UiKit.text("Kirli", 19, UiKit.ORANGE, UiKit.STRONG)))
 		if state.has_tool("scale"):
 			v.add_child(_line("Ağırlığı", UiKit.text("%d gr" % int(s["grams"]), 19, UiKit.INK, UiKit.STRONG)))
 		v.add_child(_line("Ederi", UiKit.money(state.price_of(s), 20)))

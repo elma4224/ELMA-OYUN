@@ -60,20 +60,26 @@ func play_chime(tier: String) -> void:
 
 
 static var _last_take := {}
+static var _takes := {}                  # sound -> its recordings, read once
 
 
 ## One of the recorded takes of a sound, never the same one twice running.
 static func take(n: String, instead: Callable) -> AudioStream:
-	var count := 0
-	while ResourceLoader.exists(DIR + "%s_%d.ogg" % [n, count + 1]):
-		count += 1
-	if count == 0:
+	if not _takes.has(n):
+		var found: Array[AudioStream] = []
+		if ResourceLoader.exists(DIR + n + ".ogg"):
+			found.append(load(DIR + n + ".ogg"))
+		while ResourceLoader.exists(DIR + "%s_%d.ogg" % [n, found.size() + 1]):
+			found.append(load(DIR + "%s_%d.ogg" % [n, found.size() + 1]))
+		_takes[n] = found
+	var list: Array[AudioStream] = _takes[n]
+	if list.is_empty():
 		return instead.call()
-	var i: int = randi() % count
-	if count > 1 and i == int(_last_take.get(n, -1)):
-		i = (i + 1) % count
+	var i: int = randi() % list.size()
+	if list.size() > 1 and i == int(_last_take.get(n, -1)):
+		i = (i + 1) % list.size()
 	_last_take[n] = i
-	return load(DIR + "%s_%d.ogg" % [n, i + 1])
+	return list[i]
 
 
 func _play(stream: AudioStream, pitch := 1.0, volume_offset := 0.0) -> void:

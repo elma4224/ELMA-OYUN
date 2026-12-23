@@ -18,7 +18,7 @@ func _rich(money := 100000) -> GameState:
 
 func _fill(s: GameState, mineral: StringName, n: int, quality := "temiz", grams := 100) -> void:
 	for i in n:
-		s.stones.append({"id": s._next_id, "mineral": String(mineral), "quality": quality, "grams": grams, "polished": false, "place": "stack"})
+		s.stones.append({"id": s._next_id, "mineral": String(mineral), "quality": quality, "grams": grams, "polished": false, "clean": 1.0, "place": "stack"})
 		s._next_id += 1
 
 
@@ -120,13 +120,14 @@ func test_every_research_card_can_be_reached_and_gives_something_real() -> bool:
 
 func test_every_tool_can_be_had() -> bool:
 	# a tool is sold after a card, or somebody gives it (the fork), or it is there from the start
+	var there := ["hammer", "fork", "scraper", "tongs", "toothbrush", "spray"]
 	var from_cards := ResearchData.ids().map(func(id: String) -> String: return (ResearchData.info(id)["gives"] as Dictionary).get("tool", ""))
 	for id in ToolData.TOOLS:
 		var t := ToolData.info(id)
 		if t["price"] == 0:
-			if id != "hammer" and id != "fork":
+			if not id in there:
 				return false
-		elif not id in from_cards:
+		elif not id in from_cards and not ResearchData.ids().has(t.get("card", "")):
 			return false
 	return ToolData.fits("hammer", "arduvaz_mavi") and ToolData.fits("wedge", "arduvaz_mavi") and not ToolData.fits("wedge", "standart_gri")
 
@@ -197,7 +198,7 @@ func test_the_station_gets_dim_but_never_stops() -> bool:
 	s.upkeep_changed.connect(func(kind: String, is_low: bool) -> void:
 		if is_low:
 			low.append(kind))
-	for i in 4000:
+	for i in 6000:
 		s.tick(1.0)
 	var ok := s.energy == 0.0 and s.air == 0.0 and low.size() == 2 and s.machine_speed() > 0.0
 	ok = ok and not s.charge("quartz") and s.clean_air() and s.air == 1.0
@@ -414,7 +415,9 @@ func test_a_saved_game_comes_back_the_same() -> bool:
 	s.add_order(OrderBook.make(s, s.rng))
 	s.add_geode({"shell": "arduvaz_mavi", "dusty": true, "grams": 90, "memory": ""})
 	s.add_memory_geode("su_canlari")
-	s.take_geode()                              # one lies on the bench: it must not be lost
+	var hurt := s.take_geode()                  # one lies on the bench: it must not be lost
+	hurt["whole"] = 61.5
+	hurt["mineral"] = "malachite"
 	s.memories["teras"] = "open"
 	s.trust["zub"] = 11
 	s.energy = 0.42
@@ -424,7 +427,7 @@ func test_a_saved_game_comes_back_the_same() -> bool:
 	var t := GameState.from_dict(JSON.parse_string(text))
 	var a := JSON.stringify(s.to_dict())
 	var b := JSON.stringify(t.to_dict())
-	return a == b and t.bin.size() == 2 and t.has_memory_geode() and t.rooms[Vector2i(-1, 1)] == "depo" and t.count(&"lapis") == 3 \
+	return a == b and t.bin.size() == 2 and t.bin[0]["whole"] == 61.5 and t.bin[0]["mineral"] == "malachite" and t.has_memory_geode() and t.rooms[Vector2i(-1, 1)] == "depo" and t.count(&"lapis") == 3 \
 		and t.trust_level("zub") == 2 and t.stone(s.stones[0]["id"])["grams"] == 133 and t.rng.randi() == s.rng.randi()
 
 

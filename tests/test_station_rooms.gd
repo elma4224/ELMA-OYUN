@@ -160,6 +160,18 @@ func test_racks_and_cases_show_the_stored_stones() -> bool:
 	st.stones_changed.emit()
 	ok = _check(_count(depo.get_node("Shown_shelf")) == 30, "30 stones on the racks, %d shown" % _count(depo.get_node("Shown_shelf"))) and ok
 	ok = _check(depo.get_node("Cases").get_child_count() == 7, "65 stones need 7 cases") and ok
+	# a dirty one and a cracked one look it, the clean ones stay as they are
+	for s: Dictionary in st.stones:
+		s["quality"] = "temiz"
+		s["clean"] = 1.0
+	st.stones[0]["clean"] = 0.2
+	st.stones[1]["quality"] = "kirik"
+	st.stones_changed.emit()
+	var looks := {}
+	for mi: MultiMeshInstance3D in depo.get_node("Shown_shelf").get_children():
+		var kind := String(mi.name).rstrip("0123456789")
+		looks[kind] = int(looks.get(kind, 0)) + 1
+	ok = _check(looks == {"quartz": 2, "ruby": 2, "lapis": 1} and _count(depo.get_node("Shown_shelf")) == 30, "worn stones should have a look of their own: %s" % [looks]) and ok
 	# every stone lies inside the shelf's room
 	for i in GameState.SHELF_SIZE:
 		var p := StationRooms.rack_spot(depo, i)

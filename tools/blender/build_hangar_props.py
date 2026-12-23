@@ -189,7 +189,7 @@ def tool_rail(k):
             for j in range(7):
                 k.blob(["steel_soft", "brass", "copper"][(i + j) % 3], (0.018, 0.012, 0.014), (-0.033 + 0.011 * j, 0.018 + 0.006 * (j % 3), 0.026 + 0.012 * ((j * 2) % 3)),
                        seg=6, rings=4, rot=ry(j * 40))
-    k.decal(k.sheet.draw(210, 210, K.note("çentiği bul,", "sonra vur", sketch=lambda d, b, c, im: K.rock_sketch(d, (b[0] + (b[2] - b[0]) * 0.12, b[1], b[2] - (b[2] - b[0]) * 0.12, b[3]), c, (b[3] - b[1]) * 0.035))),
+    k.decal(k.sheet.draw(210, 210, K.note("önce dinle,", "sonra vur", sketch=lambda d, b, c, im: K.rock_sketch(d, (b[0] + (b[2] - b[0]) * 0.12, b[1], b[2] - (b[2] - b[0]) * 0.12, b[3]), c, (b[3] - b[1]) * 0.035))),
             (0.085, 0.085), (0.44, 1.25, z), Z, (0.06, 1, 0), "navy", lift=0.0012)
     k.decal(k.sheet.draw(190, 240, photo_card), (0.07, 0.088), (0.56, 1.23, z), Z, (-0.05, 1, 0), "navy", lift=0.0012)
     k.decal(k.sheet.draw(200, 200, K.note("kuvarsın", "hepsini satma!", "ünite aç kalır", bg="#cfdcd6")), (0.075, 0.075), (0.685, 1.255, z), Z, (0.03, 1, 0), "navy", lift=0.0012)
@@ -517,13 +517,13 @@ def notebook(k):
 
     def how(d, w, h, im):
         ruled(d, w, h)
-        K.hand(d, (w * 0.08, h * 0.049, w * 0.95, h * 0.225), ["*Nereye vurmalı?", "Dikişteki çentiğe."], INK, seed=2)
+        K.hand(d, (w * 0.08, h * 0.049, w * 0.95, h * 0.225), ["*Nereye vurmalı?", "Sesin boş çıktığı yere."], INK, seed=2)
         nx, ny = K.rock_sketch(d, (w * 0.16, h * 0.30, w * 0.80, h * 0.62), INK, h * 0.009)
         tail, bow, tip = (w * 0.445, h * 0.705), (nx - w * 0.01, h * 0.70), (nx, ny + h * 0.05)       # an arrow from the words to the notch
         d.line([tuple(tail[j] * (1 - t) ** 2 + 2 * bow[j] * t * (1 - t) + tip[j] * t * t for j in (0, 1)) for t in [i / 12 for i in range(13)]], fill=INK, width=int(h * 0.006), joint="curve")
         d.line([(nx - w * 0.028, ny + h * 0.072), tip, (nx + w * 0.026, ny + h * 0.074)], fill=INK, width=int(h * 0.006), joint="curve")
         K.hand(d, (w * 0.46, h * 0.66, w * 0.95, h * 0.74), ["keski buraya"], ORANGE, seed=3)
-        K.hand(d, (w * 0.08, h * 0.75, w * 0.95, h * 0.929), ["Iskalarsam taş", "yıpranıyor. Yavaş."], INK, seed=5)
+        K.hand(d, (w * 0.08, h * 0.75, w * 0.95, h * 0.929), ["Sert vurursam içi", "çatlıyor. Yavaş."], INK, seed=5)
     for s in (-1, 1):
         # softly arched page blocks
         prof = [(s * 0.002, 0.008), (s * 0.002, 0.0155), (s * 0.03, 0.0205), (s * 0.075, 0.0185), (s * 0.144, 0.0165), (s * 0.144, 0.008)]

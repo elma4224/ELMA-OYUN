@@ -7,19 +7,21 @@ extends RefCounted
 const PRICE := {
 	&"quartz": 6, &"amethyst": 11, &"citrine": 14, &"rose_quartz": 14, &"turquoise": 20, &"malachite": 26, &"lapis": 38, &"ruby": 70,
 }
-const QUALITY_MULT := {"kusursuz": 1.2, "temiz": 1.0, "catlak": 0.75}
-const QUALITY_NAME := {"kusursuz": "Kusursuz", "temiz": "Temiz", "catlak": "Çatlak"}
+const QUALITY_MULT := {"kusursuz": 1.2, "temiz": 1.0, "catlak": 0.75, "kirik": 0.25}
+const QUALITY_NAME := {"kusursuz": "Kusursuz", "temiz": "Temiz", "catlak": "Çatlak", "kirik": "Kırık"}
+const DIRTY_MULT := 0.6                # of a stone nobody has cleaned
 const POLISH_MULT := 1.35
 const SOLD_DROP := 0.05                # demand lost per stone sold
 const DEMAND_MIN := 0.55
 const DEMAND_BACK := 0.05              # demand won back per minute
 
 
-## Price of a stone {mineral, quality, grams, polished} at `demand` (0.55 - 1).
+## Price of a stone {mineral, quality, grams, polished, clean} at `demand` (0.55 - 1).
 static func value(stone: Dictionary, demand := 1.0) -> int:
 	var v := float(PRICE.get(StringName(stone["mineral"]), 1))
 	v *= float(QUALITY_MULT.get(stone.get("quality", "temiz"), 1.0))
 	v *= size_mult(int(stone.get("grams", 100)))
+	v *= lerpf(DIRTY_MULT, 1.0, clampf(float(stone.get("clean", 1.0)), 0.0, 1.0))
 	if stone.get("polished", false):
 		v *= POLISH_MULT
 	return maxi(1, roundi(v * demand))

@@ -243,7 +243,7 @@ func show_stones() -> void:
 		_shown_shelf = shelf
 		var spots := []
 		for i in mini(shelf.size(), GameState.SHELF_SIZE):
-			spots.append([StringName(shelf[i][1]), rack_spot(depo, i), STONE, int(shelf[i][0])])
+			spots.append([StringName(shelf[i][1]), rack_spot(depo, i), STONE, int(shelf[i][0]), shelf[i][2]])
 		_stones(depo, "Shown_shelf", spots)
 	var stack := _sorted("stack")
 	if stack != _shown_stack or not depo.has_node("Shown_stack"):
@@ -251,9 +251,10 @@ func show_stones() -> void:
 		_show_cases(depo, stack)
 
 
-## The stones of a place as [id, mineral], kind by kind, the dearest kind first.
+## The stones of a place as [id, mineral, wear], kind by kind, the dearest kind first.
 func _sorted(place: String) -> Array:
-	var all: Array = state.in_place(place).map(func(s: Dictionary) -> Array: return [s["id"], s["mineral"]])
+	var all: Array = state.in_place(place).map(func(s: Dictionary) -> Array:
+		return [s["id"], s["mineral"], GeodeBench.wear_of(String(s.get("quality", "temiz")), float(s.get("clean", 1.0)))])
 	all.sort_custom(func(a: Array, b: Array) -> bool:
 		var pa: int = Economy.PRICE[StringName(a[1])]
 		var pb: int = Economy.PRICE[StringName(b[1])]
@@ -300,11 +301,12 @@ func _show_cases(depo: StationRoom, stack: Array) -> void:
 			if j >= stack.size():
 				break
 			var at := Vector3(-0.215 + 0.1075 * (k % 5), 0.128, -0.082 + 0.164 * (k / 5))
-			spots.append([StringName(stack[j][1]), c.transform * at, CASE_STONE, int(stack[j][0])])
+			spots.append([StringName(stack[j][1]), c.transform * at, CASE_STONE, int(stack[j][0]), stack[j][2]])
 	_stones(depo, "Shown_stack", spots)
 
 
-## Lays stones out as one MultiMesh per mineral. `spots`: [mineral, position, radius, seed]
+## Lays stones out as one MultiMesh per mineral and wear.
+## `spots`: [mineral, position, radius, seed, wear (GeodeBench.wear_of)]
 func _stones(parent: Node3D, n: String, spots: Array) -> void:
 	if parent.has_node(n):
 		var old := parent.get_node(n)
@@ -317,13 +319,14 @@ func _stones(parent: Node3D, n: String, spots: Array) -> void:
 	laid[n.trim_prefix("Shown_")] = here
 	var by := {}
 	for s: Array in spots:
-		by.get_or_add(s[0], []).append(s)
-	for mineral: StringName in by:
-		var list: Array = by[mineral]
+		by.get_or_add([s[0], s[4]], []).append(s)
+	for kind: Array in by:
+		var list: Array = by[kind]
+		var mineral: StringName = kind[0]
 		var model := GeodeModels.mineral_stone(mineral, 1.0)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = model.mesh
+		mm.mesh = GeodeBench.worn_mesh(mineral, model.mesh, kind[1])
 		mm.instance_count = list.size()
 		for i in list.size():
 			var s: Array = list[i]
@@ -335,7 +338,7 @@ func _stones(parent: Node3D, n: String, spots: Array) -> void:
 		var mi := MultiMeshInstance3D.new()
 		mi.name = String(mineral)
 		mi.multimesh = mm
-		g.add_child(mi)
+		g.add_child(mi, true)
 
 
 ## Stone `id` of a place is in the player's hand (-1: it lies there again).

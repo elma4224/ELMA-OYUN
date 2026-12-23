@@ -198,8 +198,9 @@ func _clear_of_shell(gb: GeodeBench, node: Node3D, xf: Transform3D, allow: float
 	var saved := node.transform
 	node.transform = xf
 	var worst := 0.0
+	var inv := g.transform.affine_inverse()
 	for p in _points(node, gb):
-		var q := p - g.position
+		var q := inv * p
 		var d := q.length()
 		if d < 0.0001 or d > reach:
 			continue
@@ -224,12 +225,14 @@ func test_hammer_and_chisel_strike_every_shell_without_passing_through() -> bool
 				dirs.append(GeodeBench._dir(Vector2(az, el)))
 		for d in dirs:
 			var surf := gb._surface(g, d)
-			var plan := gb._plan(g, {"dir": d, "p": surf[0], "n": surf[1]})
+			var plan := gb.plan(g, {"dir": d, "p": surf[0], "n": surf[1]})
 			var tip: Vector3 = (plan["hold"] as Transform3D) * GeodeBench.CHISEL_TIP
 			ok = _check(tip.distance_to(plan["contact"]) < 0.008, "%s: chisel tip %.1f mm off the struck point" % [id, tip.distance_to(plan["contact"]) * 1000.0]) and ok
-			ok = _clear_of_shell(gb, gb.chisel, plan["hold"], 0.0015, "%s chisel (dir %s)" % [id, d]) and ok
-			for pose in ["strike", "windup"]:
-				ok = _clear_of_shell(gb, gb.hammer, plan[pose], 0.0, "%s hammer %s (dir %s)" % [id, pose, d]) and ok
+			ok = _clear_of_shell(gb, gb.chisel, plan["hold"], 0.0025, "%s chisel (dir %s)" % [id, d]) and ok
+			for deg: float in [0.0, SplitWork.LOW_DEG, SplitWork.HIGH_DEG]:
+				var pose := GeodeBench.swung(plan, deg)
+				ok = _clear_of_shell(gb, gb.hammer, pose, 0.0, "%s hammer raised %d (dir %s)" % [id, deg, d]) and ok
+				ok = _check((pose * GeodeBench.HAMMER_FACE).y > gb.surface_y, "%s: the hammer dips into the mat (dir %s)" % [id, d]) and ok
 			# the hammer face meets the chisel butt
 			var face: Vector3 = (plan["strike"] as Transform3D) * GeodeBench.HAMMER_FACE
 			var butt: Vector3 = (plan["hold"] as Transform3D) * GeodeBench.CHISEL_BUTT
@@ -275,7 +278,8 @@ func test_sandstone_geode_stays_whole_in_bench_and_walk_views() -> bool:
 	var gb := room.geode_bench
 	gb.set_active_shell("kumtasi_kehribar")
 	var g := gb.active
-	var ok := _check(absf(MeshKit.lowest_y(g) - (Workbench.TOP_Y + BenchProps.MAT_THICK)) < TOL, "sandstone geode floats or sinks on the mat")
+	var low := MeshKit.lowest_y(g) - (Workbench.TOP_Y + BenchProps.MAT_THICK)
+	var ok := _check(low > GeodeBench.PLATE_TOP - TOL and low < GeodeBench.RING_TOP, "sandstone geode floats over the turntable or sinks into it")
 	var pts := _points(g, room)
 	# no other prop pokes into its bounds
 	var box := _world_aabb(g, room).grow(0.002)
