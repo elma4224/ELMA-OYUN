@@ -285,7 +285,7 @@ func test_every_stone_in_the_belt_can_be_reached() -> bool:
 	var ok := true
 	var state := GameState.new(4)
 	for zone: String in BeltField.LOOK:
-		for seed_value in [3, 14]:
+		for seed_value in range(3, 15):
 			var infos := []
 			for i in BeltField.STONES:
 				infos.append(state.roll_geode())

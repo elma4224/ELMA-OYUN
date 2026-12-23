@@ -1,7 +1,8 @@
 shader_type spatial;
 // A boulder of the belt: its own baked skin and normals (in the boulder's
-// space), a tiling grain over it up close, the dust of the stretch it drifts
-// in, and the ring of light the drone's scanner sends over it.
+// space), a tiling grain over it, a finer one within a few metres (that is where
+// the claws work), the dust of the stretch it drifts in, and the ring of light
+// the drone's scanner sends over it.
 render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D skin : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -43,13 +44,28 @@ void fragment() {
 	bend.zy += (gx.xy * 2.0 - 1.0) * w.x;
 	bend.xz += (gy.xy * 2.0 - 1.0) * w.y;
 	bend.xy += (gz.xy * 2.0 - 1.0) * w.z;
+	// close by the grain once more, small and sharp
+	float close = (1.0 - smoothstep(1.6, 6.5, -VERTEX.z)) * stone;
+	float fine = 1.0;
+	vec3 ax = dFdx(at) * 1.7;
+	vec3 ay = dFdy(at) * 1.7;
+	if (close > 0.004) {
+		vec4 fx = textureGrad(grain, at.zy * 1.7, ax.zy, ay.zy);
+		vec4 fy = textureGrad(grain, at.xz * 1.7, ax.xz, ay.xz);
+		vec4 fz = textureGrad(grain, at.xy * 1.7, ax.xy, ay.xy);
+		vec4 f = fx * w.x + fy * w.y + fz * w.z;
+		bend.zy += (fx.xy * 2.0 - 1.0) * w.x * close;
+		bend.xz += (fy.xy * 2.0 - 1.0) * w.y * close;
+		bend.xy += (fz.xy * 2.0 - 1.0) * w.z * close;
+		fine = mix(1.0, (0.60 + 0.80 * f.z) * mix(1.0, f.w, 0.85), close);
+	}
 	n = normalize(n + bend * 0.85 * stone);
 	vec3 wn = normalize(mat3(MODEL_MATRIX) * n);
 	vec3 col = c.rgb * mix(vec3(1.0), tint, stone);
-	col *= mix(1.0, (0.62 + 0.76 * g.z) * g.w, stone);
+	col *= mix(1.0, (0.62 + 0.76 * g.z) * g.w, stone) * fine;
 	float lies = smoothstep(0.25, 0.75, dot(wn, normalize(up)) * 0.6 + g.z * 0.55) * dusty * stone;
 	col = mix(col, dust * (0.8 + 0.4 * g.z), lies);
-	ALBEDO = clamp(col, 0.02, 0.95);
+	ALBEDO = clamp(col * mix(1.0, fine, 0.6 * lies), 0.02, 0.95);
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	ROUGHNESS = mix(0.16, 0.93 - 0.10 * g.z, stone);
 	SPECULAR = mix(0.75, 0.32, stone);

@@ -18,6 +18,8 @@ const KEEP := AABB(Vector3(-40, -13, -15.0), Vector3(84, 29, 60))   # room for t
 const WAVE := 34.0                              # m/s of the scanner's ring
 const STONES := 15
 const STONE_R := Vector2(0.10, 0.128)           # light and heavy
+const RUBBLE := 130                             # pieces of each kind
+const PEBBLE := 0.12                            # rubble bigger than this has a boulder's skin
 ## What each stretch of the belt looks like: which boulders, their tint, the
 ## dust on them.
 const LOOK := {
@@ -30,6 +32,7 @@ const LOOK := {
 static var _radii := []                         # kind -> PackedFloat32Array (64 x 32)
 
 var rocks: Array[Dictionary] = []               # {node, at, turn, size, kind, spin}
+var pebbles: Array[Dictionary] = []             # {node, axis, spin}
 var stones: Array[Dictionary] = []              # {node, info, at, r, seen, known, glow, taken}
 var scan := {}                                  # the ring on its way: {from, reach, far, shown}
 var dust: ShaderMaterial
@@ -180,22 +183,31 @@ func _add_rock(kind: int, at: Vector3, size: float, near: bool) -> Dictionary:
 	return r
 
 
-## Small stuff between them: rubble that nobody minds.
+## Small stuff between them: rubble that nobody minds. What is big enough to be
+## looked at is a small boulder, the grit is not.
 func _lay_rubble() -> void:
 	for kind in 4:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		mm.mesh = GlbModels.meshes(DIR + "rocks.glb")["Rock%d" % kind]
-		mm.instance_count = 130
-		for i in mm.instance_count:
+		var grit := []
+		for i in RUBBLE:
 			var at := HOME + Vector3(_rng.randf_range(-74, 74), _rng.randf_range(-26, 28), -_rng.randf_range(5, 90))
 			if i % 3 > 0 and not rocks.is_empty():                # most of it keeps close to a boulder
 				var r: Dictionary = rocks[_rng.randi_range(0, 72 if rocks.size() > 72 else rocks.size() - 1)]
 				at = r["at"] + Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()).normalized() * (float(r["size"]) * 1.15 + absf(_rng.randfn(0.0, 2.2)))
 			var s := lerpf(0.03, 0.34, pow(_rng.randf(), 3.0))
-			mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU).scaled(Vector3.ONE * s), at))
-			mm.set_instance_custom_data(i, Color(_rng.randf(), _rng.randf_range(-0.5, 0.5), 0.0, _rng.randf_range(0.7, 1.0)))
+			var where := Transform3D(Basis.from_euler(Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU).scaled(Vector3.ONE * s), at)
+			var how := Color(_rng.randf(), _rng.randf_range(-0.5, 0.5), 0.0, _rng.randf_range(0.7, 1.0))
+			if s > PEBBLE:
+				_add_pebble(kind, where, how.g)
+			else:
+				grit.append([where, how])
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = GlbModels.meshes(DIR + "rocks.glb")["Rock%d" % kind]
+		mm.instance_count = grit.size()
+		for i in grit.size():
+			mm.set_instance_transform(i, grit[i][0])
+			mm.set_instance_custom_data(i, grit[i][1])
 		var mi := MultiMeshInstance3D.new()
 		mi.name = "Rubble%d" % kind
 		mi.multimesh = mm
@@ -203,6 +215,18 @@ func _lay_rubble() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.layers = LAYER
 		add_child(mi)
+
+
+func _add_pebble(kind: int, where: Transform3D, spin: float) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = "Pebble"
+	mi.mesh = GlbModels.meshes(KIT)["Boulder%d" % kind]
+	mi.material_override = _skins[kind]
+	mi.transform = where
+	mi.layers = LAYER
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi, true)
+	pebbles.append({"node": mi, "axis": Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()).normalized(), "spin": spin * 0.6})
 
 
 func _build_dust() -> void:
@@ -361,17 +385,24 @@ func _lay_stone(info: Dictionary, i: int) -> void:
 			if dir.dot((HOME - (rock["at"] as Vector3)).normalized()) < -0.25:       # not on the far side
 				dir = -dir
 			at = rock["at"] + dir * (radius(rock["kind"], dir * (rock["turn"] as Basis)) * float(rock["size"]) + r * 0.62)
-			if _crowded(at, 2.5) or near(at, 1.0).get("rock", rock) != rock:
+			if _crowded(at, 2.5) or near(at, 1.0).get("rock", rock) != rock or not has_room(at):
 				continue
 			rock["spin"] = 0.0
 		else:
 			at = HOME + Vector3(_rng.randfn(), _rng.randfn() * 0.55, -absf(_rng.randfn()) - 0.25).normalized() * far
-			if KEEP.grow(2.0).has_point(at) or _crowded(at, 3.0) or near(at, 1.2).get("d", 9.0) < 0.7:
+			if KEEP.grow(2.0).has_point(at) or _crowded(at, 3.0) or near(at, 1.2).get("d", 9.0) < 0.7 or not has_room(at):
 				continue
 		break
 	if at == Vector3.INF:
 		at = HOME + Vector3(0, 0, -far)
 	add_stone(info, at, r)
+
+
+## Whether the drone fits in front of a stone that lies here (where it hovers
+## to take one: DroneStation._reach_for).
+func has_room(at: Vector3) -> bool:
+	var out: Vector3 = near(at, 1.0).get("n", Vector3.UP)
+	return float(near(at + out * 0.5 + Vector3(0, 0.13, 0), 1.0).get("d", 1.0)) > DroneModel.LENGTH * 0.92
 
 
 func _crowded(at: Vector3, gap: float) -> bool:
@@ -453,6 +484,8 @@ func step(delta: float, going := Vector3.ZERO) -> void:
 		(s["glow"] as ShaderMaterial).set_shader_parameter("power", maxf(hum, smoothstep(0.0, 0.7, seen)))
 		if s["adrift"]:
 			(s["node"] as Node3D).rotate(Vector3(0.3, 0.9, 0.1).normalized(), 0.12 * delta)
+	for p in pebbles:
+		(p["node"] as Node3D).rotate(p["axis"], float(p["spin"]) * delta)
 	for r in rocks:
 		if r["spin"] != 0.0:
 			r["turn"] = Basis(r["axis"], float(r["spin"]) * delta) * (r["turn"] as Basis)
