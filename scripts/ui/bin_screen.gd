@@ -38,7 +38,7 @@ func _show() -> void:
 		var free: Control = null
 		if state.bin[i]["memory"] == "":
 			free = UiKit.button("Geri bırak", _free.bind(i), "quiet")
-			free.tooltip_text = "Kaya dışarı atılır"
+			UiHint.give(free, "Kaya dışarı atılır")
 		grid.add_child(_line(state.bin[i], free))
 
 

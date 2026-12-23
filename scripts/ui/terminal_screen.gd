@@ -126,7 +126,7 @@ func _sell_row(key: String, stones: Array) -> Control:
 		if why["list"] > 0:
 			uses.append("%d liste için" % why["list"])
 		var note := UiKit.row(4, [UiKit.mark("pin", 17, UiKit.ORANGE), UiKit.text(str(kept), 16, UiKit.ORANGE), UiKit.text("ayrıldı", 16, UiKit.ORANGE)])
-		note.tooltip_text = ", ".join(uses)
+		UiHint.give(note, ", ".join(uses))
 		note.mouse_filter = Control.MOUSE_FILTER_PASS
 		name_row.add_child(note)
 	var names := UiKit.column(-2, [name_row, UiKit.text(", ".join(words), 17, UiKit.INK_SOFT)])
@@ -157,7 +157,7 @@ func _sell_row(key: String, stones: Array) -> Control:
 
 func _step_button(tip: String, mark: String) -> Button:
 	var b := UiKit.button(mark, Callable(), "frame")
-	b.tooltip_text = tip
+	UiHint.give(b, tip)
 	b.custom_minimum_size = Vector2(38, 38)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	UiKit.tighten(b, Vector2(4, 0))
@@ -389,7 +389,7 @@ func _pips(have: int, count: int) -> Control:
 	var r := 11.0
 	c.custom_minimum_size = Vector2(count * 30.0, 26)
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	c.tooltip_text = "Sandıkta %d, istenen %d" % [have, count]
+	UiHint.give(c, "Sandıkta %d, istenen %d" % [have, count])
 	c.draw.connect(func() -> void:
 		for i in count:
 			var at := Vector2(15.0 + i * 30.0, c.size.y / 2.0)

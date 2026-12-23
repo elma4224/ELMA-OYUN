@@ -117,6 +117,7 @@ var drones: Array[Dictionary] = [DroneData.fresh()]      # the first is the play
 var parts: Array[String] = []          # drone parts bought and not mounted yet
 var drone_out := false                 # the player flies the first drone right now
 var on_board := 0                      # stones in its cage: they have a place in the bin
+var aboard: Array[Dictionary] = []     # those stones (the station's own list)
 var hum_out := false                   # a humming stone drifts where the player's drone flies, or lies in its cage
 var held_drone := -1                   # somebody works on this one: it stays in
 var laser_wait := 0.0
@@ -873,6 +874,7 @@ func landed() -> void:
 	drone_out = false
 	hum_out = false
 	on_board = 0
+	aboard = []
 	stats["flights"] += 1
 	flags["flown"] = true
 	check_story()
@@ -1306,6 +1308,10 @@ func to_dict() -> Dictionary:
 	for k in PLAIN:
 		d[k] = get(k)
 	d["bin"] = on_bench + bin
+	if not aboard.is_empty():              # saved in flight: what is in the cage counts as brought home
+		d["bin"] = on_bench + bin + aboard
+		d["stats"] = stats.duplicate()
+		d["stats"]["caught"] += aboard.size()
 	d["rooms"] = rooms.keys().map(func(c: Vector2i) -> Array: return [c.x, c.y, rooms[c]])
 	return d
 

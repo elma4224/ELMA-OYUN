@@ -65,7 +65,6 @@ const GRACE := 0.0025                                    # metres of bare crysta
 const SCRATCH_MM := 3.2                                  # then every so many millimetres cost one point
 const EASY := 0.85                                       # looser than this, the crystal comes out by itself
 const TIGHT := 0.60                                      # tighter, the tongs slip off
-const LOOSE := 0.70                                      # it begins to wobble
 const PULL := 0.20                                       # of the picture's height, to pull it out
 const LIFT_TIME := 0.95
 const LIFT_UP := 0.075
@@ -422,7 +421,7 @@ func _step_dig(delta: float) -> void:
 		_step_tip(delta, place)
 	_sit_in_rock()
 	share = freedom()
-	if share >= LOOSE:
+	if stage == Stage.DIG and share >= EASY:             # not before: earlier the tongs creak and hurt it
 		_tell("loose", "Kristal oynuyor. Kıskacı al, kristali tut ve yukarı çek.")
 
 

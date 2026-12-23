@@ -112,14 +112,19 @@ func open_menu() -> void:
 	dressing.setup(room)
 	_menu_time = 0.0
 	_menu_camera(0.0)
-	var m := MainMenu.new()
-	m.setup(slot != "")
-	m.chosen.connect(_on_menu)
+	var m := _menu_page()
 	_push(m)
 	if BlackBox.broke:
 		m.tell_of_crash()
 		BlackBox.broke = false
 	_raise_curtain()
+
+
+func _menu_page() -> MainMenu:
+	var m := MainMenu.new()
+	m.setup(SaveStore.latest() != "")
+	m.chosen.connect(_on_menu)
+	return m
 
 
 ## `with_film`: a new playthrough begins with how it all came about.
@@ -134,6 +139,7 @@ func start(s: GameState, with_film := false) -> void:
 	var p := room.player
 	p.hud.visible = true
 	p.on_escape = open_pause
+	room.flight.on_escape = open_pause
 	p.player_interacted.connect(_on_used)
 	p.view_changed.connect(func(on: bool) -> void:
 		GameSettings.set_value("third", on)
@@ -160,9 +166,7 @@ func start(s: GameState, with_film := false) -> void:
 	room.visit.finished.connect(_on_visit_over)
 	room.visit.ending_reached.connect(_on_ending)
 	s.visitor_waiting.connect(_on_waiting)
-	hud = GameHud.new()
-	add_child(hud)
-	hud.setup(s, room)
+	_new_hud()
 	_connect_state()
 	_watch_steps()
 	p.enter_mode(WorkshopPlayer.WALK)
@@ -171,6 +175,12 @@ func start(s: GameState, with_film := false) -> void:
 	else:
 		_raise_curtain()
 		_begin()
+
+
+func _new_hud() -> void:
+	hud = GameHud.new()
+	add_child(hud)
+	hud.setup(state, room)
 
 
 ## From here on the station's clock runs.
@@ -346,7 +356,9 @@ func _pop(s: UiScreen) -> void:
 	if not stack.is_empty():
 		stack[-1].visible = true
 		return
-	if not in_menu and not room.visit.is_open():
+	if not in_menu and room.flight.is_open():
+		room.flight.set_still(false)
+	elif not in_menu and not room.visit.is_open():
 		room.player.set_busy(false)
 		hud.set_shown(true)
 		hud.show_mode()
@@ -366,10 +378,15 @@ func show_page(s: UiScreen) -> void:
 
 
 func open_pause() -> void:
+	room.flight.set_still(true)
+	show_page(_pause_page())
+
+
+func _pause_page() -> PauseScreen:
 	var p := PauseScreen.new()
 	p.setup(state)
 	p.chosen.connect(_on_pause)
-	show_page(p)
+	return p
 
 
 func open_notebook(first := "log") -> void:
@@ -383,11 +400,38 @@ func _open_settings() -> void:
 	s.setup()
 	s.changed.connect(func(key: String) -> void:
 		GameSettings.apply(room)
-		if hud != null:
-			hud.root.theme = UiKit.theme()
-			if key == "keys":
-				hud.refresh_keys())
+		if key == "text":
+			_new_text_size()
+		if hud != null and key == "keys":
+			hud.refresh_keys())
 	_push(s)
+
+
+## Every line carries its own size, so what is already built is built again: the
+## pages under the settings and the marks over the picture.
+func _new_text_size() -> void:
+	for i in stack.size() - 1:
+		var old := stack[i]
+		var page: UiScreen = null
+		if old is PauseScreen:
+			page = _pause_page()
+		elif old is MainMenu:
+			page = _menu_page()
+		else:
+			continue
+		page.visible = false
+		layer.add_child(page)
+		layer.move_child(page, old.get_index())
+		page.closed.connect(func() -> void: _pop(page))
+		stack[i] = page
+		old.queue_free()
+	if in_menu or hud == null:
+		return
+	hud.free()
+	_new_hud()
+	hud.set_shown(false)
+	room.player.hud.refresh_size()
+	room.flight.renew_hud()
 
 
 func _open_saves(writing: bool) -> void:

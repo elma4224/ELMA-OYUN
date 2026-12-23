@@ -134,7 +134,7 @@ func _suit(id: String) -> Button:
 	b.name = "Suit_" + id
 	b.theme_type_variation = "CardButton"
 	b.toggle_mode = true
-	b.tooltip_text = s["name"]
+	UiHint.give(b, s["name"])
 	b.custom_minimum_size = Vector2((WIDE - 72.0 - 45.0) / 6.0, 54)
 	var c := Control.new()
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)

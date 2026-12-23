@@ -53,6 +53,14 @@ func _init() -> void:
 	show_none()
 
 
+## The player chose another text size.
+func refresh_size() -> void:
+	hint.add_theme_font_size_override("font_size", UiKit.px(20))
+	stand.add_theme_font_size_override("font_size", UiKit.px(18))
+	hint.reset_size()
+	stand.reset_size()
+
+
 func _slip(node_name: String, size: int) -> Label:
 	var l := UiKit.text("", size, UiKit.INK, UiKit.STRONG)
 	l.name = node_name

@@ -273,7 +273,7 @@ func _tool_button(id: String, number: int) -> Button:
 	b.theme_type_variation = "RowButton"
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(62, 62)
-	b.tooltip_text = ToolData.info(id)["job"]
+	UiHint.give(b, ToolData.info(id)["job"])
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.pressed.connect(func() -> void:
 		if room.geode_bench.fine.is_open():
@@ -339,7 +339,7 @@ func _show_geode() -> void:
 		var b := UiKit.button("Kenara koy", func() -> void: gb.set_aside(), "quiet")
 		b.name = "Aside"
 		b.focus_mode = Control.FOCUS_NONE                  # Space belongs to the hammer
-		b.tooltip_text = "Sıradaki kaya mata gelsin"
+		UiHint.give(b, "Sıradaki kaya mata gelsin")
 		_geode_box.add_child(UiKit.seam())
 		_geode_box.add_child(UiKit.row(7, [UiKit.key(KeyMap.name_of("put_aside"), 15), b, UiKit.gap()]))
 	geode.reset_size()

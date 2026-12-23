@@ -192,7 +192,7 @@ func _dig(gb: GeodeBench, cam: Camera3D, delta: float) -> int:
 	if f.freedom() < 0.05:
 		_free = 0.0
 		_idle = 0
-	if f.freedom() >= lerpf(0.72, FineWork.EASY + 0.03, steady) or _idle > 14 and f.freedom() >= FineWork.LOOSE + 0.02:
+	if f.freedom() >= lerpf(0.72, FineWork.EASY + 0.03, steady) or _idle > 14 and f.freedom() >= FineWork.EASY - 0.13:
 		if f.held != "tongs":
 			down = false
 			if _wait <= 0.0:

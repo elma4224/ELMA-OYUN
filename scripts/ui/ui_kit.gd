@@ -196,9 +196,6 @@ static func theme() -> Theme:
 	t.set_color("caret_color", "LineEdit", ORANGE)
 	t.set_color("selection_color", "LineEdit", Color(ORANGE_FILL, 0.35))
 	t.set_color("font_selected_color", "LineEdit", INK)
-	t.set_stylebox("panel", "TooltipPanel", slip_box())
-	t.set_color("font_color", "TooltipLabel", INK)
-	t.set_font_size("font_size", "TooltipLabel", px(17))
 	return t
 
 
@@ -269,6 +266,30 @@ static func heading(s: String, size := 28.0, colour := INK) -> Label:
 	var l := text(s, size, colour, HEAD)
 	l.add_theme_constant_override("line_spacing", -4)
 	return l
+
+
+## A name that has to stay on one line: set smaller when the line is too narrow.
+static func snug(l: Label, wide: float) -> Label:
+	var f := l.get_theme_font("font")
+	var s := l.get_theme_font_size("font_size")
+	while s > 11 and f.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, s).x > wide:
+		s -= 1
+	l.add_theme_font_size_override("font_size", s)
+	return l
+
+
+## Lays things on a button and keeps it as tall as they are.
+static func lay_on(b: Button, v: Control, edge := Vector2(14, 10)) -> void:
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = edge.x
+	v.offset_right = -edge.x
+	v.offset_top = edge.y
+	v.offset_bottom = -edge.y
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var least := b.custom_minimum_size.y
+	b.add_child(v)
+	v.minimum_size_changed.connect(func() -> void:
+		b.custom_minimum_size.y = maxf(least, v.get_combined_minimum_size().y + edge.y * 2.0))
 
 
 ## Running text that wraps to its column.

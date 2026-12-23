@@ -162,25 +162,36 @@ func end_dir(side: int) -> Vector3:
 
 # --- listening ----------------------------------------------------------------------------------
 
-## 1 on the spot itself, 0 far from it.
+## 1 on the spot itself, 0 far from it. Once there is a crack the shell rings at
+## its ends: that is where the next blow belongs. (Slate: more at the one that
+## gives way.)
 func nearness(dir: Vector3) -> float:
-	return 1.0 - smoothstep(4.0, 80.0, rad_to_deg(dir.angle_to(gb.sweet_dir())))
+	if not started:
+		return _ring_of(dir, gb.sweet_dir())
+	var near := 0.0
+	for side: int in [-1, 1]:
+		near = maxf(near, _ring_of(dir, end_dir(side)) * (0.6 if good_end == -side else 1.0))
+	return near
+
+
+static func _ring_of(dir: Vector3, spot: Vector3) -> float:
+	return 1.0 - smoothstep(4.0, 80.0, rad_to_deg(dir.angle_to(spot)))
 
 
 ## A light tap at `dir` (geode space). Returns how near it was, 0 .. 1.
 func tap(dir: Vector3) -> float:
 	taps += 1
-	var near := 0.0 if started else nearness(dir)
+	var near := nearness(dir)
 	heard = near
 	var hollow := pow(near, 1.6)
 	gb.sounds.once("knock_dull", 0.94 + 0.10 * near, linear_to_db(maxf(0.05, 1.0 - 0.85 * hollow)) - 6.0)
 	if hollow > 0.02:
 		gb.sounds.once("knock_ring", 0.86 + 0.26 * near, linear_to_db(hollow) - 3.0)
 	gb.kick(0.10, false)
-	if started:
-		return 0.0
 	_dot(dir, near)
-	if near >= HEARD and not gb.active.has_meta("found"):
+	if started:
+		_once("end" if near >= HEARD else "ends", "Çatlağın ucu burada, ses boş geliyor. Buraya vur." if near >= HEARD else "Damar çatlağın ucunda sürüyor. Ucuna yaklaştıkça ses tınlar.")
+	elif near >= HEARD and not gb.active.has_meta("found"):
 		gb.active.set_meta("found", true)
 		gb.mark_found()
 		gb.sounds.once("knock_ring", 1.22, -9.0)
@@ -202,6 +213,14 @@ func _dot(dir: Vector3, near: float) -> void:
 		var old: Node3D = _dots.pop_front()
 		if is_instance_valid(old):
 			old.queue_free()
+
+
+## The first crack shakes the chalk off: the next dots speak of its ends.
+func _drop_dots() -> void:
+	for d: Node3D in _dots:
+		if is_instance_valid(d):
+			d.queue_free()
+	_dots.clear()
 
 
 # --- a blow ------------------------------------------------------------------------------------------
@@ -330,6 +349,7 @@ func _land(v: Dictionary) -> void:
 func drive(run: float, side: int, dir: Vector3) -> void:
 	if not started:
 		started = true
+		_drop_dots()
 		from = azimuth(dir)
 		left = run * 0.5
 		right = run * 0.5

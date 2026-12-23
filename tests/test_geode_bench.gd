@@ -604,3 +604,84 @@ func test_placeholder_sounds_build_and_stay_silent_when_off() -> bool:
 	sfx.play_chime("rare")
 	sfx.free()
 	return ok
+
+
+func _dot_colour(gb: GeodeBench) -> Color:
+	return ((gb.split._dots[-1] as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray)[0]
+
+
+## Thirty places before the first crack and thirty after it: every one leaves
+## its dot, and the dots turn orange toward the place for the next blow.
+func test_listening_leaves_a_dot_before_and_after_the_first_crack() -> bool:
+	var ok := true
+	for shell_id: String in ["standart_gri", "arduvaz_mavi"]:
+		var gb := _bench(3, shell_id)
+		var s := gb.split
+		for cracked: bool in [false, true]:
+			if cracked:
+				s.strike(s.next_dir(), s.good_force())
+				ok = _check(s.started and s.share() < 0.9, "no first crack") and ok
+				ok = _check(s._dots.is_empty(), "the old dots still point at the old place") and ok
+			gb.instant = false
+			for i in 30:
+				var before: Node3D = s._dots[-1] if not s._dots.is_empty() else null
+				s.tap(Vector3(cos(TAU * i / 30.0), 0.2 * sin(i * 1.7), sin(TAU * i / 30.0)).normalized())
+				ok = _check(s._dots.size() == mini(i + 1, SplitWork.DOTS) and s._dots[-1] != before and is_instance_valid(s._dots[-1]), "tap %d left no dot (crack: %s)" % [i + 1, cracked]) and ok
+			var goal := s.next_dir()
+			var axis := goal.cross(Vector3.UP).normalized()
+			var last := 9.0
+			for deg: int in [0, 25, 50, 75]:
+				s.tap(goal.rotated(axis, deg_to_rad(deg)))
+				var c := _dot_colour(gb)
+				ok = _check(c.r - c.b < last, "%d degrees off is as orange as nearer (crack: %s)" % [deg, cracked]) and ok
+				last = c.r - c.b
+			gb.instant = true
+		ok = _check(gb.integrity == 100 and s.taps == 68, "listening costs something") and ok
+		_done(gb)
+	return ok
+
+
+## "Take the tongs" is said when the crystal really comes, not while the tongs
+## still creak on it.
+func test_the_tongs_are_called_for_when_the_crystal_comes_out() -> bool:
+	var ok := true
+	for steps: Array in [[0.60, 0.72, 0.80, 0.84], [0.60, 0.72, 0.80, 0.84, 0.86]]:
+		var gb := _bench(7, "standart_gri")
+		_split(gb)
+		var f := gb.fine
+		ok = _check(gb.state == GeodeBench.State.DIGGING and f.stage == FineWork.Stage.DIG, "the stone is not at the digging step") and ok
+		var said: Array[String] = []
+		gb.said.connect(func(s: String) -> void: said.append(s))
+		var crystal := BoxMesh.new()                            # (an instant stone comes without its rock)
+		crystal.size = Vector3(0.02, 0.06, 0.02)
+		f.fill.fill("standart_gri", float(gb.active.get_meta("radius")), crystal.get_faces(), 1)
+		f.fill.visible = true
+		f.fill.sectors()
+		ok = _check(f.freedom() < 0.2, "nothing holds the crystal") and ok
+		var whole := gb.integrity
+		for free: float in steps:
+			ok = _check(said.is_empty(), "too early, before %.2f: %s" % [free, said]) and ok
+			f.fill._free = free
+			f._step_dig(0.016)
+		var easy: bool = steps[-1] >= FineWork.EASY
+		ok = _check(said.size() == int(easy), "at %.2f: %s" % [steps[-1], said]) and ok
+		said.clear()
+		f.held = "tongs"
+		f._clamped = true
+		f._creaks = 0
+		for p: float in [0.35, 0.60, 0.85, 1.0]:
+			f._pull = p
+			f._step_dig(0.016)
+		ok = _check(f.stage != FineWork.Stage.DIG, "the crystal did not come out") and ok
+		if easy:
+			ok = _check(said.is_empty() and gb.integrity == whole, "it creaks although the tongs were called for: %s" % [said]) and ok
+		else:
+			ok = _check(said.size() == 1 and said[0].begins_with("Gıcırdıyor") and gb.integrity < whole, "a crystal that still sits tight: %s" % [said]) and ok
+		_done(gb)
+	return ok
+
+
+func _check(cond: bool, msg: String) -> bool:
+	if not cond:
+		push_error(msg)
+	return cond

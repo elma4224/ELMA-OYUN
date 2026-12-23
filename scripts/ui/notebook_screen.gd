@@ -63,8 +63,10 @@ func _log_page() -> void:
 			var ch := UiKit.row(12, [UiKit.heading("%d. %s" % [last, StoryData.CHAPTERS[last - 1]], 26, UiKit.ORANGE), UiKit.rule(Color(UiKit.ORANGE, 0.6))])
 			col.add_child(ch)
 		col.add_child(UiKit.column(0, [UiKit.text(s["title"], 20, UiKit.INK, UiKit.STRONG), UiKit.hand(s["text"], 21)]))
-	var side := UiKit.column(12)
-	side.custom_minimum_size.x = 340
+	var side_sc := UiKit.scroller(12)
+	(side_sc[0] as Control).size_flags_horizontal = Control.SIZE_FILL
+	(side_sc[0] as Control).custom_minimum_size.x = 354
+	var side: VBoxContainer = side_sc[1]
 	var card := UiKit.column(8)
 	if now.is_empty():
 		card.add_child(UiKit.heading("Hikâye tamamlandı", 26))
@@ -84,7 +86,7 @@ func _log_page() -> void:
 	side.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Tanıdığın kristal", 18)), UiKit.text("%d / %d" % [state.found.size(), Economy.PRICE.size()], 19, UiKit.INK, UiKit.STRONG)]))
 	side.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Kazanılan", 18)), UiKit.money(int(state.stats["earned"]), 19)]))
 	side.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Eklips'te geçen süre", 18)), UiKit.text(UiKit.played_text(state.play_time), 19, UiKit.INK, UiKit.STRONG)]))
-	h.add_child(side)
+	h.add_child(side_sc[0])
 
 
 # --- words -----------------------------------------------------------------------------
@@ -148,7 +150,7 @@ func _memory_page() -> void:
 			b.expand_icon = true
 			b.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			b.add_theme_constant_override("icon_max_width", 20)
-			b.tooltip_text = "Sahibine geri verildi"
+			UiHint.give(b, "Sahibine geri verildi")
 		(sc[1] as VBoxContainer).add_child(b)
 	h.add_child(UiKit.fill(MemoryScreen.card(_memory, state.memories[_memory], 400.0)))
 
@@ -194,7 +196,7 @@ func _stone_button(m: StringName) -> Button:
 	v.add_child(_stone_pic(m, 66))
 	var l := UiKit.text(Minerals.info(m)["tr"] if known else "?", 16, UiKit.INK if known else UiKit.INK_SOFT, UiKit.STRONG if known else UiKit.BODY)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(l)
+	v.add_child(UiKit.snug(l, 118.0))
 	b.add_child(v)
 	return b
 
@@ -300,7 +302,7 @@ func _presents_of(who: String) -> Control:
 		box.custom_minimum_size = Vector2(72, 72)
 		if here:
 			box.mouse_filter = Control.MOUSE_FILTER_PASS
-			box.tooltip_text = "%s\n%s" % [GiftData.info(g)["name"], GiftData.info(g)["text"]]
+			UiHint.give(box, "%s\n%s" % [GiftData.info(g)["name"], GiftData.info(g)["text"]])
 		row.add_child(box)
 	return row
 

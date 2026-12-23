@@ -38,6 +38,12 @@ const TURN_PUSH := 26.0                  # rad/s²
 const BALL := 0.118
 const HEEL := -0.100
 const TOE_OUT := 0.10                    # rad
+const TWIST := 0.52                      # rad: so far a standing boot lets the body turn, then it turns along on its ball
+const BOOT := Vector3(0.082, -0.050, 0.148)          # half its width; its middle line from the heel to the toes
+const SHIN := 0.102                      # the trouser leg above it is wider than the boot
+const APART := 0.022                     # metres that stay free between the two boots
+const PASS := 0.255                      # metres between the ankles when one boot passes the other
+const BOOT_TOP := 12.0                   # m/s, no boot is quicker
 const REACH := 0.988                     # of the leg; a leg never locks
 const SETTLE := 0.36                     # seconds of a step on the spot
 const RIDE := 27.0                       # quickness of the hips' spring (1/s)
@@ -103,6 +109,7 @@ var _feet := {}
 var _placed := false
 var _at := Vector3.ZERO
 var _turn := 0.0
+var _to_turn := 0.0                      # what is left of the turn (rad)
 var _speed := 0.0
 var _flat := Vector3.ZERO
 var _push := Vector3.ZERO                # smoothed acceleration, body axes
@@ -374,6 +381,7 @@ func walk_with(delta: float, at: Vector3, velocity: Vector3, want: float, gaze: 
 	_gaze = _gaze.lerp(gaze.normalized(), 1.0 - exp(-delta * 12.0)).normalized() if _gaze.angle_to(gaze) < 3.0 else gaze.normalized()
 	# the body turns: quicker the further it has to, but it has weight
 	var off := wrapf(want - heading, -PI, PI)
+	_to_turn = off
 	_turn = move_toward(_turn, clampf(off * 7.5, -TURN_TOP, TURN_TOP), TURN_PUSH * delta)
 	heading = wrapf(heading + _turn * delta, -PI, PI)
 	var acc := Basis(Vector3.UP, -heading) * ((_flat - before) / maxf(delta, 0.001))
@@ -409,6 +417,67 @@ func walk_with(delta: float, at: Vector3, velocity: Vector3, want: float, gaze: 
 	belt.step(delta, Basis.from_euler(_pose["hips"]), _push, {"l": skeleton.get_bone_pose_rotation(_bones["thigh_l"]), "r": skeleton.get_bone_pose_rotation(_bones["thigh_r"])})
 
 
+## A boot on the floor: the middle of its heel, of its toes, and the ankle.
+func _sole(s: String, at: Vector3, yaw: float) -> Array[Vector3]:
+	var b := Basis(Vector3.UP, yaw - TOE_OUT * float(SIGN[s]))
+	var side := 0.012 * float(SIGN[s])
+	return [at + b * Vector3(side, 0, BOOT.y), at + b * Vector3(side, 0, BOOT.z), at]
+
+
+static func _between(a: Array[Vector3], b: Array[Vector3]) -> float:
+	var p := Geometry3D.get_closest_points_between_segments(a[0], a[1], b[0], b[1])
+	return minf(p[0].distance_to(p[1]) - 2.0 * BOOT.x, a[2].distance_to(b[2]) - 2.0 * SHIN)
+
+
+## Metres between the two boots (or the legs above them), below zero when one is inside the other.
+func boots_apart() -> float:
+	var l: Foot = _feet["l"]
+	var r: Foot = _feet["r"]
+	return _between(_sole("l", l.at, l.yaw), _sole("r", r.at, r.yaw))
+
+
+## A standing boot does not twist the leg: once the body has turned too far it
+## goes round with it, on its ball or on its heel, whichever keeps clear of the other.
+func _pivot(s: String) -> void:
+	var f: Foot = _feet[s]
+	var off := wrapf(heading + TOE_OUT * float(SIGN[s]) - f.yaw, -PI, PI)
+	if absf(off) <= TWIST:
+		return
+	var o: Foot = _feet["r" if s == "l" else "l"]
+	var other := _sole("r" if s == "l" else "l", o.at, o.yaw)
+	var yaw := f.yaw + off - clampf(off, -TWIST, TWIST)
+	var best := f.at
+	var room := -9.0
+	for z: float in [BALL, HEEL]:
+		var at := f.at + Basis(Vector3.UP, f.yaw) * Vector3(0, 0, z) - Basis(Vector3.UP, yaw) * Vector3(0, 0, z)
+		var gap := _between(_sole(s, at, yaw), other)
+		if gap > room + 0.004:
+			room = gap
+			best = at
+		if gap >= APART:
+			break
+	f.at = best
+	f.yaw = yaw
+
+
+## The boot in the air goes round the one that stands, on its own side of the
+## body: the nearer they pass each other, the further out it swings.
+func _keep_clear(s: String, f: Foot, was: Vector3, delta: float) -> void:
+	var o: Foot = _feet["r" if s == "l" else "l"]
+	var axes_ := Basis(Vector3.UP, heading)
+	var side := float(SIGN[s])
+	var d := axes_.transposed() * (f.at - o.at)
+	var need := PASS * (1.0 - smoothstep(0.30, 0.62, absf(d.z)))
+	f.at += axes_.x * side * maxf(0.0, need - d.x * side) * smoothstep(0.0, 0.3, f.t)
+	f.at = was.move_toward(f.at, BOOT_TOP * delta)
+	var other := _sole("r" if s == "l" else "l", o.at, o.yaw)
+	for i in 6:
+		var gap := _between(_sole(s, f.at, f.yaw), other)
+		if gap >= APART:
+			break
+		f.at += axes_.x * side * (APART - gap + 0.004)
+
+
 ## Where a boot belongs when the body stands at `at`.
 func _home(s: String, at: Vector3, yaw: float) -> Vector3:
 	var a: Vector3 = _rest["foot_" + s]
@@ -437,6 +506,7 @@ func _walk(delta: float) -> void:
 			var d := _home(s, _at, heading) - f.at
 			if f.t < 0.0 and d.dot(_flat) > 0.0:
 				late = maxf(late, d.length())
+		cycle /= 1.0 + 1.1 * smoothstep(0.30, 1.10, absf(_to_turn))                      # turning takes small, quick steps
 		_phase = fposmod(_phase + delta / cycle * (1.0 + 5.0 * smoothstep(0.42, 0.54, late)), 1.0)
 		for s: String in SIDES:
 			var f: Foot = _feet[s]
@@ -475,6 +545,7 @@ func _walk(delta: float) -> void:
 	for s: String in SIDES:
 		var f: Foot = _feet[s]
 		if f.t < 0.0:
+			_pivot(s)
 			f.high = 0.0
 			f.roll = _stance_roll(s, f, pace)
 			continue
@@ -483,8 +554,11 @@ func _walk(delta: float) -> void:
 		if moving:
 			to += _flat * (cycle * duty * 0.5)
 		var e := smoothstep(0.0, 1.0, f.t)
+		var was := f.at
 		f.at = f.from.lerp(to, e)
-		f.yaw = lerp_angle(f.from_yaw, heading + TOE_OUT * float(SIGN[s]), e)
+		# it comes down turned a little further, the way the body is going
+		f.yaw = lerp_angle(f.from_yaw, heading + clampf(_turn * left, -0.5, 0.5) + TOE_OUT * float(SIGN[s]), e)
+		_keep_clear(s, f, was, delta)
 		f.high = (lerpf(0.045, 0.075, pace) + 0.05 * run) * pow(sin(PI * pow(f.t, 0.8)), 1.2)
 		f.roll = lerpf(f.from_roll, -deg_to_rad(15.0) * pace, smoothstep(0.1, 0.85, f.t))
 

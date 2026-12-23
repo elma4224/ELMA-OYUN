@@ -144,10 +144,11 @@ func test_the_boots_stay_where_they_stand() -> bool:
 		hip = body._hip_y
 		for s: String in PlayerBody.SIDES:
 			var f: PlayerBody.Foot = body._feet[s]
-			if f.t < 0.0 and last.has(s):
-				slid = maxf(slid, f.at.distance_to(last[s]))
+			# (a boot that turns along with the body does so on its ball or its heel)
+			if f.t < 0.0 and last.has(s) and is_equal_approx(f.yaw, last[s][1]):
+				slid = maxf(slid, f.at.distance_to(last[s][0]))
 			if f.t < 0.0:
-				last[s] = f.at
+				last[s] = [f.at, f.yaw]
 			else:
 				last.erase(s)
 			# the leg reaches its boot: the ankle bone is where the boot is, in the air more or less
@@ -163,6 +164,37 @@ func test_the_boots_stay_where_they_stand() -> bool:
 	var l: PlayerBody.Foot = body._feet["l"]
 	var r: PlayerBody.Foot = body._feet["r"]
 	ok = _check(l.t < 0.0 and r.t < 0.0 and l.at.distance_to(r.at) < 0.45, "it does not come to rest") and ok
+	body.free()
+	return ok
+
+
+## Every way the keys can send it, and every sudden change between them.
+func test_the_boots_never_meet_and_point_where_the_body_goes() -> bool:
+	var body := PlayerBody.new()
+	_tree().root.add_child(body)
+	body.setup(CharacterData.colours(CharacterData.look("deniz")), 3)
+	var ok := true
+	var ways: Array[Vector2] = [Vector2(0, -1), Vector2(1, -1), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), Vector2(-1, 1), Vector2(-1, 0), Vector2(-1, -1)]
+	for speed: float in [1.9, 3.4]:
+		for turn in range(1, 8):                  # 45, 90 .. 180 .. 315 degrees at once
+			for early in 4:                         # begun at another moment of the step
+				body.place(Vector3.ZERO, PI)
+				var at := Vector3.ZERO
+				var v := Vector3.ZERO
+				var near := 9.0
+				var twist := 0.0
+				for i in 110 + early * 7:
+					var w := ways[0 if i < 50 + early * 7 else turn].normalized() * speed
+					v = v.move_toward(Vector3(w.x, 0, w.y), 6.5 * STEP)
+					at += v * STEP
+					var want := atan2(v.x, v.z) if v.length() > 0.3 else body.heading
+					body.walk_with(STEP, at, v, want, Basis(Vector3.UP, want).z)
+					near = minf(near, body.boots_apart())
+					for s: String in PlayerBody.SIDES:
+						var f: PlayerBody.Foot = body._feet[s]
+						twist = maxf(twist, absf(wrapf(f.yaw - body.heading, -PI, PI)))
+				if near < 0.0 or twist > deg_to_rad(50.0):
+					ok = _check(false, "%.1f m/s, turning %d degrees: the boots are %.3f m apart, one points %.0f degrees away" % [speed, turn * 45, near, rad_to_deg(twist)])
 	body.free()
 	return ok
 

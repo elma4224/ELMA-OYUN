@@ -201,7 +201,7 @@ func _show_slip() -> void:
 		var need: int = d["stones"][m]
 		var have := state.count(m)
 		var one := UiKit.row(3, [UiKit.picture("min_" + String(m), 36), UiKit.text("%d/%d" % [mini(have, need), need], 17, UiKit.INK if have >= need else UiKit.ORANGE, UiKit.STRONG)])
-		one.tooltip_text = Minerals.info(m)["tr"]
+		UiHint.give(one, Minerals.info(m)["tr"])
 		one.mouse_filter = Control.MOUSE_FILTER_PASS
 		samples.add_child(one)
 	cost.add_child(samples)

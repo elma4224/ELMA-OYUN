@@ -66,6 +66,8 @@ var hud: DroneHud
 var sun: DirectionalLight3D:
 	get: return room.outside.sun
 var own_eye := false                            # V: through the drone's eye
+var on_escape := Callable()                     # what Esc does out there
+var still := false                              # everything stands where it is: a page lies over the flight
 # where it is and what it does
 var at := HOME
 var vel := Vector3.ZERO
@@ -164,6 +166,7 @@ func enter() -> void:
 	guide = -1 if state.has_flag("flown") else 0
 	state.drone_out = true
 	state.on_board = 0
+	state.aboard = cage
 	stand.screen.way = "Kapağa iniyor"
 	UiSounds.play("lift")
 
@@ -217,12 +220,39 @@ func _show_outside(on: bool) -> void:
 ## The pilot has the drone.
 func _take_over() -> void:
 	mode = Mode.FLY
+	_new_hud()
+	_set_mouse(true)
+
+
+func _new_hud() -> void:
 	hud = DroneHud.new()
 	add_child(hud)
 	hud.setup(self)
-	_set_mouse(true)
-	if guide == 0:
-		hud.guide(0)
+	if guide >= 0:
+		hud.guide(guide)
+
+
+## The text size changed under way.
+func renew_hud() -> void:
+	if hud != null:
+		hud.free()
+		_new_hud()
+		hud.visible = not still
+
+
+## Esc: the drone, the stones around it and its battery wait until the page
+## over them is shut.
+func set_still(on: bool) -> void:
+	if still == on or not is_open():
+		return
+	still = on
+	pressing = false
+	_let_go = false
+	_jets.stream_paused = on
+	if hud != null:
+		hud.visible = not on
+		hud.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+	_set_mouse(not on and is_flying())
 
 
 func _set_mouse(captured: bool) -> void:
@@ -253,6 +283,7 @@ func _dock() -> void:
 	_drop_grab()
 	_set_mouse(false)
 	if hud != null:
+		hud.visible = false            # (it must not draw again once the stones are gone)
 		hud.queue_free()
 		hud = null
 
@@ -291,6 +322,8 @@ func _unload() -> void:
 # --- every frame -----------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	if still:
+		return
 	if is_flying() and hud != null:
 		wish = Vector3(Input.get_axis("move_left", "move_right"), Input.get_axis("drone_down", "drone_up"), Input.get_axis("move_forward", "move_back"))
 		boost = Input.is_action_pressed("sprint")
@@ -769,6 +802,12 @@ func _teach() -> void:
 # --- input -----------------------------------------------------------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not is_open() or still:
+		return
+	if event.is_action_pressed("ui_cancel") and on_escape.is_valid():
+		get_viewport().set_input_as_handled()
+		on_escape.call()
+		return
 	if not is_flying():
 		return
 	if event is InputEventMouseMotion:
@@ -790,6 +829,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		own_eye = not own_eye
 		if hud != null:
 			hud.view_changed()
-	elif event.is_action_pressed("leave_bench") or event.is_action_pressed("ui_cancel"):
+	elif event.is_action_pressed("leave_bench"):
 		get_viewport().set_input_as_handled()
 		call_home()

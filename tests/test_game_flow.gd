@@ -125,6 +125,96 @@ func test_pause_settings_and_saving() -> bool:
 	return ok
 
 
+func _key(action: String) -> void:
+	var e := InputEventAction.new()
+	e.action = action
+	e.pressed = true
+	_tree().root.push_input(e)
+
+
+## Esc out there: the flight stands still under the pause page and goes on from
+## the same place. Only Q brings the drone home.
+func test_esc_holds_the_flight_still_and_q_brings_it_home() -> bool:
+	var g := _game()
+	g.start(GameRoot.fresh(3))
+	await _tree().process_frame
+	g._on_used("drone_desk")
+	var f := g.room.flight
+	f.set_process(false)
+	var ok := _check(f.is_open(), "the flight did not start")
+	for i in 400:
+		f.step(1.0 / 30.0)
+		if f.mode == DroneStation.Mode.FLY:
+			break
+	f.vel = Vector3(0, 0, -3)
+	f.cage.append({"shell": "buz_kabuk", "dusty": false, "grams": 77, "memory": ""})
+	g.state.on_board = 1
+	var rocks := g.state.bin.size() + g.state.on_bench.size()
+	_key("ui_cancel")
+	ok = _check(g.stack.size() == 1 and g.stack[0] is PauseScreen and f.mode == DroneStation.Mode.FLY, "Esc does not open the pause page in flight") and ok
+	ok = _check(f.still and not f.hud.visible, "the flight goes on under the page") and ok
+	var was := [f.at, f.vel, float(f.drone()["cell"]), g.state.play_time]
+	f.set_process(true)
+	for i in 12:
+		await _tree().process_frame
+	ok = _check(was == [f.at, f.vel, float(f.drone()["cell"]), g.state.play_time], "something moved while the game was paused") and ok
+	_key("leave_bench")
+	ok = _check(f.mode == DroneStation.Mode.FLY, "Q reached the drone through the page") and ok
+	var saved := GameState.from_dict(JSON.parse_string(JSON.stringify(g.state.to_dict())))
+	ok = _check(saved.bin.size() == rocks + 1 and int(saved.stats["caught"]) == int(g.state.stats["caught"]) + 1, "the stone in the cage is not in the save: %d of %d" % [saved.bin.size(), rocks + 1]) and ok
+	_key("ui_cancel")
+	await _tree().process_frame
+	ok = _check(g.stack.is_empty() and not f.still and f.hud.visible and g.room.player.busy and not g.hud.visible, "the flight does not go on after the page") and ok
+	for i in 6:
+		await _tree().process_frame
+	ok = _check(f.mode == DroneStation.Mode.FLY and f.at != was[0], "the drone stands still for good") and ok
+	_key("leave_bench")
+	ok = _check(f.mode == DroneStation.Mode.HOME, "Q does not bring the drone home") and ok
+	_key("leave_bench")
+	f.set_process(false)
+	for i in 600:
+		f.step(1.0 / 30.0)
+		if not f.is_open():
+			break
+	ok = _check(not f.is_open() and g.state.bin.size() + g.state.on_bench.size() == rocks + 1 and g.state.aboard.is_empty(), "the stone did not come home") and ok
+	ok = _check(g.state.to_dict()["bin"].size() == rocks + 1 and not g.room.player.busy and g.hud.visible, "the hall is not as it was") and ok
+	_end(g)
+	return ok
+
+
+func _sizes(page: Control) -> Array:
+	return page.find_children("*", "Label", true, false).map(func(l: Label) -> int: return l.get_theme_font_size("font_size"))
+
+
+## The pause page lies under the settings; it has the new size before anybody
+## shuts it.
+func test_a_new_text_size_shows_on_every_open_page_at_once() -> bool:
+	var g := _game()
+	g.start(GameRoot.fresh(3))
+	await _tree().process_frame
+	g.open_pause()
+	var ok := true
+	var small := _sizes(g.stack[0])
+	var small_hud := _sizes(g.hud.root)
+	g._on_pause("settings")
+	for size: float in [1.3, 1.0]:
+		(g.stack[1] as SettingsScreen)._change("text", size)
+		await _tree().process_frame
+		ok = _check(g.stack.size() == 2 and g.stack[0] is PauseScreen and not g.stack[0].visible and g.stack[1].visible, "the pages are mixed up") and ok
+		for e: Array in [[small, _sizes(g.stack[0])], [small_hud, _sizes(g.hud.root)]]:
+			ok = _check(e[0].size() == e[1].size() and e[0].size() > 2, "another page: %s, %s" % e) and ok
+			for i in mini(e[0].size(), e[1].size()):
+				ok = _check(absf(e[1][i] - e[0][i] * size) <= 1.0, "still the old size: %s, %s" % e) and ok
+	(g.stack[1] as SettingsScreen).close()
+	await _tree().process_frame
+	ok = _check(g.stack.size() == 1 and g.stack[0].visible, "the pause page is gone") and ok
+	g._on_pause("resume")
+	await _tree().process_frame
+	ok = _check(g.stack.is_empty() and g.hud.visible and not g.room.player.busy, "the game does not go on") and ok
+	_end(g)
+	return ok
+
+
 func test_low_energy_dims_the_ship_lamps_and_quartz_brings_them_back() -> bool:
 	var g := _game()
 	g.start(GameRoot.fresh(5))
@@ -380,6 +470,8 @@ func test_pages_fit_the_picture_at_every_text_size() -> bool:
 			return t,
 	}
 	var tabs := {"terminal": ["sell", "orders", "list", "tools", "parts"], "notebook": ["log", "words", "memories", "stones", "people"], "stores": ["tray", "shelf", "stack"]}
+	var was := _tree().root.size
+	_tree().root.size = Vector2i(1280, 720)                    # (headless it is a small square)
 	for size: float in GameSettings.TEXT_SIZES:
 		UiKit.text_scale = size
 		for state: GameState in [poor, rich]:
@@ -389,11 +481,13 @@ func test_pages_fit_the_picture_at_every_text_size() -> bool:
 					page.set_anchors_preset(Control.PRESET_TOP_LEFT)
 					page.size = Vector2(1280, 720)
 					_tree().root.add_child(page)
-					await _tree().process_frame
+					for i in 3:                                # (lines wrap, then the sheet takes its height)
+						await _tree().process_frame
 					var need := (page._stack if page._stack != null else page.sheet).get_combined_minimum_size()
 					if need.x > 1250.0 or need.y > (712.0 if page._stack != null else page.sheet.size.y + 0.5):
 						ok = _check(false, "%s %s at %.2f needs %s" % [n, tab, size, need])
 					page.queue_free()
+	_tree().root.size = was
 	UiKit.text_scale = 1.0
 	return ok
 

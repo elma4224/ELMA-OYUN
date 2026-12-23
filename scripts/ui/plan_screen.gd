@@ -68,14 +68,8 @@ func _room_card(id: String) -> Control:
 	b.custom_minimum_size = Vector2(166, 190)
 	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var v := UiKit.column(4)
-	v.set_anchors_preset(Control.PRESET_FULL_RECT)
-	v.offset_left = 14
-	v.offset_right = -14
-	v.offset_top = 10
-	v.offset_bottom = -10
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var dim := UiKit.INK if open or built else Color(UiKit.INK, 0.62)
-	var name_l := UiKit.heading(d["name"], 23, dim)
+	var name_l := UiKit.snug(UiKit.heading(d["name"], 23, dim), 140.0)
 	v.add_child(name_l)
 	v.add_child(UiKit.rule(Color(d["colour"] as Color, 1.0 if open or built else 0.45), 5.0))
 	var p := UiKit.para(d["text"], 15.5, dim if open or built else Color(UiKit.INK, 0.72))
@@ -86,8 +80,8 @@ func _room_card(id: String) -> Control:
 	elif open:
 		v.add_child(UiKit.money(int(d["price"]), 22, UiKit.INK if state.money >= int(d["price"]) else UiKit.ORANGE))
 	else:
-		v.add_child(UiKit.row(5, [UiKit.mark("lock", 17, UiKit.INK_SOFT), UiKit.text(_needs(id), 15, UiKit.INK_SOFT)]))
-	b.add_child(v)
+		v.add_child(UiKit.row(5, [UiKit.mark("lock", 17, UiKit.INK_SOFT), UiKit.para(_needs(id), 15, UiKit.INK_SOFT)]))
+	UiKit.lay_on(b, v)
 	return UiKit.grow(b)
 
 
