@@ -19,12 +19,15 @@ const LANE := 150.0                              # drifting stones wrap in a lan
 const LANE_END := 6.0                            # they shrink away over its last metres, nobody sees one vanish
 const PLAIN := 0.010                             # radius : distance; whatever looks bigger is a boulder with a skin of its own
 const SPECK := 2.4                               # smaller stones round Zuva are a few pixels wide: 80 faces will do
+const FACES := [1200, 1800, 3500]                # triangles at most: a bigger one from the windows; a speck and a bigger one through the telescope
 
 var zuva: Node3D
 var boulders: Array[Dictionary] = []             # {node, size, x, drift, axis, spin, turn}
 var _ring: Node3D
-var _specks: Array[Dictionary] = []              # {stones, kind}: the clouds drawn with few faces
+var _clouds: Array[Dictionary] = []              # {node, kind, big, plain, skin}
 var _t := 0.0
+
+static var _levels := {}                         # Vector2i(kind, most triangles): the boulder's mesh
 
 
 func build(seed_value := 7) -> void:
@@ -54,6 +57,7 @@ func build(seed_value := 7) -> void:
 	_build_ring(rng)
 	_build_wound(rng)
 	_build_lane(rng)
+	look_closer(false)
 
 
 ## Unit vector from azimuth (0 = straight out of the windows, + right) and elevation.
@@ -74,10 +78,14 @@ func _process(delta: float) -> void:
 			_drift(b)
 
 
-## Through the telescope the specks grow to stones: they get all their faces.
+## Through the telescope the specks grow to stones: they are the belt's
+## boulders too, as the bigger ones always are.
 func look_closer(on: bool) -> void:
-	for s in _specks:
-		(s["stones"] as MultiMesh).mesh = _mesh("rocks.glb", ("Rock%d" if on else "Grit%d") % s["kind"])
+	for c in _clouds:
+		var mi := c["node"] as MultiMeshInstance3D
+		var real: bool = on or c["big"]
+		mi.multimesh.mesh = _level(c["kind"], FACES[(2 if c["big"] else 1) if on else 0]) if real else _mesh("rocks.glb", "Grit%d" % c["kind"])
+		mi.material_override = c["skin"] if real else c["plain"]
 
 
 ## The rubble that has spread into a tilted ring round the planet.
@@ -120,8 +128,7 @@ func _build_lane(rng: RandomNumberGenerator) -> void:
 	lane.name = "Boulders"
 	add_child(lane)
 	for kind in 4:
-		var skin := _mat("space_boulder", {"skin": load(DIR + "belt_skin%d.webp" % kind), "bumps": load(DIR + "belt_bumps%d.jpg" % kind),
-			"grain": load(DIR + "belt_grain.png"), "sun": SUN})
+		var skin := _mat("space_boulder", _skin(kind))
 		var places := []
 		for i in 24:
 			var near := rng.randf()
@@ -167,18 +174,20 @@ func _cloud(parent: Node3D, n: String, kind: int, places: Array, rng: RandomNumb
 		var b := Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU).scaled(Vector3.ONE * float(p[1]))
 		var how := Color(rng.randf(), float(p[2]) * (1.0 if rng.randf() < 0.5 else -1.0), p[3], p[4])
 		(small if span > 0.0 or float(p[1]) < SPECK else big).append([Transform3D(b, p[0]), how, (p[0] as Vector3).length() + float(p[1])])
+	var skin := _mat("space_ring", _skin(kind))
+	skin.set_shader_parameter("span", span)
+	var plain := _mat("space_rock", {"sun": SUN, "span": span})
 	if not big.is_empty():
-		_stones(parent, n, _mesh("rocks.glb", "Rock%d" % kind), big, span)
+		_clouds.append({"node": _stones(parent, n, big), "kind": kind, "big": true, "plain": plain, "skin": skin})
 	if not small.is_empty():
-		_specks.append({"stones": _stones(parent, n if big.is_empty() else n + "Specks", _mesh("rocks.glb", "Grit%d" % kind), small, span), "kind": kind})
+		_clouds.append({"node": _stones(parent, n if big.is_empty() else n + "Specks", small), "kind": kind, "big": false, "plain": plain, "skin": skin})
 
 
 ## `laid`: [transform, custom data, how far from the middle it reaches]
-func _stones(parent: Node3D, n: String, mesh: Mesh, laid: Array, span: float) -> MultiMesh:
+func _stones(parent: Node3D, n: String, laid: Array) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = mesh
 	mm.instance_count = laid.size()
 	var reach := 1.0
 	for i in laid.size():
@@ -188,11 +197,39 @@ func _stones(parent: Node3D, n: String, mesh: Mesh, laid: Array, span: float) ->
 	var mi := MultiMeshInstance3D.new()
 	mi.name = n
 	mi.multimesh = mm
-	mi.material_override = _mat("space_rock", {"sun": SUN, "span": span})
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.custom_aabb = AABB(Vector3.ONE * -reach, Vector3.ONE * reach * 2.0)
 	parent.add_child(mi)
-	return mm
+	return mi
+
+
+## A boulder of the belt with at most `most` triangles: one of the coarser
+## levels its import made, as a mesh by itself. A MultiMesh would always draw
+## the finest one.
+static func _level(kind: int, most: int) -> Mesh:
+	var key := Vector2i(kind, most)
+	if _levels.has(key):
+		return _levels[key]
+	var fine := _mesh("belt.glb", "Boulder%d" % kind)
+	var arrays := fine.surface_get_arrays(0)
+	var known := RenderingServer.mesh_get_surface(fine.get_rid(), 0)
+	var wide := 4 if int(known["vertex_count"]) > 65535 else 2
+	for l: Dictionary in known.get("lods", []):
+		var raw: PackedByteArray = l["index_data"]
+		if raw.size() / wide <= most * 3:
+			var order := PackedInt32Array()
+			for i in range(0, raw.size(), wide):
+				order.append(raw.decode_u32(i) if wide == 4 else raw.decode_u16(i))
+			arrays[Mesh.ARRAY_INDEX] = order
+			break
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_levels[key] = m
+	return m
+
+
+static func _skin(kind: int) -> Dictionary:
+	return {"skin": load(DIR + "belt_skin%d.webp" % kind), "bumps": load(DIR + "belt_bumps%d.jpg" % kind), "grain": load(DIR + "belt_grain.png"), "sun": SUN}
 
 
 static func _mesh(file: String, mesh_name: String) -> Mesh:

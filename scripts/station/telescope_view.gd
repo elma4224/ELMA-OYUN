@@ -100,7 +100,7 @@ func _build_mask() -> void:
 ## Everything outside the round eyepiece is dark; fine cross hairs inside.
 func _draw_mask(m: Control) -> void:
 	var c := m.size / 2.0
-	var r := m.size.y * 0.40
+	var r := minf(m.size.y * 0.40, m.size.y * 0.5 - 88.0)      # clear of the caption, however large the text
 	var dark := Color("0c1017")
 	var ring := PackedVector2Array()
 	for i in 97:
