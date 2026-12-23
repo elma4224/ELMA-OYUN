@@ -245,9 +245,10 @@ func _show_card() -> void:
 		card.reset_size()
 	var p := _on_screen(s["at"])
 	var r := _claw_radius(s)
-	var x := p.x + r + 26.0
+	var gap := _ring(r) + 12.0
+	var x := p.x + gap
 	if x + card.size.x > root.size.x - 16.0:
-		x = p.x - r - 26.0 - card.size.x
+		x = p.x - gap - card.size.x
 	card.position = Vector2(x, clampf(p.y - card.size.y / 2.0, 90.0, root.size.y - card.size.y - 170.0))
 
 
@@ -266,7 +267,12 @@ func _on_screen(p: Vector3) -> Vector2:
 func _claw_radius(s: Dictionary) -> float:
 	var cam := _camera()
 	var d := maxf(0.3, cam.global_position.distance_to(s["at"]))
-	return clampf(float(s["r"]) / d / tan(deg_to_rad(cam.fov) / 2.0) * root.size.y / 2.0, 14.0, 120.0)
+	return clampf(float(s["r"]) / d / tan(deg_to_rad(cam.fov) / 2.0) * root.size.y / 2.0, 14.0, root.size.y * 0.26)
+
+
+## The ring round a stone of this size that fills while the claws close.
+static func _ring(r: float) -> float:
+	return r + minf(r * 0.9, 54.0) + 9.0
 
 
 static func _write(c: Control, at: Vector2, s: String, size: float, colour: Color, f := UiKit.HEAD, align := 0.0) -> float:
@@ -284,12 +290,15 @@ func _draw_marks() -> void:
 		return
 	_labels.clear()
 	_arrows.clear()
-	_draw_found()
+	var rest := 1.0 - station.at_work()                         # nothing else while the claws are watched
+	_draw_found(rest)
 	var mid := root.size / 2.0
 	if station.own_eye:
-		_draw_level(mid)
+		_draw_level(mid, rest)
 	var s := station.aim
 	if s.is_empty():
+		if rest < 1.0:
+			return
 		if not station.own_eye:
 			mid = _on_screen(station.sight())
 			if mid == Vector2.INF:
@@ -302,10 +311,11 @@ func _draw_marks() -> void:
 		return
 	var r := _claw_radius(s)
 	var g := station.grab
-	_draw_claws(p, r * lerpf(1.75, 1.12, g) + 5.0, g, UiKit.PAPER)
+	_draw_claws(p, r + lerpf(minf(r * 0.75, 44.0), minf(r * 0.12, 10.0), g) + 5.0, g, UiKit.PAPER)
 	if g > 0.0:
-		marks.draw_arc(p, r * 1.9 + 9.0, -PI / 2.0, -PI / 2.0 + TAU * g, 48, UiKit.INK, 7.0, true)
-		marks.draw_arc(p, r * 1.9 + 9.0, -PI / 2.0, -PI / 2.0 + TAU * g, 48, UiKit.ORANGE_FILL, 4.0, true)
+		var ring := _ring(r)
+		marks.draw_arc(p, ring, -PI / 2.0, -PI / 2.0 + TAU * g, 64, UiKit.INK, 7.0, true)
+		marks.draw_arc(p, ring, -PI / 2.0, -PI / 2.0 + TAU * g, 64, UiKit.ORANGE_FILL, 4.0, true)
 	elif not station.pressing and lesson == null and keys != null:
 		var y := p.y - r * 1.8 - 22.0 - 28.0 * UiKit.text_scale
 		var w := UiKit.font(UiKit.STRONG).get_string_size("Sol tık: basılı tut", HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(16)).x
@@ -333,7 +343,7 @@ func _draw_claws(at: Vector2, r: float, close: float, colour: Color) -> void:
 
 
 ## A ladder that shows how far the eye looks up or down.
-func _draw_level(mid: Vector2) -> void:
+func _draw_level(mid: Vector2, show: float) -> void:
 	var cam := _camera()
 	var per := root.size.y / cam.fov
 	var x := mid.x + 168.0
@@ -341,7 +351,7 @@ func _draw_level(mid: Vector2) -> void:
 		var y := mid.y - (d - rad_to_deg(station.pitch)) * per
 		if absf(y - mid.y) > 150.0:
 			continue
-		var fade := 1.0 - smoothstep(90.0, 150.0, absf(y - mid.y))
+		var fade := (1.0 - smoothstep(90.0, 150.0, absf(y - mid.y))) * show
 		var long := 30.0 if d == 0 else (18.0 if d % 30 == 0 else 11.0)
 		marks.draw_line(Vector2(x, y), Vector2(x + long, y), Color(UiKit.INK, 0.6 * fade), 4.0)
 		marks.draw_line(Vector2(x, y), Vector2(x + long, y), Color(UiKit.PAPER, 0.9 * fade), 1.8)
@@ -350,30 +360,35 @@ func _draw_level(mid: Vector2) -> void:
 
 
 ## A ring round every stone that still glows; the nearest also carry a label.
-## Those outside the picture show as an arrow at its edge.
-func _draw_found() -> void:
+## Those outside the picture show as an arrow at its edge, clear of the labels.
+func _draw_found(show: float) -> void:
 	var lit: Array[Dictionary] = []
 	for s in station.belt.stones:
 		if float(s["seen"]) > 0.0 and s != station.aim:
 			lit.append(s)
 	lit.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return station.at.distance_squared_to(a["at"]) < station.at.distance_squared_to(b["at"]))
 	var frame := Rect2(Vector2(46, 84), root.size - Vector2(92, 250))
+	var outside: Array[Dictionary] = []
 	for i in lit.size():
 		var s := lit[i]
-		var a := smoothstep(0.0, 0.6, float(s["seen"]))
+		var a := smoothstep(0.0, 0.6, float(s["seen"])) * show
+		if a <= 0.0:
+			continue
 		var memory: bool = s["info"]["memory"] != ""
 		var colour := Color(VIOLET if memory else WARM, a)
 		var p := _on_screen(s["at"])
 		var far := station.at.distance_to(s["at"])
 		if p == Vector2.INF or not Rect2(Vector2.ZERO, root.size).has_point(p):
 			if i < NAMED:
-				_draw_edge_arrow(s["at"], frame, colour, far, a)
+				outside.append({"at": s["at"], "colour": colour, "far": far, "a": a})
 			continue
 		var r := _claw_radius(s) + 7.0
 		marks.draw_arc(p, r, 0.0, TAU, 40, Color(UiKit.INK, 0.55 * a), 5.0, true)
 		marks.draw_arc(p, r, 0.0, TAU, 40, colour, 2.4, true)
 		if i < NAMED:
 			_label(p, r, GeodeBench.SHELL_NAMES[s["info"]["shell"]], "%d gr, %d m" % [int(s["info"]["grams"]), roundi(far)], memory, a)
+	for o in outside:
+		_draw_edge_arrow(o["at"], frame, o["colour"], o["far"], o["a"])
 
 
 func _label(p: Vector2, r: float, title: String, line: String, memory: bool, a: float) -> void:
@@ -409,7 +424,7 @@ func _draw_edge_arrow(world: Vector3, frame: Rect2, colour: Color, far: float, a
 	var mid := frame.get_center()
 	var half := frame.size / 2.0
 	var t := minf(half.x / maxf(absf(dir.x), 0.001), half.y / maxf(absf(dir.y), 0.001))
-	var p := mid + dir * t
+	var p := _clear_of_labels(mid + dir * t, dir, frame)
 	if _arrows.any(func(o: Vector2) -> bool: return o.distance_to(p) < 46.0):       # a nearer stone lies the same way
 		return
 	_arrows.append(p)
@@ -420,6 +435,26 @@ func _draw_edge_arrow(world: Vector3, frame: Rect2, colour: Color, far: float, a
 	var at := p - dir * 26.0 + Vector2(0, 6)
 	marks.draw_string_outline(UiKit.font(UiKit.HEAD), at - Vector2(16, 0), "%d m" % roundi(far), HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(16), 5, Color(UiKit.INK, 0.8 * a))
 	_write(marks, at - Vector2(16, 0), "%d m" % roundi(far), UiKit.px(16), Color(UiKit.PAPER, a))
+
+
+## The same place on the frame, moved along its edge until no label is under it.
+func _clear_of_labels(p: Vector2, dir: Vector2, frame: Rect2) -> Vector2:
+	var upright := absf(p.x - frame.position.x) < 1.0 or absf(p.x - frame.end.x) < 1.0
+	for step in 12:
+		for way: float in ([0.0] if step == 0 else [-1.0, 1.0]):
+			var q := p + (Vector2.DOWN if upright else Vector2.RIGHT) * way * step * 14.0
+			if not frame.grow(1.0).has_point(q):
+				continue
+			var box := _arrow_box(q, dir)
+			if not _labels.any(func(o: Rect2) -> bool: return o.grow(4.0).intersects(box)):
+				return q
+	return p
+
+
+## What an arrow and its distance cover.
+static func _arrow_box(p: Vector2, dir: Vector2) -> Rect2:
+	var text := p - dir * 26.0 + Vector2(-16, 6)
+	return Rect2(text - Vector2(0, 16.0 * UiKit.text_scale), Vector2(46, 20) * UiKit.text_scale).merge(Rect2(p - Vector2(12, 12), Vector2(24, 24)))
 
 
 # --- the compass tape ----------------------------------------------------------------------------------

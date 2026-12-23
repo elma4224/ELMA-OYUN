@@ -34,16 +34,22 @@ const TURN_EASE := 0.13
 const SENSITIVITY := 0.0019
 const PITCH_MAX := 78.0
 const GRAB_REACH := 2.7                         # a stone this close can be taken
+const GRAB_EASE := 0.16                         # seconds: it comes to a stone without swinging past
+const CARRY := 1.0                              # seconds from the claws into the cage
 const LAUNCH_CELL := 0.3
 const LOW_CELL := 0.25
 const SIGNAL := BeltField.REACH
 const CHASE := Vector3(0.0, 0.92, 2.75)         # behind and above the drone
 const TILT := -0.42                             # the picture looks this far under the way ahead: the drone stays clear of the plate
 const SIGHT := 9.0                              # metres ahead: where the claws are drawn while nothing is near
-const CLOSE := Vector3(0.78, 0.92, 1.15)        # beside it while the claws work
+const CLOSE := Vector3(0.78, 0.92, 1.15)        # nearer when a stone is close by
+const BESIDE := Vector3(1.22, 0.62, -0.10)      # beside it while the claws work
+const NEAR_BY := 0.42                           # how far it comes round for a stone that is only close
 const FOV := 62.0
 const EYE_FOV := 74.0
 const EYE_AT := Vector3(0, 0.134, -0.225)
+const EYE_OVER := Vector3(0, 0.20, -0.36)       # while the claws work the eye leans out over them
+const EYE_DOWN := 84.0                          # degrees
 
 var state: GameState
 var room: WorkshopRoom
@@ -80,6 +86,7 @@ var _from := Transform3D.IDENTITY
 var _from_fov := 60.0
 var _back := 1.0                                # how much of the way to the camera is free
 var _near := 0.0                                # 0 behind, 1 beside the drone (claws at work)
+var _side := 1.0                                # which side: 1 right, -1 left
 var _shake := 0.0
 var _roll := 0.0
 var _cut := false
@@ -436,16 +443,18 @@ func _fly(delta: float) -> void:
 	var want := dir * top
 	want -= b.x * float(numbers["pull"]) * 0.26 * want.length()        # a choked jet drags to one side
 	aim = belt.stone_near(at, -b.z, GRAB_REACH) if _coming.is_empty() and cage.size() < int(numbers["cage"]) else {}
+	var ease := EASE.x if dir.length() > 0.05 else EASE.y
 	if pressing and not aim.is_empty():
 		want = _reach_for(aim, delta)
+		ease = GRAB_EASE
 	elif grab > 0.0:
 		_drop_grab()
-	_steer(want, EASE.x if dir.length() > 0.05 else EASE.y, delta)
+	_steer(want, ease, delta)
 	_use_cell(dir.length(), fast, delta)
 	_flown += delta
 	_show_model(delta, _model_thrust(want, top))
 	_bring_in(delta)
-	_camera(_eye_view() if own_eye else _chase_view(delta), move_toward(room.camera.fov, (EYE_FOV if own_eye else FOV) + (5.0 if fast else 0.0), delta * 40.0))
+	_camera(_eye_view(delta) if own_eye else _chase_view(delta), move_toward(room.camera.fov, (EYE_FOV if own_eye else FOV) + (5.0 if fast else 0.0), delta * 40.0))
 	_scan_wait = maxf(0.0, _scan_wait - delta)
 	_teach()
 	if at.distance_to(HOME) < 2.6 and _flown > 6.0 and vel.dot(Vector3.BACK) > 0.0:
@@ -568,24 +577,31 @@ func _aim_lamp(delta: float, b: Basis) -> void:
 	var ahead := belt.clear_way(at, at - b.z * 9.0, 0.15) * 9.0
 	var k := 1.0 - exp(-delta * 6.0)
 	model.headlight.light_energy = lerpf(model.headlight.light_energy, lerpf(1.5, 9.0, smoothstep(0.6, 7.0, ahead)), k)
-	model.headlight.rotation_degrees.x = lerpf(model.headlight.rotation_degrees.x, -4.0 - 26.0 * _near, k)
+	model.headlight.rotation_degrees.x = lerpf(model.headlight.rotation_degrees.x, -4.0 - 36.0 * _near, k)
+	model.light_claws(0.0 if own_eye else at_work(), _side)
 
 
 # --- the cameras ------------------------------------------------------------------------------------------
 
 func _chase_view(delta: float) -> Transform3D:
 	var b := _view()
-	var busy_claws := not aim.is_empty() and (pressing or at.distance_to(aim["at"]) < 1.7) or not _coming.is_empty()
-	_near = move_toward(_near, 1.0 if busy_claws else 0.0, delta * 1.8)
-	var n := smoothstep(0.0, 1.0, _near)
-	var off := CHASE.lerp(CLOSE, n)
 	var pivot := at + Vector3(0, 0.18, 0)
-	var way := b * off
+	var far := INF if aim.is_empty() else at.distance_to(aim["at"])
+	if _near == 0.0 and far < 1.7:                       # it goes round on the side with more room
+		_side = 1.0 if belt.clear_way(pivot, pivot + b * BESIDE, 0.22) >= belt.clear_way(pivot, pivot + b * (BESIDE * Vector3(-1, 1, 1)), 0.22) else -1.0
+	var n := _watch_claws(1.0 if pressing and far < 1.3 else (NEAR_BY if far < 1.7 else 0.0), delta)
+	var off := CHASE.lerp(CLOSE, n).lerp(CLOSE.lerp(BESIDE, n), n)
+	var way := b * (off * Vector3(_side, 1, 1))
 	var free := 1.0 if belt == null else belt.clear_way(pivot, pivot + way, 0.22)
 	_back = minf(_back, free) if free < _back else move_toward(_back, free, delta * 1.4)
 	var from := pivot + way * maxf(_back, 0.12) - vel * 0.03
-	var goal := at + b * Vector3(0, TILT, -5.0).lerp(Vector3(0.02, -0.16, -0.55), n)
+	var goal := at + b * Vector3(0, TILT, -5.0).lerp(Vector3(0, -0.24, -0.34), n)
 	return Transform3D(Basis.looking_at(goal - from, b.y), from)
+
+
+## 0 .. 1 while the picture shows the claws at work: the marks on the glass make room.
+func at_work() -> float:
+	return clampf((_near - NEAR_BY) / (1.0 - NEAR_BY), 0.0, 1.0)
 
 
 ## Where the drone goes when W is held: a point ahead of its nose.
@@ -593,33 +609,45 @@ func sight() -> Vector3:
 	return at + _view() * Vector3(0, 0, -SIGHT)
 
 
-func _eye_view() -> Transform3D:
-	return Transform3D(_view(), at + _view() * EYE_AT)
+## Through the drone's eye. It looks down at its own claws while they work.
+func _eye_view(delta: float) -> Transform3D:
+	var b := _view()
+	var n := _watch_claws(1.0 if not aim.is_empty() and pressing and at.distance_to(aim["at"]) < 1.1 else 0.0, delta)
+	return Transform3D(b * Basis(Vector3.RIGHT, deg_to_rad(-EYE_DOWN * n)), at + b * EYE_AT.lerp(EYE_OVER, n))
+
+
+## How far the picture has come to the claws: 0 to 1. It stays there until the
+## stone lies in the cage.
+func _watch_claws(goal: float, delta: float) -> float:
+	_near = move_toward(_near, goal if _coming.is_empty() else 1.0, delta * 1.8)
+	return smoothstep(0.0, 1.0, _near)
 
 
 # --- the claws ----------------------------------------------------------------------------------------------
 
-## Steers the drone so its mouth comes to the stone, square to what it lies on.
+## Steers the drone so the stone comes to lie between its claws, itself square
+## to what the stone lies on. The pilot's look is led there as well.
 func _reach_for(s: Dictionary, delta: float) -> Vector3:
 	var stone: Vector3 = s["at"]
 	var out := (at - stone).normalized()
 	var ground := belt.near(stone, 1.0)
-	if not ground.is_empty() and out.dot(ground["n"]) < 0.62:
+	if not ground.is_empty() and out.dot(ground["n"]) < 0.84:
 		out = out.slerp(ground["n"], 0.55).normalized()
-	var place := stone + out * 0.50 + Vector3(0, 0.13, 0)
-	# the pilot's look is led to the stone as well
-	var look := stone - at
-	yaw = lerp_angle(yaw, atan2(-look.x, -look.z), 1.0 - exp(-delta * 5.0))
-	pitch = lerpf(pitch, clampf(atan2(look.y, Vector2(look.x, look.z).length()), -1.2, 1.2), 1.0 - exp(-delta * 5.0))
+	var turn := atan2(out.x, out.z) if Vector2(out.x, out.z).length() > 0.12 else yaw
+	var lift := clampf(asin(clampf(-out.y, -1.0, 1.0)) + atan2(-DroneModel.MOUTH.y, -DroneModel.MOUTH.z), -1.3, 1.3)
+	var place := stone - Basis.from_euler(Vector3(lift, turn, 0)) * DroneModel.MOUTH
+	yaw = lerp_angle(yaw, turn, 1.0 - exp(-delta * 6.0))
+	pitch = lerpf(pitch, lift, 1.0 - exp(-delta * 6.0))
 	var gap := place - at
-	if gap.length() < 0.30:
+	if gap.length() < 0.16:
 		if grab == 0.0:
 			UiSounds.play("claws")
+		model.feel(s["node"])
 		grab += delta / float(numbers["grab"])
 		if grab >= 1.0:
 			_take(s)
 			return Vector3.ZERO
-	return gap.limit_length(1.2) * 3.4
+	return gap.limit_length(1.0) * 4.2
 
 
 func _drop_grab() -> void:
@@ -640,21 +668,18 @@ func _take(s: Dictionary) -> void:
 	node.transform = _coming["from"]
 	(s["glow"] as ShaderMaterial).set_shader_parameter("power", 0.0)
 	UiSounds.play("grab")
+	vel += (at - (s["at"] as Vector3)).normalized() * 0.9                # it pulls the stone off
 
 
 func _bring_in(delta: float) -> void:
-	var want := 0.0
 	if not _coming.is_empty():
-		_coming["t"] = float(_coming["t"]) + delta / 0.75
+		_coming["t"] = float(_coming["t"]) + delta / CARRY
 		var k := minf(1.0, _coming["t"])
 		var node := _coming["stone"]["node"] as Node3D
 		var a: Transform3D = _coming["from"]
-		var to := model.cargo_place(cage.size())
-		var mid := DroneModel.MOUTH + Vector3(0, -0.10, 0.02)
-		var p := a.origin.lerp(mid, minf(1.0, k * 2.4)).lerp(to, smoothstep(0.40, 1.0, k))
-		var small := lerpf(1.0, DroneModel.STONE * 0.97 / float(_coming["stone"]["r"]), k)
+		var p := model.hand_over(k, model.cargo_place(cage.size()), a.origin - DroneModel.MOUTH)
+		var small := lerpf(1.0, DroneModel.STONE * 0.97 / float(_coming["stone"]["r"]), smoothstep(0.5, 1.0, k))
 		node.transform = Transform3D(a.basis.orthonormalized().scaled(Vector3.ONE * small), p)
-		want = 0.55 * (1.0 - smoothstep(0.35, 0.8, k))
 		if k >= 1.0:
 			var info: Dictionary = _coming["stone"]["info"]
 			model.add_cargo(node)
@@ -667,9 +692,8 @@ func _bring_in(delta: float) -> void:
 				hud.caught(info)
 				if cage.size() >= int(numbers["cage"]):
 					hud.tell(("Kutuda bu kadar yer var. %s ile dön." if state.bin_room() <= cage.size() else "Sepet doldu. %s ile dön.") % KeyMap.name_of("leave_bench"))
-	elif not aim.is_empty():
-		want = lerpf(1.0, 0.42, smoothstep(0.0, 1.0, grab))
-	model.set_arms(move_toward(model.open, want, delta * (2.6 if _coming.is_empty() else 4.0)))
+	else:
+		model.reach(move_toward(model.open, 0.0 if aim.is_empty() else 1.0, delta * 2.6), smoothstep(0.15, 0.85, grab))
 
 
 # --- the scanner ------------------------------------------------------------------------------------------------
@@ -729,7 +753,7 @@ func _fly_home(delta: float) -> void:
 	aim = {}
 	_show_model(delta, _model_thrust(want, top))
 	_bring_in(delta)
-	_camera(_eye_view() if own_eye else _chase_view(delta), move_toward(room.camera.fov, EYE_FOV if own_eye else FOV, delta * 40.0))
+	_camera(_eye_view(delta) if own_eye else _chase_view(delta), move_toward(room.camera.fov, EYE_FOV if own_eye else FOV, delta * 40.0))
 
 
 # --- the first flight -------------------------------------------------------------------------------------------------

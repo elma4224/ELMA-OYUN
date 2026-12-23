@@ -44,7 +44,11 @@ const JAW_OPEN := -10.0
 const CARGO := [Vector3(0.0, -0.246, 0.130), Vector3(-0.125, -0.253, -0.070), Vector3(0.128, -0.248, -0.050)]
 const CARGO_LONG := [Vector3(-0.124, -0.250, 0.325), Vector3(0.126, -0.248, 0.335)]
 const STONE := 0.112                            # radius of a stone in the cage
-const MOUTH := Vector3(0, -0.14, -0.46)         # where the open claws close
+const MOUTH := Vector3(0, -0.122, -0.425)       # the middle of a stone between the claws
+const TIP := Vector2(0.024, 0.138)              # the rubber tip seen from the elbow: inward, forward
+const WIDE := Vector2(0.178, 0.255)             # the tips waiting for a stone: aside, before the shoulders
+const HOLD := 0.268                             # the tips on a stone: before the shoulders
+const DIP := 30.0                               # degrees the arms go down to hand it to the cage
 const LENGTH := 0.42                            # radius of the drone among rocks
 
 ## Which piece shows which part of a drone that is still being built.
@@ -56,8 +60,11 @@ var pieces := {}                                # name -> MeshInstance3D
 var parts: Array = []
 var fault := ""
 var open := 0.0                                 # 0 arms folded, 1 open
+var touch := Vector2(0.106, 0.106)              # half the stone's width where the tips meet it, left and right
+var slip := Vector3.ZERO                        # how far the stone is from the middle of the mouth
 var cargo: Array[Node3D] = []
 var headlight: SpotLight3D
+var claw_lamp: OmniLight3D                      # a little light on the claws while they work
 var held := {}                                  # jet -> degrees: somebody works on it, it does not swing
 var _flames: Array[ShaderMaterial] = []
 var _jet_angle := {}
@@ -124,6 +131,13 @@ func build(p_parts: Array = [], p_fault := "") -> void:
 	headlight.spot_attenuation = 0.8
 	headlight.visible = false
 	hull.add_child(headlight)
+	claw_lamp = OmniLight3D.new()
+	claw_lamp.name = "ClawLamp"
+	claw_lamp.light_color = Color("ffe9c8")
+	claw_lamp.omni_range = 1.0
+	claw_lamp.omni_attenuation = 1.2
+	claw_lamp.visible = false
+	hull.add_child(claw_lamp)
 	fit(p_parts)
 	show_fault(p_fault)
 	set_arms(0.0)
@@ -296,9 +310,18 @@ func set_charge(share: float) -> void:
 		_set_glow(_lamp_mats[i], 1.0 if on > 0.02 else 0.0)
 
 
+## A soft light on the claws, from the side they are watched from.
+func light_claws(k: float, side: float) -> void:
+	claw_lamp.visible = k > 0.01
+	claw_lamp.light_energy = 0.55 * k
+	claw_lamp.position = MOUTH + Vector3(0.30 * side, 0.26, 0.02)
+
+
 func set_headlight(on: bool) -> void:
 	headlight.visible = on
 	headlight.light_energy = 9.0 if on else 0.0
+	if not on:
+		claw_lamp.visible = false
 
 
 # --- moving parts -----------------------------------------------------------------------
@@ -316,10 +339,71 @@ func look(yaw: float, pitch := 0.0) -> void:
 
 func set_arms(k: float) -> void:
 	open = clampf(k, 0.0, 1.0)
-	for s: String in ["L", "R"]:
-		var side := -1.0 if s == "L" else 1.0
-		(joints["Arm" + s] as Node3D).rotation_degrees.y = side * lerpf(ARM_SHUT, ARM_OPEN, open)
-		(joints["Elbow" + s] as Node3D).rotation_degrees.y = -side * lerpf(JAW_SHUT, JAW_OPEN, open)
+	for side: float in [-1.0, 1.0]:
+		_pose_arm(side, Vector2(ARM_SHUT, JAW_SHUT).lerp(Vector2(ARM_OPEN, JAW_OPEN), open), 0.0)
+
+
+## The arms at work: `k` 0 folded, 1 spread wide before the nose. `shut` closes
+## them on the stone they felt, `dip` 0 .. 1 takes it down to the cage.
+func reach(k: float, shut := 0.0, dip := 0.0) -> void:
+	open = clampf(k, 0.0, 1.0)
+	for side: float in [-1.0, 1.0]:
+		var turn := Vector2(ARM_SHUT, JAW_SHUT).lerp(arm_for(WIDE.x, WIDE.y), open)
+		var aside := (touch.x if side < 0.0 else touch.y) + slip.x * side
+		_pose_arm(side, turn.lerp(arm_for(aside, HOLD - slip.z), shut), DIP * dip)
+
+
+## Where the claws have a stone (hull space).
+static func mouth(dip := 0.0) -> Vector3:
+	var shoulders: Vector3 = (MOUNTS["ArmR"] as Vector3) * Vector3(0, 1, 1)
+	return shoulders + Basis(Vector3.RIGHT, deg_to_rad(-DIP * dip)) * (MOUTH - shoulders)
+
+
+## The way of a stone from the claws into the cage, `k` 0 .. 1: held, taken
+## down before the cage, let go, and in it slides while the arms fold. `from`
+## is how far it was from the middle of the mouth. Moves the arms and returns
+## where the stone is (hull space).
+func hand_over(k: float, place: Vector3, from := Vector3.ZERO) -> Vector3:
+	var dip := smoothstep(0.10, 0.48, k)
+	var gone := smoothstep(0.50, 0.95, k)
+	slip = from * (1.0 - smoothstep(0.0, 0.2, k))
+	reach(1.0 - smoothstep(0.62, 1.0, k), 1.0 - smoothstep(0.46, 0.60, k), dip * (1.0 - smoothstep(0.62, 0.95, k)))
+	return (mouth(dip) + slip).lerp(place, gone)
+
+
+## Measures the stone the claws reach for: where it is, and how far aside its
+## skin is where the tips will meet it.
+func feel(stone: Node3D) -> void:
+	slip = (hull.global_transform.affine_inverse() * stone.global_position - MOUTH).limit_length(0.06)
+	var to_hull := Transform3D(hull.global_transform.basis.orthonormalized(), stone.global_position).affine_inverse()
+	var tip: Vector3 = (MOUNTS["ArmR"] as Vector3) + Vector3.FORWARD * HOLD - MOUTH
+	var far := Vector2.ZERO
+	for mi: MeshInstance3D in stone.find_children("*", "MeshInstance3D", true, false):
+		var xf := to_hull * mi.global_transform
+		for i in mi.mesh.get_surface_count():
+			for v: Vector3 in mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				var p := xf * v
+				if absf(p.y - tip.y) < 0.030 and absf(p.z - tip.z) < 0.024:
+					far = Vector2(maxf(far.x, -p.x), maxf(far.y, p.x))
+	touch = Vector2(0.106, 0.106) if minf(far.x, far.y) < 0.04 else far
+
+
+## Turns of a shoulder and its elbow (like ARM_OPEN and JAW_OPEN) that bring the
+## rubber tip `aside` of the middle and `ahead` of the shoulders.
+static func arm_for(aside: float, ahead: float) -> Vector2:
+	var to := Vector2(aside - (MOUNTS["ArmR"] as Vector3).x, ahead)
+	var jaw := TIP.length()
+	var far := minf(to.length(), (FORE + jaw) * 0.998)
+	var arm := atan2(to.x, to.y) + acos(clampf((FORE * FORE + far * far - jaw * jaw) / (2.0 * FORE * far), -1.0, 1.0))
+	var rest := to.normalized() * far - Vector2(sin(arm), cos(arm)) * FORE
+	var hand := atan2(rest.x, rest.y) + atan2(TIP.x, TIP.y)
+	return Vector2(-rad_to_deg(arm), rad_to_deg(hand - arm))
+
+
+func _pose_arm(side: float, turn: Vector2, dip: float) -> void:
+	var s := "L" if side < 0.0 else "R"
+	(joints["Arm" + s] as Node3D).basis = Basis(Vector3.RIGHT, deg_to_rad(-dip)) * Basis(Vector3.UP, deg_to_rad(side * turn.x))
+	(joints["Elbow" + s] as Node3D).rotation_degrees.y = -side * turn.y
 
 
 func _process(delta: float) -> void:

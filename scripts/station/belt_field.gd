@@ -402,7 +402,7 @@ func _lay_stone(info: Dictionary, i: int) -> void:
 ## to take one: DroneStation._reach_for).
 func has_room(at: Vector3) -> bool:
 	var out: Vector3 = near(at, 1.0).get("n", Vector3.UP)
-	return float(near(at + out * 0.5 + Vector3(0, 0.13, 0), 1.0).get("d", 1.0)) > DroneModel.LENGTH * 0.92
+	return float(near(at + out * DroneModel.MOUTH.length(), 1.0).get("d", 1.0)) > DroneModel.LENGTH * 0.92
 
 
 func _crowded(at: Vector3, gap: float) -> bool:

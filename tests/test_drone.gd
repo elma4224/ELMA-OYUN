@@ -119,7 +119,11 @@ func test_the_claws_bring_stones_home() -> bool:
 		ok = _check(not f.aim.is_empty(), "stone %d is not seen from two metres" % i) and ok
 		var have := f.cage.size()
 		f.pressing = true
-		ok = _check(_until(f, 9.0, func() -> bool: return f.cage.size() > have), "stone %d is not taken (%s)" % [i, "adrift" if s["adrift"] else "lying"]) and ok
+		ok = _check(_until(f, 4.0, func() -> bool: return not f._coming.is_empty()), "stone %d is not taken (%s)" % [i, "adrift" if s["adrift"] else "lying"]) and ok
+		if not f._coming.is_empty():
+			var off := (f._coming["from"] as Transform3D).origin.distance_to(DroneModel.MOUTH)
+			ok = _check(off < 0.07, "stone %d is %.2f m beside the claws when they have it" % [i, off]) and ok
+		ok = _check(_until(f, 3.0, func() -> bool: return f.cage.size() > have), "stone %d never reaches the cage" % i) and ok
 	ok = _check(f.cage.size() == want and state.on_board == want and f.model.cargo.size() == want, "%d stones in the cage" % f.cage.size()) and ok
 	_place_before(f, f.belt.stones[0])
 	f.step(STEP)
@@ -131,6 +135,77 @@ func test_the_claws_bring_stones_home() -> bool:
 	ok = _check(home == want and state.stats["caught"] == want and f.cage.is_empty() and state.on_board == 0, "%d stones came home" % home) and ok
 	r.free()
 	return ok
+
+
+## The rubber tips meet the skin of light and heavy stones of every kind, and
+## nothing else of the claws goes into them.
+func test_the_claws_hold_a_stone_by_its_sides() -> bool:
+	var ok := true
+	var m := DroneModel.new()
+	_tree().root.add_child(m)
+	m.build()
+	for shell: String in GeodeBench.SHELL_NAMES:
+		for r: float in [BeltField.STONE_R.x, BeltField.STONE_R.y]:
+			var stone := HangarProps.whole_geode(shell, r, 40)
+			m.hull.add_child(stone)
+			stone.position = DroneModel.mouth()
+			m.feel(stone)
+			m.reach(1.0, 1.0)
+			var skin := _points(stone)
+			for s: String in ["L", "R"]:
+				var elbow := m.joints["Elbow" + s] as Node3D
+				var tip := elbow.global_transform * Vector3(DroneModel.TIP.x * (1.0 if s == "L" else -1.0), 0, -DroneModel.TIP.y)
+				var near := INF
+				for v in skin:
+					near = minf(near, v.distance_to(tip))
+				ok = _check(near < 0.022, "%s %.3f: tip %s is %.3f m off the stone" % [shell, r, s, near]) and ok
+				var deep := INF
+				for v in _points(m.pieces["Jaw" + s]):
+					deep = minf(deep, v.distance_to(stone.global_position))
+				ok = _check(deep > r * 0.88, "%s %.3f: jaw %s is %.3f m from its middle" % [shell, r, s, deep]) and ok
+			stone.free()
+	m.free()
+	return ok
+
+
+## On its way into the cage a stone goes through neither the hull nor the ones
+## that lie there.
+func test_a_stone_goes_into_the_cage_the_free_way() -> bool:
+	var ok := true
+	var m := DroneModel.new()
+	_tree().root.add_child(m)
+	m.build()
+	var body := _points(m.pieces["DroneBody"])
+	for parts: Array in [[], ["big_cage"]]:
+		m.fit(parts)
+		for i in int(DroneData.numbers(parts, "")["cage"]):
+			var before := DroneModel.MOUTH
+			for step in 26:
+				var p := m.hand_over(step / 25.0, m.cargo_place(i))
+				ok = _check(p.distance_to(before) < 0.10, "stone %d jumps at %d" % [i, step]) and ok
+				before = p
+				for j in i:
+					ok = _check(p.distance_to(m.cargo_place(j)) > DroneModel.STONE * 2.0 - 0.015, "stone %d goes through %d" % [i, j]) and ok
+				if i > 0 or step % 5 > 0:
+					continue
+				var free := INF
+				for v in body:
+					free = minf(free, v.distance_squared_to(p))
+				ok = _check(sqrt(free) > DroneModel.STONE * 0.95, "the stone is %.3f m from the hull at %d" % [sqrt(free), step]) and ok
+			ok = _check(before.distance_to(m.cargo_place(i)) < 0.001 and m.open < 0.01, "stone %d does not arrive" % i) and ok
+	m.free()
+	return ok
+
+
+func _points(of: Node3D) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var all := of.find_children("*", "MeshInstance3D", true, false)
+	if of is MeshInstance3D:
+		all.append(of)
+	for mi: MeshInstance3D in all:
+		for i in mi.mesh.get_surface_count():
+			out.append_array(mi.global_transform * (mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+	return out
 
 
 ## Both cages fill from the back, so no stone goes through another on its way
@@ -301,7 +376,7 @@ func test_every_stone_in_the_belt_can_be_reached() -> bool:
 					close += 1
 				var ground := b.near(at, 1.0)
 				var out: Vector3 = ground.get("n", Vector3.UP)
-				var place := at + out * 0.5 + Vector3(0, 0.13, 0)
+				var place := at + out * DroneModel.MOUTH.length()
 				ok = _check(float(b.near(place, 1.0).get("d", 1.0)) > DroneModel.LENGTH * 0.7, "%s %d: no room for the claws at %s" % [zone, seed_value, at]) and ok
 				ok = _check(at.distance_to(DroneStation.HOME) < DroneStation.SIGNAL - 6.0, "%s %d: a stone beyond the signal" % [zone, seed_value]) and ok
 			ok = _check(close >= 4, "%s %d: only %d stones close by" % [zone, seed_value, close]) and ok
