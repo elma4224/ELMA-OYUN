@@ -53,6 +53,10 @@ func test_the_cover_opens_over_the_hangar_and_a_new_game_starts() -> bool:
 	(files.find_child("Go", true, false) as Button).pressed.emit()
 	await _tree().process_frame
 	ok = _check(not g.in_menu and g.stack.is_empty() and g.state.look == {"who": "emre", "suit": "bordo"} and g.state.player_name == "Ege", "the new game did not start") and ok
+	ok = _check(g.film != null and g.film.playing and g.room.player.busy, "a new game starts without its film") and ok
+	if g.film != null:
+		g.film.skip()
+	await _tree().process_frame
 	ok = _check(g.state.on_bench.size() + g.state.bin.size() == 3 and g.room.geode_bench.has_geode(), "three rocks should wait") and ok
 	ok = _check(g.room.player.mode == WorkshopPlayer.WALK and not g.room.player.busy and g.room.player.mouse_captured and g.hud.visible, "not walking after the start") and ok
 	_end(g)

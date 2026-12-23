@@ -229,12 +229,46 @@ static func _level(kind: int, most: int) -> Mesh:
 			var order := PackedInt32Array()
 			for i in range(0, raw.size(), wide):
 				order.append(raw.decode_u32(i) if wide == 4 else raw.decode_u16(i))
-			arrays[Mesh.ARRAY_INDEX] = order
+			_keep_used(arrays, order)
 			break
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	_levels[key] = m
 	return m
+
+
+## A coarser level names few of the fine one's points: only those stay.
+static func _keep_used(arrays: Array, order: PackedInt32Array) -> void:
+	var to := {}
+	var used := PackedInt32Array()
+	for i in order.size():
+		var v := order[i]
+		if not to.has(v):
+			to[v] = used.size()
+			used.append(v)
+		order[i] = to[v]
+	var all := (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	for k in Mesh.ARRAY_MAX:
+		if arrays[k] == null or k == Mesh.ARRAY_INDEX:
+			continue
+		var each: int = arrays[k].size() / all                       # numbers for each point (4 for a tangent)
+		var less: Variant = arrays[k].duplicate()
+		less.resize(used.size() * each)
+		for i in used.size():
+			for j in each:
+				less[i * each + j] = arrays[k][used[i] * each + j]
+		arrays[k] = less
+	arrays[Mesh.ARRAY_INDEX] = order
+
+
+## A boulder of the belt and what it wears out there, for whoever needs one
+## more. `most`: triangles at most (0: as fine as it is).
+static func boulder(kind: int, most := 0) -> Mesh:
+	return _mesh("belt.glb", "Boulder%d" % kind) if most == 0 else _level(kind, most)
+
+
+static func boulder_skin(kind: int) -> ShaderMaterial:
+	return _mat("space_boulder", _skin(kind))
 
 
 static func _skin(kind: int) -> Dictionary:

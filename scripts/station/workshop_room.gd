@@ -60,6 +60,7 @@ var props: HangarProps
 var light: RoomLight
 var tools: BenchTools
 var life: RoomLife
+var outside: OutsideView
 var flight: DroneStation
 var work: DroneWork                             # the drones' repair stand
 var visit: VisitStage
@@ -117,6 +118,9 @@ func build() -> void:
 	add_child(rooms)
 	rooms.setup(self, state)
 	if state != null:
+		outside = OutsideView.new()
+		add_child(outside)
+		outside.setup(self)
 		flight = DroneStation.new()
 		add_child(flight)
 		flight.setup(self, state)

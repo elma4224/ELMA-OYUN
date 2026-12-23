@@ -6,6 +6,15 @@ extends RefCounted
 ## handed out when the step is done.
 
 const CHAPTERS := ["Eklips", "Kapıdakiler", "Yarım cümleler", "Zuva", "Sofra", "Kapı"]
+## The opening film (OpeningFilm.SCENES): from, to (seconds of the scene), what the player remembers.
+const FILM := {
+	"kusak": [[1.5, 5.3, "Eklips'le taş kuşağının haritasını çıkarıyordum."], [6.3, 10.3, "Günlerdir tek bir gemi görmemiştim."]],
+	"pencere": [[0.8, 6.6, "Önümde yarısı kopmuş bir gezegen belirdi. Haritada adı yazmıyordu."]],
+	"carpma": [[0.3, 2.5, "Arkama bakmak aklıma gelmedi."]],
+	"karanlik": [[1.5, 4.8, "Önce motorlar sustu, sonra ışıklar gitti."]],
+	"dusus": [[0.4, 4.1, "Meğer altımda küçük bir uydu varmış."]],
+	"uyanis": [[2.8, 6.4, "Ne kadar baygın kaldım, bilmiyorum."], [8.0, 11.6, "Eklips ayakta, hava var. Motorlardan ses yok."]],
+}
 const STEPS := [
 	# --- 1 Eklips
 	{"id": "ilk_tas", "chapter": 1, "title": "İlk taş", "goal": "Tezgâhta bir jeot kır.",

@@ -25,6 +25,7 @@ var in_menu := true
 var music: MusicBox
 var scope: TelescopeView
 var dressing: DressingStage            # the figure behind the cover
+var film: OpeningFilm                  # while it plays, before the first minute of a new game
 var _curtain: ColorRect
 var _watch := FrameWatch.new()
 var _watching := false                 # a real graphics card, not a test or a picture in software
@@ -84,6 +85,7 @@ func _load_room(s: GameState) -> void:
 		remove_child(room)
 		room.queue_free()
 	state = s
+	film = null
 	room = WorkshopRoom.new()
 	room.name = "Room"
 	room.state = s
@@ -120,7 +122,8 @@ func open_menu() -> void:
 	_raise_curtain()
 
 
-func start(s: GameState) -> void:
+## `with_film`: a new playthrough begins with how it all came about.
+func start(s: GameState, with_film := false) -> void:
 	BlackBox.note("oyun açılıyor")
 	_curtain.color.a = 1.0
 	_close_all()
@@ -161,11 +164,43 @@ func start(s: GameState) -> void:
 	_connect_state()
 	_watch_steps()
 	p.enter_mode(WorkshopPlayer.WALK)
+	if with_film:
+		_play_film()
+	else:
+		_raise_curtain()
+		_begin()
+
+
+## From here on the station's clock runs.
+func _begin() -> void:
 	_since_save = 0.0
-	s.check_story()
-	_on_waiting(s.caller != "", false)
-	_raise_curtain()
+	state.check_story()
+	_on_waiting(state.caller != "", false)
 	started.emit()
+
+
+func _play_film() -> void:
+	hud.set_shown(false)
+	film = OpeningFilm.new()
+	room.add_child(film)
+	film.setup(room)
+	film.struck.connect(music.hush)
+	film.finished.connect(_on_film_over)
+	film.begin()
+	_curtain.color.a = 0.0             # the film brings its own dark
+
+
+func _on_film_over(skipped: bool) -> void:
+	film.queue_free()
+	film = null
+	_watch.restart()
+	room.player.set_busy(false)
+	hud.set_shown(true)
+	hud.show_mode()
+	if skipped:
+		_curtain.color.a = 1.0
+		_raise_curtain()
+	_begin()
 
 
 ## The steps the black box writes down.
@@ -215,9 +250,11 @@ func _process(delta: float) -> void:
 	BlackBox.frame(delta)
 	if room == null:
 		return
-	if _watching:
+	if _watching and film == null:
 		_watch_picture()
 	music.set_mood(_mood())
+	if film != null:
+		return
 	if in_menu:
 		if _menu_time < DRIVER_WORKS and _menu_time + delta >= DRIVER_WORKS and BlackBox.is_on():
 			GameSettings.keep_driver()
@@ -257,6 +294,8 @@ func ease_picture() -> void:
 func _mood() -> String:
 	if in_menu:
 		return "menu"
+	if film != null:
+		return film.mood()
 	if room.visit.is_open():
 		return "gate" if room.visit.visit.get("id", "") == "kapi" else "visit"
 	if room.flight.is_open() or scope != null and is_instance_valid(scope) and scope.open:
@@ -386,7 +425,7 @@ func _on_menu(what: String) -> void:
 			c.closed.connect(func() -> void:
 				dressing.wear(state.look)
 				dressing.end())
-			c.chosen.connect(func(look: Dictionary, typed: String) -> void: start(GameRoot.fresh(0, look, typed)))
+			c.chosen.connect(func(look: Dictionary, typed: String) -> void: start(GameRoot.fresh(0, look, typed), true))
 			_push(c)
 			dressing.begin(room.camera.transform, room.camera.fov)
 		"saves":
@@ -437,7 +476,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		(stack[-1] as NotebookScreen).close()
 		return
-	if in_menu or not stack.is_empty() or room == null:
+	if in_menu or not stack.is_empty() or room == null or film != null:
 		return
 	if event.is_action_pressed("notebook") and not room.player.busy and not room.player.is_transitioning():
 		get_viewport().set_input_as_handled()

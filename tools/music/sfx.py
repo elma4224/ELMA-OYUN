@@ -1,6 +1,6 @@
 """Sounds of the game, built from recordings (metal, wood, stone, skin) and a
 little shaped noise for paper and air. Usage: sfx.py <assets/audio> [group ...]
-groups: ui bench fine room gifts drone jets voice"""
+groups: ui bench fine room gifts drone jets film voice"""
 import os
 import re
 import subprocess
@@ -395,6 +395,69 @@ def loops():
     return {"jets": (looped(y.astype(np.float32), 1.2), -9)}
 
 
+# --- the opening film (scripts/station/opening_film.gd plays them; a blow is always at 0) -----------------
+
+def film():
+    r = rng(97)
+    boom = lambda s, d=2.4, n=7: rec(PC + "BDrumNewhit_v%d_rr1_Sum" % n, d, s, 24, 300, b=d * 0.6)
+    plate = lambda s, d=1.4: rec(PC + "Anvil_Hit1_v3_Sum", d, s, 60, 2600, b=d * 0.7)
+    drum = lambda s, d=1.0: rec(PC + "BrakeDrum1_Hammer_v3_Sum", d, s, 50, 2200, b=d * 0.7)
+    hull = lambda s, d=3.2, hi=900: rec(GONG + "gong_hit_ff", d, s, 36, hi, a=0.004, b=d * 0.7)
+    clunk = lambda s, g=1.0: lay(0.5, (0, 1.0 * g, rec(PC + "LogDrumLo_MedM_v3_rr1_Sum", 0.30, -7 + s, 45, 900)), (0.002, 0.7 * g, rec(M1 + "metal_hit11", 0.16, 1 + s, 300, 5200)), (0.004, 0.5 * g, rec(PC + "BrakeDrum1_Hammer_v1_Sum", 0.3, -9 + s, 70, 1700)))
+    out = {}
+    # the two big engines, close by: a blower far down and a body under it
+    d = 10.0
+    x, sr = E.load(os.path.join(SAMPLES, "vsco/Keys/Organ/Rode_Blower.wav"))
+    air = cut(E._repitch(x[int(3 * sr):], 2 ** (-10 / 12) * sr / SR, int(d * SR)), 34, 900)
+    slow = ndimage.gaussian_filter1d(r.normal(0, 1, int(d * SR)), 4200)[:, None]
+    slow = 1 + 0.18 * slow / (np.abs(slow).max() + 1e-9)
+    body = tone(d, 41.2, 41.2, (0.8, 0.55, 0.40, 0.22, 0.12, 0.06), ((0, 1), (1, 1)), 0.003) + tone(d, 61.7, 61.7, (0.45, 0.30, 0.16), ((0, 1), (1, 1)), 0.005) * 0.8
+    y = body[: len(air)] * 0.42 + air / (np.abs(air).max() + 1e-9) * 0.8 * slow[: len(air)] + noise(d, 60, 460, r, ((0, 1), (1, 1)))[: len(air)] * 0.42 * slow[::-1][: len(air)]
+    out["engines"] = (looped(y.astype(np.float32), 1.6), -9)
+    # the stone from behind: the blow, the hull answers, pieces fly off
+    bits = lay(2.6, *[(0.10 + 0.13 * i + 0.05 * (i % 3), 0.34 * 0.86 ** i, rec(M1 + "metal_hit%d" % (2, 3, 5, 9, 14, 4, 13, 7, 10)[i], 0.7, (-7, -3, -10, -1, -5, 2, -8, 0, -4)[i], 110, 4200)) for i in range(9)])
+    shards = crackle(2.4, 95, r, 500, 5200) * np.interp(np.linspace(0, 1, int(2.4 * SR)), [0, 0.06, 0.4, 1], [0.5, 1, 0.3, 0])[:, None]
+    out["hit"] = (room(lay(4.0, (0, 1.0, boom(-6)), (0, 0.62, plate(-13)), (0.003, 0.55, drum(-17)), (0.004, 0.45, rec(M1 + "glass_break3", 0.8, -14, 160, 4600)), (0.02, 0.50, hull(-9)), (0.04, 0.45, rec(M1 + "brick_scrape", 0.9, -9, 70, 2400)), (0.05, 0.55, bits), (0.03, 0.30, shards)), 0.30, 2.4, 1.2, 0.4, 0.02), -1.5)
+    # an engine goes out: it coughs three times on its way down
+    n = int(3.4 * SR)
+    t = np.linspace(0, 1, n)
+    cough = np.interp(t, [0, 0.08, 0.16, 0.22, 0.30, 0.38, 0.44, 0.52, 0.60, 0.68, 0.82, 1.0], [1, 0.9, 0.15, 1.0, 0.7, 0.1, 0.8, 0.45, 0.05, 0.4, 0.12, 0])[:, None]
+    fall = tone(3.4, 74, 23, (0.8, 0.6, 0.42, 0.28, 0.16, 0.09), ((0, 1), (1, 1)), 0.03) * 0.6 + noise(3.4, 70, 1300, r, ((0, 1), (0.6, 0.7), (1, 0.2))) * 0.6
+    out["dying"] = (room(lay(3.9, (0, 0.9, (fall * cough).astype(np.float32)), *[(k, g, rec(M1 + "timpsnare_fff", 0.5, -9, 45, 1500)) for k, g in ((0.62, 0.5), (1.40, 0.42), (2.22, 0.3))], (3.2, 0.5, clunk(-6))), 0.24, 1.8, 0.8, 0.35), -4)
+    # the lamps go: four relays drop one after the other, the current runs down
+    out["lights_out"] = (room(lay(2.8, (0, 0.95, clunk(0)), (0.42, 0.85, clunk(-1)), (0.78, 0.8, clunk(1)), (1.04, 0.9, clunk(-3)), (0.02, 0.34, tone(2.2, 208, 39, (0.6, 0.4, 0.26, 0.15), ((0, 0.9), (0.3, 0.7), (1, 0)), 0.004)), (0.02, 0.12, noise(1.6, 900, 4200, r, ((0, 0.8), (1, 0))))), 0.36, 1.9, 0.9, 0.4), -4)
+    # the alarm: a small speaker in a big hall, two notes
+    horn = lambda f: cut(tone(0.36, f, f * 0.985, (1.0, 0.45, 0.5, 0.18, 0.2), ((0, 0), (0.05, 1), (0.75, 0.9), (1, 0)), 0.002), 320, 2700)
+    pair = lay(1.0, (0, 0.8, horn(440.0)), (0.42, 0.8, horn(349.2)))
+    out["alarm"] = (room(lay(4.6, (0, 0.8, pair), (1.36, 0.75, pair), (2.72, 0.65, pair), (4.08, 0.35, horn(440.0)[: int(0.36 * SR)])), 0.55, 1.6, 0.8, 0.55, 0.012), -11)
+    # falling: it grows until the ground
+    up = lambda x, p: (x * (np.linspace(0, 1, len(x)) ** p)[:, None]).astype(np.float32)
+    shake = lay(4.8, *[(0.35 * i + 0.09 * (i % 4), 0.10 + 0.055 * i, rec(M1 + "metal_hit%d" % (9, 5, 11, 7, 3, 14, 10, 2, 13, 4, 6, 9)[i], 0.6, (-10, -6, -12, -8, -4, -9, -11, -5, -7, -10, -13, -6)[i], 60, 2600)) for i in range(12)])
+    out["fall"] = (lay(4.8, (0, 0.8, up(noise(4.7, 34, 330, r, ((0, 1), (1, 1))), 1.2)), (0, 0.34, up(tone(4.7, 38, 71, (0.8, 0.6, 0.4, 0.25, 0.12), ((0, 1), (1, 1)), 0.02), 1.4)), (0, 0.20, up(noise(4.7, 500, 2600, r, ((0, 1), (1, 1))), 2.2)), (0, 0.55, shake)), -3)
+    # the ground: the blow, a long scrape over stone, gravel, and it stands
+    grind = E._repitch(cut(E.load(os.path.join(SAMPLES, M1 + "chaingrindLoop.wav"))[0], 40, 1500), 2 ** (-11 / 12) * E.load(os.path.join(SAMPLES, M1 + "chaingrindLoop.wav"))[1] / SR, int(3.0 * SR))
+    grind = grind / (np.abs(grind).max() + 1e-9) * np.interp(np.linspace(0, 1, len(grind)), [0, 0.05, 0.55, 0.85, 1], [0.3, 1, 0.75, 0.35, 0])[:, None]
+    stone = lay(2.9, *[(0.36 * i, 0.8 * 0.88 ** i, rec(M1 + ("brick_scrape" if i % 2 else "brick_scrape2"), 0.9, -12 + (i % 3), 50, 2600, a=0.05, b=0.4)) for i in range(7)])
+    gravel = crackle(4.6, 170, r, 700, 6000) * np.interp(np.linspace(0, 1, int(4.6 * SR)), [0, 0.03, 0.45, 0.62, 1], [0.6, 1, 0.55, 0.22, 0])[:, None]
+    out["crash"] = (room(lay(6.4, (0, 1.0, boom(-8, 2.8)), (0.01, 0.62, plate(-16, 1.8)), (0.02, 0.55, hull(-12, 3.6, 700)), (0.0, 0.5, rec(M1 + "timpsnare_fff", 1.4, -12, 40, 900)), (0.10, 0.50, grind.astype(np.float32)), (0.06, 0.55, stone), (0.02, 0.36, gravel), (0.86, 0.45, boom(-5, 1.6, 6)), (2.62, 0.7, boom(-9, 2.0, 6)), (2.62, 0.45, plate(-18, 1.6)), (2.66, 0.3, hull(-15, 2.8, 520))), 0.34, 2.8, 1.6, 0.35, 0.02), -1.5)
+    # coming to: a thin ring that goes, a slow heart, breath
+    n = int(9.0 * SR)
+    ring = np.sin(2 * np.pi * 3260 * np.arange(n) / SR) * np.exp(-np.arange(n) / SR / 2.6) + 0.5 * np.sin(2 * np.pi * 3271 * np.arange(n) / SR) * np.exp(-np.arange(n) / SR / 3.2)
+    ring = np.stack([ring, ring], 1).astype(np.float32)
+    beat = lay(0.6, (0, 0.9, rec(SKIN + "EthnicLargeHand_hit_mp_4", 0.3, -15, 26, 170)), (0.27, 0.62, rec(SKIN + "EthnicLargeHand_hit_mp_4", 0.28, -13, 26, 170)))
+    puffs = lambda d, lo, hi: noise(d, lo, hi, r, ((0, 0), (0.45, 1), (0.7, 0.7), (1, 0)))
+    out["coming_to"] = (lay(9.0, (0, 0.10, ring), *[(0.5 + 1.12 * i, 0.9 * 0.88 ** i, beat) for i in range(6)], *[(k, g, puffs(w, a, b)) for k, g, w, a, b in ((1.7, 0.16, 1.1, 500, 2300), (3.1, 0.22, 1.5, 260, 1300), (5.2, 0.14, 1.0, 500, 2300), (6.4, 0.18, 1.5, 260, 1300))]), -7)
+    # a lamp comes back: the relay, two tries, then it hums
+    n = int(1.3 * SR)
+    t = np.arange(n) / SR
+    buzz = tone(1.3, 100, 100, (0.5, 0.6, 0.3, 0.4, 0.2, 0.3, 0.1, 0.2), ((0, 1), (1, 1))) * np.interp(t, [0, 0.05, 0.10, 0.12, 0.24, 0.26, 0.34, 0.36, 0.5, 0.55, 1.3], [0, 0.9, 0.8, 0, 0, 1, 0.8, 0, 0, 0.8, 0])[:, None]
+    out["lamp_on"] = (room(lay(1.5, (0, 0.9, clunk(1)), (0.06, 0.16, buzz.astype(np.float32)), (0.12, 0.10, rec(M1 + "glass_break4", 0.05, 3, 1500, 8000)), (0.32, 0.12, rec(M1 + "glass_break4", 0.05, 5, 1500, 8000))), 0.30, 1.6, 0.6, 0.5), -8)
+    # up from the floor: the suit, a knee, a boot
+    cloth = lambda d: noise(d, 260, 2100, r, ((0, 0), (0.3, 1), (0.6, 0.5), (0.8, 0.9), (1, 0)))
+    out["rise"] = (room(lay(2.1, (0, 0.34, cloth(0.9)), (0.55, 0.8, rec(SKIN + "EthnicLargeHand_hit_pp_1", 0.26, -5, 40, 600)), (0.85, 0.30, cloth(0.7)), (1.45, 0.9, rec(SKIN + "EthnicLargeHand_hit_pp_3", 0.24, -2, 45, 760)), (1.455, 0.16, rec(M1 + "metal_hit11", 0.22, -8, 90, 900))), 0.18, 1.1, 0.5, 0.4), -9)
+    return out
+
+
 # --- the visitors speak --------------------------------------------------------------------------------
 
 VOWELS = {"a": (820, 1250, 2700), "e": (480, 1850, 2650), "i": (300, 2250, 3050), "o": (500, 880, 2500), "u": (330, 760, 2300)}
@@ -439,7 +502,7 @@ def voice():
     return out
 
 
-GROUPS = {"ui": ("ui", ui, 5), "bench": ("bench", bench, 5), "fine": ("bench", fine, 5), "room": ("room", roomy, 4), "gifts": ("ui", gifts, 5), "drone": ("ui", drone, 5), "jets": ("room", loops, 5), "voice": ("voice", voice, 5)}
+GROUPS = {"ui": ("ui", ui, 5), "bench": ("bench", bench, 5), "fine": ("bench", fine, 5), "room": ("room", roomy, 4), "gifts": ("ui", gifts, 5), "drone": ("ui", drone, 5), "jets": ("room", loops, 5), "film": ("film", film, 5), "voice": ("voice", voice, 5)}
 
 
 def save(path, x, peak_db, q):

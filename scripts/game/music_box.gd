@@ -3,7 +3,7 @@ extends Node
 ## Plays the music of the Eklips the way a tape recorder in the next room would:
 ## one piece, then a long stretch of nothing but the station, then another.
 ## A visit, the window and the end have their own pieces. Turning the mood
-## fades; it never cuts.
+## fades; it never cuts (but for hush()).
 
 const DIR := "res://assets/audio/music/%s.ogg"
 ## mood -> pieces, and the silence (seconds) before the next one starts
@@ -13,6 +13,7 @@ const MOODS := {
 	"bench": {"pieces": ["tezgah", "eklips", "bosluk"], "gap": Vector2(45, 100), "first": 8.0},
 	"window": {"pieces": ["kusak"], "gap": Vector2(20, 40), "first": 1.0},
 	"visit": {"pieces": ["taslarin_dili"], "gap": Vector2(8, 14), "first": 1.5},
+	"film": {"pieces": ["eklips"], "gap": Vector2(2, 3), "first": 0.2},
 	"gate": {"pieces": ["kapi"], "gap": Vector2(10, 16), "first": 0.4},
 	"off": {"pieces": [], "gap": Vector2(1, 1), "first": 1.0},
 }
@@ -56,6 +57,16 @@ func set_mood(m: String) -> void:
 	_wait = MOODS[m]["first"]
 	if old in ["walk", "bench"] and m in ["walk", "bench"]:
 		_wait = maxf(_wait, 20.0)
+
+
+## The one place where it does cut: the stone in the opening film.
+func hush() -> void:
+	mood = "off"
+	playing = ""
+	_wait = MOODS["off"]["first"]
+	for p in _players:
+		p.volume_db = -60.0
+		p.stop()
 
 
 ## A short figure over everything else: a memory, a finding, a delivery.

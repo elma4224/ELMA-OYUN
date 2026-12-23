@@ -49,6 +49,7 @@ Her 3D varlık ve yüzey malzemesi betikle Blender'da (4.x `bpy`) yapılır, dok
 | Geminin dıştan görünüşü | `build_hull.py` | `assets/models/ship` |
 | Ayaklar, merdiven, odaların direkleri, geminin çevresindeki eşyalar | `build_outpost.py` | `assets/models/ship/outpost.glb` |
 | Gökyüzü, Zuva; kuşaktaki kayalar | `tools/space/build_space.py`, `build_belt.py` | `assets/space` |
+| Açılış filminin dumanı ve tozu | `tools/space/build_puffs.py` | `assets/space/puffs.png` |
 | Geminin durduğu uydu: yer, tepeler, yerdeki taşlar | `tools/space/build_moon.py` | `assets/space/moon*`, `scripts/station/moon_rocks.gd` |
 | Menülerin küçük simgeleri (`sign_*`) | `tools/ui/build_ui_art.py` | `assets/ui` |
 | Oyunun simgesi, açılış resmi | `tools/ui/render_pictures.py --only icon_geode` -> `build_icon.py` | `assets/ui/icon.*`, `splash.png` |
@@ -86,8 +87,11 @@ Dikkat edilecekler:
 - Yabancıların cümlelerinde yalnızca `ZuvaTongue.WORDS`'teki sözcükler geçer, her sözcük hep aynı anlama gelir (test bakar). Yeni sohbet `VisitData.TALK`'a, bir oda ya da alete bağlı söz `REMARKS`'a eklenir.
 - Oyun sırasında gelip giden her şey (alet, konuk, dron, taş örtüsü) yüklenirken bir kez kurulur, sonra yalnızca gösterilip gizlenir. Kendi malzemesi olan bir düğümü silip yeniden yapmak, malzemenin bir anahtarını (`use_z_clip_scale`, saydamlık, gölge) oyun içinde çevirmek ya da `surface_get_arrays` ile geri okumak ekran kartına programlarını baştan yazdırır; tezgâhtan kalkınca oyunun kapanmasının en güçlü şüphelisi buydu (konteynerde yinelenemedi). Shader ve sahneler `load` ile değil `Kept.shader` / `Kept.scene` ile alınır. Gerçek çizimde `Performance.PIPELINE_COMPILATIONS_*` sayaçları ikinci seferde artmamalı.
 - Dışarısı: gemi uydunun üstünde durur (`MoonGround.FLOOR`, hol döşemesinin 5,6 m altı). Pencereden ve uçarken aynı model görünür, `set_flight` yalnızca malzemeleri değiştirir. Dron yeri modelden değil `moon_shape.png`'den duyar (`MoonGround.height`). `outpost.glb` ya da `build_moon.py` içindeki `PROPS` değişince `build_moon.py --only mesh,skin` yeniden çalışır: eşyaların gölgesi yerin dokusundadır. Dron `ShipHull.HATCH`'ten çıkar, `ShipHull.GATE`'ten girer; yerleri `build_hull.py` ile aynı olmalı (test bakar).
-- Dışarıdaki güneş yalnızca `BeltField.LAYER`'dakilerin gölgesini çizer; dışarı konan her şey o katmanda olmalı, yoksa ışık da almaz. Uzaktan geminin içindeki eşyalar çizilmez (`DroneStation.INSIDE_SEEN`).
+- Dışarıdaki güneş yalnızca `BeltField.LAYER`'dakilerin gölgesini çizer; dışarı konan her şey o katmanda olmalı, yoksa ışık da almaz. Uzaktan geminin içindeki eşyalar çizilmez (`OutsideView.INSIDE_SEEN`).
 - `.gdshaderinc` içindeki bir işlev `struct` döndüremez (Vulkan'da derlenmez), `out` parametre kullanılır; içindeki yerel adlar, onu alan shader'ın `uniform` adlarıyla çakışmamalı. Başsız testler bunu görmez, gerçek çizimde bakılır.
+- Dışarısını `room.outside` (`OutsideView`) açıp kapatır: gövde, güneş, hava, lambalar, içerinin gizlenmesi. Onu dron da açılış filmi de kullanır; dışarıda görünmesi gereken düğüm `show_outside(true, [...])` listesine girer, yoksa uzaktan bakınca gizlenir.
+- Açılış filmi `OpeningFilm`: sahneler `SCENES`'te, yazılar `StoryData.FILM`'de. Her şeyi oyunun kendi odasında oynatır, `_end()` hepsini geri koyar. Filme yeni bir şey (ışık, gizlenen eşya, taşınan gövde) eklenince geri koyması da oraya yazılır; `tests/test_opening_film.gd` her anda geçilince odanın aynı kaldığına bakar. Duman, toz ve kıvılcım `FilmBits`, yazı ve göz kapakları `FilmFrame`.
+- `vertex()` içinde `POSITION` yazılırken `VERTEX` de değişiyorsa, `fragment()` görüş yerini kendi `varying`'inden okumalı: Godot `VERTEX`'i bir kez daha çevirir.
 - Taş kalitesi (`quality`) yazıdır, sayı değil. `get_meta(ad, null)` hata basar, önce `has_meta`.
 
 ## Komutlar

@@ -418,12 +418,6 @@ def hull_body(k):
             for t in (0.62, 0.98):
                 k.torus("slate", 1.10 + (t - 0.62) * 0.42, 0.035, (0, 0, t), Z, 64, 7)
             k.lathe("soot", [(0.78, 0.505), (0.40, 0.52, 0.05), (0.30, 0.80, 0.08), (0.0, 0.90)], (0, 0, 0), Z, 40, k=3, name="Core")
-            for a in ((0.62, 3.76) if s < 0 else (0.9, 4.04)):       # shut with tape: nobody has started them for a while
-                c, q = math.cos(a), math.sin(a)
-                k.tube("cloth_orange" if a < 3 else "cloth_orange", [(c * 1.33, q * 1.33, 1.665), (0, 0, 1.70), (-c * 1.33, -q * 1.33, 1.665)], 0.016, 6, 1, smooth=False, name="Rope")
-            with k.at((0, -0.10, 1.715), roll=-6 * s):
-                k.rbox("cream", (0.92, 0.40, 0.02), (0, 0, 0), r=0.04, axis="z", bevel=0.005, name="Board")
-                k.decal(k.sheet.draw(420, 170, engine_board("DURUYOR" if s < 0 else "BU DA")), (0.88, 0.356), (0, 0, 0.0102), Z, Y, "cream", r=0.03)
     # roof: hatch, mast with a dish, pipes, rungs up the side
     y = 5.45
     for zc in (-3.05, 0.0, 2.95, 5.9):
@@ -456,6 +450,28 @@ def hull_body(k):
     for s in (-1, 1):
         k.lathe("slate", [(0, -0.02), (0.18, -0.02, 0.01), (0.17, 0.09, 0.03), (0.12, 0.13, 0.02), (0, 0.10)], (s * 2.35, 3.62, z - 0.02), Z, 30, k=3)
         k.lathe("glow_warm", [(0.12, 0.10), (0.10, 0.14, 0.03), (0, 0.16)], (s * 2.35, 3.62, z - 0.02), Z, 28, k=3, name="Bulb")
+
+
+def hull_tape(k):
+    """What the player hung before the two engines after the crash: a rope across
+    each bell and a board on it."""
+    for s in (-1, 1):
+        with k.at((s * 4.70, 1.05, SPAN[1] + ROUND)):
+            for a in ((0.62, 3.76) if s < 0 else (0.9, 4.04)):
+                c, q = math.cos(a), math.sin(a)
+                k.tube("cloth_orange", [(c * 1.33, q * 1.33, 1.665), (0, 0, 1.70), (-c * 1.33, -q * 1.33, 1.665)], 0.016, 6, 1, smooth=False, name="Rope")
+            with k.at((0, -0.10, 1.715), roll=-6 * s):
+                k.rbox("cream", (0.92, 0.40, 0.02), (0, 0, 0), r=0.04, axis="z", bevel=0.005, name="Board")
+                k.decal(k.sheet.draw(420, 170, engine_board("DURUYOR" if s < 0 else "BU DA")), (0.88, 0.356), (0, 0, 0.0102), Z, Y, "cream", r=0.03)
+
+
+def hull_panes(k):
+    """Dark panes for the windows of the hall: the film flies the hull without
+    the hall behind it."""
+    z = FACE + 0.14
+    for c in (-4.32, 0.0):
+        k.rbox("screen_off", (H.WIN_W + 0.12, H.WIN_H + 0.12, 0.02), (c, H.WIN_CY, z), r=H.WIN_R + 0.04, axis="z", bevel=0.0, name="Pane")
+    k.lathe("screen_off", [(0, 0.0), (H.PORT_R + 0.04, 0.0), (H.PORT_R + 0.04, 0.02), (0, 0.02)], (3.60, H.PORT_CY, z), OUT, 40, k=2, name="Pane")
 
 
 def engine_board(text):
@@ -617,7 +633,7 @@ def _layouts():
 
 KITS = {
     "hull_front": ({"HullFront": hull_front, "HullFlap": hull_flap, "HullGate": lambda k: hull_flap(k, "2")}, 2048, dict(density={"HullFlap": 1.6, "HullGate": 1.6}, edge_r=0.014, edge=0.20, floor_shade=0.0, ao_distance=0.45, grain=18.0, height=3.0)),
-    "hull_body": ({"HullBody": hull_body}, 2048, dict(edge_r=0.014, edge=0.20, floor_shade=0.0, ao_distance=0.5, grain=14.0, height=3.0)),
+    "hull_body": ({"HullBody": hull_body, "HullTape": hull_tape, "HullPanes": hull_panes}, 2048, dict(edge_r=0.014, edge=0.20, floor_shade=0.0, ao_distance=0.5, grain=14.0, height=3.0)),
     "hull_rooms": (dict(_layouts(), **{"RoomRoof": room_roof, "RoomRoofDome": room_roof_dome, "DockSleeve": dock_sleeve}), 2048, dict(edge_r=0.014, edge=0.20, floor_shade=0.0, ao_distance=0.45, grain=16.0, height=3.0)),
 }
 

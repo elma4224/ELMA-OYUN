@@ -681,6 +681,26 @@ func _from_the_cover() -> void:
 	if g.state.look != {"who": who, "suit": suit} or g.in_menu:
 		fail("the game did not start as %s in %s" % [who, suit])
 	say("started as %s in %s" % [who, suit])
+	if g.film == null:
+		fail("no film at the start of a new game")
+		return
+	# every second player watches it to the end, the others press Esc somewhere on the way
+	if rng.randf() < 0.5:
+		var waited := 0
+		while g.film != null and waited < 2400:
+			await frames(10)
+			waited += 10
+		say("watched the film")
+	else:
+		await frames(rng.randi_range(1, 1300))
+		await tap(KEY_E)                           # any other key only shows how to skip
+		if g.film == null:
+			fail("a key ended the film")
+		await tap(KEY_ESCAPE)
+		say("skipped the film")
+	await frames(20)
+	if g.film != null or page() != null or g.room.player.busy or not g.hud.visible:
+		fail("the film did not hand over: film %s page %s busy %s hud %s" % [g.film, page(), g.room.player.busy, g.hud.visible])
 
 
 func _crack() -> String:

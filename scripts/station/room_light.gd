@@ -33,6 +33,7 @@ var hall: Node3D                                  # the workshop's own lamps (ou
 var _strips: Array[Light3D] = []
 var _fills: Array[Light3D] = []
 var _powered := {}                                # ship lamps -> their full energy
+var _failing := {}                                # lamps and glowing materials -> how strong they are, while the film turns them off
 
 
 func build() -> void:
@@ -76,6 +77,52 @@ func set_power(level: float) -> void:
 
 func _dim(l: Light3D) -> void:
 	l.light_energy = float(_powered[l]) * lerpf(0.28, 1.0, power)
+
+
+## The opening film: the lamps of the hall go out and come back, a quarter of
+## it at a time (window left and right, airlock left and right; 0 .. 1). With
+## all of them at 1 everything is as it was.
+func set_quarters(q: Array) -> void:
+	var whole := q.all(func(k: float) -> bool: return k >= 1.0)
+	if _failing.is_empty():
+		if whole:
+			return
+		_note_failing()
+	var all := 0.0
+	for k: float in q:
+		all += k / q.size()
+	for thing: Variant in _failing:
+		if not is_instance_valid(thing):
+			continue
+		if thing is Light3D:
+			var p := (thing as Light3D).global_position
+			var on := float(q[(0 if p.x < 0.0 else 1) + (0 if p.z < Hangar.MID_Z else 2)])
+			(thing as Light3D).light_energy = float(_failing[thing]) * (lerpf(0.38, 1.0, all) if _is_sky(thing) else on)
+		elif thing is BaseMaterial3D:
+			(thing as BaseMaterial3D).emission_energy_multiplier = float(_failing[thing]) * all
+	key.light_energy = float(_failing[key]) * lerpf(0.05, 1.0, all)
+	# with the ambient light taken from a sky this is what scales it; ambient_light_energy does nothing
+	environment.background_energy_multiplier = lerpf(0.20, 1.0, all)
+	if whole:
+		_failing.clear()
+
+
+func _is_sky(l: Light3D) -> bool:
+	return l.name.begins_with("Window") or l.name.begins_with("Porthole")
+
+
+## Every lamp but the sun, and everything that glows by itself.
+func _note_failing() -> void:
+	var room := get_parent()
+	for l: Light3D in room.find_children("*", "Light3D", true, false):
+		if l == sun or (room as WorkshopRoom).outside.is_ancestor_of(l) or l is DirectionalLight3D and l != key:
+			continue
+		_failing[l] = l.light_energy
+	for mi: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
+		for i in (mi.mesh.get_surface_count() if mi.mesh != null else 0):
+			var m := mi.get_active_material(i) as BaseMaterial3D
+			if m != null and m.emission_enabled:
+				_failing[m] = m.emission_energy_multiplier
 
 
 func _build_environment() -> void:

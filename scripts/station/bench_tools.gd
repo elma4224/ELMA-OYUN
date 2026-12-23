@@ -292,6 +292,13 @@ func _show_tool(n: Node3D) -> void:
 	n.visible = not _on_belt(n) and (n == _chisel or nodes.find_key(n) in owned) and (lent == "" or n != _node(lent))
 
 
+## Shows and hides them all as it should be, after something else had the whole
+## room hidden for a while (the opening film).
+func refresh() -> void:
+	for n: Node3D in nodes.values() + [_chisel]:
+		_show_tool(n)
+
+
 func _on_hook_of(hook: String, everyday: Node3D) -> Transform3D:
 	return hook_transform(hook, _lengths[everyday] - 0.012)
 

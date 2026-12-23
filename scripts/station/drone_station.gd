@@ -53,7 +53,6 @@ const EYE_FOV := 74.0
 const EYE_AT := Vector3(0, 0.134, -0.225)
 const EYE_OVER := Vector3(0, 0.20, -0.36)       # while the claws work the eye leans out over them
 const EYE_DOWN := 84.0                          # degrees
-const INSIDE_SEEN := 30.0                       # metres from which the furniture behind the windows is still drawn
 
 var state: GameState
 var room: WorkshopRoom
@@ -61,9 +60,11 @@ var stand: DroneStand
 var mode := Mode.OFF
 var model: DroneModel
 var belt: BeltField
-var hull: ShipHull
+var hull: ShipHull:
+	get: return room.outside.hull
 var hud: DroneHud
-var sun: DirectionalLight3D
+var sun: DirectionalLight3D:
+	get: return room.outside.sun
 var own_eye := false                            # V: through the drone's eye
 # where it is and what it does
 var at := HOME
@@ -98,9 +99,7 @@ var _let_go := false                            # on the way home: the flying ke
 var _path := Vector3.ZERO
 var _flown := 0.0
 var _seen_low := false
-var _air: Environment
 var _boxes: Array[AABB] = []
-var _shaded: Array[Light3D] = []                # lamps in the ship that throw no shadows while the camera is outside
 var _jets: AudioStreamPlayer
 
 
@@ -194,10 +193,7 @@ func _go_out() -> void:
 		belt.others = room.hangar.space.moon.scanned()
 		belt.build(state.zone, infos)
 		belt.found.connect(_on_found)
-	if hull == null:
-		hull = ShipHull.new()
-		add_child(hull)
-		hull.build(room.rooms)
+	room.outside.build()
 	_boxes = hull.boxes() + room.hangar.space.moon.boxes()
 	_show_outside(true)
 	at = HATCH
@@ -213,51 +209,9 @@ func _go_out() -> void:
 
 ## Swaps what the camera sees and which lamps burn.
 func _show_outside(on: bool) -> void:
-	var moon := room.hangar.space.moon
-	moon.set_flight(on)
-	for l: Light3D in room.find_children("*", "Light3D", true, false):
-		if l != sun and l != moon.lamp and not hull.is_ancestor_of(l) and not model.is_ancestor_of(l):      # the ship's lamps do not reach out there
-			l.light_cull_mask &= ~BeltField.LAYER
-			if on and l.shadow_enabled and not l is DirectionalLight3D:
-				_shaded.append(l)
-	for l in _shaded:                                       # nobody sees from out here what they do in there
-		l.shadow_enabled = not on
-	if on:
-		_thin_out()
-	else:
-		_shaded.clear()
-	if sun == null:
-		sun = BeltField.outside_sun()
-		add_child(sun)
-		_air = BeltField.outside_air()
-	sun.visible = on
-	sun.shadow_enabled = room.light.quality > RoomLight.Quality.LOW
+	room.outside.show_outside(on, [model])
 	model.headlight.light_cull_mask = BeltField.LAYER
-	_air.ssao_enabled = room.light.quality == RoomLight.Quality.HIGH
-	room.camera.environment = _air if on else null
-	room.light.sun.visible = not on
-	room.light.key.visible = not on
 	belt.visible = on
-	hull.visible = on
-	for n in ["Boulders", "Lane0", "Lane1", "Lane2", "Lane3"]:
-		(room.hangar.space.get_node(n) as Node3D).visible = not on
-	if room.rooms != null:
-		room.rooms.show_everything(on)
-
-
-## From farther off nobody makes out what stands behind a window: only the
-## walls of the hall and of the rooms are drawn then.
-func _thin_out() -> void:
-	var inside: Array[Node] = []
-	for n in room.get_children():
-		if n != self and n != room.hangar and n != room.rooms:
-			inside.append(n)
-	if room.rooms != null:
-		for r: StationRoom in room.rooms.rooms.values():
-			inside.append(r.get_node("Pieces"))
-	for n in inside:
-		for mi: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
-			mi.visibility_range_end = INSIDE_SEEN
 
 
 ## The pilot has the drone.

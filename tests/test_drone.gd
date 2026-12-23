@@ -343,6 +343,25 @@ func test_one_hatch_out_and_one_in() -> bool:
 	return ok
 
 
+## A room built after the first flight stands there, and is solid, the next time.
+func test_a_new_room_is_seen_from_outside() -> bool:
+	var state := GameState.new(4)
+	var r := _room(state)
+	r.outside.build()
+	var before := r.outside.hull.boxes().size()
+	var ok := _check(r.outside.hull.get_node_or_null("Shell_depo") == null, "the storage room is there before it is built")
+	state.rooms["depo"] = Vector2i(2, 0)
+	r.rooms.add_room("depo", Vector2i(2, 0))
+	r.outside.build()
+	var shell := r.outside.hull.get_node_or_null("Shell_depo") as Node3D
+	ok = _check(shell != null and shell.position.is_equal_approx(RoomSets.centre(Vector2i(2, 0))), "the new room is missing outside") and ok
+	ok = _check(r.outside.hull.boxes().size() > before and r.outside.hull.boxes().any(func(b: AABB) -> bool: return b.has_point(RoomSets.centre(Vector2i(2, 0)) + Vector3(0, 1.2, 0))), "one can fly through it") and ok
+	r.outside.build()
+	ok = _check(r.outside.hull.find_children("Shell_depo*", "", false, false).size() == 1, "it stands there twice") and ok
+	r.free()
+	return ok
+
+
 ## From the drone the ship is seen whole: no wall of the hall pokes through it.
 func test_the_hall_stays_inside_the_ship() -> bool:
 	var src := FileAccess.get_file_as_string("res://tools/blender/build_hull.py")

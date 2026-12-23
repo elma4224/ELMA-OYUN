@@ -149,6 +149,21 @@ Seçim yalnızca görünüştür; hiçbir seçim oyunu kolaylaştırmaz ya da zo
 | 5. Sofra | Arşivi birlikte kurarsınız. Artık seradan çay içerler. |
 | 6. Kapı | Eve dönüş kapısı hazır. Çalışması için anı taşlarının bir kısmı gerekir. |
 
+### Açılış filmi (sahibin isteği, 23 Aralık 2026)
+
+Yeni oyun, karakter seçildikten sonra 49 saniyelik kısa bir filmle başlar. Film oyunun kendi sahnesinde, o anki karakterle oynar; ayrı bir video dosyası yoktur. Esc filmi geçer, kayıtlı oyuna girerken film çıkmaz.
+
+| Sahne | Saniye | Ne görünür |
+|---|---|---|
+| Kuşak | 11 | Eklips taşların arasında ilerler, ileride Zuva durur. |
+| Pencere | 7 | Karakter pencereden Zuva'ya bakar. |
+| Çarpma | 5 | Arkadan gelen bir taş sağ motora vurur. |
+| Karanlık | 5 | Lambalar sırayla söner, gemi döner, alarm çalar. |
+| Düşüş | 8 | Gemi alevler içinde uydunun tozuna iner ve kayarak durur. |
+| Uyanış | 13 | Karakter yerde gözünü açar, lambalar yanar, ayağa kalkar. |
+
+Son karede kamera oyuncunun gözündedir ve oyun oradan devam eder.
+
 **Karar 18, iki son:** *Git* (eve dönersin, hikâyelerini yanında götürürsün) ya da *Kal* (Eklips, Zuva'nın arşivi olur). İkisi de doğru bir sondur.
 
 **Karar 14:** Anılar kısa yazılı, resimli kartlardır. Resimler ahşap baskı gibi: az renk, kalın hat.
