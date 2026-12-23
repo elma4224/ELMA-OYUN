@@ -50,6 +50,8 @@ var _outline := PackedVector2Array()
 var _outline_k := 0.0
 var _slip: StyleBox
 var _labels: Array[Rect2] = []
+var _taken: Array[Rect2] = []                   # what no label may cover: the rings, the instruments, the drone
+var _spots := {}                                # where the label of a stone stood last (it stays there while it can)
 var _arrows: Array[Vector2] = []
 
 
@@ -366,9 +368,17 @@ func _draw_found(show: float) -> void:
 	for s in station.belt.stones:
 		if float(s["seen"]) > 0.0 and s != station.aim:
 			lit.append(s)
+	if lit.is_empty():
+		_spots.clear()
+		return
 	lit.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return station.at.distance_squared_to(a["at"]) < station.at.distance_squared_to(b["at"]))
 	var frame := Rect2(Vector2(46, 84), root.size - Vector2(92, 250))
 	var outside: Array[Dictionary] = []
+	var named: Array[Dictionary] = []
+	var hidden := _instruments()
+	_taken = hidden.duplicate()
+	if not station.own_eye:
+		_taken.append(_drone_box())
 	for i in lit.size():
 		var s := lit[i]
 		var a := smoothstep(0.0, 0.6, float(s["seen"])) * show
@@ -378,35 +388,71 @@ func _draw_found(show: float) -> void:
 		var colour := Color(VIOLET if memory else WARM, a)
 		var p := _on_screen(s["at"])
 		var far := station.at.distance_to(s["at"])
-		if p == Vector2.INF or not Rect2(Vector2.ZERO, root.size).has_point(p):
+		if p == Vector2.INF or not Rect2(Vector2.ZERO, root.size).has_point(p) or hidden.any(func(o: Rect2) -> bool: return o.has_point(p)):
 			if i < NAMED:
 				outside.append({"at": s["at"], "colour": colour, "far": far, "a": a})
 			continue
 		var r := _claw_radius(s) + 7.0
 		marks.draw_arc(p, r, 0.0, TAU, 40, Color(UiKit.INK, 0.55 * a), 5.0, true)
 		marks.draw_arc(p, r, 0.0, TAU, 40, colour, 2.4, true)
+		_taken.append(Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0))
 		if i < NAMED:
-			_label(p, r, GeodeBench.SHELL_NAMES[s["info"]["shell"]], "%d gr, %d m" % [int(s["info"]["grams"]), roundi(far)], memory, a)
+			named.append({"p": p, "r": r, "s": s, "line": "%d gr, %d m" % [int(s["info"]["grams"]), roundi(far)], "memory": memory, "a": a})
+	for n in named:                                             # once every ring is known
+		_label(n["p"], n["r"], n["s"], n["line"], n["memory"], n["a"])
 	for o in outside:
 		_draw_edge_arrow(o["at"], frame, o["colour"], o["far"], o["a"])
 
 
-func _label(p: Vector2, r: float, title: String, line: String, memory: bool, a: float) -> void:
+## What the instruments cover of the picture.
+func _instruments() -> Array[Rect2]:
 	var k := UiKit.text_scale
+	var o := Vector2(root.size.x / 2.0, root.size.y - 16.0)
+	return [Rect2(o - Vector2(PLATE.x / 2.0, PLATE.y) * k, PLATE * k), Rect2(o + Vector2(-DISH - 12.0, DISH_Y - DISH - 12.0) * k, Vector2.ONE * (DISH + 12.0) * 2.0 * k)]
+
+
+## Where the drone itself is in the picture, seen from behind.
+func _drone_box() -> Rect2:
+	var p := _on_screen(station.at)
+	if p == Vector2.INF:
+		return Rect2()
+	var half := absf(_on_screen(station.at + _camera().global_basis.x * 0.6).x - p.x)
+	return Rect2(p - Vector2(half, half * 0.7), Vector2(half * 2.0, half * 1.4))
+
+
+## Room for a label of this size by a ring: above it, beside it, below it,
+## wherever it covers nothing. An empty one when there is none.
+func _room_for(key: int, p: Vector2, r: float, size: Vector2) -> Rect2:
+	var top := 78.0 * UiKit.text_scale
+	var free := Rect2(12.0, top, root.size.x - 24.0, root.size.y - top - 12.0)
+	var x := clampf(p.x - size.x / 2.0, free.position.x, free.end.x - size.x)
+	var spots := [Vector2(x, p.y - r - 16.0 - size.y), Vector2(p.x + r + 14.0, p.y - size.y / 2.0), Vector2(p.x - r - 14.0 - size.x, p.y - size.y / 2.0),
+		Vector2(x, p.y + r + 16.0), Vector2(x, p.y - r - 24.0 - size.y * 2.0), Vector2(x, p.y - r - 32.0 - size.y * 3.0)]
+	var order := range(spots.size())
+	if _spots.has(key):
+		order.push_front(_spots[key])
+	for i: int in order:
+		var box := Rect2(spots[i], size)
+		var covers := func(o: Rect2) -> bool: return o.grow(4.0).intersects(box)
+		if free.encloses(box) and not _labels.any(covers) and not _taken.any(covers):
+			_spots[key] = i
+			return box
+	return Rect2()
+
+
+func _label(p: Vector2, r: float, s: Dictionary, line: String, memory: bool, a: float) -> void:
+	var k := UiKit.text_scale
+	var title: String = GeodeBench.SHELL_NAMES[s["info"]["shell"]]
 	var w := maxf(UiKit.font(UiKit.STRONG).get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(16)).x, UiKit.font(UiKit.BODY).get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(15)).x) + 20.0
 	var h := 44.0 * k
-	var box := Rect2(p.x - w / 2.0, p.y - r - 16.0 - h, w, h)
-	box.position.x = clampf(box.position.x, 12.0, root.size.x - w - 12.0)
-	box.position.y = maxf(box.position.y, 78.0 * k)
-	for tries in 6:                                             # no label over another one
-		var hit := _labels.filter(func(o: Rect2) -> bool: return o.grow(4.0).intersects(box))
-		if hit.is_empty():
-			break
-		box.position.y = (hit[0] as Rect2).position.y - h - 6.0
-	if box.position.y < 60.0:
+	var box := _room_for((s["node"] as Node).get_instance_id(), p, r, Vector2(w, h))
+	if not box.has_area():
 		return
 	_labels.append(box)
-	marks.draw_line(p - Vector2(0, r), Vector2(clampf(p.x, box.position.x + 8.0, box.end.x - 8.0), box.end.y), Color(UiKit.PAPER, 0.9 * a), 2.0, true)
+	var to := Vector2(clampf(p.x, box.position.x + 8.0, box.end.x - 8.0), box.end.y if box.end.y < p.y else box.position.y)
+	if p.y > box.position.y and p.y < box.end.y:                # beside the ring
+		to = Vector2(box.position.x if box.position.x > p.x else box.end.x, p.y)
+	marks.draw_line(p + (to - p).normalized() * r, to, Color(UiKit.PAPER, 0.9 * a), 2.0, true)
 	marks.draw_set_transform(Vector2.ZERO)
 	marks.draw_rect(box, Color(UiKit.SLIP, 0.96 * a))
 	marks.draw_rect(box, Color(UiKit.INK, a), false, 1.5)

@@ -525,3 +525,45 @@ func test_a_drone_on_its_own_comes_and_goes() -> bool:
 	ok = _check(box.crate == null and s.drone_whole(2), "the box stays") and ok
 	r.free()
 	return ok
+
+
+## The names of found stones stand beside their rings and cover nothing: not
+## one another, not another ring, not the instruments.
+func test_names_of_found_stones_cover_nothing() -> bool:
+	var r := _room(GameState.new(5))
+	var hud := DroneHud.new()
+	r.flight.add_child(hud)
+	hud.setup(r.flight)
+	hud.root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	hud.root.size = Vector2(1280, 720)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var ok := true
+	var stood := 0
+	for look in 60:
+		hud._labels.clear()
+		hud._spots.clear()
+		hud._taken = hud._instruments()
+		var at: Array[Vector2] = []
+		while at.size() < 6:
+			var p := Vector2(rng.randf_range(20, 1260), rng.randf_range(90, 700))
+			if not hud._instruments().any(func(o: Rect2) -> bool: return o.has_point(p)):
+				at.append(p)
+				hud._taken.append(Rect2(p - Vector2(21, 21), Vector2(42, 42)))
+		for i in at.size():
+			var box := hud._room_for(i, at[i], 21.0, Vector2(92, 44))
+			if not box.has_area():
+				continue
+			stood += 1
+			ok = _check(Rect2(0, 0, 1280, 720).encloses(box), "a name leaves the picture: %s" % box) and ok
+			ok = _check(not hud._labels.any(func(o: Rect2) -> bool: return o.intersects(box)), "a name covers another") and ok
+			ok = _check(not hud._taken.any(func(o: Rect2) -> bool: return o.intersects(box)), "a name covers a ring or the instruments") and ok
+			hud._labels.append(box)
+			var spot: int = hud._spots[i]
+			var again := hud._labels.pop_back() as Rect2
+			hud._room_for(i, at[i], 21.0, Vector2(92, 44))
+			ok = _check(hud._spots[i] == spot, "a name jumps about its ring") and ok
+			hud._labels.append(again)
+	ok = _check(stood > 330, "only %d of 360 stones have a name" % stood) and ok
+	r.free()
+	return ok
