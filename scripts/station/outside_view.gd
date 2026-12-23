@@ -5,6 +5,7 @@ extends Node3D
 ## there, which lamps burn and how much is drawn of the rooms behind the windows.
 
 const INSIDE_SEEN := 30.0                       # metres from which the furniture behind the windows is still drawn
+const PILOT_SEEN := 90.0                        # and the pilot, whom the player looks for
 
 var room: WorkshopRoom
 var hull: ShipHull
@@ -76,6 +77,7 @@ func _thin_out(own: Array[Node]) -> void:
 	if room.rooms != null:
 		for r: StationRoom in room.rooms.rooms.values():
 			inside.append(r.get_node("Pieces"))
+	var pilot := room.player.body
 	for n in inside:
 		for mi: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
-			mi.visibility_range_end = INSIDE_SEEN
+			mi.visibility_range_end = PILOT_SEEN if pilot != null and pilot.is_ancestor_of(mi) else INSIDE_SEEN

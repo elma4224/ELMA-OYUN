@@ -17,7 +17,9 @@ signal said(what: String)                       # something the pilot should kno
 
 enum Mode { OFF, LAUNCH, FLY, HOME, DOCK, LEAVE }
 
-const LAUNCH_IN := 1.7                          # seconds the lift goes down, seen from inside
+const LAUNCH_IN := 2.1                          # seconds the lift goes down, seen from inside
+const SIT_IN := 1.95                            # of them the pilot needs to the seat and the sticks
+const GET_UP := 1.30                            # so long before the drone is back up the pilot leaves them
 const LAUNCH_OUT := 2.3                         # out of the hatch until the player has it
 const DOCK_OUT := 1.5
 const DOCK_IN := 1.9
@@ -48,6 +50,7 @@ const SIGHT := 9.0                              # metres ahead: where the claws 
 const CLOSE := Vector3(0.78, 0.92, 1.15)        # nearer when a stone is close by
 const BESIDE := Vector3(1.22, 0.62, -0.10)      # beside it while the claws work
 const NEAR_BY := 0.42                           # how far it comes round for a stone that is only close
+const LOOK_OUT := Vector3(0, 1.3, -10.0)       # from the stand: out of the window
 const FOV := 62.0
 const EYE_FOV := 74.0
 const EYE_AT := Vector3(0, 0.134, -0.225)
@@ -57,6 +60,7 @@ const EYE_DOWN := 84.0                          # degrees
 var state: GameState
 var room: WorkshopRoom
 var stand: DroneStand
+var pilot: PilotPlace                           # the player's figure at the desk
 var mode := Mode.OFF
 var model: DroneModel
 var belt: BeltField
@@ -152,6 +156,10 @@ func enter() -> void:
 	if mode != Mode.OFF or refusal() != "":
 		return
 	room.player.set_busy(true)
+	if room.player.body != null:
+		pilot = PilotPlace.new(room.player.body, room.props)
+		pilot.come(room.player.position, SIT_IN)
+		room.player.led = true
 	mode = Mode.LAUNCH
 	_t = 0.0
 	_cut = false
@@ -174,6 +182,8 @@ func enter() -> void:
 ## The cut: from the hall to the hatch outside.
 func _go_out() -> void:
 	_cut = true
+	if pilot != null:
+		pilot.settle()
 	stand.away = 0.0
 	stand.screen.way = ""
 	model = stand.release()
@@ -350,11 +360,24 @@ func step(delta: float) -> void:
 			_camera(_blend(_from, room.player.eye_transform(), k), lerpf(_from_fov, room.player.view_fov(), k))
 			if _t >= 1.0:
 				mode = Mode.OFF
+				_pilot_is_back()
 				room.player.set_busy(false)
 				closed.emit()
 	if belt != null:
 		belt.step(delta, vel)
+	if pilot != null:                                   # it keeps an eye on the drone
+		pilot.step(minf(delta, 0.05), at if belt != null else stand.position + LOOK_OUT)
 	_hum(delta)
+
+
+## The figure stands where the player stands again.
+func _pilot_is_back() -> void:
+	if pilot == null:
+		return
+	pilot.leave()
+	pilot = null
+	room.player.facing = room.player.body.heading
+	room.player.led = false
 
 
 ## The jets as the pilot hears them: louder and higher the harder they work.
@@ -436,6 +459,8 @@ func _docking(delta: float) -> void:
 		_t = 0.0
 		hull.open_gate(0.0)
 		_come_in()
+	if pilot != null and pilot.state == PilotPlace.SITS and _t > DOCK_IN - GET_UP:
+		pilot.go(GET_UP + GLIDE - 0.05)
 	var k := clampf(_t / DOCK_IN, 0.0, 1.0)
 	stand.lower(1.0 - smoothstep(0.0, 0.75, k))
 	_camera(_look(stand.watch_from(), stand.global_position + Vector3(0, lerpf(0.25, 1.0, smoothstep(0.0, 0.8, k)), 0)), 52.0)

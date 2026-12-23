@@ -658,6 +658,38 @@ func test_nobody_gets_up_with_the_crystal_in_the_hand() -> bool:
 	return ok
 
 
+## With a full tray nobody may be caught at the bench: the crystal goes back into
+## its rock, the player gets up, and it lies in the hand again afterwards.
+func test_a_full_tray_lets_the_player_get_up() -> bool:
+	var gb := _bench(7, "standart_gri")
+	var free := [0]
+	gb.tray_room = func() -> int: return free[0]
+	_split(gb)
+	gb.press()
+	var f := gb.fine
+	var q := InputMap.action_get_events("leave_bench")[0].duplicate() as InputEventKey
+	q.pressed = true
+	var said: Array[String] = []
+	gb.said.connect(func(s: String) -> void: said.append(s))
+	var in_hand := f.stone.transform.origin
+	gb.collect()
+	var ok := _check(gb.state == GeodeBench.State.CLEANING and said.size() == 1 and said[0].begins_with("Tepsi dolu"), "a full tray took the crystal: %s" % [said])
+	ok = _check(not gb.takes_key(q), "Q does not reach the player, the bench has them caught") and ok
+	gb.set_input_enabled(false)
+	for i in 4: f.step(0.05)
+	ok = _check(f.laid and f.held == "" and f.stone.transform.origin.distance_to(in_hand) > 0.05, "the crystal still hangs in the air") and ok
+	ok = _check(f.stone.transform.origin.distance_to(f._from.origin) < 0.001, "it is not in its rock") and ok
+	free[0] = 2
+	gb.set_input_enabled(true)
+	for i in 30: f.step(0.05)
+	ok = _check(not f.laid and f.held == "toothbrush" and f.stone.transform.origin.distance_to(in_hand) < 0.01, "the crystal did not come back into the hand") and ok
+	ok = _check(gb.takes_key(q), "with room on the tray Q asks for the crystal first") and ok
+	gb.collect()
+	ok = _check(gb.state != GeodeBench.State.CLEANING, "it does not go to the tray") and ok
+	_done(gb)
+	return ok
+
+
 ## "Take the tongs" is said when the crystal really comes, not while the tongs
 ## still creak on it.
 func test_the_tongs_are_called_for_when_the_crystal_comes_out() -> bool:

@@ -713,10 +713,15 @@ func _request(action: Dictionary) -> void:
 func collect() -> void:
 	if _busy or not state in [State.CLEANING, State.REVEALED]:
 		return
-	if tray_room.is_valid() and int(tray_room.call()) <= 0 and info_of(active).get("memory", "") == "":
+	if not has_tray_room():
 		said.emit("Tepsi dolu. Taşları depoya kaldır ya da sat.")
 		return
 	_collect()
+
+
+## Whether the stone of this geode finds a place on the tray (a memory needs none).
+func has_tray_room() -> bool:
+	return not tray_room.is_valid() or int(tray_room.call()) > 0 or info_of(active).get("memory", "") != ""
 
 
 ## Whether the hammer may come down on this geode now; says why not.

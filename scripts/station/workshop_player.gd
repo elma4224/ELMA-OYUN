@@ -106,6 +106,7 @@ var bench_view := Transform3D.IDENTITY
 var bench_fov := 52.0
 var busy := false                    # something else has the player: a page, a visit, the drone
 var third := false                   # seen from behind the shoulder while walking
+var led := false                    # the figure is at the drone's desk, somebody else moves it (PilotPlace)
 var body: PlayerBody                 # the figure; without one there is only the view through its eyes
 var facing := 0.0                    # yaw the figure turns to (0 looks along +Z)
 var away := false                    # the camera is somewhere else (a visit, the telescope): no figure
@@ -438,6 +439,9 @@ func _swing_back(delta: float) -> void:
 ## through its own eyes the way it looks.
 func move_body(delta: float) -> void:
 	if body == null:
+		return
+	if led:
+		_show_body()
 		return
 	var v := velocity if mode == WALK and not is_transitioning() and not busy else Vector3.ZERO
 	if _back <= 0.0:

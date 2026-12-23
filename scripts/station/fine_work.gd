@@ -67,6 +67,7 @@ const EASY := 0.85                                       # looser than this, the
 const TIGHT := 0.60                                      # tighter, the tongs slip off
 const PULL := 0.20                                       # of the picture's height, to pull it out
 const LIFT_TIME := 0.95
+const LAY_TIME := 0.55                          # seconds from the hand back into the rock
 const LIFT_UP := 0.075
 
 ## In the hand (camera space), as StoneHold shows a stone.
@@ -119,6 +120,8 @@ var _pull := 0.0
 var _creaks := 0
 var _t := 0.0                                            # seconds in this stage
 var _from := Transform3D.IDENTITY                        # of the crystal when it was lifted
+var laid := false                               # the crystal is back in its rock: the tray was full and the player got up
+var _laid := 0.0                                # 0 in the hand .. 1 in the rock
 var _turn := Basis.IDENTITY                              # of the crystal in the hand (camera)
 var _push := Vector2.ZERO
 var _dist := -AT.z
@@ -259,6 +262,8 @@ func close() -> void:
 	_down = false
 	stone = null
 	half = null
+	laid = false
+	_laid = 0.0
 	_light.visible = false
 	_light.light_energy = 0.0
 	for f: RockFill in [fill, lid_fill]:
@@ -275,6 +280,22 @@ func pause(on: bool) -> void:
 	_let_go_of_crystal()
 	if stage == Stage.DIG:
 		take("" if on else "scraper")
+	elif not on and laid:
+		laid = false
+		if stage == Stage.CLEAN:
+			take("toothbrush")
+
+
+## No room on the tray: the crystal goes back where it sat in the rock, so the
+## player can get up and make some.
+func lay_back() -> void:
+	laid = true
+	_push = Vector2.ZERO
+	_spray = -1.0
+	take("")
+	if gb.instant:
+		_laid = 1.0
+		stone.transform = _from
 
 
 ## The right hand takes `id` ("" puts away what it has).
@@ -735,8 +756,8 @@ func _arrive() -> void:
 
 ## A soft light beside the stone in the hand.
 func _shine_on(delta: float) -> void:
-	_light.visible = true
-	_light.light_energy = move_toward(_light.light_energy, 0.85, delta * 3.0)
+	_light.light_energy = move_toward(_light.light_energy, 0.0 if laid else 0.85, delta * 3.0)
+	_light.visible = _light.light_energy > 0.0
 	_light.position = _eyes() * Vector3(0.22, 0.26, -0.12)
 
 
@@ -751,7 +772,8 @@ func _turn_in_hand(delta: float) -> void:
 	if not _turning and _push.length() > 0.001:
 		_spin(_push * delta)
 		_push *= exp(-delta * 5.0)
-	stone.transform = held_place()
+	_laid = move_toward(_laid, 1.0 if laid else 0.0, delta / LAY_TIME)
+	stone.transform = held_place() if _laid <= 0.0 else StoneHold._way(held_place(), _from, smoothstep(0.0, 1.0, _laid)) if _laid < 1.0 else _from
 	_shine_on(delta)
 
 
@@ -860,7 +882,8 @@ func _finish_clean() -> void:
 
 
 func _step_show(delta: float) -> void:
-	_push = Vector2(maxf(_push.x, 0.42), _push.y) if not _turning and _keys() == 0.0 else _push
+	if not laid and not _turning and _keys() == 0.0:
+		_push.x = maxf(_push.x, 0.42)
 	_turn_in_hand(delta)
 	if _glint >= 0.0:
 		_glint += delta / 1.1
@@ -1066,9 +1089,16 @@ func handle(event: InputEvent) -> bool:
 			gb.collect()
 		return true
 	if event.is_action_pressed("leave_bench") and holds_stone():
-		if stage != Stage.LIFT:
+		if stage == Stage.LIFT:
+			return true
+		if laid:
+			return false
+		if gb.has_tray_room():
 			gb.said.emit("Kristal elindeyken kalkamazsın. %s ile tepsiye bırak." % KeyMap.name_of("interact"))
-		return true
+			return true
+		lay_back()
+		gb.said.emit("Tepsi dolu, kristali taşın içine geri koydun. Tepside yer açınca devam edersin.")
+		return false
 	return false
 
 

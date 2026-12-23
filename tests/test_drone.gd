@@ -104,6 +104,62 @@ func test_a_flight_out_and_home() -> bool:
 	return ok
 
 
+## Whoever flies the drone sits at its desk: it walks there from where the
+## player stands, takes the sticks, can be seen through the window from out
+## there, and is back at the player's place when the drone is home.
+func test_the_pilot_sits_at_the_desk_and_is_seen_from_outside() -> bool:
+	var ok := true
+	for start: Vector3 in [Vector3(-3.35, 0, -2.75), Vector3(-5.3, 0, -2.9), Vector3(-4.3, 0, -2.4)]:
+		var r := _room(GameState.new(4))
+		var f := r.flight
+		var p := r.player
+		var b := p.body
+		p.position = start
+		p.look_at_point(Vector3(-4.32, 0.9, -4.4))
+		p.facing = p.yaw + PI
+		b.place(start, p.facing)
+		var leap := [0.0]
+		var was := [b.head_point()]
+		var count := func() -> void:
+			leap[0] = maxf(leap[0], b.head_point().distance_to(was[0]))
+			was[0] = b.head_point()
+		f.enter()
+		ok = _check(_until(f, 8.0, func() -> bool: count.call(); return f.mode == DroneStation.Mode.FLY), "the drone does not get out") and ok
+		ok = _check(leap[0] < 0.075, "on its way to the seat the figure leaps %.0f mm" % (leap[0] * 1000.0)) and ok
+		for i in 40: f.step(STEP)
+		var seat := (r.props.pieces["PilotSeat"] as Node3D).position
+		var head := b.head_point()
+		ok = _check(Vector2(head.x - seat.x, head.z - seat.z).length() < 0.35 and head.y > 1.05 and head.y < 1.40, "from %s: the head is at %s, the seat at %s" % [start, head, seat]) and ok
+		ok = _check(absf(wrapf(b.heading - PI, -PI, PI)) < 0.02, "it does not look out of the window") and ok
+		var desk := (r.props.pieces["DroneDesk"] as Node3D).transform
+		for s: String in ["l", "r"]:
+			var sk := b.skeleton
+			var in_room := b.transform * (sk.global_transform.affine_inverse() * sk.global_transform)
+			var finger := in_room * sk.get_bone_global_pose(sk.find_bone("middle2_" + s)).origin
+			var stick := desk * (PilotPlace.STICK * Vector3(1.0 if s == "r" else -1.0, 1, 1))
+			ok = _check(finger.distance_to(stick) < 0.07, "%s: the fingers are %.0f mm from the stick" % [s, finger.distance_to(stick) * 1000.0]) and ok
+			var boot := in_room * sk.get_bone_global_pose(sk.find_bone("foot_" + s)).origin
+			ok = _check(boot.y > 0.10 and boot.y < 0.25, "%s: the boot is %.2f m up" % [s, boot.y]) and ok
+		# from the drone: whole, not faded out, and behind the glass
+		p._process(STEP)
+		ok = _check(b.visible and b.body.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and b.body.visibility_range_end > 60.0, "nobody is seen in there") and ok
+		for from: Vector3 in [Vector3(-4.0, 1.6, -9.0), Vector3(-2.5, 2.2, -16.0), Vector3(-6.0, 2.6, -14.0)]:
+			var k := (Hangar.WIN_Z - from.z) / (head.z - from.z)
+			var at := from.lerp(head, k)
+			ok = _check(at.x > Hangar.WINDOWS[0].x + 0.16 and at.x < Hangar.WINDOWS[0].y - 0.16 and absf(at.y - Hangar.WIN_CY) < Hangar.FRAME.y * 0.5 - 0.10, "from %s the frame hides the face (%s)" % [from, at]) and ok
+		f.call_home()
+		f.call_home()
+		leap[0] = 0.0
+		ok = _check(_until(f, 12.0, func() -> bool: count.call(); return not f.is_open()), "it does not come home") and ok
+		ok = _check(leap[0] < 0.075, "on its way back the figure leaps %.0f mm" % (leap[0] * 1000.0)) and ok
+		ok = _check(Vector2(b.position.x - start.x, b.position.z - start.z).length() < 0.03 and not p.led, "afterwards it stands at %s, led %s" % [b.position, p.led]) and ok
+		var here := b.position
+		for i in 30: p._process(STEP)
+		ok = _check(b.position.distance_to(here) < 0.03 and b._sits == 0.0 and b.head_point().y > 1.55, "the figure does not stay with the player") and ok
+		r.free()
+	return ok
+
+
 func test_the_claws_bring_stones_home() -> bool:
 	var state := GameState.new(4)
 	state.bin.clear()

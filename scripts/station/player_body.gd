@@ -63,6 +63,8 @@ const GIVE_ARM := Vector3(-26.0, 0.0, -4.0)
 const GIVE_FORE := Vector3(-58.0, -6.0, 0.0)
 const GIVE_HAND := Vector3(-14.0, 88.0, 0.0)
 const REACH_TIME := 0.62
+const STICK_IN := 24.0                   # degrees the fingers point inward round a stick
+const STICK_AT := Vector2(0.033, 0.0765) # where the stick lies in the closed hand: out of the palm, from the wrist
 ## bone -> [quickness, damping]
 const SPRING := {
 	"hips": [9.0, 0.9], "spine": [8.0, 0.8], "chest": [7.0, 0.72], "head": [10.0, 0.9], "helmet": [7.0, 0.8],
@@ -117,6 +119,8 @@ var _going := false
 var _phase := 0.0
 var _hip_y := 0.93
 var _hip_v := 0.0
+var _sits := 0.0                         # 0 on its feet .. 1 sits
+var _chair := {}
 var _sway := 0.0
 var _t := 0.0
 var _gaze := Vector3(0, 0, 1)
@@ -370,6 +374,8 @@ func head_point() -> Vector3:
 ## One frame. `at` is the floor under the player and `velocity` its speed (room
 ## space), `want` the yaw the body should turn to, `gaze` the way it looks.
 func walk_with(delta: float, at: Vector3, velocity: Vector3, want: float, gaze: Vector3) -> void:
+	if _sits > 0.0:
+		stand()
 	if not _placed or at.distance_to(_at) > 1.2:
 		place(at, want)
 	_t += delta
@@ -378,7 +384,7 @@ func walk_with(delta: float, at: Vector3, velocity: Vector3, want: float, gaze: 
 	_at = at
 	_speed = lerpf(_speed, _flat.length(), 1.0 - exp(-delta * 14.0))
 	# (slerp() complains about its axis when the two are all but the same)
-	_gaze = _gaze.lerp(gaze.normalized(), 1.0 - exp(-delta * 12.0)).normalized() if _gaze.angle_to(gaze) < 3.0 else gaze.normalized()
+	_look_to(gaze, delta)
 	# the body turns: quicker the further it has to, but it has weight
 	var off := wrapf(want - heading, -PI, PI)
 	_to_turn = off
@@ -388,6 +394,15 @@ func walk_with(delta: float, at: Vector3, velocity: Vector3, want: float, gaze: 
 	_push = _push.lerp(acc.limit_length(9.0), 1.0 - exp(-delta * 7.0))
 	_walk(delta)
 	_ride(delta)
+	_live(delta)
+
+
+func _look_to(gaze: Vector3, delta: float) -> void:
+	_gaze = _gaze.lerp(gaze.normalized(), 1.0 - exp(-delta * 12.0)).normalized() if _gaze.angle_to(gaze) < 3.0 else gaze.normalized()
+
+
+## What goes on in every frame, on its feet or on a seat.
+func _live(delta: float) -> void:
 	_eyes(delta)
 	if _wrist_t >= 0.0:
 		_wrist_t += delta
@@ -415,6 +430,71 @@ func walk_with(delta: float, at: Vector3, velocity: Vector3, want: float, gaze: 
 	_show_fingers(1.0 - exp(-delta * PlayerHand.POSE_RATE))
 	_show()
 	belt.step(delta, Basis.from_euler(_pose["hips"]), _push, {"l": skeleton.get_bone_pose_rotation(_bones["thigh_l"]), "r": skeleton.get_bone_pose_rotation(_bones["thigh_r"])})
+
+
+# --- on a seat --------------------------------------------------------------------------------------------
+
+## One frame at a seat, `k` of the way from standing before it (0) to sitting (1).
+## `chair` (room space): "hips" of somebody who sits, "yaw", "ahead" (how far
+## before that place it stands), "boots": the ankles' place on the floor or a
+## foot plate, "grips": per hand [middle of a stick's grip, its way up].
+func sit_with(delta: float, chair: Dictionary, k: float, gaze: Vector3) -> void:
+	_t += delta
+	_chair = chair
+	_sits = smoothstep(0.0, 1.0, k)
+	var hips: Vector3 = chair["hips"]
+	var before := Vector3(hips.x, 0, hips.z) + Basis(Vector3.UP, float(chair["yaw"])) * Vector3(0, 0, float(chair["ahead"]))
+	_at = before.lerp(Vector3(hips.x, 0, hips.z), _sits)
+	heading = lerp_angle(heading, chair["yaw"], 1.0 - exp(-delta * 9.0)) if k < 1.0 else float(chair["yaw"])
+	_hip_y = lerpf(0.915, hips.y, _sits)
+	_hip_v = 0.0
+	_sway = lerpf(_sway, 0.0, 1.0 - exp(-delta * 8.0))
+	_flat = Vector3.ZERO
+	_speed = 0.0
+	_turn = 0.0
+	_to_turn = 0.0
+	_going = false
+	_push = _push.lerp(Vector3.ZERO, 1.0 - exp(-delta * 7.0))
+	_wide["pace"] = move_toward(float(_wide.get("pace", 0.0)), 0.0, delta * 4.0)
+	_wide["run"] = 0.0
+	_look_to(gaze, delta)
+	for s: String in SIDES:                                     # one boot after the other goes to its place
+		var f: Foot = _feet[s]
+		var step := smoothstep(0.0, 0.5, k) if s == "l" else smoothstep(0.25, 0.75, k)
+		var there: Vector3 = chair["boots"][s]
+		var stood := _home(s, before, float(chair["yaw"]))
+		var soft := 1.0 - exp(-delta * 20.0) if k < 1.0 else 1.0
+		f.at = f.at.lerp(stood.lerp(Vector3(there.x, 0, there.z), step), soft)
+		f.high = lerpf(f.high, there.y * step + 0.07 * sin(PI * step), soft)
+		f.yaw = lerp_angle(f.yaw, float(chair["yaw"]) + TOE_OUT * float(SIGN[s]), soft)
+		f.roll = lerpf(f.roll, 0.0, soft)
+		f.t = -1.0
+		set_fingers(s, "grip" if k > 0.86 else "easy")
+	_live(delta)
+
+
+## Off the seat, at once: from here on walk_with() has it again.
+func stand() -> void:
+	if _sits > 0.0:
+		for s: String in SIDES:
+			(_feet[s] as Foot).high = 0.0
+			set_fingers(s, "easy")
+	_sits = 0.0
+	_chair = {}
+
+
+## Where the wrist goes and how the hand turns (body space) for a closed hand
+## round a stick at `at` that points along `up`, the thumb on top.
+func _round_stick(s: String, at: Vector3, up: Vector3) -> Array:
+	var side := float(SIGN[s])
+	var wrist: Vector3 = _rest["hand_" + s]
+	var w := ((_rest["middle1_" + s] as Vector3) - wrist).normalized()
+	var u := ((_rest["pinky1_" + s] as Vector3) - (_rest["index1_" + s] as Vector3)).normalized()
+	var palm := (u.cross(w) * side).normalized()                # out of the palm
+	var rest := axes(-u, w)
+	var fwd := Vector3(0, 0, 1).rotated(Vector3.UP, -deg_to_rad(STICK_IN) * side)
+	var turn := axes(up, fwd) * rest.transposed()
+	return [at - turn * (w * STICK_AT.y + palm * STICK_AT.x), turn]
 
 
 ## A boot on the floor: the middle of its heel, of its toes, and the ankle.
@@ -746,6 +826,17 @@ func _goal(n: String) -> Vector3:
 				g = g.lerp(Vector3(6, 0, 0), wrist)
 			if sign_ > 0.0 and (side < 0.0 or _sign == "both"):
 				g = g.lerp((WAVE_HAND if _sign == "wave" else GIVE_HAND) * Vector3(1, side, side), sign_)
+	if _sits > 0.0:
+		var bow := sin(PI * _sits)                              # nobody sits down with a straight back
+		match n:
+			"hips":
+				g = g.lerp(Vector3(-4.0, 0, 0), _sits) + Vector3(20.0 * bow, 0, 0)
+			"spine":
+				g = g.lerp(Vector3(5.0 + 0.5 * breath, 0, 0), _sits) + Vector3(12.0 * bow, 0, 0)
+			"chest":
+				g = g.lerp(Vector3(6.0 - 0.9 * breath, 0.08 * clampf(_wide["yaw"], -60.0, 60.0), 0), _sits)
+			"head":
+				g.x -= 5.0 * _sits + 14.0 * bow
 	return g * (PI / 180.0)
 
 
@@ -799,6 +890,8 @@ func _show_leg(s: String, hips: Basis, hip_o: Vector3) -> void:
 	var to := _to_body(_ankle(f))
 	var out := wrapf(f.yaw - heading, -PI, PI)
 	var pole := Basis(Vector3.UP, out * 0.6 + 0.04 * float(SIGN[s])) * Vector3(0, 0, 1)
+	if _sits > 0.0:
+		pole = (pole + Vector3(0.10 * float(SIGN[s]), 0.8, 0) * _sits).normalized()
 	var knee := joint(from, to, (k - j).length(), (an - k).length(), pole)
 	var thigh := axes(knee - from, pole) * axes(k - j, Vector3.BACK).transposed()
 	var shin := axes(to - knee, pole) * axes(an - k, Vector3.BACK).transposed()
@@ -819,28 +912,42 @@ func _show_arm(s: String) -> void:
 	if s == "r" and _reach_t >= 0.0:
 		var e := sin(PI * clampf(_reach_t / REACH_TIME, 0.0, 1.0))
 		e = smoothstep(0.0, 0.85, e)
-		var chest := skeleton.get_bone_global_pose(_bones["chest"])
-		var j: Vector3 = _rest["arm_r"]
-		var el: Vector3 = _rest["fore_r"]
-		var wr: Vector3 = _rest["hand_r"]
-		var c: Vector3 = _rest["chest"]
-		var from := j - c
-		var to := chest.affine_inverse() * _to_body(_reach_at)
-		var l1 := (el - j).length()
-		var l2 := (wr - el).length()
-		to = from + (to - from).limit_length((l1 + l2) * 0.97)
-		var pole := Vector3(-0.75, -0.8, -0.35)
-		var mid := joint(from, to, l1, l2, pole)
-		var a2 := axes(mid - from, pole) * axes(el - j, pole).transposed()
-		var f2 := axes(to - mid, pole) * axes(wr - el, pole).transposed()
-		arm = arm.slerp(a2.get_rotation_quaternion(), e)
-		fore = fore.slerp((a2.transposed() * f2).get_rotation_quaternion(), e)
+		var to := _arm_to(s, _to_body(_reach_at))
+		arm = arm.slerp(to[0], e)
+		fore = fore.slerp(to[1], e)
 		hand = hand.slerp(Quaternion.from_euler(Vector3(-0.25, 0, 0)), e)
+	if _sits > 0.55:
+		var e := smoothstep(0.55, 0.98, _sits)
+		var grip: Array = _chair["grips"][s]
+		var hold := _round_stick(s, _to_body(grip[0]), Basis(Vector3.UP, -heading) * (grip[1] as Vector3))
+		var to := _arm_to(s, hold[0])
+		arm = arm.slerp(to[0], e)
+		fore = fore.slerp(to[1], e)
+		hand = hand.slerp(((to[2] as Basis).transposed() * (hold[1] as Basis)).get_rotation_quaternion(), e)
 	_turn_bone("arm_" + s, arm)
 	_turn_bone("cap_" + s, Quaternion.IDENTITY.slerp(arm, 0.45))
 	_turn_bone("fore_" + s, fore)
 	_turn_bone("elbow_" + s, Quaternion.IDENTITY.slerp(fore, 0.5))
 	_turn_bone("hand_" + s, hand * (_rest_basis["hand_" + s] as Basis).get_rotation_quaternion())
+
+
+## The arm with its wrist at `at` (body space), the elbow out and down: how the
+## upper arm and the forearm turn, and the forearm's axes in the body.
+func _arm_to(s: String, at: Vector3) -> Array:
+	var chest := skeleton.get_bone_global_pose(_bones["chest"])
+	var j: Vector3 = _rest["arm_" + s]
+	var el: Vector3 = _rest["fore_" + s]
+	var wr: Vector3 = _rest["hand_" + s]
+	var from := j - (_rest["chest"] as Vector3)
+	var to := chest.affine_inverse() * at
+	var l1 := (el - j).length()
+	var l2 := (wr - el).length()
+	to = from + (to - from).limit_length((l1 + l2) * 0.97)
+	var pole := Vector3(0.75 * float(SIGN[s]), -0.8, -0.35)
+	var mid := joint(from, to, l1, l2, pole)
+	var a := axes(mid - from, pole) * axes(el - j, pole).transposed()
+	var f := axes(to - mid, pole) * axes(wr - el, pole).transposed()
+	return [a.get_rotation_quaternion(), (a.transposed() * f).get_rotation_quaternion(), chest.basis.orthonormalized() * f]
 
 
 func _show_fingers(k: float) -> void:

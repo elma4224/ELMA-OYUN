@@ -81,6 +81,7 @@ Dikkat edilecekler:
 - `gb.instant = true` testlerde animasyonları atlar.
 - Oyunda tek insan vardır, o da oyuncu: başka insan adı, mürettebat, vardiya yazılmaz (test bakar). Görünüş `CharacterData`'dan gelir (dört baş, altı tulum rengi) ve oyunu değiştirmez.
 - `PlayerBody` hazır animasyon kullanmaz: botlar yere basar ve orada kalır, gövde yaylarla izler. Yürüyüş değişince `tests/test_third_person.gd` ayağın kaymadığına bakar.
+- Dron uçarken karakteri `PilotPlace` yönetir (`player.led`): koltuğa yürür, oturur (`PlayerBody.sit_with`), kolları tutar, camdan drona bakar; dron dönünce oyuncunun yerine geri yürür. Kumanda masası ya da koltuk değişirse oradaki ölçüler de değişmeli.
 - Bir alet iki yerde birden görünmez: oturunca tezgâhta ya da elde, kalkınca kemerde (`BenchTools.carried`, `BeltTools.HANGS`); usta çekici ödünç alınca (`lend`) ikisinde de yok.
 - Kaideler `StationRooms.stands` ve `room.stand_of(i)` ile bulunur: ilk dron holde, öteki ikisi dron hangarında.
 - Eller aletleri `BenchTools.GRIPS`'teki tutma noktasından kavrar; alet modeli değişirse o satır da değişir. Pozlar `PlayerHand.POSES`, elle yazılmaz: `hand_poses.py` çözer.
