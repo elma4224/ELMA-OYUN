@@ -102,6 +102,11 @@ ICE = hexc("d9d3e2")
 LAYERS = [hexc(c) for c in ("8f7bbd", "7a6494", "9a6a78", "b86f4c", "d9a56a", "e6cfa4", "a8623f")]   # from the heart out
 
 
+def sway(d):
+    """How far the steps of the bite wander off round rings (radians)."""
+    return 0.34 * (fbm(d, 2.6, 90, 4) - 0.5)
+
+
 def zuva(d):
     """Radius, colour, light of its own for every direction."""
     warp = np.stack([fbm(d, 2.3, s, 3) for s in (40, 50, 60)], -1) - 0.5
@@ -141,7 +146,7 @@ def zuva(d):
     # the bite: an open pit of broken steps down to the hollow, like a geode
     # knocked open; every step is one layer of the planet, its edge chipped
     f1, f2, fid = cells(d + warp * 0.04, 520, 12)
-    turn = ang + 0.10 * (fid - 0.5) + 0.34 * (fbm(d, 2.6, 90, 4) - 0.5)
+    turn = ang + 0.10 * (fid - 0.5) + sway(d)
     x = np.clip((turn - 0.30) / 0.66, 0, 1.0) * len(LAYERS)
     k = np.minimum(np.floor(x), len(LAYERS) - 1)
     f = x - k
@@ -197,8 +202,58 @@ def png(name, a):
     print("space", name, a.shape[1], "x", a.shape[0])
 
 
+def round_the_bite():
+    """The planet's grid. Its rings run round the bite and wander with the
+    broken steps, so that a step's edge follows a ring instead of cutting
+    through the squares like a saw; they lie close where the steps are, wide
+    where nobody looks. Returns directions and the squares (a, b, c, e)."""
+    b = BITE
+    e1 = np.cross([0.0, 1.0, 0.0], b)
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(b, e1)
+    rings = [(0.0185 * i, 80) for i in range(1, 16)] + [(0.290, 160), (0.300, 320)]
+    t, step = 0.310, 0.0045
+    while t < 3.08:
+        rings.append((t, 640 if step < 0.0185 else 320 if t < 2.5 else 160 if t < 2.7 else 80))
+        step = step if t < 1.10 else min(step * 1.1, 0.0185) if t < 2.7 else 0.06
+        t += step
+    # where along each of 640 spokes a ring lies: the wander undone
+    phi = np.arange(640) / 640.0 * 2 * np.pi
+    side = np.cos(phi)[:, None] * e1 + np.sin(phi)[:, None] * e2
+    ang = np.linspace(0, np.pi, 1600)
+    far = ang[None] + np.stack([sway(np.cos(ang)[:, None] * b + np.sin(ang)[:, None] * s) for s in side])
+    far = 0.5 * (np.maximum.accumulate(far, 1) + np.minimum.accumulate(far[:, ::-1], 1)[:, ::-1]) + ang[None] * 1e-6
+    want = np.array([r[0] for r in rings])
+    at = np.stack([np.interp(want, f, ang) for f in far], 1)
+    much = (smooth(0.10, 0.28, want) * smooth(1.9, 1.3, want))[:, None]
+    at = want[:, None] + (at - want[:, None]) * much
+    dirs, start = [b[None]], []
+    for (t, n), a in zip(rings, at):
+        a, s = a[::640 // n], side[::640 // n]
+        start.append(sum(len(x) for x in dirs))
+        dirs.append(np.cos(a)[:, None] * b + np.sin(a)[:, None] * s)
+    last = sum(len(x) for x in dirs)
+    dirs.append(-b[None])
+    squares, corners = [], []
+    first = start[0] + np.arange(80)
+    corners.append(np.stack([np.zeros(80, int), first, np.roll(first, -1)], 1))
+    for i in range(len(rings) - 1):
+        n, m = rings[i][1], rings[i + 1][1]
+        p, q = start[i] + np.arange(n), start[i + 1] + np.arange(m)
+        if n == m:
+            squares.append(np.stack([p, q, np.roll(q, -1), np.roll(p, -1)], 1))
+            continue
+        out = m > n                                       # one ring has twice the corners of the other
+        few, many = (p, q) if out else (q, p)
+        a, c = many[::2], many[1::2]
+        tri = np.concatenate([np.stack([few, a, c], 1), np.stack([few, c, np.roll(few, -1)], 1), np.stack([np.roll(few, -1), c, np.roll(a, -1)], 1)])
+        corners.append(tri if out else tri[:, ::-1])
+    end = start[-1] + np.arange(rings[-1][1])
+    corners.append(np.stack([end, np.full(len(end), last), np.roll(end, -1)], 1))
+    return np.concatenate(dirs), np.concatenate(squares), np.concatenate(corners)
+
+
 def build_zuva(small):
-    import trimesh
     w = 1024 if small else 4096
     h = w // 2
     d, (r, col, glow) = rows(zuva, w, h)
@@ -209,22 +264,23 @@ def build_zuva(small):
     png("zuva_albedo.png", np.dstack([col, 1 - glow * 0.85]))      # alpha: 1 = no light of its own
     half = n[::2, ::2]
     png("zuva_bumps.png", half * 0.5 + 0.5)
-    # the shape: a grid over the same directions, seams doubled
-    nu, nv = 340, 170
-    u = np.linspace(0, 1, nu + 1)
-    v = np.linspace(0, 1, nv + 1)
-    lon, lat = (u - 0.5) * 2 * np.pi, (0.5 - v) * np.pi
-    dd = np.stack([np.sin(lon)[None] * np.cos(lat)[:, None], np.repeat(np.sin(lat)[:, None], nu + 1, 1), np.cos(lon)[None] * np.cos(lat)[:, None]], -1)
+    shape_zuva(r)
+
+
+def shape_zuva(r):
+    import trimesh
+    h, w = r.shape
+    dd, sq, tri = round_the_bite()
     rs = ndi.gaussian_filter(r, w / 1600.0, mode=("nearest", "wrap"))
-    ri = ndi.map_coordinates(rs, [np.repeat((v * h - 0.5)[:, None], nu + 1, 1), np.repeat((u * w - 0.5)[None], nv + 1, 0)], order=1, mode="nearest")
-    pos = (dd * ri[..., None]).reshape(-1, 3)
-    uv = np.stack([np.repeat(u[None], nv + 1, 0), np.repeat(v[:, None], nu + 1, 1)], -1).reshape(-1, 2)
-    ids = np.arange((nu + 1) * (nv + 1)).reshape(nv + 1, nu + 1)
-    a, b, c, e = ids[:-1, :-1], ids[:-1, 1:], ids[1:, 1:], ids[1:, :-1]
-    faces = np.concatenate([np.stack([a, c, b], -1).reshape(-1, 3), np.stack([a, e, c], -1).reshape(-1, 3)])
-    nrm = dd.reshape(-1, 3)
-    m = trimesh.Trimesh(vertices=pos, faces=faces, vertex_normals=nrm, process=False)
-    m.visual = trimesh.visual.TextureVisuals(uv=np.stack([uv[:, 0], 1 - uv[:, 1]], -1), material=trimesh.visual.material.PBRMaterial(name="zuva", roughnessFactor=1.0))
+    u = np.arctan2(dd[:, 0], dd[:, 2]) / (2 * np.pi) + 0.5
+    v = 0.5 - np.arcsin(np.clip(dd[:, 1], -1, 1)) / np.pi
+    rs = np.concatenate([rs[:, -1:], rs, rs[:, :1]], 1)            # the picture goes on past its seam
+    pos = dd * ndi.map_coordinates(rs, [v * h - 0.5, u * w + 0.5], order=1, mode="nearest")[:, None]
+    # every square is cut along its shorter diagonal
+    p = pos[sq]
+    cut = np.linalg.norm(p[:, 0] - p[:, 2], axis=1) <= np.linalg.norm(p[:, 1] - p[:, 3], axis=1)
+    faces = np.concatenate([tri, sq[cut][:, [0, 1, 2]], sq[cut][:, [0, 2, 3]], sq[~cut][:, [0, 1, 3]], sq[~cut][:, [1, 2, 3]]])
+    m = trimesh.Trimesh(vertices=pos, faces=faces, vertex_normals=dd, process=False)      # the shader finds its place in the pictures by itself
     m.metadata["name"] = "Zuva"
     sc = trimesh.Scene()
     sc.add_geometry(m, node_name="Zuva", geom_name="Zuva")

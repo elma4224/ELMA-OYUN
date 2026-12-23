@@ -229,8 +229,10 @@ func test_the_windows_look_out_on_the_broken_planet() -> bool:
 		var gi := n as GeometryInstance3D
 		ok = _check(gi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s casts shadows" % n.name) and ok
 		ok = _check(gi.material_override is ShaderMaterial and (gi.material_override as ShaderMaterial).shader != null, "%s has no space shader" % n.name) and ok
-		if n.get_parent().name == "Boulders":                 # drawn coarser the farther they are (the kit's own levels)
-			close += 1
+		if n.get_parent().name == "Boulders" or n.name == "Body":   # drawn coarser the farther they are (their own levels)
+			var levels: Array = RenderingServer.mesh_get_surface((n as MeshInstance3D).mesh.get_rid(), 0).get("lods", [])
+			ok = _check(levels.size() > 2, "%s has only %d coarser levels" % [n.name, levels.size()]) and ok
+			close += 1 if n.name != "Body" else 0
 			continue
 		draws += 1
 		var mesh: Mesh = (n as MeshInstance3D).mesh if n is MeshInstance3D else (n as MultiMeshInstance3D).multimesh.mesh
@@ -239,7 +241,7 @@ func test_the_windows_look_out_on_the_broken_planet() -> bool:
 		if mesh != null:
 			for s in mesh.get_surface_count():
 				tris += count * mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX].size() / 3
-	ok = _check(draws <= 22 and tris < 420000, "outside: %d draws, %d triangles" % [draws, tris]) and ok
+	ok = _check(draws <= 22 and tris < 260000, "outside: %d draws, %d triangles" % [draws, tris]) and ok
 	var speck := space.zuva.get_node("RingTilt/Ring/Ring2Specks") as MultiMeshInstance3D
 	var few := speck.multimesh.mesh.get_faces().size()
 	space.look_closer(true)
