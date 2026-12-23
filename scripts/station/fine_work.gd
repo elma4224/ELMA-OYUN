@@ -260,6 +260,9 @@ func close() -> void:
 	_enter(Stage.OFF)
 	take("")
 	_down = false
+	_spray = -1.0                       # it may still have been spraying: no tool can be taken meanwhile
+	_wet_left = 0.0
+	(_parts["spray"][1] as Node3D).rotation.z = 0.0
 	stone = null
 	half = null
 	laid = false
@@ -292,6 +295,7 @@ func lay_back() -> void:
 	laid = true
 	_push = Vector2.ZERO
 	_spray = -1.0
+	(_parts["spray"][1] as Node3D).rotation.z = 0.0
 	take("")
 	if gb.instant:
 		_laid = 1.0

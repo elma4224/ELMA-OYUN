@@ -658,6 +658,31 @@ func test_nobody_gets_up_with_the_crystal_in_the_hand() -> bool:
 	return ok
 
 
+## The crystal goes to the tray while the bottle still sprays: at the next stone
+## every tool can be taken as before.
+func test_a_spray_cut_short_leaves_the_tools_free() -> bool:
+	var gb := _bench(7, "standart_gri")
+	_split(gb)
+	gb.press()
+	var f := gb.fine
+	f.spray()
+	f.step(0.05)
+	var ok := _check(f.held == "spray" and f._spray >= 0.0, "the bottle is not in the hand")
+	gb.collect()
+	gb.set_active_shell("arduvaz_mavi")
+	_split(gb)
+	ok = _check(gb.state == GeodeBench.State.DIGGING and f.stage == FineWork.Stage.DIG, "the next stone is not being dug at") and ok
+	f.choose("tongs")
+	ok = _check(f.held == "tongs", "the tongs stay on their stand, the hand has '%s'" % f.held) and ok
+	var one := InputEventKey.new()
+	one.physical_keycode = KEY_1
+	one.pressed = true
+	f.handle(one)
+	ok = _check(f.held == "scraper", "1 takes '%s'" % f.held) and ok
+	_done(gb)
+	return ok
+
+
 ## With a full tray nobody may be caught at the bench: the crystal goes back into
 ## its rock, the player gets up, and it lies in the hand again afterwards.
 func test_a_full_tray_lets_the_player_get_up() -> bool:
