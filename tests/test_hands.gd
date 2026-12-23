@@ -329,3 +329,56 @@ func test_the_small_tools_go_with_the_player() -> bool:
 		ok = _check(h.out > 0.12, "%s goes through the leg: %.2f" % [h.id, h.out]) and ok
 	room.free()
 	return ok
+
+
+## Everything the room can draw: node and surface -> its material, with all the
+## switches that choose the material's shader.
+static func _drawn(room: Node) -> Dictionary:
+	var kinds := {}
+	var out := {}
+	for n: GeometryInstance3D in room.find_children("*", "GeometryInstance3D", true, false):
+		var worn: Array[Material] = [n.material_override, n.material_overlay]
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+			for i in (n as MeshInstance3D).mesh.get_surface_count():
+				worn.append((n as MeshInstance3D).get_active_material(i))
+		for i in worn.size():
+			var m := worn[i]
+			if m != null and not kinds.has(m):
+				var switches := ""
+				for p: Dictionary in m.get_property_list():
+					if p["type"] in [TYPE_BOOL, TYPE_INT] and p["usage"] & PROPERTY_USAGE_STORAGE:
+						switches += "%s=%s " % [p["name"], m.get(p["name"])]
+				kinds[m] = "%d %s" % [m.get_instance_id(), switches]
+			out["%d %s %d" % [n.get_instance_id(), n.name, i]] = kinds.get(m, "")
+	return out
+
+
+## What is drawn when somebody sits down or gets up is there since the room was
+## built. A mesh, a material or a switch of its shader that comes and goes there
+## makes the graphics card build its programs anew at every rise.
+func test_sitting_down_and_getting_up_builds_nothing_anew() -> bool:
+	var ok := true
+	for held: String in ["hammer", "mallet", "wedge", "brush"]:
+		var room := _room()
+		room.player.enter_mode(WorkshopPlayer.WALK)
+		_run(room, 0.6)
+		var first := _drawn(room)
+		room.player.enter_mode(WorkshopPlayer.BENCH)
+		_run(room, 0.6)
+		room.tools.choose(held)
+		_run(room, 0.6)
+		for mode: String in [WorkshopPlayer.WALK, WorkshopPlayer.BENCH, WorkshopPlayer.WALK]:
+			var before := _drawn(room)
+			room.player.enter_mode(mode)
+			_run(room, 0.6)
+			var after := _drawn(room)
+			for k: String in before:
+				if not after.has(k):
+					ok = _check(false, "%s, %s: %s is gone" % [held, mode, k]) and ok
+				elif after[k] != before[k]:
+					ok = _check(false, "%s, %s: %s changes its material" % [held, mode, k]) and ok
+			for k: String in after:
+				if not before.has(k):
+					ok = _check(false, "%s, %s: %s is new" % [held, mode, k]) and ok
+		room.free()
+	return ok

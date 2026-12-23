@@ -50,6 +50,7 @@ const POSE_RATE := 15.0                  # how fast the fingers follow (1/s)
 const WATCH_AT := Vector3(-0.0056, 0.065, 0.1375)
 const WATCH_TURN := Basis(Vector3.FORWARD, Vector3.LEFT, Vector3.UP)
 const WATCH_SIZE := 0.80
+const NEAR := 0.42                       # so close to the eye the hands are drawn while they are near
 
 var left := false
 var pose := ""
@@ -61,6 +62,7 @@ var _arm := -1
 var _bones := {}                         # finger -> three bone numbers
 var _mats: Array[BaseMaterial3D] = []
 var _watch: Node3D
+var _near := false
 
 static var _left_mesh: ArrayMesh
 
@@ -83,7 +85,7 @@ func setup(p_left: bool, glove: Color, sleeve: Color) -> void:
 		if tint != Color.WHITE:
 			m.albedo_color = Color(minf(1.0, tint.r / GREY), minf(1.0, tint.g / GREY), minf(1.0, tint.b / GREY))
 		mesh.set_surface_override_material(i, m)
-		_mats.append(m)
+		_draws_near(m)
 	set_pose("easy", true)
 
 
@@ -137,9 +139,9 @@ static func _mirrored_mesh(from: Mesh) -> ArrayMesh:
 ## Near the eyes the hands would dip into walls and doors: drawn as if they
 ## were closer to the eye, and without a shadow of their own.
 func set_near(on: bool) -> void:
+	_near = on
 	for m in _mats:
-		m.use_z_clip_scale = on
-		m.z_clip_scale = 0.42
+		m.z_clip_scale = NEAR if on else 1.0
 	for mi in [mesh] + ([] if _watch == null else _watch.get_children()):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
@@ -149,9 +151,18 @@ func wear(watch: Node3D) -> void:
 	_watch = watch
 	add_child(watch)
 	for mi: MeshInstance3D in watch.get_children():
-		_mats.append(mi.get_surface_override_material(0) as BaseMaterial3D)
-	set_near(_mats[0].use_z_clip_scale)
+		_draws_near(mi.get_surface_override_material(0) as BaseMaterial3D)
+	set_near(_near)
 	_seat_watch()
+
+
+## The switch stays on for good and only the scale changes (1 is the hand's own
+## place): with the switch the material would change its shader, and the
+## graphics card built that anew whenever the player sat down or got up.
+func _draws_near(m: BaseMaterial3D) -> void:
+	m.use_z_clip_scale = true
+	m.z_clip_scale = NEAR if _near else 1.0
+	_mats.append(m)
 
 
 func _seat_watch() -> void:

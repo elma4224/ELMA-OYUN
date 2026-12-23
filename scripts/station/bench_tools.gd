@@ -100,6 +100,7 @@ var _flying := {}                       # node -> tween
 var _places := {}                       # node -> where it belongs now
 var _view: Camera3D
 var _belt: Array[String] = []
+var _lengths := {}                      # node -> how far it reaches along its handle
 
 
 func setup(bench: GeodeBench) -> void:
@@ -110,6 +111,8 @@ func setup(bench: GeodeBench) -> void:
 	_rest_head = _hammer.transform
 	_rest_blade = _chisel.transform
 	_places = {_hammer: _rest_head, _chisel: _rest_blade}
+	for tool: Node3D in [_hammer, _chisel]:
+		_lengths[tool] = _length_of(tool)
 	nodes["hammer"] = _hammer
 	for id in ToolData.TOOLS:
 		var mesh: String = ToolData.info(id)["mesh"]
@@ -280,10 +283,16 @@ func _show_tool(n: Node3D) -> void:
 
 
 func _on_hook_of(hook: String, everyday: Node3D) -> Transform3D:
+	return hook_transform(hook, _lengths[everyday] - 0.012)
+
+
+## How far a tool reaches along its handle. Only for setup(): its points are
+## read back from the graphics card, which stops the picture for a moment.
+static func _length_of(tool: Node3D) -> float:
 	var end := 0.0
-	for p in MeshKit.points(everyday):
-		end = maxf(end, (everyday.transform.affine_inverse() * p).x)
-	return hook_transform(hook, end - 0.012)
+	for p in MeshKit.points(tool):
+		end = maxf(end, (tool.transform.affine_inverse() * p).x)
+	return end
 
 
 ## In the hand: the middle of the grip at hold[0], the handle along hold[1],

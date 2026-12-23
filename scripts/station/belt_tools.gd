@@ -40,8 +40,15 @@ class Hung:
 	var out_v := 0.0
 	var side_v := 0.0
 
+	func still() -> void:
+		out = 0.0
+		side = 0.0
+		out_v = 0.0
+		side_v = 0.0
+
 
 var hung := {}                           # place -> Hung
+var _made := {}                          # tool -> Hung: made once, hidden while the player does not carry it
 var _rng := RandomNumberGenerator.new()
 
 
@@ -50,19 +57,28 @@ func _init() -> void:
 	bone_name = BONE
 
 
-## The tools of `ids` hang on the belt, the others are gone.
+## The tools of `ids` hang on the belt, the others are out of sight. All of
+## them are made at the first call and stay: a tool that comes and goes takes
+## its shaders with it, and the graphics card builds them anew at every rise
+## from the bench.
 func carry(ids: Array) -> void:
+	if _made.is_empty():
+		for id: String in HANGS:
+			_made[id] = _hang(id)
 	var want := {}
 	for id: String in ids:
 		if HANGS.has(id):
 			want[HANGS[id][0]] = id
 	for p: String in hung.keys():
 		if want.get(p, "") != (hung[p] as Hung).id:
-			(hung[p] as Hung).node.queue_free()
+			(hung[p] as Hung).node.hide()
 			hung.erase(p)
 	for p: String in want:
 		if not hung.has(p):
-			hung[p] = _hang(want[p])
+			var h: Hung = _made[want[p]]
+			h.still()
+			h.node.show()
+			hung[p] = h
 	_pose()
 
 
@@ -100,6 +116,7 @@ func _hang(id: String) -> Hung:
 	var x := Vector3.UP if row[3] else Vector3.DOWN
 	tool.transform = Transform3D(Basis(x, Vector3.BACK, x.cross(Vector3.BACK)), row[2])
 	h.node.add_child(tool)
+	h.node.hide()
 	add_child(h.node)
 	return h
 
@@ -146,10 +163,7 @@ func knock(hard: float) -> void:
 
 func settle() -> void:
 	for h: Hung in hung.values():
-		h.out = 0.0
-		h.side = 0.0
-		h.out_v = 0.0
-		h.side_v = 0.0
+		h.still()
 	_pose()
 
 
