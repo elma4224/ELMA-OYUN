@@ -76,6 +76,7 @@ func setup(p_state: GameState, p_room: WorkshopRoom) -> void:
 	state.memory_changed.connect(func(_id: String, st: String) -> void:
 		if st == "found":
 			note("Taş sustu. Sesi çok kısık, okuyucu lazım.", "page"))
+	state.gift_added.connect(func(id: String) -> void: note("%s hava kilidinin yanındaki rafta." % GiftData.info(id)["name"], "", "gift_" + id))
 	state.order_done.connect(func(o: Dictionary, on_time: bool) -> void:
 		note("Sipariş teslim edildi: %d zerre" % (int(o["pay"]) + (int(o["bonus"]) if on_time else 0)), "check"))
 	var gb := room.geode_bench
@@ -179,8 +180,9 @@ func _show_money() -> void:
 	_money.text = str(roundi(_money_shown))
 
 
-## A small card that comes in from the side, stays a while and goes.
-func note(s: String, mark := "page") -> void:
+## A small card that comes in from the side, stays a while and goes. `pic`: a
+## picture from the catalogue in place of the sign.
+func note(s: String, mark := "page", pic := "") -> void:
 	while _notes.get_child_count() >= 3:
 		var old := _notes.get_child(0)
 		_notes.remove_child(old)
@@ -188,7 +190,7 @@ func note(s: String, mark := "page") -> void:
 	var l := UiKit.para(s, 18)
 	l.custom_minimum_size.x = 272
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var dot := UiKit.boxed(UiKit.block_box(UiKit.TINT, Vector2(9, 9), 20.0), UiKit.mark(mark, 22, UiKit.ORANGE))
+	var dot := UiKit.boxed(UiKit.block_box(UiKit.TINT, Vector2(9, 9) if pic == "" else Vector2(5, 5), 20.0), UiKit.mark(mark, 22, UiKit.ORANGE) if pic == "" else UiKit.picture(pic, 58))
 	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var p := UiKit.boxed(UiKit.slip_box(Vector2(13, 11), 22.0), UiKit.row(12, [dot, l]))
 	p.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -387,6 +389,8 @@ func _show_finished(gb: GeodeBench) -> void:
 	var stone := {"mineral": String(gb.mineral), "quality": gb.quality, "grams": int(gb.info_of(gb.active).get("grams", 100)), "clean": 1.0}
 	var tone: Color = {"kusursuz": UiKit.GREEN, "temiz": UiKit.INK}.get(gb.quality, UiKit.ORANGE)
 	_geode_box.add_child(UiKit.row(8, [UiKit.grow(UiKit.text(Economy.QUALITY_NAME[gb.quality], 20, tone, UiKit.STRONG)), UiKit.money(state.price_of(stone), 23)]))
+	if not state.found.has(gb.mineral):
+		_geode_box.add_child(_geode_tip("Bunu ilk kez buldun, deftere yazdın."))
 	_geode_box.add_child(UiKit.seam())
 	_geode_box.add_child(UiKit.row(7, [UiKit.key(KeyMap.name_of("interact"), 15), UiKit.text("Tepsiye koy", 17, UiKit.INK)]))
 	geode.reset_size()

@@ -67,7 +67,7 @@ static func sorting_tray(seed_value := 4, filled := true) -> Node3D:
 	rng.seed = seed_value
 	var kinds: Array = TRAY_MINERALS if filled else []
 	for k in kinds.size():
-		var sp := Minerals.specimen(kinds[k], 0.026, seed_value * 10 + k)
+		var sp := Minerals.specimen(kinds[k], 0.026)
 		root.add_child(sp)
 		sp.position = tray_slot(k)
 		sp.rotation_degrees.y = rng.randf_range(0, 360)
@@ -97,7 +97,7 @@ static func geode_half(radius: float, seed_value: int, mineral: StringName) -> N
 	var shell_id: String = shells[posmod(seed_value, shells.size())]
 	root.set_meta("shell", shell_id)
 	root.add_child(GeodeModels.shell_half(shell_id, GeodeModels.LOWER, radius))
-	var stone := Minerals.specimen(mineral, radius * 0.62, seed_value)
+	var stone := Minerals.specimen(mineral, radius * 0.62)
 	root.add_child(stone)
 	stone.rotation.y = float(posmod(seed_value * 37, 360))
 	var hollow := MeshKit.tree(GeodeModels.shell_geometry(shell_id, radius)["inner"])

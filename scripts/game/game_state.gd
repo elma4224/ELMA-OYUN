@@ -14,6 +14,9 @@ signal research_done(id: String)
 signal room_added(id: String, cell: Vector2i)
 signal orders_changed
 signal order_done(order: Dictionary, on_time: bool)
+signal list_changed                        # a visitor left a list, or a stone went into its crate
+signal list_over(list: Dictionary, done: bool)
+signal gift_added(id: String)
 signal trust_changed(who: String, level: int, went_up: bool)
 signal memory_changed(id: String, status: String)
 signal upkeep_changed(kind: String, low: bool)
@@ -35,10 +38,11 @@ const BIN_DEEP := 5
 const ICE_EARLY := 0.35                 # ice drifts by less often while nothing on board can melt it
 const MAX_ORDERS := 3
 const ORDER_EVERY := 480.0             # seconds between new orders
+const LIST_FROM := 4                   # visits before anybody leaves a long list (GuestList)
 ## Upkeep: the station loses this share of a full charge per second, and what
 ## refills it. Every room, drone and the laser take a little more. Nothing
 ## breaks at zero, it only gets dim and slow.
-const ENERGY_DRAIN := 1.0 / 4000.0
+const ENERGY_DRAIN := 1.0 / 5200.0
 const ROOM_DRAIN := 0.03
 const DRONE_DRAIN := 0.08
 const LASER_DRAIN := 0.16
@@ -46,7 +50,8 @@ const AIR_DRAIN := 1.0 / 4600.0
 const QUARTZ_CHARGE := 0.22
 const POWDER_CHARGE := 0.05
 const VISIT_GAP := Vector2(380, 600)     # seconds between two callers
-const MEMORY_GAP := 16                 # geodes opened between two humming stones
+const OWN_PLACES := 2                  # places in the ore bin that self-flying drones leave to the player
+const MEMORY_GAPS := [10, 10, 10, 10, 12, 12, 14, 14, 18, 22, 24, 26]      # geodes opened between two humming stones: the first ones come sooner
 const STORY_GAP := 30.0                 # the story does not keep the player waiting long
 const LOW := 0.25
 const TRUST_STEPS := [0, 4, 10, 19, 32]        # points for Mesafe, Alışveriş, Merak, Güven, Sofra
@@ -56,7 +61,7 @@ const DRONE_TRIP := 95.0               # seconds a drone on its own needs for on
 const DRONE_REST := 9.0                 # seconds a drone that flies on its own stands on its lift between two trips
 const DRONE_NEAR := 19.0                # this long before its next trip it has a stone and can be seen from the windows
 const MAX_DRONES := 3                  # the player's own and two in the drone room
-const KIT_PRICE := 120                 # the third drone, in its box
+const KIT_PRICE := 130                 # the third drone, in its box
 const LASER_TIME := 60.0               # seconds the laser needs for one stone
 const CARRY_TIME := 12.0               # seconds a drone needs to lay one stone on the shelf
 const CARRY_LEAVES := 4                # it leaves this many in the tray
@@ -73,10 +78,10 @@ const DRIFT := [
 ## `old` is what the place was called before (the visitors tell it, "sokaklar").
 const ZONES := {
 	"akinti": {"name": "Gri Akıntı", "old": ["Uru Zib", "Büyük Yol"], "text": "Her taştan biraz var.", "mult": {}},
-	"kiyi": {"name": "Kehribar Kıyı", "old": ["Sela Halu", "Su Kapısı"], "text": "Kumtaşı bol. Sitrin ve pembe kuvars çıkar.", "mult": {"kumtasi_kehribar": 4.0}},
-	"sayfa": {"name": "Mavi Sayfalar", "old": ["Neva Zuva", "Çocuk Evi"], "text": "Arduvaz ve buzlu taş bol. Lapis en çok burada çıkar.",
+	"kiyi": {"name": "Kehribar Kıyı", "old": ["Sela Halu", "Su Kapısı"], "text": "Kumtaşı bol. Turkuaz ve selenit çıkar, opal de buradan.", "mult": {"kumtasi_kehribar": 4.0}},
+	"sayfa": {"name": "Mavi Sayfalar", "old": ["Neva Zuva", "Çocuk Evi"], "text": "Arduvaz ve buzlu taş bol. Lapis en çok burada çıkar, zümrüt gören de olmuş.",
 		"mult": {"arduvaz_mavi": 4.0, "buz_kabuk": 3.0, "standart_gri": 0.4}},
-	"bogaz": {"name": "Demir Boğaz", "old": ["Uru Zub", "Büyük Duvar"], "text": "Kabuklar paslı, zor kırılıyor. Yakut burada çıkar.", "mult": {"demir_murdum": 5.0, "standart_gri": 0.3}},
+	"bogaz": {"name": "Demir Boğaz", "old": ["Uru Zub", "Büyük Duvar"], "text": "Kabuklar paslı, zor kırılıyor. Yakutla elmas burada çıkar.", "mult": {"demir_murdum": 5.0, "standart_gri": 0.3}},
 }
 
 var look := CharacterData.look("")      # {"who", "suit"}: how the player looks
@@ -93,13 +98,18 @@ var rooms := {}                        # Vector2i -> room id
 var flags := {}
 var orders: Array[Dictionary] = []
 var order_wait := 60.0
+var guest_list := {}                   # the long list a visitor left (GuestList.make), {} = none
+var list_wait := 0.0                   # seconds until somebody may leave the next one
+var gifts: Array[String] = []          # presents on the shelf (GiftData), in the order they came
 var demand := {}                       # mineral -> 0.55 .. 1
+var found := {}                        # mineral -> how many of it came out of its rock so far
+var owed := {}                         # mineral -> how many of it should have come up since the last one
 var energy := 1.0
 var air := 1.0
 var trust := {"zib": 0, "zub": 0, "zab": 0}
 var memories := {}                     # memory id -> "found" | "open" | "given"
 var zone := "akinti"
-var stats := {"cracked": 0, "perfect": 0, "sold": 0, "earned": 0, "orders": 0, "caught": 0, "visits": 0, "polished": 0, "charged": 0, "cleaned": 0, "flights": 0, "mended": 0}
+var stats := {"cracked": 0, "perfect": 0, "sold": 0, "earned": 0, "orders": 0, "caught": 0, "visits": 0, "polished": 0, "charged": 0, "cleaned": 0, "flights": 0, "mended": 0, "lists": 0}
 var visits: Array[String] = []         # visit scenes already played
 var visit_wait := 0.0
 var caller := ""                       # who stands at the airlock: "story:<scene>", "talk:<who>" or ""
@@ -144,6 +154,10 @@ func tick(delta: float) -> void:
 		order_wait = ORDER_EVERY * rng.randf_range(0.8, 1.2)
 		if can_take_orders() and orders.size() < MAX_ORDERS:
 			add_order(OrderBook.make(self, rng))
+	if guest_list.is_empty():
+		list_wait = maxf(0.0, list_wait - delta)
+	elif play_time > float(guest_list["until"]):
+		_close_list(false)
 	_wait_for_visitors(delta)
 	_run_machines(delta)
 
@@ -276,6 +290,34 @@ func shell_share(where: String) -> Dictionary:
 	return w
 
 
+## Mineral -> its part (0 .. 1) of the stones in a stretch of the belt, or only
+## of those in shells that can be opened with what is on board.
+func stone_share(where := "", open_now := false) -> Dictionary:
+	var out := {}
+	var shells := shell_share(where)
+	for sh: String in shells:
+		if open_now and sh == "buz_kabuk" and not has_tool("heat_gun"):
+			continue
+		var pool: Dictionary = GeodeBench.SHELLS[sh]["pool"]
+		for m: StringName in pool:
+			out[m] = float(out.get(m, 0.0)) + float(shells[sh]) * float(pool[m]) / 100.0
+	return out
+
+
+## What sits in a shell like this. A stone that stays away for longer than it
+## should grows likelier from shell to shell: nobody waits for one for ever.
+func pick_stone(shell: String) -> StringName:
+	var pool: Dictionary = GeodeBench.SHELLS[shell]["pool"]
+	var w := {}
+	for m: StringName in pool:
+		var late := maxf(1.0, float(owed.get(m, 0.0)))
+		w[m] = float(pool[m]) * late * late
+	var got := GeodeBench.roll_pool(w, rng)
+	for m: StringName in pool:
+		owed[m] = 0.0 if m == got else float(owed.get(m, 0.0)) + float(pool[m]) / 100.0
+	return got
+
+
 ## "" when the station can drift there now, otherwise why not.
 func zone_block(id: String) -> String:
 	if not has_room("kubbe"):
@@ -403,6 +445,8 @@ func take_geode() -> Dictionary:
 			break
 	var g: Dictionary = bin[at]
 	bin.remove_at(at)
+	if g["memory"] == "" and not (GeodeBench.SHELLS[g["shell"]]["pool"] as Dictionary).has(StringName(g.get("mineral", ""))):
+		g["mineral"] = String(pick_stone(g["shell"]))
 	on_bench.append(g)
 	bin_changed.emit()
 	return g
@@ -472,6 +516,8 @@ func spoken_for() -> Dictionary:
 			samples[m] = maxi(int(samples.get(m, 0)), int(d["stones"][m]))
 	for m: StringName in samples:
 		pick.call(func(s: Dictionary) -> bool: return StringName(s["mineral"]) == m, samples[m], "card")
+	for l: Dictionary in guest_list.get("lines", []):
+		pick.call(func(s: Dictionary) -> bool: return GuestList.fits(s, l), int(l["count"]) - int(l["have"]), "list")
 	return out
 
 
@@ -483,6 +529,7 @@ func add_stone(mineral: StringName, quality := "temiz", grams := 100, clean := 1
 	var s := {"id": _next_id, "mineral": String(mineral), "quality": quality, "grams": grams, "polished": false, "clean": snappedf(clean, 0.01), "place": "tray"}
 	_next_id += 1
 	stones.append(s)
+	found[mineral] = int(found.get(mineral, 0)) + 1
 	stones_changed.emit()
 	return s
 
@@ -525,7 +572,7 @@ func laser_crack() -> Dictionary:
 			continue
 		var g: Dictionary = bin.pop_at(i)
 		bin_changed.emit()
-		var mineral := GeodeBench.roll_pool(GeodeBench.SHELLS[g["shell"]]["pool"], rng)
+		var mineral := StringName(g["mineral"]) if g.has("mineral") else pick_stone(g["shell"])
 		stats["cracked"] += 1
 		return add_stone(mineral, "temiz" if rng.randf() < 0.55 else "catlak", int(g["grams"]))
 	return {}
@@ -727,7 +774,7 @@ func drone_works(i: int) -> bool:
 
 ## Whether drone `i` is out in the belt just now, looking for a stone by itself.
 func drone_away(i: int) -> bool:
-	return drone_works(i) and bin.size() + on_board < bin_size() and float(drones[i]["trip"]) >= DRONE_REST
+	return drone_works(i) and auto_room() > 0 and float(drones[i]["trip"]) >= DRONE_REST
 
 
 ## How many drones collect on their own.
@@ -744,7 +791,7 @@ func _run_drones(delta: float) -> void:
 		if cell < 1.0:
 			d["cell"] = minf(1.0, cell + delta * machine_speed() / DroneData.CHARGE_TIME)
 			_drain("energy", (float(d["cell"]) - cell) * DroneData.CHARGE_COST)
-		if not drone_works(i) or bin.size() + on_board >= bin_size():
+		if not drone_works(i) or auto_room() <= 0:
 			continue
 		d["trip"] = float(d["trip"]) - delta * machine_speed()
 		if float(d["trip"]) < DRONE_NEAR and not d.has("brings"):      # in sight of the ship, with the stone in its cage
@@ -772,6 +819,12 @@ func trip_gone(i: int) -> float:
 ## Places left in the ore bin.
 func bin_room() -> int:
 	return maxi(0, bin_size() - bin.size())
+
+
+## Those the drones that fly on their own may still fill: a few stay free, so
+## the player can always go out and look for a humming stone.
+func auto_room() -> int:
+	return maxi(0, bin_size() - OWN_PLACES - bin.size() - on_board)
 
 
 ## Flying and knocks wear a drone. Returns what broke just now, or "". Nothing
@@ -964,6 +1017,90 @@ func deliver(id: int) -> bool:
 	return true
 
 
+# --- the long list ---------------------------------------------------------------------
+
+## A visitor on the way out leaves a list, when none is open.
+func _leave_list(who: String) -> void:
+	if not guest_list.is_empty() or list_wait > 0.0 or int(stats["visits"]) < LIST_FROM or trust_level(who) < 1:
+		return
+	var l := GuestList.make(self, who, rng)
+	if l.is_empty():
+		return
+	guest_list = l
+	list_changed.emit()
+	notice.emit("%s giderken bir liste bıraktı. Hava kilidinin yanında asılı." % VisitData.who(who)["name"])
+
+
+## The stones on board that line `i` of the list would take, the cheapest first.
+func stones_for_line(i: int) -> Array:
+	if guest_list.is_empty() or GuestList.full(guest_list["lines"][i]):
+		return []
+	var fit := stones.filter(func(s: Dictionary) -> bool: return GuestList.fits(s, guest_list["lines"][i]))
+	fit.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Economy.value(a) < Economy.value(b))
+	return fit
+
+
+## One stone into the crate, the cheapest that fits or `id`. The last one closes the list.
+func put_in_crate(i: int, id := -1) -> bool:
+	var fit := stones_for_line(i)
+	if id >= 0:
+		fit = fit.filter(func(s: Dictionary) -> bool: return s["id"] == id)
+	if fit.is_empty():
+		return false
+	var line: Dictionary = guest_list["lines"][i]
+	line["have"] = int(line["have"]) + 1
+	guest_list["worth"] = int(guest_list["worth"]) + price_of(fit[0])
+	stones.erase(fit[0])
+	stones_changed.emit()
+	list_changed.emit()
+	if (guest_list["lines"] as Array).all(GuestList.full):
+		_close_list(true)
+	return true
+
+
+## What could go into the crate at once: the orders and the research samples
+## keep theirs (spoken_for).
+func ready_for_list() -> int:
+	return spoken_for().values().count("list")
+
+
+## Puts that in. Returns how many stones went.
+func fill_crate() -> int:
+	var why := spoken_for()
+	var n := 0
+	for id: int in why:
+		if why[id] != "list":
+			continue
+		for i in (guest_list.get("lines", []) as Array).size():
+			if not GuestList.full(guest_list["lines"][i]) and GuestList.fits(stone(id), guest_list["lines"][i]):
+				n += 1 if put_in_crate(i, id) else 0
+				break
+	return n
+
+
+func _close_list(done: bool) -> void:
+	var l := guest_list
+	var who: String = VisitData.who(l["who"])["name"]
+	guest_list = {}
+	list_wait = rng.randf_range(GuestList.GAP.x, GuestList.GAP.y)
+	if done:
+		stats["lists"] += 1
+		var gift: String = l["gift"]
+		if gift != "" and not gift in gifts:
+			gifts.append(gift)
+			gift_added.emit(gift)
+		add_money(int(l["pay"]))
+		add_trust(l["who"], 3)
+		notice.emit("Liste tamam, sandık gitti." + (" %s sana bir hediye bıraktı: %s." % [who, String(GiftData.info(gift)["name"]).to_lower()] if gift != "" else ""))
+	else:
+		if int(l["worth"]) > 0:
+			add_money(int(l["worth"]))
+		notice.emit("Listenin günü geçti. " + ("%s sandıktaki taşların parasını bıraktı." % who if int(l["worth"]) > 0 else "Yenisi gelir."))
+	list_changed.emit()
+	list_over.emit(l, done)
+	check_story()
+
+
 func drop_order(id: int) -> void:
 	orders.erase(order(id))
 	orders_changed.emit()
@@ -1011,7 +1148,7 @@ func find_memory(id: String) -> void:
 	if id == "" or memories.has(id):
 		return
 	memories[id] = "open" if memories.is_empty() else "found"
-	memory_due = int(stats["cracked"]) + MEMORY_GAP
+	memory_due = int(stats["cracked"]) + int(MEMORY_GAPS[mini(memories.size(), MEMORY_GAPS.size()) - 1])
 	memory_changed.emit(id, memories[id])
 	check_story()
 
@@ -1120,6 +1257,7 @@ func visit_over(v: Dictionary) -> void:
 			tea -= 1
 			add_trust(v["who"], 1)
 			notice.emit("Seranın çayı demlendi. %s fincanı iki eliyle tuttu." % VisitData.who(v["who"])["name"])
+		_leave_list(v["who"])
 	if StoryData.waiting_visit(self) != "":
 		visit_wait = minf(visit_wait, STORY_GAP)
 
@@ -1158,7 +1296,7 @@ func finish(how: String) -> void:
 
 # --- saving ---------------------------------------------------------------------------------
 
-const PLAIN := ["look", "player_name", "money", "powder", "play_time", "stones", "bin", "tools", "research", "flags", "orders", "order_wait", "demand",
+const PLAIN := ["look", "player_name", "money", "powder", "play_time", "stones", "bin", "tools", "research", "flags", "orders", "order_wait", "guest_list", "list_wait", "gifts", "demand", "owed", "found",
 	"energy", "air", "trust", "memories", "zone", "stats", "visits", "visit_wait", "caller", "drones", "parts", "laser_wait", "tea", "tea_wait", "memory_due", "said",
 	"story_done", "ending"]
 
@@ -1183,7 +1321,7 @@ static func from_dict(d: Dictionary) -> GameState:
 	s.money = int(d.get("money", START_MONEY))
 	for k in ["powder", "tea", "memory_due"]:
 		s.set(k, int(d.get(k, s.get(k))))
-	for k in ["play_time", "order_wait", "energy", "air", "visit_wait", "laser_wait", "tea_wait"]:
+	for k in ["play_time", "order_wait", "list_wait", "energy", "air", "visit_wait", "laser_wait", "tea_wait"]:
 		s.set(k, float(d.get(k, s.get(k))))
 	for k in ["zone", "ending", "caller"]:
 		s.set(k, String(d.get(k, s.get(k))))
@@ -1204,8 +1342,22 @@ static func from_dict(d: Dictionary) -> GameState:
 		s.bin.append(rock)
 	for o in d.get("orders", []):
 		s.orders.append(OrderBook.from_dict(o))
+	s.guest_list = GuestList.from_dict(d.get("guest_list", {}))
+	for g in d.get("gifts", []):
+		if GiftData.GIFTS.has(String(g)):
+			s.gifts.append(String(g))
 	for m in d.get("demand", {}):
 		s.demand[StringName(m)] = float(d["demand"][m])
+	for m in d.get("found", {}):
+		s.found[StringName(m)] = int(d["found"][m])
+	if not d.has("found"):                 # an older save: what is on board, and what the cards took
+		for st: Dictionary in s.stones:
+			s.found[StringName(st["mineral"])] = int(s.found.get(StringName(st["mineral"]), 0)) + 1
+		if int(d.get("stats", {}).get("cracked", 0)) >= 20:
+			for m: StringName in [&"quartz", &"amethyst", &"citrine", &"rose_quartz", &"turquoise"]:
+				s.found[m] = maxi(1, int(s.found.get(m, 0)))
+	for m in d.get("owed", {}):
+		s.owed[StringName(m)] = float(d["owed"][m])
 	for f in d.get("flags", {}):
 		s.flags[String(f)] = bool(d["flags"][f])
 	for w in d.get("trust", {}):

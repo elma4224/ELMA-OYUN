@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bdl2hnk6bsijs"
 path.bptc="res://.godot/imported/malachite_malachite_stone_albedo.png-a596576edf63d657ae70ca88ba9b50f9.bptc.ctex"
-path.astc="res://.godot/imported/malachite_malachite_stone_albedo.png-a596576edf63d657ae70ca88ba9b50f9.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/malachite_malachite_stone_albedo.png"
-dest_files=["res://.godot/imported/malachite_malachite_stone_albedo.png-a596576edf63d657ae70ca88ba9b50f9.bptc.ctex", "res://.godot/imported/malachite_malachite_stone_albedo.png-a596576edf63d657ae70ca88ba9b50f9.astc.ctex"]
+dest_files=["res://.godot/imported/malachite_malachite_stone_albedo.png-a596576edf63d657ae70ca88ba9b50f9.bptc.ctex"]
 
 [params]
 

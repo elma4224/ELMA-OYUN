@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c3quhob1h4cs3"
 path.s3tc="res://.godot/imported/quartz_quartz_crystal_normal.png-6a2676ef2bb096c8b47e2847d6794d2b.s3tc.ctex"
-path.etc2="res://.godot/imported/quartz_quartz_crystal_normal.png-6a2676ef2bb096c8b47e2847d6794d2b.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/quartz_quartz_crystal_normal.png"
-dest_files=["res://.godot/imported/quartz_quartz_crystal_normal.png-6a2676ef2bb096c8b47e2847d6794d2b.s3tc.ctex", "res://.godot/imported/quartz_quartz_crystal_normal.png-6a2676ef2bb096c8b47e2847d6794d2b.etc2.ctex"]
+dest_files=["res://.godot/imported/quartz_quartz_crystal_normal.png-6a2676ef2bb096c8b47e2847d6794d2b.s3tc.ctex"]
 
 [params]
 

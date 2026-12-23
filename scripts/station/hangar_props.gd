@@ -77,13 +77,13 @@ const PLACES := {
 	"Whiteboard": {"kit": "nooks", "at": Vector3(RIGHT, 0, 5.02), "yaw": -90.0, "box": AABB(Vector3(-0.65, 1.1, 0), Vector3(1.3, 1.0, 0.27)), "hook": "station_plan", "bay": "RD", "alt": [Vector3(RIGHT, 0, 2.16), -90.0]},
 	"PlanCrate": {"kit": "left", "mesh": "CrateM", "at": Vector3(RIGHT - 0.27, 0, 5.4), "yaw": -92.0, "bay": "RD", "alt": [Vector3(RIGHT - 0.27, 0, 2.54), -92.0]},
 	"PlanCrateB": {"kit": "left", "mesh": "CrateS", "at": Vector3(RIGHT - 0.22, 0, 4.74), "yaw": -81.0, "bay": "RD", "alt": [Vector3(RIGHT - 0.22, 0, 1.88), -81.0]},
-	# airlock wall
-	"Extinguisher": {"kit": "nooks", "at": Vector3(-2.62, 0, BACK), "yaw": 180.0, "box": false},
-	"FirstAid": {"kit": "nooks", "at": Vector3(-3.1, 0, BACK), "yaw": 180.0, "box": false},
+	# airlock wall: the safety things right of the door, the visitors' corner (GuestCorner) left of it
+	"Extinguisher": {"kit": "nooks", "at": Vector3(2.4, 0, BACK), "yaw": 180.0, "box": false},
+	"FirstAid": {"kit": "nooks", "at": Vector3(3.37, 0, BACK), "yaw": 180.0, "box": false},
 	"PosterRules": {"kit": "nooks", "at": Vector3(2.88, 0, BACK), "yaw": 180.0, "box": false},
 	"WallClock": {"kit": "nooks", "at": Vector3(2.88, 0, BACK), "yaw": 180.0, "box": false},
-	"BollardL": {"kit": "nooks", "mesh": "Bollard", "at": Vector3(-2.52, 0, 5.72)},
-	"BollardR": {"kit": "nooks", "mesh": "Bollard", "at": Vector3(2.52, 0, 5.72)},
+	"BollardL": {"kit": "nooks", "mesh": "Bollard", "at": Vector3(-2.3, 0, 5.72)},
+	"BollardR": {"kit": "nooks", "mesh": "Bollard", "at": Vector3(2.3, 0, 5.72)},
 	# left alcove: getting dressed for outside
 	"Lockers": {"kit": "nooks", "at": Vector3(-5.42, 0, NOOK), "yaw": 180.0},
 	"SuitRack": {"kit": "nooks", "at": Vector3(-4.03, 0, 7.58), "yaw": 182.0},
@@ -245,7 +245,7 @@ func _dress_shelves() -> void:
 				node = BenchProps.geode_half(0.085, d[4], StringName(id))
 				node.rotation_degrees = Vector3(34, posmod(d[4] * 13, 40) - 20, 0)
 			_:
-				node = Minerals.specimen(StringName(id), 0.06, d[4])
+				node = Minerals.specimen(StringName(id), 0.06)
 				node.rotation_degrees.y = d[4] * 47
 		node.name = "Decor"
 		shelf.add_child(node, true)

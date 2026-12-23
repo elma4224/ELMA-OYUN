@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://e74254hn8tnw"
 path.bptc="res://.godot/imported/lapis_lapis_stone_roughness.png-71cc07c5a2827fe162117976cefbc011.bptc.ctex"
-path.astc="res://.godot/imported/lapis_lapis_stone_roughness.png-71cc07c5a2827fe162117976cefbc011.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/lapis_lapis_stone_roughness.png"
-dest_files=["res://.godot/imported/lapis_lapis_stone_roughness.png-71cc07c5a2827fe162117976cefbc011.bptc.ctex", "res://.godot/imported/lapis_lapis_stone_roughness.png-71cc07c5a2827fe162117976cefbc011.astc.ctex"]
+dest_files=["res://.godot/imported/lapis_lapis_stone_roughness.png-71cc07c5a2827fe162117976cefbc011.bptc.ctex"]
 
 [params]
 

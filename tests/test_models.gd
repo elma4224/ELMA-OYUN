@@ -4,7 +4,7 @@ extends RefCounted
 ## aiming, marks and the stone's seat from the same shell triangles.
 
 const SHELL_TRIS := Vector2i(1500, 2800)
-const MINERAL_TRIS := Vector2i(600, 1400)
+const MINERAL_TRIS := Vector2i(500, 3300)
 
 
 func _tris(mesh: Mesh) -> int:
@@ -51,7 +51,7 @@ func test_four_shells_load_as_two_halves_split_at_the_equator() -> bool:
 	return ok
 
 
-func test_eight_minerals_and_the_chips_load_with_baked_materials() -> bool:
+func test_the_minerals_and_the_chips_load_with_baked_materials() -> bool:
 	var ok := true
 	for id in Minerals.ids():
 		var stone := GeodeModels.mineral_stone(id, 0.04)
@@ -65,10 +65,10 @@ func test_eight_minerals_and_the_chips_load_with_baked_materials() -> bool:
 		ok = ok and n >= MINERAL_TRIS.x and n <= MINERAL_TRIS.y
 		for s in mesh.get_surface_count():
 			var m := mesh.surface_get_material(s) as BaseMaterial3D
-			var crystal := String(m.resource_name).ends_with("_crystal")
-			var host := String(m.resource_name).ends_with("_host")
-			var spec: float = 0.7 if crystal else (0.26 if host else float(m.get_meta("extras", {}).get("jk_specular", -1.0)))
-			ok = ok and _baked(m, 512, spec) and stone.material_override == null
+			var spec := float(m.get_meta("extras", {}).get("jk_specular", -1.0))
+			if String(m.resource_name).ends_with("_crystal"):
+				ok = ok and spec >= 0.5                # a crystal shines, its rock hardly does
+			ok = ok and _baked(m, m.albedo_texture.get_width(), spec) and m.albedo_texture.get_width() in [512, 1024] and stone.material_override == null
 		# base on y = 0, about R0 across
 		var box := mesh.get_aabb()
 		ok = ok and absf(box.position.y) < 0.0005 and maxf(box.size.x, box.size.z) <= GeodeModels.MINERAL_R0 * 2.0 + 0.0005
@@ -117,7 +117,7 @@ func test_bench_aims_on_the_glb_shell_and_the_stone_fits_its_hollow() -> bool:
 		for q in rim:
 			ok = ok and absf(q.y) < 0.0001 and q.length() > r * 0.85 and q.length() < r * 1.15
 		# a stone of stone_size x radius rests on the hollow, inside the rim
-		var stone := Minerals.specimen(&"amethyst", r * gb.stone_size, 3)
+		var stone := Minerals.specimen(&"amethyst", r * gb.stone_size)
 		g.get_node("Bottom").add_child(stone)
 		var inner: PackedVector3Array = g.get_meta("inner")
 		gb._rest_in_shell(stone, g.get_meta("inner_tree"))

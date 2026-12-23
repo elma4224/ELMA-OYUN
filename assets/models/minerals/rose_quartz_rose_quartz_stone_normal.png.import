@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bbrryn1r4827u"
 path.s3tc="res://.godot/imported/rose_quartz_rose_quartz_stone_normal.png-af248084dcba958055f62c82a7672919.s3tc.ctex"
-path.etc2="res://.godot/imported/rose_quartz_rose_quartz_stone_normal.png-af248084dcba958055f62c82a7672919.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/rose_quartz_rose_quartz_stone_normal.png"
-dest_files=["res://.godot/imported/rose_quartz_rose_quartz_stone_normal.png-af248084dcba958055f62c82a7672919.s3tc.ctex", "res://.godot/imported/rose_quartz_rose_quartz_stone_normal.png-af248084dcba958055f62c82a7672919.etc2.ctex"]
+dest_files=["res://.godot/imported/rose_quartz_rose_quartz_stone_normal.png-af248084dcba958055f62c82a7672919.s3tc.ctex"]
 
 [params]
 

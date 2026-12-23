@@ -37,6 +37,7 @@ const STAND_TOP := 0.866
 const VACUUM_AT := Vector3(0.64, 0.0, 0.345)     # on the bench, front right
 const BENCH_TOOLS := "res://assets/models/tools/bench_tools.glb"
 const MACHINES := "res://assets/models/hangar_props/props_machines.glb"
+const GUESTS_AT := Vector3((Hangar.ALCOVES[0].y + Hangar.DOOR_SPAN.x) / 2.0, 0, HangarProps.BACK)      # the wall left of the airlock
 const LASER_AT := Vector3(4.25, 0.0, 2.35)       # on the free floor right of the bench
 const LASER_YAW := -64.0
 const LASER_BOX := AABB(LASER_AT + Vector3(-0.6, 0, -0.6), Vector3(1.2, 1.1, 1.2))
@@ -63,6 +64,7 @@ var flight: DroneStation
 var work: DroneWork                             # the drones' repair stand
 var visit: VisitStage
 var hold: StoneHold                             # a stone in the player's hand
+var guests: GuestCorner                         # the visitors' shelf, crate and list by the airlock
 var samples: Array[Node3D] = []                 # stones that lie on the bench for show
 var sound: RoomSound
 var rooms: StationRooms
@@ -125,6 +127,14 @@ func build() -> void:
 		visit = VisitStage.new()
 		add_child(visit)
 		visit.setup(self, state)
+	guests = GuestCorner.new()
+	add_child(guests)
+	guests.transform = Transform3D(Basis(Vector3.UP, PI), GUESTS_AT)
+	guests.setup(light, player)
+	if state != null:
+		guests.bind(state)
+	else:
+		guests.show_gifts(GiftData.ids())
 	hold = StoneHold.new()
 	add_child(hold)
 	hold.setup(self, state)
@@ -171,7 +181,7 @@ func _build_desk_props() -> void:
 	# samples on the right front corner of the mat, out of the way of the work
 	var row := [&"citrine", &"rose_quartz", &"ruby", &"turquoise"]
 	for i in row.size():
-		var sp := Minerals.specimen(row[i], SPECIMEN_SIZE, 30 + i)
+		var sp := Minerals.specimen(row[i], SPECIMEN_SIZE)
 		samples.append(place(sp, SAMPLE_SLOTS[i] + Vector3(0, top, 0), mat_top, -20.0 + i * 25.0))
 	var hammer := place(BenchProps.hammer(), Vector3(0.53, top, 0.12), top, -60.0)
 	tray = place(BenchProps.sorting_tray(4, state == null), Vector3(-0.56, top, -0.17), top, 4.0)
@@ -323,7 +333,7 @@ func _show_tray() -> void:
 		if _tray_stones.has(s["id"]) or _tray_stones.size() >= BenchProps.TRAY_SPOTS:
 			continue
 		var k := _free_tray_spot()
-		var sp := Minerals.specimen(StringName(s["mineral"]), BenchProps.TRAY_STONE, int(s["id"]))
+		var sp := Minerals.specimen(Minerals.model_of(StringName(s["mineral"]), s["quality"]), BenchProps.TRAY_STONE)
 		GeodeBench.apply_quality(sp, s["quality"], float(s.get("clean", 1.0)))
 		tray.add_child(sp)
 		sp.position = BenchProps.tray_spot(k)

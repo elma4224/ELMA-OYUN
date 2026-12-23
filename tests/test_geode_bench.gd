@@ -378,24 +378,36 @@ func test_glow_in_the_crack_matches_the_stone() -> bool:
 			ok = ok and not hint.visible and gb.mineral == id
 			seen[id] = true
 			_done(gb)
-	# the glow is the stone's own tone: on (or right next to) the line from its
-	# body colour to its tip colour
-	for id in Minerals.ids():
-		var h := Minerals.hint_color(id)
-		var d: Dictionary = Minerals.info(id)
-		var near := _segment_dist(h, d["base"], d["tip"])
-		if near > 0.05:
-			push_error("%s hint is far from its stone colours (%.2f)" % [id, near])
+	# the glow is the stone's own tone: that hue is on its model
+	for id: StringName in Minerals.ids():
+		var near := _hue_share(id, Minerals.hint_color(id))
+		if near < 0.02:
+			push_error("%s: only %.3f of its picture has the hue of its glow" % [id, near])
 			ok = false
 	return ok and seen.size() >= 6
 
 
-func _segment_dist(c: Color, a: Color, b: Color) -> float:
-	var p := Vector3(c.r, c.g, c.b)
-	var p0 := Vector3(a.r, a.g, a.b)
-	var p1 := Vector3(b.r, b.g, b.b)
-	var t := clampf((p - p0).dot(p1 - p0) / maxf((p1 - p0).length_squared(), 1e-6), 0.0, 1.0)
-	return (p - p0.lerp(p1, t)).length()
+## How much of a crystal's colour picture has about the hue of `tone` (a grey
+## tone looks for grey).
+func _hue_share(id: StringName, tone: Color) -> float:
+	var img := Image.new()
+	for s in GeodeModels.mineral_mesh(id).get_surface_count():
+		var m := GeodeModels.mineral_mesh(id).surface_get_material(s) as BaseMaterial3D
+		if not String(m.resource_name).ends_with("_host"):
+			img = m.albedo_texture.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var hit := 0
+	var n := 0
+	for y in range(4, img.get_height(), 16):
+		for x in range(4, img.get_width(), 16):
+			var c := img.get_pixel(x, y)
+			n += 1
+			if tone.s < 0.18:
+				hit += 1 if c.s < 0.35 and c.v > 0.3 else 0
+			elif c.s > 0.12 and absf(wrapf(c.h - tone.h, -0.5, 0.5)) < 0.07:
+				hit += 1
+	return float(hit) / n
 
 
 func test_spam_presses_never_break_the_cycle() -> bool:
@@ -551,7 +563,7 @@ func test_queue_follows_the_shell_and_pool_weights() -> bool:
 func test_worn_stones_look_worn() -> bool:
 	var ok := true
 	for look: Array in [["catlak", 1.0, 0.18], ["kirik", 1.0, 0.32], ["temiz", 0.3, 0.30]]:
-		var sp := Minerals.specimen(&"amethyst", 0.04, 3)
+		var sp := Minerals.specimen(&"amethyst", 0.04)
 		GeodeBench.apply_quality(sp, look[0], look[1])
 		var mi := sp.get_node("Stone") as MeshInstance3D
 		ok = ok and sp.get_meta("quality") == look[0]
@@ -567,7 +579,7 @@ func test_worn_stones_look_worn() -> bool:
 		sp.free()
 	# a flawless or a clean stone keeps its own look
 	for q: String in ["kusursuz", "temiz"]:
-		var sp := Minerals.specimen(&"amethyst", 0.04, 3)
+		var sp := Minerals.specimen(&"amethyst", 0.04)
 		GeodeBench.apply_quality(sp, q)
 		ok = ok and (sp.get_node("Stone") as MeshInstance3D).get_surface_override_material(0) == null
 		sp.free()

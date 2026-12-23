@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5yspe5int42"
 path.bptc="res://.godot/imported/turquoise_turquoise_stone_albedo.png-64fd267ef649f3b017a69c095050f7c4.bptc.ctex"
-path.astc="res://.godot/imported/turquoise_turquoise_stone_albedo.png-64fd267ef649f3b017a69c095050f7c4.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/turquoise_turquoise_stone_albedo.png"
-dest_files=["res://.godot/imported/turquoise_turquoise_stone_albedo.png-64fd267ef649f3b017a69c095050f7c4.bptc.ctex", "res://.godot/imported/turquoise_turquoise_stone_albedo.png-64fd267ef649f3b017a69c095050f7c4.astc.ctex"]
+dest_files=["res://.godot/imported/turquoise_turquoise_stone_albedo.png-64fd267ef649f3b017a69c095050f7c4.bptc.ctex"]
 
 [params]
 

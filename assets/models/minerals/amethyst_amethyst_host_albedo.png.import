@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://coylys8t8vt8c"
 path.bptc="res://.godot/imported/amethyst_amethyst_host_albedo.png-a9e5d5ed3bdeac9734445c45bbce4676.bptc.ctex"
-path.astc="res://.godot/imported/amethyst_amethyst_host_albedo.png-a9e5d5ed3bdeac9734445c45bbce4676.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/amethyst_amethyst_host_albedo.png"
-dest_files=["res://.godot/imported/amethyst_amethyst_host_albedo.png-a9e5d5ed3bdeac9734445c45bbce4676.bptc.ctex", "res://.godot/imported/amethyst_amethyst_host_albedo.png-a9e5d5ed3bdeac9734445c45bbce4676.astc.ctex"]
+dest_files=["res://.godot/imported/amethyst_amethyst_host_albedo.png-a9e5d5ed3bdeac9734445c45bbce4676.bptc.ctex"]
 
 [params]
 

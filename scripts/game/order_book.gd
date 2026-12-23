@@ -7,6 +7,7 @@ extends RefCounted
 
 const PAY_MULT := 1.55
 const BONUS_SHARE := 0.35
+const AN_HOUR := 22.0                  # stones an hour of work brings: nobody asks for more of a kind than that holds
 ## What they write under an order; the special ones only with that wish.
 const NOTES := {
 	"zib": {"": ["Yolluk için.", "Bir düğün var, sorma kimin.", "Rengi tutarsa öderim.", "Pazarda bunu soruyorlar.", "Üç durak ötede birine söz verdim.", "Pelerinime dikeceğim. Gülme."],
@@ -21,11 +22,7 @@ const NOTES := {
 static func make(state: GameState, rng: RandomNumberGenerator) -> Dictionary:
 	var who: String = GameState.VISITORS[rng.randi_range(0, 2)]
 	# only stones the player can already meet
-	var pool := {}
-	var shells := state.shell_weights()
-	for sh in shells:
-		for m in GeodeBench.SHELLS[sh]["pool"]:
-			pool[m] = float(pool.get(m, 0.0)) + shells[sh] * float(GeodeBench.SHELLS[sh]["pool"][m])
+	var pool := state.stone_share()
 	var level := state.trust_level(who)
 	var kinds := 1 + (1 if rng.randf() < 0.25 + 0.15 * level else 0)
 	var wants := []
@@ -34,9 +31,10 @@ static func make(state: GameState, rng: RandomNumberGenerator) -> Dictionary:
 		var m := _pick(pool, rng)
 		if m == &"":
 			break
+		var most := clampi(roundi(float(pool[m]) * AN_HOUR), 1, 3)
 		pool.erase(m)
 		var price: int = Economy.PRICE[m]
-		var n := clampi(roundi(rng.randf_range(34.0, 70.0) / price), 1, 3)
+		var n := clampi(roundi(rng.randf_range(34.0, 70.0) / price), 1, most)
 		var w := {"mineral": String(m), "count": n, "quality": "", "polished": false, "grams": 0}
 		if rng.randf() < 0.3:
 			w["quality"] = "kusursuz" if rng.randf() < 0.35 else "temiz"
@@ -85,15 +83,7 @@ static func _wish_mult(w: Dictionary) -> float:
 
 
 static func _pick(pool: Dictionary, rng: RandomNumberGenerator) -> StringName:
-	var total := 0.0
-	for m in pool:
-		total += pool[m]
-	var p := rng.randf() * total
-	for m in pool:
-		p -= pool[m]
-		if p <= 0.0:
-			return m
-	return pool.keys()[0] if not pool.is_empty() else &""
+	return &"" if pool.is_empty() else GeodeBench.roll_pool(pool, rng)
 
 
 static func fits(stone: Dictionary, want: Dictionary) -> bool:

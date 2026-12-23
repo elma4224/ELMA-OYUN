@@ -23,7 +23,7 @@ Süre: deneme oyuncusuyla 16,5–17 saat, etrafına bakınan biriyle tahminen 20
 1. **Topla.** Penceredeki masadan dronu uçurur, tarayıcıyla taş arar, kollarla alıp eve getirirsin. İlerleyince dronlar kendileri de getirir. *(Karar 5 ve sahibin dron isteği; bkz. "Dron")*
 2. **Yar, kaz, temizle.** Damarı dinleyip taşı yararsın, kristali kayanın içinden kazıp çıkarır, elinde temizlersin. *(Karar 6 ve sahibin zorluk isteği; bkz. "Taş işçiliği")*
 3. **Yerleştir.** Taşlar tepside birikir; depodaki rafa dizilir ya da kasalara istiflenir. *(Karar 8)*
-4. **Sat ya da teslim et.** Terminalden satarsın, siparişleri toplarsın, gelen yabancıyla yüz yüze alışveriş yaparsın. *(Karar 9)*
+4. **Sat ya da teslim et.** Terminalden satarsın, siparişleri toplarsın, gelen yabancıyla yüz yüze alışveriş yaparsın, bıraktıkları listeyi tamamlarsın. *(Karar 9; bkz. "Konukların listesi")*
 5. **Geliştir.** Alet, araştırma, oda, dron. *(Karar 19, 21)*
 6. **Hatırla.** Bazı taşların içinde anı var. Okuyucuyla açılır, resimli kart olur. *(Karar 14)*
 
@@ -63,6 +63,18 @@ Sahibin seçtikleri: el işleri **yarma, kazıyıp çıkarma, temizleme**. Hata 
 3. **Temizle.** Kristal avuçta durur, üstünde kaya tozu vardır. İnce fırçayla ovulur, su sıkılınca daha çabuk çıkar. Kirli satmak serbesttir ama ucuza gider.
 
 Sağlamlık hep görünür: kusursuz, temiz, çatlak, kırık. Kırık kristal dörtte bir fiyatına satılır, oyun hiçbir hatada kilitlenmez.
+
+### Yirmi çeşit kristal (sahibin isteği, 23 Aralık 2026)
+
+Sahibin sözü: "taşların çeşitlenmesi gerek, satıldığında hemen gelişmememiz gerek, yani kolay bitmemeli." Üçüncü soru turu yanıtsız kaldı, önerilen yapıldı: sekiz yerine **yirmi** kristal, deneme oyuncusunda 16,5–17,5, bir insanda **20–25 saat**.
+
+- Dört basamak: her taşta çıkanlar (kuvars, akik, pirit, ametist, sitrin, pembe kuvars), seyrekler, nadirler ve yalnızca zor kabuklarda bulunan beşi (ham yakut, krokoit, zümrüt, elmas, Zuvanit).
+- Her birinin huyu başka: sertse zor çizilir, tutunursa uzun kazılır, kirliyse uzun temizlenir, kırılgansa çabuk çatlar. Defterdeki Taşlar sayfası bunu gösterir.
+- Her kristalin kırık hâli var: elde, tepside, rafta ve resimde kırık durur.
+
+### Konukların listesi (sahibin isteği: kota olsun, cezası olmasın)
+
+Alışverişe başladıktan sonra bir konuk giderken duvara bir liste asar, yanına da bir sandık bırakır: üç dört çeşit taş, doksan dakika. Taşlar sandığa ne zaman istenirse konur. Liste tamamlanırsa pazarın bir buçuk katından fazlasını öder ve bir hediye getirir. Süre dolarsa sandıktakilerin parasını verir, liste kalkar, kimse darılmaz. Dokuz hediye hava kilidinin yanındaki rafta durur; dokununca her biri bir şey yapar (fener yanar, terazi sallanır, kuş başını çevirir).
 
 ### Dron (sahibin isteği, 22 Aralık 2026)
 
@@ -184,21 +196,22 @@ Hepsi yapıldı. Bundan sonrası oynandıkça çıkan istekler ve ince ayardır.
 
 ## 12. Ölçülen denge
 
-Oyunu kurallarıyla baştan sona oynayan bir deneme oyuncusu var (`tools/balance`). Taş işçiliği geldikten sonraki oyunların sonucu:
+Oyunu kurallarıyla baştan sona oynayan bir deneme oyuncusu var (`tools/balance`). Yirmi kristal ve konukların listesi geldikten sonraki dört oyunun sonucu:
 
 | Ne | Ölçülen | Hedef |
 |---|---|---|
-| Oyunun süresi | deneme oyuncusunda 16,5–17 saat; duraklayan, bakınan bir insanda 20–25 saat (tahmin) | 20–25 saat |
-| Bir taşın işi | robotun eliyle gri taş 40, kumtaşı 32, arduvaz 47, demirli 62 saniye; insan eli bunun iki katı kadar sürer | başta 1–2 dakika |
-| Kırılan jeot | 535–553 | |
-| Kazanılan | 10.700–11.800 zerre | son oda ve lazer ancak oyunun sonlarında alınabilsin |
-| Ziyaret | 105–108 | |
+| Oyunun süresi | deneme oyuncusunda 16,5–17,5 saat; duraklayan, bakınan bir insanda 20–25 saat (tahmin) | 20–25 saat |
+| Bir taşın işi | robotun eliyle kuvars 42, opal 43, zümrüt ve Zuvanit 95, ham yakut 125 saniye; insan eli bunun iki katı kadar sürer | başta 1–2 dakika, değerliler 4–5 |
+| Kırılan jeot | 472–526 | |
+| Kazanılan | 11.000–12.500 zerre | son oda ve lazer ancak oyunun sonlarında alınabilsin |
+| Ziyaret | 104–111 | |
+| Tamamlanan liste | 3–9 | |
 | Yeni bir şey açılmadan geçen en uzun süre | 35–47 dakika | yarım saat dolayı |
-| Enerjinin düşük kaldığı süre | bütün oyunda 29–58 dakika | dikkat istesin, yormasın *(Karar 12)* |
+| Enerjinin düşük kaldığı süre | bütün oyunda 21–50 dakika | dikkat istesin, yormasın *(Karar 12)* |
 | Süzgeç temizliği | 12 kez | |
 | Dronu tamir etme | 14–16 kez | yarım saatte bir, sıkmasın |
 
-- **Uğultulu taşlar** arka arkaya gelmez; ikisi arasında en az 16 jeot kırılır. Böylece hikâye oyunun tamamına yayılır.
+- **Uğultulu taşlar** arka arkaya gelmez: ikisi arasında başta en az 10, sona doğru 26 jeot kırılır. Kendi başına uçan dronlar kutunun son iki yerini oyuncuya bırakır; uğultulu taşı yalnızca o bulur. Böylece hikâye oyunun tamamına yayılır.
 - **Bakım yükü istasyonla büyür:** her oda, her dron ve lazer biraz enerji yer. Enerji ünitesi dolusunun kaç dakika yeteceğini yazar.
 - **Sohbetler tekrar etmez.** Yabancının söyleyecek yeni bir sözü varken eskisini söylemez. Yeni bir oda, çark, terazi ya da ikinci dron görünce buna bir kez laf eder. Güven arttıkça "Biraz otur, acelen yok." denebilir.
 - **Siparişler** bir taşta en çok iki şart ister; çok taş isteyen sipariş tek şart koyar.

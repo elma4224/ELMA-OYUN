@@ -15,6 +15,7 @@ const TAKES := {
 ## crystal comes loose. The mouse hand (bench_hand.gd) needs about half of it.
 const FIND := {"standart_gri": 9.0, "kumtasi_kehribar": 4.0, "arduvaz_mavi": 4.0, "demir_murdum": 22.0, "buz_kabuk": 4.0}
 const DIG := {"standart_gri": 34.0, "kumtasi_kehribar": 26.0, "arduvaz_mavi": 36.0, "demir_murdum": 70.0, "buz_kabuk": 30.0}
+const CLOSE := 0.6                     # part of the digging that goes on close to the crystal (its `grip`)
 ## Chance that a blow drives the crack on, with the right tool in hand, and how
 ## much a stone suffers from start to end (percent, for a beginner).
 const AIM := {"standart_gri": 0.84, "kumtasi_kehribar": 0.80, "arduvaz_mavi": 0.72, "demir_murdum": 0.78, "buz_kabuk": 0.80}
@@ -79,7 +80,7 @@ func _pass(what: String, seconds := -1.0) -> void:
 
 func _step() -> void:
 	var before := st.story_done.size()
-	if _visitor() or _upkeep() or _drones() or _memories() or _orders() or _spend() or _drift() or _look_for_a_memory() or _crack() or _fly() or _sell(true):
+	if _visitor() or _upkeep() or _drones() or _memories() or _orders() or _list() or _spend() or _drift() or _look_for_a_memory() or _crack() or _fly() or _sell(true):
 		pass
 	else:
 		idle += 5.0
@@ -144,6 +145,14 @@ func _memories() -> bool:
 	return false
 
 
+## What the long list asks for goes into its crate.
+func _list() -> bool:
+	if st.ready_for_list() < 1:
+		return false
+	_pass("order")
+	return st.fill_crate() > 0
+
+
 func _orders() -> bool:
 	for o in st.orders.duplicate():
 		if not st.stones_for(o).is_empty():
@@ -181,11 +190,7 @@ func _drift() -> bool:
 
 
 func _part(zone: String, mineral: StringName) -> float:
-	var share := st.shell_share(zone)
-	var p := 0.0
-	for sh: String in share:
-		p += float(share[sh]) * float(GeodeBench.SHELLS[sh]["pool"].get(mineral, 0)) / 100.0
-	return p
+	return st.stone_share(zone).get(mineral, 0.0)
 
 
 ## The next things to spend on: what the story asks for first, then the cheapest.
@@ -328,10 +333,12 @@ func _kept() -> Array:
 		var need: Dictionary = ResearchData.info(w[1])["stones"]
 		for m: StringName in need:
 			want[m] = int(want.get(m, 0)) + int(need[m])
-	want[&"quartz"] = int(want.get(&"quartz", 0)) + 3
+	want[&"quartz"] = int(want.get(&"quartz", 0)) + 6
 	if st.has_room("depo"):                 # a few of every kind on the shelf, for the orders to come
 		for m: StringName in Economy.PRICE:
 			want[m] = int(want.get(m, 0)) + 3
+	for l: Dictionary in st.guest_list.get("lines", []):
+		want[StringName(l["mineral"])] = int(want.get(StringName(l["mineral"]), 0)) + int(l["count"]) - int(l["have"])
 	for o in st.orders:
 		for x: Dictionary in o["wants"]:
 			var m := StringName(x["mineral"])
@@ -353,7 +360,7 @@ func _sell(all := false) -> bool:
 	for s in st.stones:
 		if s["id"] in kept:
 			continue
-		if st.has_tool("polisher") and not s["polished"] and Economy.value(s) >= 14:
+		if st.has_tool("polisher") and st.powder > 8 and not s["polished"] and Economy.value(s) >= 14:
 			_pass("polish")
 			st.polish(s["id"])
 		ids.append(s["id"])
@@ -397,10 +404,12 @@ func _crack() -> bool:
 func _open(g: Dictionary) -> void:
 	var shell: String = g["shell"]
 	opened[shell] = int(opened.get(shell, 0)) + 1
-	var d: Dictionary = GeodeBench.SHELLS[shell]
+	var mineral := StringName(g["mineral"])
+	var like := Minerals.info(mineral)
 	var learned := minf(1.0, float(st.stats["cracked"]) / 60.0)
 	var p: float = float(AIM[shell]) * lerpf(0.86, 1.0, learned)
-	var hurt: float = float(HURT[shell]) * lerpf(1.0, 0.40, learned)
+	# half of the harm are scratches, half are blows and early pulls
+	var hurt: float = float(HURT[shell]) * lerpf(1.0, 0.40, learned) * (0.5 / float(like["hard"]) + 0.5 * float(like["brittle"]))
 	var pace := lerpf(1.15, 0.80, learned)
 	_pass("place")
 	if g["dusty"]:
@@ -434,9 +443,9 @@ func _open(g: Dictionary) -> void:
 		if rng.randf() < p:
 			share += run
 		else:
-			hurt += 3.0 if st.has_tool(right) else 5.0
+			hurt += (3.0 if st.has_tool(right) else 5.0) * float(like["brittle"])
 	_pass("open")
-	var dig: float = DIG[shell]
+	var dig: float = float(DIG[shell]) * lerpf(1.0, float(like["grip"]), CLOSE)
 	if st.has_tool("airpen"):
 		dig *= 0.75
 	elif st.has_tool("needle"):
@@ -449,10 +458,9 @@ func _open(g: Dictionary) -> void:
 	var whole := clampf(100.0 - hurt * rng.randf_range(0.2, 1.9), 0.0, 100.0)
 	var q: String = GeodeBench.quality_for(roundi(whole))[0]
 	# whoever has the wheel lets it do the washing of the better stones
-	var mineral := GeodeBench.roll_pool(d["pool"], rng)
 	var by_wheel := st.has_tool("polisher") and int(Economy.PRICE[mineral]) >= 14
 	if not by_wheel:
-		_pass("wash", float(TAKES["wash"]) * pace)
+		_pass("wash", float(TAKES["wash"]) * lerpf(1.0, float(like["dirt"]), 0.7) * pace)
 	_pass("collect")
 	st.record_crack(q)
 	if st.has_tool("vacuum"):

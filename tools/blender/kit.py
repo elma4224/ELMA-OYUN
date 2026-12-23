@@ -297,7 +297,9 @@ def note(*lines, bg="#efe2ae", ink=INK, sketch=None):
 
 PICS = os.path.join(REPO, "assets", "ui", "pics")
 STONES = {"ametist": "amethyst", "kuvars": "quartz", "sitrin": "citrine", "pembe kuvars": "rose_quartz", "turkuaz": "turquoise",
-          "malahit": "malachite", "lapis": "lapis", "yakut": "ruby"}
+          "malahit": "malachite", "lapis": "lapis", "yakut": "ruby", "akik": "agate", "pirit": "pyrite", "selenit": "selenite",
+          "florit": "fluorite", "olivin": "olivine", "turmalin": "tourmaline", "bizmut": "bismuth", "opal": "opal", "krokoit": "crocoite",
+          "zümrüt": "emerald", "elmas": "diamond", "zuvanit": "zuvanite"}
 
 
 def picture(im, box, name):

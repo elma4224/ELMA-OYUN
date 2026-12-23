@@ -1,7 +1,7 @@
 class_name GeodeModels
 extends RefCounted
 ## The Blender-made models of the bench (Paket 1): the four geode shells (two
-## halves each), the eight minerals and the flying rock chips. They come in as
+## halves each), the minerals and the flying rock chips. They come in as
 ## .glb files with baked, embedded PBR textures (tools/blender/build_*.py),
 ## loaded through GlbModels (approved specular and anisotropic filtering set,
 ## textures untouched). This helper reads the shell geometry the bench uses for
@@ -142,13 +142,17 @@ static func rim_points(outer: TriangleMesh, radius: float, count := 36) -> Packe
 	return pts
 
 
+## The mesh of a mineral, or of its broken twin (`model`: Minerals.model_of).
+static func mineral_mesh(model: StringName) -> Mesh:
+	return meshes(MINERAL_PATH % String(model).trim_suffix(Minerals.BROKEN)).get(String(model))
+
+
 ## A mineral model as a MeshInstance3D named "Stone", about `size` metres in
 ## radius, its base at y = 0.
-static func mineral_stone(id: StringName, size: float) -> MeshInstance3D:
+static func mineral_stone(model: StringName, size: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = "Stone"
-	var m := meshes(MINERAL_PATH % id)
-	mi.mesh = m.get(String(id), m.values()[0] if not m.is_empty() else null)
+	mi.mesh = mineral_mesh(model)
 	mi.scale = Vector3.ONE * (size / MINERAL_R0)
 	return mi
 

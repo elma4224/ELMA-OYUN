@@ -48,6 +48,7 @@ var first := PackedFloat32Array()        # how high the rock stood before diggin
 var top := PackedFloat32Array()          # top of the crystal over each cell, FAR beside it
 var low := PackedFloat32Array()          # and its underside
 var ground := PackedFloat32Array()       # the shell's hollow
+var grip := 1.0                          # how tightly the rock holds this crystal (Minerals): close to it the edge bites that much less
 var goal := 0.0                          # dug down to here, the rock no longer holds the crystal
 var revealed := 0                        # cells of the crystal that are bare
 var footprint := 0                       # cells it has in all
@@ -59,6 +60,7 @@ var _hidden_tex: ImageTexture
 var _dirty := false
 var _ring := PackedInt32Array()          # cells close round the crystal
 var _ring_sector := PackedInt32Array()
+var _held := PackedByteArray()           # 1: rock close to the crystal, or over it
 var _sector_free := PackedFloat32Array()
 var _free := 0.0
 var _free_old := true
@@ -176,10 +178,26 @@ func _blurred(src: PackedFloat32Array, r: int, flat: float) -> PackedFloat32Arra
 	return a
 
 
+## The crystal broke: `stone` is what is left of it in the same place.
+func reshape(stone: PackedVector3Array) -> void:
+	var maps := raster(stone, side)
+	top = maps[0]
+	low = maps[1]
+	var deep := goal
+	_find_ring(stone)
+	goal = deep
+	_free_old = true
+	_hidden_tex.update(Image.create_from_data(N, N, false, Image.FORMAT_RF, top.to_byte_array()))
+	_dirty = true
+	flush()
+
+
 ## The cells round the crystal that hold it, and how deep they must go.
 func _find_ring(stone: PackedVector3Array) -> void:
 	_ring = PackedInt32Array()
 	_ring_sector = PackedInt32Array()
+	_held = PackedByteArray()
+	_held.resize(N * N)
 	if stone.is_empty():
 		return
 	var lo := INF
@@ -203,6 +221,7 @@ func _find_ring(stone: PackedVector3Array) -> void:
 				for di in range(maxi(-w, -i), mini(w, N - 1 - i) + 1):
 					near[(j + dj) * N + i + di] = 1
 	for k in N * N:
+		_held[k] = 1 if near[k] == 1 or top[k] > FAR else 0
 		if near[k] == 1 and top[k] <= FAR and ground[k] < goal + 0.004:
 			_ring.append(k)
 			var a := atan2(float(k / N) - N * 0.5, float(k % N) - N * 0.5)
@@ -341,6 +360,7 @@ func _pass(c: Vector2, dir: Vector2, ds: float, half: float, bite: float, sheet:
 	var n := 0
 	var bare := 0
 	var mid := 0
+	var tight := 0
 	var cells := PackedInt32Array()
 	var across := PackedFloat32Array()
 	for j in range(j0, j1 + 1):
@@ -365,6 +385,7 @@ func _pass(c: Vector2, dir: Vector2, ds: float, half: float, bite: float, sheet:
 				else:
 					sum += h
 					n += 1
+					tight += _held[k]
 			if not (gem > FAR and h <= gem):
 				cells.append(k)
 				across.append(off)
@@ -374,10 +395,12 @@ func _pass(c: Vector2, dir: Vector2, ds: float, half: float, bite: float, sheet:
 	if n == 0:
 		return
 	var face := sum / n
+	var hold := lerpf(1.0, grip, float(tight) / n)
+	bite /= hold
 	_blade = lerpf(_blade, face - bite, clampf(ds / 0.0022, 0.0, 1.0))
 	if sheet > 0.0:                          # slate: down to the next sheet
 		_blade = (floorf((face - 0.0006) / sheet)) * sheet
-	var most := bite * 2.6
+	var most := bite * 2.6 if sheet <= 0.0 else (sheet + 0.0004) / hold
 	var ripple := bite * 0.10
 	var taken := 0.0
 	for q in cells.size():

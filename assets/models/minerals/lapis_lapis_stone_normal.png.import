@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://df6wpyaxtddhf"
 path.s3tc="res://.godot/imported/lapis_lapis_stone_normal.png-02841c1c8a62b6735a9faa5c237c9ed9.s3tc.ctex"
-path.etc2="res://.godot/imported/lapis_lapis_stone_normal.png-02841c1c8a62b6735a9faa5c237c9ed9.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/lapis_lapis_stone_normal.png"
-dest_files=["res://.godot/imported/lapis_lapis_stone_normal.png-02841c1c8a62b6735a9faa5c237c9ed9.s3tc.ctex", "res://.godot/imported/lapis_lapis_stone_normal.png-02841c1c8a62b6735a9faa5c237c9ed9.etc2.ctex"]
+dest_files=["res://.godot/imported/lapis_lapis_stone_normal.png-02841c1c8a62b6735a9faa5c237c9ed9.s3tc.ctex"]
 
 [params]
 

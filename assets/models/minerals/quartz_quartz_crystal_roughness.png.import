@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7ja354cdtwbi"
 path.bptc="res://.godot/imported/quartz_quartz_crystal_roughness.png-4911ec42e81cb8b110da75db5886f93c.bptc.ctex"
-path.astc="res://.godot/imported/quartz_quartz_crystal_roughness.png-4911ec42e81cb8b110da75db5886f93c.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/quartz_quartz_crystal_roughness.png"
-dest_files=["res://.godot/imported/quartz_quartz_crystal_roughness.png-4911ec42e81cb8b110da75db5886f93c.bptc.ctex", "res://.godot/imported/quartz_quartz_crystal_roughness.png-4911ec42e81cb8b110da75db5886f93c.astc.ctex"]
+dest_files=["res://.godot/imported/quartz_quartz_crystal_roughness.png-4911ec42e81cb8b110da75db5886f93c.bptc.ctex"]
 
 [params]
 

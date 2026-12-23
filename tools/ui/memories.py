@@ -724,7 +724,7 @@ def traveller(s, at, face, look=0.0, sit=False):
 def gem(s, at, shell, mineral, k, turn=0.0, tilt=12.0, inks=("rock", "sand", "key"), glow=("gem", "gemlight")):
     """A cracked stone of the workshop, its crystal showing."""
     s.prop("geodes/%s.glb" % shell, "LowerHalf", at, (tilt, 0, turn), k, inks, axis=(0.2, 0.1, 1.0))
-    s.prop("minerals/%s.glb" % mineral, None, at, (tilt, 0, turn), k, glow, axis=(0.5, 0.2, 1.0))
+    s.prop("minerals/%s.glb" % mineral, None if mineral == "memory_crystal" else mineral, at, (tilt, 0, turn), k, glow, axis=(0.5, 0.2, 1.0))
 
 
 def ring_gate(s, c, r, light, stone="gate", glow="glow", depth=2.2, open_to=None):

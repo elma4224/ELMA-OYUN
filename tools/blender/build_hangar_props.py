@@ -597,14 +597,14 @@ def kiosk_screen(d, w, h, im):
     for i in range(4):                                                           # how well the far end is heard
         x = w * (0.895 + i * 0.014)
         d.rounded_rectangle((x, h * (0.128 - i * 0.014), x + w * 0.008, h * 0.148), radius=int(w * 0.002), fill=CYAN if i < 3 else "#5d6b7b")
-    # the first six stones and what one of them brings (Economy.PRICE)
-    names = [("kuvars", "Beyaz kuvars", 6), ("ametist", "Ametist", 11), ("sitrin", "Sitrin", 14), ("pembe kuvars", "Pembe kuvars", 14), ("turkuaz", "Turkuaz", 20), ("malahit", "Malahit", 26)]
+    # six stones and what one of them brings (Economy.PRICE)
+    names = [("kuvars", "Beyaz kuvars", 6), ("ametist", "Ametist", 11), ("turkuaz", "Turkuaz", 22), ("malahit", "Malahit", 28), ("lapis", "Lapis lazuli", 40), ("yakut", "Ham yakut", 78)]
     for i, (key, name, price) in enumerate(names):
         y = h * (0.225 + i * 0.12)
         d.rounded_rectangle((w * 0.03, y, w * 0.47, y + h * 0.1), radius=int(h * 0.02), fill="#364151")
         K.stone(im, (w * 0.04, y + h * 0.008, w * 0.105, y + h * 0.092), key)
         K.text_fit(d, (w * 0.12, y + h * 0.016, w * 0.36, y + h * 0.086), name, "BarlowCondensed-SemiBold", "#dfe3e6", "lm", like=[n[1] for n in names])
-        K.text_fit(d, (w * 0.39, y + h * 0.018, w * 0.455, y + h * 0.082), str(price), "BarlowCondensed-Bold", YELLOW, like=["26"])
+        K.text_fit(d, (w * 0.39, y + h * 0.018, w * 0.455, y + h * 0.082), str(price), "BarlowCondensed-Bold", YELLOW, like=["78"])
     x0, y0, x1, y1 = w * 0.51, h * 0.225, w * 0.97, h * 0.62
     d.rounded_rectangle((x0, y0, x1, y1), radius=int(h * 0.02), fill="#364151")
     for i in range(1, 4):
@@ -1673,19 +1673,35 @@ def poster(art, w=0.6, h=0.84, cy=1.62):
     return fn
 
 
+# the shells of GeodeBench.SHELLS by one letter: what the poster calls them, and their colour
+POSTER_SHELLS = [("g", "gri", "#8d908f"), ("k", "kumtaşı", "#c98a52"), ("a", "arduvaz", "#4f6285"), ("d", "demirli", "#7a4a4d"), ("b", "buzlu", "#8fbac8")]
+
+
 def poster_crystals(d, w, h, im):
-    """'Bu taşı tanı': the eight stones as the catalogue prints them."""
+    """'Bu taşı tanı': the twenty stones as the catalogue prints them, cheap to
+    dear, with a dot for every shell they are found in (GeodeBench.SHELLS)."""
     d.rectangle((0, 0, w, h), fill="#e6dcc6")
-    d.rectangle((0, 0, w, h * 0.12), fill="#33425c")
-    K.text_fit(d, (w * 0.08, h * 0.022, w * 0.92, h * 0.098), "BU TAŞI TANI", "BarlowCondensed-Bold", "#e6dcc6")
-    known = [("kuvars", "BEYAZ KUVARS", "ince uzun, soluk"), ("ametist", "AMETİST", "sivri uçlu, mor"), ("sitrin", "SİTRİN", "kalın, bal rengi"), ("pembe kuvars", "PEMBE KUVARS", "iri parça, pembe"),
-             ("turkuaz", "TURKUAZ", "ağ gibi damarlı"), ("malahit", "MALAHİT", "boğum boğum, yeşil"), ("lapis", "LAPİS LAZULİ", "altın benekli"), ("yakut", "HAM YAKUT", "altı köşe, kızıl")]
-    for i, (key, name, how) in enumerate(known):
-        cx, y = w * (0.265 + 0.47 * (i % 2)), h * (0.137 + 0.214 * (i // 2))
-        d.ellipse((cx - w * 0.155, y + h * 0.012, cx + w * 0.155, y + h * 0.118), fill="#d6c8ab")
-        K.stone(im, (cx - w * 0.14, y, cx + w * 0.14, y + h * 0.114), key)
-        K.text_fit(d, (cx - w * 0.21, y + h * 0.126, cx + w * 0.21, y + h * 0.158), name, "BarlowCondensed-Bold", INK, like=[k[1] for k in known])
-        K.text_fit(d, (cx - w * 0.21, y + h * 0.166, cx + w * 0.21, y + h * 0.192), how, "Barlow-Medium", "#53617a", like=[k[2] for k in known])
+    d.rectangle((0, 0, w, h * 0.105), fill="#33425c")
+    K.text_fit(d, (w * 0.08, h * 0.018, w * 0.92, h * 0.087), "BU TAŞI TANI", "BarlowCondensed-Bold", "#e6dcc6")
+    known = [("kuvars", "BEYAZ KUVARS", "gb"), ("akik", "AKİK", "gk"), ("pirit", "PİRİT", "ad"), ("ametist", "AMETİST", "ga"),
+             ("sitrin", "SİTRİN", "gk"), ("pembe kuvars", "PEMBE KUVARS", "gk"), ("selenit", "SELENİT", "kb"), ("florit", "FLORİT", "ga"),
+             ("turkuaz", "TURKUAZ", "kb"), ("malahit", "MALAHİT", "ad"), ("olivin", "OLİVİN", "d"), ("lapis", "LAPİS LAZULİ", "ab"),
+             ("turmalin", "TURMALİN", "b"), ("bizmut", "BİZMUT", "d"), ("opal", "OPAL", "kb"), ("yakut", "HAM YAKUT", "d"),
+             ("krokoit", "KROKOİT", "d"), ("zümrüt", "ZÜMRÜT", "a"), ("elmas", "ELMAS", "d"), ("zuvanit", "ZUVANİT", "b")]
+    ink = {code: colour for code, _name, colour in POSTER_SHELLS}
+    for i, (key, name, shells) in enumerate(known):
+        cx, y = w * (0.1475 + 0.235 * (i % 4)), h * (0.122 + 0.162 * (i // 4))
+        d.ellipse((cx - w * 0.092, y + h * 0.018, cx + w * 0.092, y + h * 0.092), fill="#d6c8ab")
+        K.stone(im, (cx - w * 0.088, y, cx + w * 0.088, y + h * 0.092), key)
+        K.text_fit(d, (cx - w * 0.111, y + h * 0.098, cx + w * 0.111, y + h * 0.123), name, "BarlowCondensed-Bold", INK, like=[k[1] for k in known])
+        for j, s in enumerate(shells):
+            x, r = cx + w * 0.026 * (j - (len(shells) - 1) / 2), w * 0.0092
+            d.ellipse((x - r, y + h * 0.137 - r, x + r, y + h * 0.137 + r), fill=ink[s])
+    d.line((w * 0.05, h * 0.939, w * 0.95, h * 0.939), fill="#b9ab8b", width=int(h * 0.0025))
+    for j, (_code, name, colour) in enumerate(POSTER_SHELLS):
+        x, y, r = w * (0.062 + 0.186 * j), h * 0.967, w * 0.0115
+        d.ellipse((x - r, y - r, x + r, y + r), fill=colour)
+        K.text_fit(d, (x + w * 0.022, y - h * 0.015, x + w * 0.165, y + h * 0.015), name, "Barlow-Medium", "#46536b", "lm", like=[s[1] for s in POSTER_SHELLS])
 
 
 def poster_ship(d, w, h, im):

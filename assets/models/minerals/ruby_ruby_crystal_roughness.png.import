@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b5faho3etpylk"
 path.bptc="res://.godot/imported/ruby_ruby_crystal_roughness.png-cf32255aa74d57518a47bbe4a6727fd8.bptc.ctex"
-path.astc="res://.godot/imported/ruby_ruby_crystal_roughness.png-cf32255aa74d57518a47bbe4a6727fd8.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/ruby_ruby_crystal_roughness.png"
-dest_files=["res://.godot/imported/ruby_ruby_crystal_roughness.png-cf32255aa74d57518a47bbe4a6727fd8.bptc.ctex", "res://.godot/imported/ruby_ruby_crystal_roughness.png-cf32255aa74d57518a47bbe4a6727fd8.astc.ctex"]
+dest_files=["res://.godot/imported/ruby_ruby_crystal_roughness.png-cf32255aa74d57518a47bbe4a6727fd8.bptc.ctex"]
 
 [params]
 

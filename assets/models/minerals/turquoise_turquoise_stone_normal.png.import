@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://wqvv7keh52j6"
 path.s3tc="res://.godot/imported/turquoise_turquoise_stone_normal.png-58d9d269a2cc5826deb66da3becc6429.s3tc.ctex"
-path.etc2="res://.godot/imported/turquoise_turquoise_stone_normal.png-58d9d269a2cc5826deb66da3becc6429.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/turquoise_turquoise_stone_normal.png"
-dest_files=["res://.godot/imported/turquoise_turquoise_stone_normal.png-58d9d269a2cc5826deb66da3becc6429.s3tc.ctex", "res://.godot/imported/turquoise_turquoise_stone_normal.png-58d9d269a2cc5826deb66da3becc6429.etc2.ctex"]
+dest_files=["res://.godot/imported/turquoise_turquoise_stone_normal.png-58d9d269a2cc5826deb66da3becc6429.s3tc.ctex"]
 
 [params]
 

@@ -5,7 +5,10 @@ extends RefCounted
 ## it dear again.
 
 const PRICE := {
-	&"quartz": 6, &"amethyst": 11, &"citrine": 14, &"rose_quartz": 14, &"turquoise": 20, &"malachite": 26, &"lapis": 38, &"ruby": 70,
+	&"quartz": 6, &"agate": 9, &"pyrite": 10, &"amethyst": 11, &"citrine": 14, &"rose_quartz": 14,
+	&"selenite": 17, &"fluorite": 19, &"turquoise": 22, &"malachite": 28, &"olivine": 32,
+	&"lapis": 40, &"tourmaline": 48, &"bismuth": 52, &"opal": 62,
+	&"ruby": 78, &"crocoite": 86, &"emerald": 104, &"diamond": 160, &"zuvanite": 240,
 }
 const QUALITY_MULT := {"kusursuz": 1.2, "temiz": 1.0, "catlak": 0.75, "kirik": 0.25}
 const QUALITY_NAME := {"kusursuz": "Kusursuz", "temiz": "Temiz", "catlak": "Çatlak", "kirik": "Kırık"}

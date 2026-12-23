@@ -70,7 +70,7 @@ func values() -> Array:
 		return ["", page, over]
 	var d := state.drones[index]
 	return [ceili(float(d["cell"]) * 100.0), d["fault"], (d["parts"] as Array).duplicate(), d["auto"], state.drone_away(index), (d["missing"] as Array).size(), index == 0 and state.drone_out, way, page, snappedf(amount, 0.01), over,
-		snappedf(_trip(), 0.02), state.bin_room() <= 0]
+		snappedf(_trip(), 0.02), state.bin_room() <= 0, state.auto_room() <= 0]
 
 
 ## How far the next stone of a drone that flies on its own has come: 0 .. 1.
@@ -95,7 +95,7 @@ func status() -> Array:
 	if state.drone_away(index):
 		return ["Dışarıda taş arıyor", WARM]
 	if d["auto"]:
-		return ["Cevher kutusu dolu" if state.bin_room() <= 0 else "Otopilot açık", TEXT]
+		return ["Cevher kutusu dolu" if state.bin_room() <= 0 else ("Kalan yer senin" if state.auto_room() <= 0 else "Otopilot açık"), TEXT]
 	return ["Uçuşa hazır" if float(d["cell"]) >= 0.3 else "Şarj oluyor", TEXT]
 
 

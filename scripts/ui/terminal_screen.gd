@@ -9,7 +9,7 @@ var _money: HBoxContainer
 var _page: VBoxContainer
 var _slip: VBoxContainer
 var _rows := {}                        # group key -> [count label, how many, minus, plus, how many are spoken for]
-var _spoken := {}                      # stone id -> "order" or "card" (GameState.spoken_for)
+var _spoken := {}                      # stone id -> "order", "card" or "list" (GameState.spoken_for)
 
 
 func setup(p_state: GameState, first := "sell") -> void:
@@ -21,7 +21,7 @@ func setup(p_state: GameState, first := "sell") -> void:
 	_page = UiKit.column(12)
 	_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(_page)
-	make_tabs([["sell", "Taş sat"], ["orders", "Siparişler"], ["tools", "Aletler"], ["parts", "Dron parçaları"]], show_page)
+	make_tabs([["sell", "Taş sat"], ["orders", "Siparişler"], ["list", "Liste"], ["tools", "Aletler"], ["parts", "Dron parçaları"]], show_page)
 	pick_tab(first)
 	show_page(first)
 
@@ -39,6 +39,8 @@ func show_page(id: String) -> void:
 			_sell_page()
 		"orders":
 			_orders_page()
+		"list":
+			_list_page()
 		"tools":
 			_tools_page()
 		"parts":
@@ -105,22 +107,24 @@ func _sell_row(key: String, stones: Array) -> Control:
 	var info := Minerals.info(m)
 	var row := UiKit.row(14)
 	row.custom_minimum_size.y = 62
-	row.add_child(UiKit.picture("min_" + String(m), 56))
+	row.add_child(UiKit.picture("min_" + String(Minerals.model_of(m, s["quality"])), 56))
 	var words: Array[String] = [Economy.QUALITY_NAME[s["quality"]]]
 	if s["polished"]:
 		words.append("parlatılmış")
 	var name_row := UiKit.row(8, [UiKit.text(info["tr"], 22, UiKit.INK, UiKit.STRONG)])
-	var why := {"order": 0, "card": 0}
+	var why := {"order": 0, "card": 0, "list": 0}
 	for x: Dictionary in stones:
 		if _spoken.has(x["id"]):
 			why[_spoken[x["id"]]] += 1
-	var kept: int = why["order"] + why["card"]
+	var kept: int = why["order"] + why["card"] + why["list"]
 	if kept > 0:
 		var uses: Array[String] = []
 		if why["order"] > 0:
 			uses.append("%d sipariş için" % why["order"])
 		if why["card"] > 0:
 			uses.append("%d araştırma için" % why["card"])
+		if why["list"] > 0:
+			uses.append("%d liste için" % why["list"])
 		var note := UiKit.row(4, [UiKit.mark("pin", 17, UiKit.ORANGE), UiKit.text(str(kept), 16, UiKit.ORANGE), UiKit.text("ayrıldı", 16, UiKit.ORANGE)])
 		note.tooltip_text = ", ".join(uses)
 		note.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -205,7 +209,7 @@ func _show_slip() -> void:
 	if ids.is_empty():
 		(sc[1] as VBoxContainer).add_child(UiKit.para("Soldan taş ekle. Shift ile beşer beşer.", 18, UiKit.INK_SOFT))
 	if not _spoken.is_empty() and ids.all(func(i: int) -> bool: return not _spoken.has(i)):
-		(sc[1] as VBoxContainer).add_child(UiKit.para("%d taş sipariş ya da araştırma için ayrıldı. “Hepsi” onları eklemez." % _spoken.size(), 16, UiKit.INK_SOFT))
+		(sc[1] as VBoxContainer).add_child(UiKit.para("%d taş ayrıldı: sipariş, araştırma ya da liste bekliyor. “Hepsi” onları eklemez." % _spoken.size(), 16, UiKit.INK_SOFT))
 	var row2 := UiKit.row(4, [UiKit.button("Hepsi", _add_all, "quiet"), UiKit.gap(), UiKit.button("Boşalt", _clear_basket, "quiet")])
 	_slip.add_child(row2)
 	_slip.add_child(UiKit.rule())
@@ -216,7 +220,7 @@ func _show_slip() -> void:
 	_slip.add_child(b)
 
 
-## Everything but what an order or a research card waits for.
+## Everything but what an order, a research card or the list waits for.
 func _add_all() -> void:
 	for k in _rows:
 		basket[k] = maxi(int(basket.get(k, 0)), int(_rows[k][1]) - int(_rows[k][4]))
@@ -307,6 +311,105 @@ func _deliver(o: Dictionary) -> void:
 func _drop(o: Dictionary) -> void:
 	state.drop_order(int(o["id"]))
 	show_page("orders")
+
+
+# --- the long list ----------------------------------------------------------------------
+
+## Who left it and what a full crate brings on the left, the stones on the right.
+func _list_page() -> void:
+	var l := state.guest_list
+	if l.is_empty():
+		_page.add_child(UiKit.empty_note("Şu an liste yok", "Konuklar bazen giderken uzun bir liste bırakır. Hepsini bulana iyi para verirler, bir de hediye."))
+		return
+	var h := UiKit.row(20)
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_page.add_child(h)
+	var who := VisitData.who(l["who"])
+	var sc := UiKit.scroller(9)
+	var v: VBoxContainer = sc[1]
+	var names := UiKit.column(-3, [UiKit.heading(who["name"], 29, UiKit.SPEAKER[l["who"]]), UiKit.text(String(who["name"]).to_lower(), 21, UiKit.INK_SOFT, UiKit.ZUVA)])
+	names.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(UiKit.row(14, [UiKit.photo(UiKit.pic("who_" + String(l["who"])), 84, 18.0, 0.075), UiKit.grow(names)]))
+	v.add_child(UiKit.hand("“%s”" % l["note"], 21))
+	v.add_child(UiKit.rule())
+	v.add_child(UiKit.row(6, [UiKit.mark("clock", 19, UiKit.INK_SOFT), UiKit.grow(UiKit.text("Kalan süre", 19)), UiKit.text(UiKit.time_text(float(l["until"]) - state.play_time), 19, UiKit.INK, UiKit.STRONG)]))
+	v.add_child(UiKit.row(6, [UiKit.grow(UiKit.text("Tamamı", 19)), UiKit.money(int(l["pay"]), 24)]))
+	if l["gift"] != "":
+		v.add_child(UiKit.row(6, [UiKit.grow(UiKit.text("Yanında", 19)), UiKit.text("bir hediye", 19, UiKit.PURPLE, UiKit.STRONG)]))
+	v.add_child(UiKit.seam())
+	v.add_child(UiKit.para("Yetişmezse sandıktakilerin parasını alırsın.", 17, UiKit.INK_SOFT))
+	var ready := state.ready_for_list()
+	var all := UiKit.button("Elimdekileri koy", _fill_crate)
+	all.name = "Fill"
+	all.disabled = ready < 1
+	var left := UiKit.column(10, [sc[0], all])
+	var card := UiKit.boxed(UiKit.card_box(Vector2(20, 16)), left)
+	card.custom_minimum_size.x = 330
+	h.add_child(card)
+	var lines := UiKit.scroller(2)
+	for i in (l["lines"] as Array).size():
+		if i > 0:
+			(lines[1] as VBoxContainer).add_child(UiKit.seam())
+		(lines[1] as VBoxContainer).add_child(_list_line(i, l["lines"][i]))
+	h.add_child(UiKit.grow(lines[0]))
+
+
+func _list_line(i: int, line: Dictionary) -> Control:
+	var m := StringName(line["mineral"])
+	var full := GuestList.full(line)
+	var row := UiKit.row(14)
+	row.custom_minimum_size.y = 70
+	row.add_child(UiKit.picture("min_" + String(m), 60))
+	var wish := UiKit.row(8, [UiKit.text(Minerals.info(m)["tr"], 22, UiKit.INK, UiKit.STRONG)])
+	if line["quality"] == "temiz":
+		wish.add_child(UiKit.text("çatlaksız", 17, UiKit.INK_SOFT))
+	var fit := state.stones_for_line(i)
+	var here := "tamam" if full else ("elinde yok" if fit.is_empty() else "elinde %d" % fit.size())
+	var names := UiKit.column(-1, [wish, UiKit.text(here, 17, UiKit.GREEN if full else (UiKit.INK_SOFT if fit.is_empty() else UiKit.ORANGE))])
+	names.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(UiKit.grow(names))
+	row.add_child(_pips(int(line["have"]), int(line["count"])))
+	if full:
+		var done := UiKit.row(0, [UiKit.gap(), UiKit.mark("check", 26, UiKit.GREEN), UiKit.gap()])
+		done.custom_minimum_size.x = 86
+		row.add_child(done)
+	else:
+		var b := UiKit.button("Koy", func() -> void: _put(i), "frame")
+		b.disabled = fit.is_empty()
+		b.custom_minimum_size.x = 86
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		UiKit.tighten(b, Vector2(12, 4))
+		row.add_child(b)
+	return row
+
+
+## One round for every stone a line asks for, filled when it lies in the crate.
+func _pips(have: int, count: int) -> Control:
+	var c := Control.new()
+	var r := 11.0
+	c.custom_minimum_size = Vector2(count * 30.0, 26)
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c.tooltip_text = "Sandıkta %d, istenen %d" % [have, count]
+	c.draw.connect(func() -> void:
+		for i in count:
+			var at := Vector2(15.0 + i * 30.0, c.size.y / 2.0)
+			if i < have:
+				c.draw_circle(at, r, UiKit.ORANGE_FULL, true, -1.0, true)
+			else:
+				c.draw_circle(at, r - 1.0, UiKit.SEAM, false, 2.0, true))
+	return c
+
+
+func _put(i: int) -> void:
+	if state.put_in_crate(i):
+		UiSounds.play("stamp" if state.guest_list.is_empty() else "pebble")
+	show_page("list")
+
+
+func _fill_crate() -> void:
+	if state.fill_crate() > 0:
+		UiSounds.play("stamp" if state.guest_list.is_empty() else "pebble")
+	show_page("list")
 
 
 # --- tools -------------------------------------------------------------------------------

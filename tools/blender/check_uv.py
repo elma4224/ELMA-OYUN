@@ -21,7 +21,8 @@ ALLOWED = 300               # crumbs of thin coils, nobody can see them
 KNOWN = {"zub.glb": 7500, "zib.glb": 900,      # skin under the collar, the hollow of the arm: covered by cloth
          "props_left.glb": 700,                # the hose on its reel: where one turn is pressed into the next
          "head_asya.glb": 700, "head_deniz.glb": 1600,      # folds of hair, the inside of the lips: the same colour on both
-         "hull_rooms.glb": 400}
+         "hull_rooms.glb": 400,
+         "bismuth.glb": 500}                   # the thin edges of its steps: the same colours on both
 TWINS = ("suit.glb",)       # the left arm and leg wear the paint of the right ones on purpose
 TYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
@@ -57,6 +58,8 @@ def read(path):
 def shared(path):
     """(path, shared texels, the worst pairs of meshes)"""
     parts, total, pairs = read(path), 0, {}
+    names = {p[1] for p in parts}
+    parts = [p for p in parts if not (p[1].endswith("_broken") and p[1][:-7] in names)]      # a cracked crystal wears the paint of the whole one on purpose
     if os.path.basename(path) in TWINS:                        # one of two faces with the very same place
         for i, (m, name, tris) in enumerate(parts):
             key = np.round(tris * 65536).astype(np.int64)

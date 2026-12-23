@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://5l2brhdsh1rj"
 path.bptc="res://.godot/imported/amethyst_amethyst_host_roughness.png-df26e2b4dc9c911de403395c94fb8026.bptc.ctex"
-path.astc="res://.godot/imported/amethyst_amethyst_host_roughness.png-df26e2b4dc9c911de403395c94fb8026.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/amethyst_amethyst_host_roughness.png"
-dest_files=["res://.godot/imported/amethyst_amethyst_host_roughness.png-df26e2b4dc9c911de403395c94fb8026.bptc.ctex", "res://.godot/imported/amethyst_amethyst_host_roughness.png-df26e2b4dc9c911de403395c94fb8026.astc.ctex"]
+dest_files=["res://.godot/imported/amethyst_amethyst_host_roughness.png-df26e2b4dc9c911de403395c94fb8026.bptc.ctex"]
 
 [params]
 

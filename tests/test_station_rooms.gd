@@ -171,7 +171,7 @@ func test_racks_and_cases_show_the_stored_stones() -> bool:
 	for mi: MultiMeshInstance3D in depo.get_node("Shown_shelf").get_children():
 		var kind := String(mi.name).rstrip("0123456789")
 		looks[kind] = int(looks.get(kind, 0)) + 1
-	ok = _check(looks == {"quartz": 2, "ruby": 2, "lapis": 1} and _count(depo.get_node("Shown_shelf")) == 30, "worn stones should have a look of their own: %s" % [looks]) and ok
+	ok = _check(looks == {"quartz": 2, "ruby": 1, "ruby_broken": 1, "lapis": 1} and _count(depo.get_node("Shown_shelf")) == 30, "worn stones should have a look of their own: %s" % [looks]) and ok
 	# every stone lies inside the shelf's room
 	for i in GameState.SHELF_SIZE:
 		var p := StationRooms.rack_spot(depo, i)

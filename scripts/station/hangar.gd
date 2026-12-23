@@ -57,7 +57,7 @@ const VENTS := [Vector2i(2, 1), Vector2i(7, 1), Vector2i(1, 4), Vector2i(8, 6)]
 ## Gantry crane
 const RAIL_X := 3.6
 const BRIDGE_Z := 4.6
-const TROLLEY_X := -2.6
+const TROLLEY_X := 2.7
 
 ## Collision faces stand this far in from the visible faces (ribs, frames,
 ## the door console never touch the body).

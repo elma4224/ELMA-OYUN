@@ -41,13 +41,23 @@ func test_shell_guide_names() -> bool:
 	return ok
 
 
+## Every stone is on the poster, with a dot for each shell it is found in.
 func test_poster_shows_every_stone() -> bool:
-	var text := _source("build_hangar_props")
+	var shells := {"g": "standart_gri", "k": "kumtasi_kehribar", "a": "arduvaz_mavi", "d": "demir_murdum", "b": "buz_kabuk"}
+	var printed := {}
+	for m in _find("build_hangar_props", "\\(\"[^\"]+\", \"([A-ZÇĞİÖŞÜ ]+)\", \"([gkadb]+)\"\\)"):
+		printed[m.get_string(1)] = m.get_string(2)
+	var ok := printed.size() == Economy.PRICE.size()
 	for id: StringName in Economy.PRICE:
-		if not text.contains("\"%s\", \"" % _upper(Minerals.info(id)["tr"])):
-			printerr("the stone poster does not know ", Minerals.info(id)["tr"])
-			return false
-	return true
+		var name := _upper(Minerals.info(id)["tr"])
+		var homes := ""
+		for code: String in shells:
+			if (GeodeBench.SHELLS[shells[code]]["pool"] as Dictionary).has(id):
+				homes += code
+		if printed.get(name, "") != homes:
+			printerr("the stone poster says %s: %s, the game says %s" % [name, printed.get(name, "nothing"), homes])
+			ok = false
+	return ok
 
 
 func test_door_plates() -> bool:

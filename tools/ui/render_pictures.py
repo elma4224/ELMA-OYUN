@@ -26,13 +26,17 @@ TOOLS = "tools/bench_tools.glb"
 FINE = "tools/fine_tools.glb"
 DRONE = "drone/drone_parts.glb"
 STAND = "drone/drone_stand.glb"
+GIFTS = "hangar_props/props_gifts.glb"
 BODY = "drone/drone_body.glb"
 UP = (0.0, 90.0)
 FLAT = {"view": (0.0, 62.0), "roll": 32.0}      # hand tools: seen from above, lying across the picture
 
 PICTURES = {}
-for m in ("quartz", "amethyst", "citrine", "rose_quartz", "turquoise", "malachite", "lapis", "ruby", "memory_crystal"):
-    PICTURES["min_" + m] = {"parts": [("minerals/%s.glb" % m, None, (0, 0, 0))], "view": (28.0, 24.0)}
+PICTURES["min_memory_crystal"] = {"parts": [("minerals/memory_crystal.glb", None, (0, 0, 0))], "view": (28.0, 24.0)}
+for m in ("quartz", "amethyst", "citrine", "rose_quartz", "turquoise", "malachite", "lapis", "ruby", "fluorite", "pyrite",
+        "selenite", "agate", "opal", "emerald", "tourmaline", "bismuth", "olivine", "crocoite", "diamond", "zuvanite"):
+    for twin in (m, m + "_broken"):
+        PICTURES["min_" + twin] = {"parts": [("minerals/%s.glb" % m, twin, (0, 0, 0))], "view": (28.0, 24.0)}
 for s in ("standart_gri", "kumtasi_kehribar", "arduvaz_mavi", "demir_murdum", "buz_kabuk", "ani_tasi"):
     PICTURES["shell_" + s] = {"parts": [("geodes/%s.glb" % s, None, (0, 0, 0))], "view": (20.0, 28.0)}
 PICTURES.update({
@@ -53,6 +57,15 @@ PICTURES.update({
     "tool_scale": {"parts": [(TOOLS, "Scale", (0, 0, 0))], "view": (28.0, 28.0)},
     "tool_polisher": {"parts": [(TOOLS, "Polisher", (0, 0, 0)), (TOOLS, "PolishWheel", (0.15, 0.19, 0.0))], "view": (32.0, 20.0)},
     "tool_vacuum": {"parts": [(TOOLS, "Vacuum", (0, 0, 0))], "view": (30.0, 26.0)},
+    "gift_lantern": {"parts": [(GIFTS, "Lantern", (0, 0, 0)), (GIFTS, "LanternGlow", (0, 0, 0))], "view": (18.0, 12.0)},
+    "gift_scales": {"parts": [(GIFTS, "Scales", (0, 0, 0)), (GIFTS, "ScalesBeam", (0, 0.236, 0.013), (0, 0, 4.3)), (GIFTS, "ScalesPan", (-0.0868, 0.2235, 0.013)), (GIFTS, "ScalesPan", (0.0868, 0.2365, 0.013))], "view": (24.0, 12.0)},
+    "gift_quilt": {"parts": [(GIFTS, "Quilt", (0, 0, 0))], "view": (32.0, 24.0)},
+    "gift_bird": {"parts": [(GIFTS, "Bird", (0, 0, 0)), (GIFTS, "BirdHead", (0, 0.142, 0.044), (0, 24, 0))], "view": (44.0, 14.0)},
+    "gift_bowl": {"parts": [(GIFTS, "Bowl", (0, 0, 0))], "view": (22.0, 32.0)},
+    "gift_doorstone": {"parts": [(GIFTS, "Doorstone", (0, 0, 0)), (GIFTS, "DoorstoneLine", (0, 0, 0))], "view": (26.0, 34.0)},
+    "gift_chime": {"parts": [(GIFTS, "Chime", (0, 0, 0)), (GIFTS, "ChimeA", (-0.056, 0.194, 0)), (GIFTS, "ChimeB", (0, 0.194, 0)), (GIFTS, "ChimeC", (0.056, 0.194, 0))], "view": (22.0, 12.0)},
+    "gift_beads": {"parts": [(GIFTS, "Beads", (0, 0, 0)), (GIFTS, "BeadsString", (0, 0.262, 0))], "view": (14.0, 10.0)},
+    "gift_whistle": {"parts": [(GIFTS, "Whistle", (0, 0, 0)), (GIFTS, "WhistlePipes", (0, 0.094, 0.004))], "view": (20.0, 16.0)},
     "drone_wide_eye": {"parts": [(DRONE, "EyeWide", (0, 0, 0))], "view": (208.0, 12.0)},
     "drone_dust_caps": {"parts": [(DRONE, "JetGuard", (0, 0, 0))], "view": (205.0, 34.0)},
     "drone_big_cage": {"parts": [(DRONE, "CageLong", (0, 0, 0))], "view": (150.0, 26.0)},
@@ -81,7 +94,7 @@ PICTURES.update({
     "dtool_brush": {"parts": [(STAND, "DroneBrush", (0, 0, 0))], "view": (0.0, 0.0), "roll": 38.0},
     "dtool_oil": {"parts": [(STAND, "DroneOil", (0, 0, 0))], "view": (90.0, 8.0), "roll": 0.0},
     "dtool_cloth": {"parts": [(STAND, "DroneCloth", (0, 0, 0))], "view": (24.0, 40.0)},
-    "icon_geode": {"parts": [("geodes/arduvaz_mavi.glb", "LowerHalf", (0, 0, 0)), ("minerals/amethyst.glb", None, (0.002, -0.036, 0.002), (0, 20, 0), 1.62),
+    "icon_geode": {"parts": [("geodes/arduvaz_mavi.glb", "LowerHalf", (0, 0, 0)), ("minerals/amethyst.glb", "amethyst", (0.002, -0.036, 0.002), (0, 20, 0), 1.62),
         ("geodes/arduvaz_mavi.glb", "UpperHalf", (0.016, 0.006, -0.062), (-60, 0, -14))], "view": (-10.0, 31.0)},
 })
 

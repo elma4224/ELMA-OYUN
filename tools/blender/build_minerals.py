@@ -1,4 +1,5 @@
-"""The eight minerals and the flying rock chips of Jeot Kırıcı as .glb files (Paket 1).
+"""The first eight minerals and the flying rock chips of Jeot Kırıcı as .glb files (Paket 1);
+the other twelve are in build_gems.py, which uses the helpers of this file.
 
     bash tools/blender/blender.sh tools/blender/build_minerals.py -- [--out DIR] [--only ID] [--preview DIR]
 
@@ -6,7 +7,8 @@ Every mineral is one whole natural specimen with its own silhouette, built at a
 horizontal radius of about R0 (Godot scales it to `size`), base resting on
 z = 0 with a rounded underside that nestles in the open geode's hollow.
 Crystal clusters carry two materials (glassy crystals, matte host rock), each
-baked to its own 512 px albedo / roughness / normal set.
+baked to its own 512 px albedo / roughness / normal set. Each .glb also holds
+`<id>_broken`: the same specimen after one mistake too many (broken_twin).
 
 Chips: two small bevelled matte rock crumbs in one .glb (`Chip_A`, `Chip_B`)
 with a neutral light albedo that Godot tints per shell.
@@ -22,7 +24,7 @@ import sys
 
 import bpy
 import bmesh
-from mathutils import Matrix, Vector, noise
+from mathutils import Matrix, Vector, geometry, noise
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common as C  # noqa: E402
@@ -475,7 +477,12 @@ def build_specimen(mid: str):
         shade(st, angle)
         nodule_material(st, mid)
         parts = [st]
-    # base at z = 0, centred, widest reach FIT x R0
+    seat(parts)
+    return parts
+
+
+def seat(parts) -> None:
+    """Base at z = 0, widest reach FIT x R0."""
     lo = min(C.world_bounds(p)[0].z for p in parts)
     reach = max(math.hypot(v.co.x, v.co.y) for p in parts for v in p.data.vertices)
     k = FIT * R0 / reach
@@ -483,7 +490,6 @@ def build_specimen(mid: str):
         for v in p.data.vertices:
             v.co = Vector((v.co.x * k, v.co.y * k, (v.co.z - lo) * k))
         p.data.update()
-    return parts
 
 
 def strip_attributes(obj) -> None:
@@ -494,12 +500,17 @@ def strip_attributes(obj) -> None:
 
 def build_mineral(mid: str, out_dir: str, preview_dir: str | None) -> dict:
     C.clear_scene()
-    parts = build_specimen(mid)
+    return bake_mineral(mid, build_specimen(mid), out_dir, TEX, preview_dir)
+
+
+def bake_mineral(mid: str, parts, out_dir: str, size: int, preview_dir: str | None = None) -> dict:
+    """Bakes the parts of a specimen, joins them, adds the broken twin, writes <mid>.glb."""
     info = {"mineral": mid, "parts": {}}
     for p in parts:
-        C.unwrap_non_overlapping_uv(p, size=TEX)
         crystal = p.name.endswith("_crystal")      # glassy faces: lighter, cleaner AO
-        C.bake_pbr(p, size=TEX, ao_strength=0.25 if crystal else 0.45, ao_samples=96 if crystal else 48,
+        tex = size if crystal or len(parts) == 1 or size == TEX else size // 2
+        C.unwrap_non_overlapping_uv(p, size=tex)
+        C.bake_pbr(p, size=tex, ao_strength=0.25 if crystal else 0.45, ao_samples=96 if crystal else 48,
                    ao_distance=0.006 if crystal else 0.01)
         info["parts"][p.name] = {"tris": tri_count(p), "rough_mean": p.data.materials[0].get("jk_rough_mean")}
         strip_attributes(p)
@@ -513,14 +524,199 @@ def build_mineral(mid: str, out_dir: str, preview_dir: str | None) -> dict:
     obj = bpy.context.view_layer.objects.active
     obj.name = mid
     info["tris"] = tri_count(obj)
-    info["texture"] = TEX
+    info["texture"] = size
+    twin = broken_twin(obj, mid)
+    info["broken"] = tri_count(twin)
     path = os.path.join(out_dir, f"{mid}.glb")
-    C.export_glb(path, [obj])
+    C.export_glb(path, [obj, twin])
     info["bytes"] = os.path.getsize(path)
     if preview_dir:
         os.makedirs(preview_dir, exist_ok=True)
-        C.render_preview(os.path.join(preview_dir, f"{mid}.png"), [obj], size=320, samples=24)
+        twin.location.x = 0.09
+        C.render_preview(os.path.join(preview_dir, f"{mid}.png"), [obj, twin], size=420, samples=24)
     return info
+
+
+# --- broken ----------------------------------------------------------------------------------
+
+def _islands(bm):
+    left = set(bm.verts)
+    while left:
+        stack = [left.pop()]
+        part = [stack[0]]
+        while stack:
+            for e in stack.pop().link_edges:
+                for v in e.verts:
+                    if v in left:
+                        left.remove(v)
+                        stack.append(v)
+                        part.append(v)
+        yield part
+
+
+def _spread(part):
+    """(middle, reach, thickness) of some vertices."""
+    import numpy as np
+    pts = np.array([v.co[:] for v in part])
+    mid = pts.mean(0)
+    _u, _s, axes = np.linalg.svd(pts - mid, full_matrices=False)
+    along = (pts - mid) @ axes.T
+    return Vector(mid), float(np.linalg.norm(pts - mid, axis=1).max()), float(np.ptp(along[:, 2]))
+
+
+def _crystals(bm):
+    """The islands of the mesh, each with the thin growth steps that lie on it:
+    [[vertices, vertices of a step ...]], biggest first."""
+    parts = [(p, *_spread(p)) for p in _islands(bm) if len(p) > 3]
+    big = sorted((q for q in parts if q[3] > 0.0013), key=lambda q: -q[2])
+    out = [[q[0]] for q in big]
+    for p, mid, _reach, thick in parts:
+        if thick <= 0.0013 and big:
+            i = min(range(len(big)), key=lambda k: (big[k][1] - mid).length / big[k][2])
+            out[i].append(p)
+    return out
+
+
+def _loops(edges):
+    """Closed rings of vertices along `edges`, in order."""
+    left = set(edges)
+    while left:
+        e = left.pop()
+        ring = [e.verts[0], e.verts[1]]
+        while True:
+            on = next((x for x in ring[-1].link_edges if x in left), None)
+            if on is None:
+                break
+            left.remove(on)
+            v = on.other_vert(ring[-1])
+            if v is ring[0]:
+                break
+            ring.append(v)
+        if len(ring) >= 3:
+            yield ring
+
+
+def _inside(p, poly) -> bool:
+    """Whether `p` lies in the polygon `poly` (2D)."""
+    inside = False
+    for i in range(len(poly)):
+        a, b = poly[i - 1], poly[i]
+        if (a.y > p.y) != (b.y > p.y) and p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x:
+            inside = not inside
+    return inside
+
+
+def _snap(bm, uv, part, at: Vector, way: Vector, rng, rough: float) -> None:
+    """Cuts `part` (its vertices) off beyond the plane through `at` and closes
+    it with an uneven break. The break takes its colour from the skin beside
+    it: a patch of a few texels, so its tangents stay sound."""
+    edges = {e for v in part for e in v.link_edges}
+    faces = {f for v in part for f in v.link_faces}
+    open_before = {e for e in edges if e.is_boundary}
+    cut = bmesh.ops.bisect_plane(bm, geom=list(set(part) | edges | faces), dist=1e-6, plane_co=at, plane_no=way, clear_outer=True)
+    left = {v for v in part if v.is_valid} | {v for v in cut["geom_cut"] if isinstance(v, bmesh.types.BMVert) and v.is_valid}
+    rim = [e for e in {e for v in left for e in v.link_edges} if e.is_boundary and e not in open_before and all(abs((v.co - at).dot(way)) < 2e-5 for v in e.verts)]
+    if len(rim) < 3:
+        return
+    side = next(iter(rim[0].link_faces), None)
+    base = side.loops[0][uv].uv.copy() if side is not None else Vector((0.5, 0.5))
+    mat = side.material_index if side is not None else 0
+    _n, u, v = _frame(way)
+    new = []
+    for loop in _loops(rim):
+        c = sum((x.co for x in loop), Vector()) / len(loop)
+        r = max((x.co - c).length for x in loop)
+        if rough <= 0.0:                                 # a crystal: one shallow hollow
+            mid = bm.verts.new(c + way * rng.uniform(-0.26, 0.12) * max(r, 0.003))
+            new += [bm.faces.new((loop[i], loop[(i + 1) % len(loop)], mid)) for i in range(len(loop))]
+            continue
+        # a lump breaks in facets: loose points over the cut, joined to the rim
+        flat = [Vector(((x.co - c).dot(u), (x.co - c).dot(v))) for x in loop]
+        step = r / 3.6
+        for i in range(-4, 5):
+            for j in range(-4, 5):
+                p = Vector(((i + 0.5 * (j % 2)) * step + rng.uniform(-0.3, 0.3) * step, j * step * 0.87 + rng.uniform(-0.3, 0.3) * step))
+                if _inside(p, flat[:len(loop)]) and min((p - q).length for q in flat) > step * 0.45:
+                    flat.append(p)
+        n = len(loop)
+        pts, _e, tris, _a, _b, _c = geometry.delaunay_2d_cdt(flat, [], [list(range(n))], 1, 1e-7)
+        if len(pts) != len(flat):
+            raise RuntimeError("the rim of a break crosses itself")
+        verts = list(loop)
+        for p in pts[n:]:
+            q = c + u * p.x + v * p.y
+            verts.append(bm.verts.new(q + way * rough * r * (0.30 * noise.noise(q * 60.0 + Vector((9, 4, 7))) + rng.uniform(-0.07, 0.03))))
+        new += [bm.faces.new([verts[k] for k in t]) for t in tris]
+    for f in new:
+        f.material_index = mat
+        f.smooth = False
+        for loop in f.loops:
+            d = loop.vert.co - at
+            loop[uv].uv = base + Vector((d.dot(u), d.dot(v))) * 0.12
+
+
+def broken_twin(obj, mid: str):
+    """The same specimen after one mistake too many: crystals snapped off at an
+    angle, a lump with corners gone. Same materials, same textures."""
+    twin = obj.copy()
+    twin.data = obj.data.copy()
+    twin.name = twin.data.name = f"{mid}_broken"
+    bpy.context.scene.collection.objects.link(twin)
+    rng = random.Random(len(mid) * 977 + ord(mid[0]))
+    bm = bmesh.new()
+    bm.from_mesh(twin.data)
+    uv = bm.loops.layers.uv.active
+    # the crystals stand open in the rock: close their feet, or a break that
+    # runs down to there stays open
+    for f in bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)["faces"]:
+        side = next((g for e in f.edges for g in e.link_faces if g is not f), None)
+        if side is not None:
+            f.material_index = side.material_index
+            base = side.loops[0][uv].uv.copy()
+            for i, loop in enumerate(f.loops):
+                loop[uv].uv = base + Vector((math.cos(i), math.sin(i))) * 0.0006
+    parts = _crystals(bm)
+    if not any(m.name.endswith("_crystal") for m in obj.data.materials if m):      # one lump
+        for az, el, share in ((-60.0, 40.0, 0.50), (35.0, 28.0, 0.62)):
+            a, e = math.radians(az), math.radians(el)
+            way = Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
+            verts = [v for v in bm.verts if v.is_valid]
+            c = sum((v.co for v in verts), Vector()) / len(verts)
+            far = max((v.co - c).dot(way) for v in verts)
+            for group in _crystals(bm):
+                _snap(bm, uv, group[0], c + way * far * share, way, rng, 1.0)
+    else:
+        k = 0
+        cuts = []
+        for group in parts:
+            p = group[0]
+            if p[0].link_faces and p[0].link_faces[0].material_index != 0:
+                continue                                  # the rock they stand on stays whole
+            low, high = min(p, key=lambda v: v.co.length), max(p, key=lambda v: v.co.length)
+            axis = high.co - low.co
+            if any((low.co - at).dot(way) > 0.0 and (low.co - mid).length < reach * 1.1 for at, way, mid, reach in cuts):
+                bmesh.ops.delete(bm, geom=[v for q in group for v in q], context="VERTS")      # it stood on what broke off
+                continue
+            if axis.length < 0.006:
+                continue
+            k += 1
+            if k % 3 == 0:                                # every third one came through
+                continue
+            n = axis.normalized()
+            tilt = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))) * 0.55
+            at, way = low.co + axis * rng.uniform(0.34, 0.62), (n + tilt).normalized()
+            cuts.append((at, way, *_spread(p)[:2]))
+            for q in group:
+                _snap(bm, uv, q, at, way, rng, 0.0)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(twin.data)
+    bm.free()
+    if hasattr(twin.data, "use_auto_smooth"):
+        twin.data.use_auto_smooth = True
+        twin.data.auto_smooth_angle = math.radians(32.0)
+    twin.data.update()
+    return twin
 
 
 # --- chips ---------------------------------------------------------------------------------------

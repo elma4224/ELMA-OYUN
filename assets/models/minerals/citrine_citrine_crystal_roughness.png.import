@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cg3g3x000mpn8"
 path.bptc="res://.godot/imported/citrine_citrine_crystal_roughness.png-d2ff8f325e15643e3771be33a7f77542.bptc.ctex"
-path.astc="res://.godot/imported/citrine_citrine_crystal_roughness.png-d2ff8f325e15643e3771be33a7f77542.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/citrine_citrine_crystal_roughness.png"
-dest_files=["res://.godot/imported/citrine_citrine_crystal_roughness.png-d2ff8f325e15643e3771be33a7f77542.bptc.ctex", "res://.godot/imported/citrine_citrine_crystal_roughness.png-d2ff8f325e15643e3771be33a7f77542.astc.ctex"]
+dest_files=["res://.godot/imported/citrine_citrine_crystal_roughness.png-d2ff8f325e15643e3771be33a7f77542.bptc.ctex"]
 
 [params]
 

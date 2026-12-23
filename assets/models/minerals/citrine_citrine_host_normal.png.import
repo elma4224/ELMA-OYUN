@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bit4tgh765l5x"
 path.s3tc="res://.godot/imported/citrine_citrine_host_normal.png-3211fa8f321bb878da6aa82d1950b76f.s3tc.ctex"
-path.etc2="res://.godot/imported/citrine_citrine_host_normal.png-3211fa8f321bb878da6aa82d1950b76f.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/citrine_citrine_host_normal.png"
-dest_files=["res://.godot/imported/citrine_citrine_host_normal.png-3211fa8f321bb878da6aa82d1950b76f.s3tc.ctex", "res://.godot/imported/citrine_citrine_host_normal.png-3211fa8f321bb878da6aa82d1950b76f.etc2.ctex"]
+dest_files=["res://.godot/imported/citrine_citrine_host_normal.png-3211fa8f321bb878da6aa82d1950b76f.s3tc.ctex"]
 
 [params]
 

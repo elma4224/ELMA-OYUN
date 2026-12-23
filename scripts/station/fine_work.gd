@@ -94,7 +94,7 @@ var lid_fill: RockFill                                   # ... and in the lid
 var dirt: GemDirt
 var stone: Node3D                                        # the crystal
 var half: Node3D                                         # the lower half shell
-var mineral: StringName = &""
+var mineral: StringName = &""                             # the model it wears (Minerals.model_of)
 var share := 0.0                                         # of the stage that is done, 0 .. 1
 
 var _parts := {}                                         # tool -> its meshes' nodes
@@ -232,6 +232,17 @@ func open(p_half: Node3D, p_stone: Node3D, id: StringName) -> void:
 	_grip = {} if gb.instant else _find_grip()
 	_enter(Stage.DIG)
 	take("scraper")
+
+
+## The crystal broke in the rock or in the hand: `model` is what is left of it.
+func broke(model: StringName) -> void:
+	mineral = model
+	if stage == Stage.DIG:
+		_let_go_of_crystal()
+		if fill.visible:
+			fill.reshape(_model_place(_rest) * GemDirt.tris(model))
+		_grip = _find_grip()
+	dirt.become(model)
 
 
 func _enter(s: Stage) -> void:
@@ -541,7 +552,7 @@ func _scratched(p: Vector3, length: float, at: Vector3, up: Vector3) -> void:
 	_bare += length
 	if _bare < GRACE:
 		return
-	gb.hurt(length * 1000.0 / SCRATCH_MM)
+	gb.hurt(length * 1000.0 / SCRATCH_MM, true)
 	var model := _model_place(stone.transform).affine_inverse()
 	dirt.scratch(model * Vector3(p.x, fill.skin_at(p.x, p.z), p.z), 0.0042)
 	dirt.flush()
@@ -780,7 +791,7 @@ func _under_pointer() -> Dictionary:
 
 func _brush(delta: float) -> void:
 	var wet := dirt.wet > 0.12
-	dirt.rub(_on["model"], BRUSH_REACH / _model_place(stone.transform).basis.get_scale().x, (BRUSH_WET if wet else BRUSH_DRY) * delta)
+	dirt.rub(_on["model"], BRUSH_REACH / _model_place(stone.transform).basis.get_scale().x, (BRUSH_WET if wet else BRUSH_DRY) * delta / float(Minerals.info(gb.mineral)["dirt"]))
 	gb.sounds.loop("wet" if wet else "teeth", 0.94 + 0.10 * sin(_rub_t * 17.0), 0.9)
 	_tick -= delta
 	if _tick > 0.0 or dirt.left() < 0.02:

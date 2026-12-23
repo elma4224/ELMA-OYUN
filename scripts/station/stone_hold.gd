@@ -243,11 +243,11 @@ func _fetch() -> void:
 	_push = Vector2.ZERO
 	_turn = Basis.from_euler(Vector3(0.42, -0.35, 0.0))
 	_hand_from = room.hands.left.transform
-	_node = Minerals.specimen(e["mineral"], 1.0, maxi(0, int(e["id"])))
+	_node = Minerals.specimen(model_of(e), 1.0)
 	_node.name = "Held"
 	_dress(_node, e)
 	add_child(_node)
-	_points = outline(e["mineral"])
+	_points = outline(model_of(e))
 	_hide(e, true)
 
 
@@ -274,7 +274,11 @@ func _hide(e: Dictionary, on: bool) -> void:
 		room.rooms.lift_stone(int(e["id"]) if on else -1, e["place"])
 
 
-## The corner points of a mineral's model, size 1 (radius), foot at 0.
+static func model_of(e: Dictionary) -> StringName:
+	return Minerals.model_of(e["mineral"], (e["stone"] as Dictionary).get("quality", ""))
+
+
+## The corner points of a mineral's model (Minerals.model_of), size 1 (radius), foot at 0.
 static func outline(mineral: StringName) -> PackedVector3Array:
 	if not _outlines.has(mineral):
 		var n := Minerals.specimen(mineral, 1.0)
@@ -358,7 +362,7 @@ func _home(e: Dictionary) -> Transform3D:
 func held_place() -> Transform3D:
 	var cam := room.camera.global_transform
 	var b := (cam.basis.orthonormalized() * _turn).scaled(Vector3.ONE * HAND_SIZE)
-	return Transform3D(b, cam * Vector3(AT.x, AT.y, -_show_dist) - b * middle(now()["mineral"]))
+	return Transform3D(b, cam * Vector3(AT.x, AT.y, -_show_dist) - b * middle(model_of(now())))
 
 
 func _stone_place() -> Transform3D:
@@ -388,7 +392,7 @@ func place_hands(h: PlayerHands, delta: float) -> void:
 		return
 	var place := _node.global_transform
 	var size := place.basis.get_scale().x
-	var c := place * middle(now()["mineral"])
+	var c := place * middle(model_of(now()))
 	var k := smoothstep(0.0, 1.0, clampf((_t - REACH_TIME) / TAKE_TIME, 0.0, 1.0))
 	# lying in the palm
 	var up := (cam.basis * PALM_UP).normalized()
@@ -455,7 +459,7 @@ func _over_stone(mouse: Vector2) -> bool:
 	if _node == null:
 		return false
 	var cam := room.camera
-	var c := _node.global_transform * middle(now()["mineral"])
+	var c := _node.global_transform * middle(model_of(now()))
 	var from := cam.project_ray_origin(mouse)
 	var dir := cam.project_ray_normal(mouse)
 	return (from + dir * (c - from).dot(dir)).distance_to(c) < HAND_SIZE * 1.5

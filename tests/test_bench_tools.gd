@@ -136,10 +136,12 @@ func test_mallet_is_kind_and_wedge_counts_double() -> bool:
 	var plain := t.gb.sweet_tolerance_deg()
 	t.choose("mallet")
 	var ok := _check(t.gb.sweet_tolerance_deg() > plain, "wider aim with the mallet")
+	t.gb.mineral = &"quartz"                 # the same crystal in both: some break sooner than others
 	t.gb.press_hit(false)
 	var kind := 100 - t.gb.integrity
 	t.choose("hammer")
 	t.gb.set_active_shell("kumtasi_kehribar")
+	t.gb.mineral = &"quartz"
 	t.gb.press_hit(false)
 	ok = _check(kind > 0 and kind < 100 - t.gb.integrity, "a slip costs %d, with the hammer %d" % [kind, 100 - t.gb.integrity]) and ok
 	_free(t)

@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1f2yspj2pl5e"
 path.s3tc="res://.godot/imported/ruby_ruby_host_normal.png-de0d36563e10dfd07bb7df31e92209b8.s3tc.ctex"
-path.etc2="res://.godot/imported/ruby_ruby_host_normal.png-de0d36563e10dfd07bb7df31e92209b8.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/ruby_ruby_host_normal.png"
-dest_files=["res://.godot/imported/ruby_ruby_host_normal.png-de0d36563e10dfd07bb7df31e92209b8.s3tc.ctex", "res://.godot/imported/ruby_ruby_host_normal.png-de0d36563e10dfd07bb7df31e92209b8.etc2.ctex"]
+dest_files=["res://.godot/imported/ruby_ruby_host_normal.png-de0d36563e10dfd07bb7df31e92209b8.s3tc.ctex"]
 
 [params]
 

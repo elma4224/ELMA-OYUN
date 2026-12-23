@@ -53,6 +53,7 @@ const HINTS := {
 	"crystal_reader": "Kristal Okuyucu [E]",
 	"drift_map": "Kuşak Haritası [E]",
 	"telescope": "Teleskop [E]",
+	"guest_crate": "Konuk Sandığı [E]",
 }
 
 @export_group("Walk")

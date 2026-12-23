@@ -79,18 +79,19 @@ func test_a_tool_needs_its_research_card_first() -> bool:
 
 
 func test_research_takes_money_and_sample_stones() -> bool:
-	var s := _rich(20)
+	var s := _rich(int(ResearchData.info("soft_blow")["cost"]))
 	var poor := s.research_block("soft_blow") == "" and s.do_research("soft_blow") and s.money == 0
 	var no_money := s.research_block("splitting") != ""
-	s.money = 60
+	s.money = int(ResearchData.info("splitting")["cost"])
 	var no_stone := s.research_block("splitting").begins_with("Örnek")
-	_fill(s, &"citrine", 1, "kusursuz")
-	_fill(s, &"citrine", 1, "catlak")
-	_fill(s, &"rose_quartz", 1)
+	var need: Dictionary = ResearchData.info("splitting")["stones"]
+	for m: StringName in need:
+		_fill(s, m, 1, "kusursuz")
+		_fill(s, m, int(need[m]), "catlak")
 	var done := s.do_research("splitting")
-	# the poorest stone goes, the good one stays
-	return poor and no_money and no_stone and done and s.count(&"citrine") == 1 and s.cheapest(&"citrine")["quality"] == "kusursuz" \
-		and s.count(&"rose_quartz") == 0 and s.money == 0
+	# the poorest stones go, the good one stays
+	return poor and no_money and no_stone and done and s.money == 0 \
+		and need.keys().all(func(m: StringName) -> bool: return s.count(m) == 1 and s.cheapest(m)["quality"] == "kusursuz")
 
 
 func test_every_research_card_can_be_reached_and_gives_something_real() -> bool:
@@ -257,8 +258,8 @@ func test_stones_somebody_waits_for_are_set_apart() -> bool:
 	for id: int in used:
 		var k := "%s %s" % [s.stone(id)["mineral"], used[id]]
 		kinds[k] = int(kinds.get(k, 0)) + 1
-	# splitting and weighing and warming want two rose quartz at most, quartz for warming and the greenhouse, no lapis yet
-	var ok := kinds == {"citrine order": 1, "citrine card": 1, "rose_quartz card": 2, "quartz card": 2}
+	# weighing wants two rose quartz, warming a citrine; nobody asks for quartz or lapis yet
+	var ok := kinds == {"citrine order": 1, "citrine card": 1, "rose_quartz card": 2}
 	if not ok:
 		push_error("set apart: %s" % [kinds])
 	var heavy := s.stones.filter(func(x: Dictionary) -> bool: return x["mineral"] == "citrine" and int(x["grams"]) == 160)
@@ -303,7 +304,7 @@ func test_drones_fill_the_bin_and_the_laser_cracks() -> bool:
 	for i in 30:
 		s.energy = 1.0
 		s.tick(GameState.DRONE_TRIP)
-	var full := s.bin.size() == s.bin_size()
+	var full := s.bin.size() == s.bin_size() - GameState.OWN_PLACES and s.bin_room() == GameState.OWN_PLACES     # the rest is for the player's own flights
 	s.give_tool("laser")
 	var seen := s.stones.size()
 	for i in 5:

@@ -27,6 +27,7 @@ var fails := 0
 var mouse := Vector2(640, 360)
 var did := {}                          # what was done how often
 var until := 0.0
+var _touched := {}                     # presents it has picked up
 var _sat := 0                           # times at the bench since anything else was done
 var _hand := BenchHand.new()             # splits, digs and cleans
 var errors := Errors.new()
@@ -82,6 +83,7 @@ func _run() -> void:
 		await frames(20)
 	else:
 		g.start(_late(s))
+		until += g.state.play_time
 		await frames(20)
 	if how == "visits":
 		await _all_visits(s)
@@ -275,6 +277,12 @@ func _late(s: int) -> GameState:
 	st.add_drone()                                     # still in its box
 	for m: StringName in Economy.PRICE:
 		st.add_stone(m)
+	st.stats["cracked"] = 160
+	st.stats["visits"] = 12
+	st.play_time = 5.0 * 3600.0
+	st.trust["zub"] = 12
+	st.gifts.assign(["lantern", "bowl", "doorstone"])
+	st.guest_list = GuestList.make(st, "zub", st.rng)
 	return st
 
 
@@ -458,7 +466,7 @@ func way_to(id: String) -> Array:
 			var eye := here + Vector3(0, g.room.player.eye_height, 0)
 			if Vector2(m.x - here.x, m.z - here.z).length() > 2.6 or c == from and at > 1:
 				continue
-			var q := PhysicsRayQueryParameters3D.create(eye, eye + (m - eye).normalized() * (g.room.player.interact_distance - 0.12))
+			var q := PhysicsRayQueryParameters3D.create(eye, eye + (m - eye).normalized() * (g.room.player.interact_distance - 0.24))
 			q.collision_mask = WorkshopPlayer.LAYER_WORLD | WorkshopPlayer.LAYER_PROPS
 			q.exclude = [g.room.player.get_rid()]
 			var hit := g.room.get_world_3d().direct_space_state.intersect_ray(q)
@@ -544,7 +552,8 @@ func use(id: String) -> bool:
 		await process_frame
 	await frames(4)
 	if p.target != id:
-		fail("the dot is on '%s', not on '%s'" % [p.target, id])
+		var c := p.ray.get_collider() as Node
+		fail("the dot is on '%s', not on '%s' (%s in the way, %.2f of %.2f m, at %s%s)" % [p.target, id, c.get_path() if c != null else ^"nothing", p.ray.global_position.distance_to(m), p.ray.target_position.length(), p.global_position.snappedf(0.01), ", from behind" if p.is_outside() else ""])
 		return false
 	await tap(KEY_E)
 	await frames(6)
@@ -577,6 +586,11 @@ func _turn() -> String:
 	_sat = 0
 	if st.orders.any(func(o: Dictionary) -> bool: return not st.stones_for(o).is_empty()):
 		return await _deliver()
+	if st.ready_for_list() > 1:
+		return await _fill_crate()
+	for id: String in st.gifts:
+		if not _touched.has(id):
+			return await _present(id)
 	if st.in_place("tray").size() >= 4 or st.tray_free() <= 0 or st.stones.size() >= 14:
 		var used := st.spoken_for()
 		var spare := st.stones.any(func(x: Dictionary) -> bool: return not used.has(x["id"]))
@@ -609,6 +623,34 @@ func _turn() -> String:
 
 func _can_open_something() -> bool:
 	return (g.state.on_bench + g.state.bin).any(g.state.can_open)
+
+
+## What the visitors' list asks for goes into their crate.
+func _fill_crate() -> String:
+	if not await _open_page("guest_crate", TerminalScreen):
+		return ""
+	var had := GuestList.filled(g.state.guest_list).x
+	var lists := int(g.state.stats["lists"])
+	await push(button("Fill"), "Elimdekileri koy")
+	var now := GuestList.filled(g.state.guest_list).x if not g.state.guest_list.is_empty() else had
+	if now <= had and int(g.state.stats["lists"]) == lists:
+		fail("nothing went into the visitors' crate")
+	elif int(g.state.stats["lists"]) == lists and g.room.guests.stones_shown() != now:
+		fail("%d stones lie in the crate, not %d" % [g.room.guests.stones_shown(), now])
+	say("crate: %d stones, lists done %d, presents %s" % [now, g.state.stats["lists"], g.state.gifts])
+	await shut()
+	return "list"
+
+
+## A new present on the shelf wants to be picked up once.
+func _present(id: String) -> String:
+	_touched[id] = true
+	if not await use("gift:" + id):
+		return ""
+	if not g.room.guests._moves.has(id):
+		fail("the %s does nothing" % id)
+	await frames(60)
+	return "gift"
 
 
 ## The bin is full of rocks that wait for a tool: one of them goes back.

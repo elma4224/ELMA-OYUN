@@ -139,7 +139,7 @@ func test_low_energy_dims_the_ship_lamps_and_quartz_brings_them_back() -> bool:
 ## is added by hand.
 func test_selling_everything_leaves_what_has_a_use() -> bool:
 	var s := GameRoot.fresh(5)
-	s.research.assign(["soft_blow", "brushing"])
+	s.research.assign(["word_book"])                       # the next cards want two of them
 	for i in 4:
 		s.add_stone(&"rose_quartz", "temiz", 90 + i * 10)
 	s.add_stone(&"lapis")
@@ -296,6 +296,9 @@ func test_pages_fit_the_picture_at_every_text_size() -> bool:
 	r.seed = 3
 	for i in 3:
 		rich.add_order(OrderBook.make(rich, r))
+	rich.play_time = 30.0 * 3600.0
+	rich.guest_list = GuestList.make(rich, "zub", r)
+	rich.gifts.assign(GiftData.ids())
 	var makers := {
 		"terminal": func(s: GameState, tab: String) -> UiScreen:
 			var t := TerminalScreen.new()
@@ -338,7 +341,7 @@ func test_pages_fit_the_picture_at_every_text_size() -> bool:
 			t.setup()
 			return t,
 	}
-	var tabs := {"terminal": ["sell", "orders", "tools"], "notebook": ["log", "words", "memories", "stones", "people"], "stores": ["tray", "shelf", "stack"]}
+	var tabs := {"terminal": ["sell", "orders", "list", "tools", "parts"], "notebook": ["log", "words", "memories", "stones", "people"], "stores": ["tray", "shelf", "stack"]}
 	for size: float in GameSettings.TEXT_SIZES:
 		UiKit.text_scale = size
 		for state: GameState in [poor, rich]:

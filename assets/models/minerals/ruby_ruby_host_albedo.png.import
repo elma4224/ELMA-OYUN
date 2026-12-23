@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dhcwvajwn5gqp"
 path.bptc="res://.godot/imported/ruby_ruby_host_albedo.png-fe846b83811660a33bce0a74ffdc8e06.bptc.ctex"
-path.astc="res://.godot/imported/ruby_ruby_host_albedo.png-fe846b83811660a33bce0a74ffdc8e06.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/ruby_ruby_host_albedo.png"
-dest_files=["res://.godot/imported/ruby_ruby_host_albedo.png-fe846b83811660a33bce0a74ffdc8e06.bptc.ctex", "res://.godot/imported/ruby_ruby_host_albedo.png-fe846b83811660a33bce0a74ffdc8e06.astc.ctex"]
+dest_files=["res://.godot/imported/ruby_ruby_host_albedo.png-fe846b83811660a33bce0a74ffdc8e06.bptc.ctex"]
 
 [params]
 

@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://beqyoyin0sgu3"
 path.s3tc="res://.godot/imported/ruby_ruby_crystal_normal.png-4445422ac01943d5b46232ea3d072d99.s3tc.ctex"
-path.etc2="res://.godot/imported/ruby_ruby_crystal_normal.png-4445422ac01943d5b46232ea3d072d99.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/ruby_ruby_crystal_normal.png"
-dest_files=["res://.godot/imported/ruby_ruby_crystal_normal.png-4445422ac01943d5b46232ea3d072d99.s3tc.ctex", "res://.godot/imported/ruby_ruby_crystal_normal.png-4445422ac01943d5b46232ea3d072d99.etc2.ctex"]
+dest_files=["res://.godot/imported/ruby_ruby_crystal_normal.png-4445422ac01943d5b46232ea3d072d99.s3tc.ctex"]
 
 [params]
 

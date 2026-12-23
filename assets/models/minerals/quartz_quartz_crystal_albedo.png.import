@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://chtej6fss3hpo"
 path.bptc="res://.godot/imported/quartz_quartz_crystal_albedo.png-38b34d4666cb320d93b28582befa3f58.bptc.ctex"
-path.astc="res://.godot/imported/quartz_quartz_crystal_albedo.png-38b34d4666cb320d93b28582befa3f58.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/quartz_quartz_crystal_albedo.png"
-dest_files=["res://.godot/imported/quartz_quartz_crystal_albedo.png-38b34d4666cb320d93b28582befa3f58.bptc.ctex", "res://.godot/imported/quartz_quartz_crystal_albedo.png-38b34d4666cb320d93b28582befa3f58.astc.ctex"]
+dest_files=["res://.godot/imported/quartz_quartz_crystal_albedo.png-38b34d4666cb320d93b28582befa3f58.bptc.ctex"]
 
 [params]
 

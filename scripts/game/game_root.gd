@@ -457,6 +457,13 @@ func _exit_tree() -> void:
 
 ## What E does at each thing in the station.
 func _on_used(id: String) -> void:
+	if id.begins_with("gift:"):
+		var gift := id.trim_prefix("gift:")
+		var tone := room.guests.touch(gift)
+		if tone != "":
+			UiSounds.play(tone)
+			hud.note(GiftData.info(gift)["text"], "door")
+		return
 	match id:
 		"trade_kiosk":
 			var t := TerminalScreen.new()
@@ -477,9 +484,9 @@ func _on_used(id: String) -> void:
 				first = "shelf" if id == "stone_rack" else "stack"
 			s.setup(state, first)
 			show_page(s)
-		"order_desk":
+		"order_desk", "guest_crate":
 			var o := TerminalScreen.new()
-			o.setup(state, "orders")
+			o.setup(state, "orders" if id == "order_desk" else "list")
 			show_page(o)
 		"save_desk":
 			var w := SavesScreen.new()

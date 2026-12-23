@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bv0dpglxtkinm"
 path.bptc="res://.godot/imported/citrine_citrine_crystal_albedo.png-8a563fa501da76bdcff3d242488d1988.bptc.ctex"
-path.astc="res://.godot/imported/citrine_citrine_crystal_albedo.png-8a563fa501da76bdcff3d242488d1988.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/minerals/citrine_citrine_crystal_albedo.png"
-dest_files=["res://.godot/imported/citrine_citrine_crystal_albedo.png-8a563fa501da76bdcff3d242488d1988.bptc.ctex", "res://.godot/imported/citrine_citrine_crystal_albedo.png-8a563fa501da76bdcff3d242488d1988.astc.ctex"]
+dest_files=["res://.godot/imported/citrine_citrine_crystal_albedo.png-8a563fa501da76bdcff3d242488d1988.bptc.ctex"]
 
 [params]
 

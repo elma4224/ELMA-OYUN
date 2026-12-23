@@ -43,31 +43,31 @@ const SHELLS := {
 		"outer": Color("74767c"), "inner": Color("55585e"), "rim": Color("a4a6ab"),
 		"pattern": "seam", "pattern_col": Color("a4a6ab"),
 		"max_hits": 4, "weight": 50, "sweet": "seam", "sweet_mult": 1.1,
-		"pool": {&"quartz": 56, &"amethyst": 28, &"citrine": 10, &"rose_quartz": 6},
+		"pool": {&"quartz": 48, &"amethyst": 17, &"agate": 14, &"citrine": 9, &"rose_quartz": 8, &"fluorite": 4},
 	},
 	"kumtasi_kehribar": {
 		"outer": Color("9c8d78"), "inner": Color("695c4c"), "rim": Color("beb09a"),
 		"pattern": "cross_veins", "pattern_col": Color("c29b5b"),
 		"max_hits": 5, "weight": 25, "sweet": "vein_knot", "sweet_mult": 1.0,
-		"pool": {&"citrine": 36, &"rose_quartz": 36, &"turquoise": 22, &"amethyst": 6},
+		"pool": {&"rose_quartz": 24, &"agate": 18, &"turquoise": 18, &"selenite": 18, &"citrine": 14, &"opal": 8},
 	},
 	"arduvaz_mavi": {
 		"outer": Color("4e5c6e"), "inner": Color("3d4652"), "rim": Color("8d99a6"),
 		"pattern": "specks", "pattern_col": Color("7fa3b0"),
 		"max_hits": 5, "weight": 15, "sweet": "wandering", "sweet_mult": 0.95,
-		"pool": {&"amethyst": 20, &"turquoise": 26, &"malachite": 30, &"lapis": 24},
+		"pool": {&"pyrite": 24, &"fluorite": 22, &"malachite": 20, &"lapis": 14, &"amethyst": 12, &"emerald": 8},
 	},
 	"demir_murdum": {
 		"outer": Color("5c494e"), "inner": Color("46393d"), "rim": Color("9b8a8e"),
 		"pattern": "thin_vein", "pattern_col": Color("9e4b49"),
 		"max_hits": 6, "weight": 10, "sweet": "on_vein", "sweet_mult": 0.9,
-		"pool": {&"malachite": 30, &"lapis": 40, &"ruby": 30},
+		"pool": {&"olivine": 24, &"malachite": 18, &"pyrite": 16, &"bismuth": 14, &"ruby": 12, &"crocoite": 9, &"diamond": 7},
 	},
 	"buz_kabuk": {
 		"outer": Color("6d7f8d"), "inner": Color("4b5966"), "rim": Color("b4c6d0"),
 		"pattern": "frost", "pattern_col": Color("d6e3e8"),
 		"max_hits": 4, "weight": 0, "sweet": "frost", "sweet_mult": 1.0,
-		"pool": {&"quartz": 18, &"rose_quartz": 26, &"turquoise": 28, &"lapis": 28},
+		"pool": {&"selenite": 20, &"turquoise": 18, &"lapis": 16, &"tourmaline": 16, &"quartz": 14, &"opal": 10, &"zuvanite": 6},
 	},
 }
 ## The humming stone: never struck, it opens to the tuning fork (three notes).
@@ -337,9 +337,10 @@ func setup(p_hammer: Node3D, p_chisel: Node3D, p_tray: Node3D, p_surface_y: floa
 func warm_up() -> void:
 	for id: String in SHELLS:
 		RockFill.hollow_of(id)
-		for m: StringName in SHELLS[id]["pool"]:
-			GemDirt.spots(m)
-			StoneHold.middle(m)
+	for m: StringName in Minerals.ids():
+		for model: StringName in [m, Minerals.model_of(m, "kirik")]:
+			GemDirt.spots(model)
+			StoneHold.middle(model)
 
 
 ## The workshop turns hand input on only at the bench (BENCH mode). Turning it
@@ -852,8 +853,11 @@ func kick(size: float, soft: bool) -> void:
 	_kick_clock = 0.0
 
 
-## The crystal inside suffers.
-func hurt(by: float) -> void:
+## The crystal inside suffers. A blow or a pull costs a brittle one more, a
+## scratch a hard one less (Minerals).
+func hurt(by: float, scratch := false) -> void:
+	if mineral != &"":
+		by *= 1.0 / float(Minerals.info(mineral)["hard"]) if scratch else float(Minerals.info(mineral)["brittle"])
 	var before := _whole
 	_whole = maxf(0.0, _whole - by)
 	integrity = roundi(_whole)
@@ -864,10 +868,30 @@ func hurt(by: float) -> void:
 	if before >= 40.0 and _whole < 40.0:
 		sounds.once("break", 1.0, -5.0)
 		said.emit("İçeriden kırılma sesi geldi. Artık ucuz parçalar çıkar." if state in [State.IDLE, State.CRACKING] else "Kristal kırıldı. Elinde ucuz parçalar kaldı.")
+		_break()
 	elif before >= 70.0 and _whole < 70.0:
 		said.emit("Kristal çatladı, değeri düştü. Daha yavaş.")
 	if roundi(before) != integrity:
 		geode_changed.emit()
+
+
+## One mistake too many: the crystal's broken twin takes its place.
+func _break() -> void:
+	if specimen == null or shell == MEMORY:
+		return
+	var model := Minerals.model_of(mineral, "kirik")
+	var mi := specimen.get_node("Stone") as MeshInstance3D
+	mi.mesh = GeodeModels.mineral_mesh(model)
+	if instant:
+		return
+	if state in [State.IDLE, State.CRACKING]:              # nobody has seen it yet
+		_lay_rock(active, model)
+		return
+	fine.broke(model)
+	var at := specimen.get_parent_node_3d().global_transform * specimen.transform * Vector3(0, 0.02, 0)
+	var tone := Minerals.hint_color(mineral)
+	crumbs.chips(_from_world(at), Vector3.UP, 16, 0.0012, 0.0042, [tone, tone.lightened(0.25), tone.darkened(0.25)], 1.3, 0.55, 2.0)
+	shake(0.5)
 
 
 # --- the player's eyes ---------------------------------------------------------------------
@@ -941,13 +965,13 @@ func _roll_shell() -> String:
 
 
 static func roll_pool(pool: Dictionary, rng: RandomNumberGenerator) -> StringName:
-	var total := 0
-	for id in pool:
-		total += int(pool[id])
-	var pick := rng.randi_range(1, total)
-	for id in pool:
-		pick -= int(pool[id])
-		if pick <= 0:
+	var total := 0.0
+	for id: StringName in pool:
+		total += float(pool[id])
+	var pick := rng.randf() * total
+	for id: StringName in pool:
+		pick -= float(pool[id])
+		if pick <= 0.0:
 			return id
 	return pool.keys()[0]
 
@@ -1078,16 +1102,21 @@ func _put_stone_in(g: Node3D) -> void:
 		mineral = roll_pool(SHELLS[shell]["pool"], _rng)
 	if not info.is_empty():
 		info["mineral"] = String(mineral)              # a game closed in the middle of the work finds the same stone again
-	var r: float = g.get_meta("radius")
-	specimen = Minerals.specimen(mineral, r * stone_size, _rng.randi())
+	var model := Minerals.model_of(mineral, quality_for(integrity)[0])
+	specimen = Minerals.specimen(model, float(g.get_meta("radius")) * stone_size)
 	specimen.visible = false
 	_half(g, "Bottom").add_child(specimen)
 	specimen.basis = Basis.from_euler(Vector3(_rng.randf_range(-0.14, 0.14), _rng.randf_range(0.0, TAU), _rng.randf_range(-0.14, 0.14)))
-	if instant:
-		return
+	if not instant:
+		_lay_rock(g, model)
+
+
+## The rock round the crystal, worked out beside the game.
+func _lay_rock(g: Node3D, model: StringName) -> void:
 	# its highest point stands a little over the seam
+	specimen.position.y = 0.0
 	var place := specimen.transform * (specimen.get_node("Stone") as Node3D).transform
-	var tris := place * GemDirt.tris(mineral)
+	var tris := place * GemDirt.tris(model)
 	var hi := -INF
 	for p in tris:
 		hi = maxf(hi, p.y)
@@ -1095,6 +1124,8 @@ func _put_stone_in(g: Node3D) -> void:
 	tris = Transform3D(Basis(), specimen.position) * tris
 	_wait_for_rock()
 	RockFill.hollow_of(shell)
+	var r: float = g.get_meta("radius")
+	fine.fill.grip = Minerals.info(mineral)["grip"]
 	var seed_low := _rng.randi() % 100000
 	var seed_lid := _rng.randi() % 100000
 	_tasks.append(WorkerThreadPool.add_task(fine.fill.work_out.bind(shell, r, tris, seed_low), true, "rock"))
@@ -1654,9 +1685,10 @@ func _open(g: Node3D) -> void:
 			_set_state(State.REVEALED)
 		else:
 			geode_opened.emit(String(mineral), shell, _rarity(), integrity, quality, value_multiplier, at)
+			var model := Minerals.model_of(mineral, quality)
 			if not instant:
-				fine.dirt.lay(mineral, specimen, _crumb_colour(), int(g.get_meta("seed")))
-			fine.open(bottom, specimen, mineral)
+				fine.dirt.lay(model, specimen, _crumb_colour(), int(g.get_meta("seed")))
+			fine.open(bottom, specimen, model)
 			_set_state(State.DIGGING)
 		_end()
 	look("dig")
@@ -1716,10 +1748,10 @@ static var _worn := {}
 
 
 ## The mesh of a stone with that wear, for the many on the shelves (made once).
-static func worn_mesh(id: StringName, mesh: Mesh, wear: Vector2) -> Mesh:
+static func worn_mesh(model: StringName, mesh: Mesh, wear: Vector2) -> Mesh:
 	if wear == Vector2.ZERO:
 		return mesh
-	var key := [id, wear]
+	var key := [model, wear]
 	if not _worn.has(key):
 		var m := mesh.duplicate() as Mesh
 		for i in m.get_surface_count():

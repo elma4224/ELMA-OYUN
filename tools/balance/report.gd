@@ -35,6 +35,6 @@ func _story(p: RefCounted) -> void:
 
 func _totals(p: RefCounted, seed_value: int, done: bool) -> void:
 	var st: GameState = p.st
-	print("seed %d %s %s  cracked %d  earned %d  sold %d  orders %d  visits %d  low power %d min  idle %d min  drifts %d  dropped %d  charged %d  cleaned %d  left %d z, %d stones  trust %s" % [
-		seed_value, "END " if done else "STUCK at " + StoryData.current(st).get("id", "?"), _clock(st.play_time), st.stats["cracked"], st.stats["earned"], st.stats["sold"], st.stats["orders"],
+	print("seed %d %s %s  cracked %d  earned %d  sold %d  orders %d  lists %d  visits %d  low power %d min  idle %d min  drifts %d  dropped %d  charged %d  cleaned %d  left %d z, %d stones  trust %s" % [
+		seed_value, "END " if done else "STUCK at " + StoryData.current(st).get("id", "?"), _clock(st.play_time), st.stats["cracked"], st.stats["earned"], st.stats["sold"], st.stats["orders"], st.stats["lists"],
 		st.stats["visits"], int(p.low_time / 60.0), int(p.idle / 60.0), p.moves.size(), p.dropped, st.stats["charged"], st.stats["cleaned"], st.money, st.stones.size(), st.trust])

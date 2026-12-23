@@ -10,11 +10,11 @@ const N := 30
 const SPOTS := 420                       # points on the skin that are looked at for left()
 const DONE := 0.05                       # less than this goes by itself
 
-static var _tris := {}                   # mineral -> triangles of its model
+static var _tris := {}                   # model (Minerals.model_of) -> its triangles
 static var _trees := {}
 static var _spots := {}
 
-var mineral: StringName
+var mineral: StringName                  # its model
 var material: ShaderMaterial
 var wet := 0.0
 var box := AABB()
@@ -113,6 +113,13 @@ func lay(id: StringName, stone: Node3D, rock: Color, seed_value: int) -> void:
 	_on.resize(spots(id).size())
 	_look_all()
 	flush()
+
+
+## The stone broke: `model` is what is left of it, the dirt stays where it was.
+func become(model: StringName) -> void:
+	mineral = model
+	_on.resize(spots(model).size())
+	_look_all()
 
 
 func _cell(p: Vector3) -> Vector3i:

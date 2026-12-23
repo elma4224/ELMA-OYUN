@@ -1,6 +1,6 @@
 """Sounds of the game, built from recordings (metal, wood, stone, skin) and a
 little shaped noise for paper and air. Usage: sfx.py <assets/audio> [group ...]
-groups: ui bench fine room drone jets voice"""
+groups: ui bench fine room gifts drone jets voice"""
 import os
 import re
 import subprocess
@@ -294,6 +294,56 @@ def roomy():
     return out
 
 
+# --- the visitors' presents (scripts/station/guest_corner.gd keeps the same times) ---------------
+
+def gifts():
+    r = rng(61)
+    out = {}
+    down = lambda dur, p=1.0: (np.linspace(1, 0, int(dur * SR)) ** p)[:, None]
+    # the lantern: its little door, then the flame takes
+    out["gift_lantern"] = (room(lay(0.7, (0, 0.8, rec(M1 + "metal_hit11", 0.10, 6, 700, 7000)), (0.055, 0.6, rec(M1 + "metal_hit14", 0.12, 9, 900, 7500)), (0.10, 0.55, noise(0.5, 110, 1300, r, ((0, 0), (0.12, 1), (0.4, 0.35), (1, 0))))), 0.10, 0.7, 0.3), -9)
+    # the scales: two pans that cannot agree
+    pan = lambda s, g: (rec(V1 + "varMetal/various/agogoBell2_mp_1", 0.6, 7 + s, 900, 8000, b=0.5) * g).astype(np.float32)
+    out["gift_scales"] = (room(lay(2.6, *[(0.02 + 0.41 * i * (1 - 0.03 * i), 0.9 * 0.72 ** i, pan((0, 1.4)[i % 2], 1.0)) for i in range(6)], (0, 0.35, rec(WOOD + "wood_click_pp_1", 0.08, -3, 200, 3000))), 0.12, 0.8, 0.4), -13)
+    out["gift_quilt"] = (lay(0.75, (0, 0.8, noise(0.36, 260, 2600, r, ((0, 0), (0.3, 1), (1, 0)))), (0.26, 0.6, noise(0.42, 200, 2100, r, ((0, 0), (0.25, 1), (1, 0)))), (0.05, 0.5, rec(SKIN + "EthnicLargeHand_hit_ppp_2", 0.16, 2, 60, 700))), -13)
+    # the bird turns its head on a stone neck: there, back, straight again
+    turn = lambda k: rec(M1 + "brick_scrape2", 0.40, 3 + k, 300, 3800, start=0.12 * k, a=0.05, b=0.12)
+    out["gift_bird"] = (lay(2.3, (0.0, 0.8, turn(0)), (0.84, 0.95, turn(1)), (1.68, 0.8, turn(2)), (2.05, 0.7, rec(WOOD + "claves_mf_2", 0.07, -12, 250, 3500))), -14)
+    # the bowl: a dull knock, then the stone goes on by itself
+    sing = rec(GONG + "gong_hit_pppp", 3.6, 9, 160, 2400, a=0.004, b=3.0)
+    sing = sing * (1 + 0.22 * np.sin(2 * np.pi * 4.3 * np.arange(len(sing)) / SR))[:, None].astype(np.float32)
+    out["gift_bowl"] = (room(lay(4.0, (0, 0.8, sing), (0, 0.5, rec(PC + "LogDrumHi_MedM_v1_rr1_Sum", 0.18, 2, 200, 2600)), (0.0, 0.42, tone(3.6, 293.7, 293.2, (1.0, 0.0, 0.32, 0.0, 0.08), ((0, 0), (0.004, 1), (0.25, 0.42), (1, 0)), 0.0008))), 0.22, 1.6, 0.8), -10)
+    # the door stone hums as long as it is held
+    hum = tone(3.7, 97.9, 98.0, (0.8, 0.45, 0.30, 0.10, 0.06), ((0, 0), (0.25, 1), (0.55, 0.9), (1, 0)), 0.003) + tone(3.7, 146.6, 147.2, (0.5, 0.2, 0.1), ((0, 0), (0.35, 1), (0.6, 0.8), (1, 0)), 0.004) * 0.6
+    out["gift_doorstone"] = (room(lay(3.8, (0, 1.0, hum), (0, 0.22, rec(M1 + "brick_scrape2", 0.4, -5, 150, 1800, a=0.05)), (2.35, 0.3, rec(SKIN + "EthnicLargeHand_hit_ppp_1", 0.2, 2, 60, 900))), 0.2, 1.4, 0.5, 0.4), -13)
+    # three glasses; the water in them bends the note
+    def glass(p, dur, slosh):
+        m = E.Mix(dur, 7)
+        m.hit("glass", p, 0.0, dur - 0.3, 0.5, release=0.8, late=0.0)
+        m.hit("glock", p + 12 if p + 12 < 97 else p, 0.0, 1.2, 0.06, release=0.6, late=0.0)
+        x, _ = m.finish(wet=0.0, room=1.0, fade_out=0.6)
+        n = len(x)
+        t = np.arange(n) / SR
+        at = np.clip(np.arange(n) + slosh * SR * np.sin(2 * np.pi * 2.3 * t) * np.exp(-t * 0.9), 0, n - 1)
+        return np.stack([np.interp(at, np.arange(n), x[:, c]) for c in (0, 1)], axis=1).astype(np.float32)
+    hits = [(0.0, 74, 1.0), (0.21, 79.5, 0.85), (0.47, 86, 0.7), (1.02, 79.5, 0.5), (1.4, 74, 0.5), (2.0, 86, 0.3), (2.7, 74, 0.2)]
+    out["gift_chime"] = (room(lay(4.4, *[(a, g, glass(p, 2.2, 0.0011)) for a, p, g in hits], (0.1, 0.10, rec(M1 + "bubbles2", 1.6, 9, 500, 4500, a=0.2, b=0.6, whole=True))), 0.2, 1.4, 0.6), -11)
+    ticks, a = [], 0.0
+    for i in range(26):
+        ticks.append((a, 0.9 * (1 - i / 30) * r.uniform(0.5, 1.0), rec(WOOD + ("wood_click_pp_1", "wood_click_pp_2", "wood_click_pp_3", "claves_mp")[i % 4], 0.05, r.uniform(5, 13), 900, 8000)))
+        a += r.uniform(0.02, 0.075) + 0.10 * (i % 7 == 6) + 0.003 * i
+    out["gift_beads"] = (lay(a + 0.2, *ticks), -14)
+    # the reeds: a call of five notes, breath before every one
+    m = E.Mix(2.9, 11)
+    call = [(74, 0.00, 0.34), (77, 0.36, 0.20), (79.5, 0.58, 0.62), (74, 1.26, 0.24), (69, 1.52, 0.85)]
+    for p, at, ln in call:
+        m.hit("flute", p, 0.05 + at, ln, 0.5, release=0.18, late=0.0)
+    x, _ = m.finish(wet=0.25, room=1.4, fade_out=0.5)
+    puffs = [(0.02 + at, 0.14, noise(min(0.3, ln + 0.05), 1500, 7000, r, ((0, 0), (0.12, 1), (0.4, 0.3), (1, 0)))) for _, at, ln in call]
+    out["gift_whistle"] = (lay(len(x) / SR, (0, 1.0 / (np.abs(x).max() + 1e-9), x), *puffs), -10)
+    return out
+
+
 # --- the drone: out there through its own microphone, and on its stand ----------------------
 
 def drone():
@@ -389,7 +439,7 @@ def voice():
     return out
 
 
-GROUPS = {"ui": ("ui", ui, 5), "bench": ("bench", bench, 5), "fine": ("bench", fine, 5), "room": ("room", roomy, 4), "drone": ("ui", drone, 5), "jets": ("room", loops, 5), "voice": ("voice", voice, 5)}
+GROUPS = {"ui": ("ui", ui, 5), "bench": ("bench", bench, 5), "fine": ("bench", fine, 5), "room": ("room", roomy, 4), "gifts": ("ui", gifts, 5), "drone": ("ui", drone, 5), "jets": ("room", loops, 5), "voice": ("voice", voice, 5)}
 
 
 def save(path, x, peak_db, q):

@@ -6,6 +6,7 @@ extends UiScreen
 var state: GameState
 var _page: VBoxContainer
 var _memory := ""
+var _stone := &""
 
 
 func setup(p_state: GameState, first := "log") -> void:
@@ -80,6 +81,7 @@ func _log_page() -> void:
 	for e: Array in [["Kırılan jeot", state.stats["cracked"]], ["Kusursuz açılan", state.stats["perfect"]], ["Yakalanan kaya", state.stats["caught"]],
 			["Satılan taş", state.stats["sold"]], ["Teslim edilen sipariş", state.stats["orders"]]]:
 		side.add_child(UiKit.row(8, [UiKit.grow(UiKit.text(e[0], 18)), UiKit.text(str(int(e[1])), 19, UiKit.INK, UiKit.STRONG)]))
+	side.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Tanıdığın kristal", 18)), UiKit.text("%d / %d" % [state.found.size(), Economy.PRICE.size()], 19, UiKit.INK, UiKit.STRONG)]))
 	side.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Kazanılan", 18)), UiKit.money(int(state.stats["earned"]), 19)]))
 	side.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Eklips'te geçen süre", 18)), UiKit.text(UiKit.time_text(state.play_time), 19, UiKit.INK, UiKit.STRONG)]))
 	h.add_child(side)
@@ -153,31 +155,84 @@ func _memory_page() -> void:
 
 # --- stones -----------------------------------------------------------------------------
 
+## All twenty, cheap to dear; the ones that never came up are shadows.
 func _stones_page() -> void:
-	var sc := UiKit.scroller(0)
-	_page.add_child(sc[0])
+	if _stone == &"":
+		var known := Economy.PRICE.keys().filter(func(m: StringName) -> bool: return state.found.has(m))
+		_stone = known[-1] if not known.is_empty() else &"quartz"
+	var h := UiKit.row(24)
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_page.add_child(h)
 	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 14)
-	(sc[1] as VBoxContainer).add_child(grid)
+	grid.name = "Grid"
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	h.add_child(UiKit.grow(grid, 2.0))
 	for m: StringName in Economy.PRICE:
-		var info := Minerals.info(m)
-		var have := state.count(m)
-		var v := UiKit.column(2)
-		var pic := UiKit.picture("min_" + String(m), 118)
-		pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		v.add_child(pic)
-		v.add_child(UiKit.heading(info["tr"], 22))
-		v.add_child(UiKit.para(_found_in(m), 15.5, UiKit.INK_SOFT))
-		v.add_child(UiKit.gap())
-		v.add_child(UiKit.row(6, [UiKit.grow(UiKit.text("%d elinde" % have, 16.5)), UiKit.money(int(Economy.PRICE[m]), 19)]))
-		var card := UiKit.boxed(UiKit.card_box(Vector2(16, 10)), v)
-		card.custom_minimum_size = Vector2(230, 246)
-		grid.add_child(UiKit.grow(card))
+		grid.add_child(_stone_button(m))
+	h.add_child(_stone_card(_stone))
 
 
-## "Kumtaşı ve arduvaz" kind of line: the shells this mineral hides in.
+func _stone_button(m: StringName) -> Button:
+	var b := UiKit.button("", func() -> void:
+		_stone = m
+		UiSounds.play("page")
+		show_page("stones"))
+	b.name = String(m)
+	b.theme_type_variation = "RowButton"
+	b.toggle_mode = true
+	b.set_pressed_no_signal(m == _stone)
+	b.custom_minimum_size = Vector2(122, 98)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var known := state.found.has(m)
+	var v := UiKit.column(-2)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.add_child(_stone_pic(m, 66))
+	var l := UiKit.text(Minerals.info(m)["tr"] if known else "?", 16, UiKit.INK if known else UiKit.INK_SOFT, UiKit.STRONG if known else UiKit.BODY)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(l)
+	b.add_child(v)
+	return b
+
+
+func _stone_pic(m: StringName, side: float) -> TextureRect:
+	var pic := UiKit.picture("min_" + String(m), side)
+	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	if not state.found.has(m):
+		pic.self_modulate = Color(0.10, 0.13, 0.20, 0.30)
+	return pic
+
+
+func _stone_card(m: StringName) -> Control:
+	var info := Minerals.info(m)
+	var known := state.found.has(m)
+	var sc := UiKit.scroller(5)
+	var v: VBoxContainer = sc[1]
+	v.add_child(_stone_pic(m, 132))
+	v.add_child(UiKit.heading(info["tr"] if known else "?", 28))
+	v.add_child(UiKit.row(10, [UiKit.grow(UiKit.text(Minerals.rarity(m), 17, UiKit.ORANGE, UiKit.STRONG)), UiKit.money(int(Economy.PRICE[m]), 19)] if known
+		else [UiKit.text(Minerals.rarity(m), 17, UiKit.ORANGE, UiKit.STRONG)]))
+	v.add_child(UiKit.para(_found_in(m), 16.5, UiKit.INK_SOFT))
+	v.add_child(UiKit.seam())
+	if known:
+		for e: Array in Minerals.marks(m):
+			v.add_child(UiKit.row(8, [UiKit.grow(UiKit.text(e[0], 16.5)), UiKit.gauge(int(e[1]) / 5.0, 112, 0.0, UiKit.ORANGE_FILL)]))
+		v.add_child(UiKit.hand(info["note"], 20))
+		v.add_child(UiKit.seam())
+		v.add_child(UiKit.text("%s, toplam %d çıkardın" % ["Elinde yok" if state.count(m) == 0 else "Elinde %d var" % state.count(m), int(state.found[m])], 16.5))
+	else:
+		v.add_child(UiKit.hand("Buna daha rastlamadım.", 20))
+	var card := UiKit.boxed(UiKit.card_box(Vector2(18, 12)), sc[0])
+	card.name = "StoneCard"
+	card.custom_minimum_size.x = 330
+	return card
+
+
+## "Kumtaşı, arduvaz içinde" kind of line: the shells this mineral hides in.
 func _found_in(m: StringName) -> String:
 	var out: Array[String] = []
 	for sh: String in GeodeBench.SHELLS:
@@ -212,7 +267,7 @@ func _person_card(id: String) -> Control:
 	var v := UiKit.column(8)
 	var face := UiKit.pic("who_" + id if met else "who_%s_shadow" % id)
 	if face != null:
-		var im := UiKit.photo(face, 210, 24.0, 0.075)
+		var im := UiKit.photo(face, roundi(150.0 / UiKit.text_scale), 24.0, 0.075)
 		im.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(im)
 	if not met:
@@ -227,7 +282,27 @@ func _person_card(id: String) -> Control:
 	v.add_child(NotebookScreen.trust_line(lv, UiKit.SPEAKER[id]))
 	v.add_child(UiKit.hand(["Uzak duruyor, etrafı izliyor.", "Alışverişe geliyor. Fazla konuşmuyor.", "Merak etmeye başladı. Bazen soru soruyor.",
 		"Sana güveniyor, evinden söz ediyor.", "Gelince sofraya oturuyor. Artık arkadaşsınız."][lv], 21))
+	v.add_child(UiKit.gap())
+	v.add_child(UiKit.text("Getirdiği hediyeler", 16.5, UiKit.INK_SOFT))
+	v.add_child(_presents_of(id))
 	return UiKit.grow(UiKit.boxed(UiKit.card_box(Vector2(20, 14)), v))
+
+
+## The presents this visitor has brought, and round places for those to come.
+func _presents_of(who: String) -> Control:
+	var row := UiKit.row(10)
+	row.name = "Presents"
+	for g: String in GiftData.ids():
+		if GiftData.info(g)["who"] != who:
+			continue
+		var here := g in state.gifts
+		var box := UiKit.boxed(UiKit.card_box(Vector2(5, 5), UiKit.TINT if here else UiKit.FACE), UiKit.picture("gift_" + g, 60) if here else UiKit.gap(60.0))
+		box.custom_minimum_size = Vector2(72, 72)
+		if here:
+			box.mouse_filter = Control.MOUSE_FILTER_PASS
+			box.tooltip_text = "%s\n%s" % [GiftData.info(g)["name"], GiftData.info(g)["text"]]
+		row.add_child(box)
+	return row
 
 
 ## Five marks for how close somebody is.
