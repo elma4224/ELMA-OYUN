@@ -8,6 +8,7 @@ uniform vec3 sun = vec3(-0.80, 0.45, 0.40);
 uniform vec3 night : source_color = vec3(0.15, 0.17, 0.27);
 uniform vec3 day : source_color = vec3(1.0, 0.93, 0.83);
 uniform float span = 0.0;                // width of the lane a drifting stone wraps in (0: no drift)
+uniform float span_end = 6.0;            // it shrinks away over the last metres
 
 varying vec3 wn;
 varying vec3 at;
@@ -20,12 +21,14 @@ void vertex() {
 	float c = cos(w), s = sin(w);
 	vec3 p = VERTEX * c + cross(k, VERTEX) * s + k * dot(k, VERTEX) * (1.0 - c);
 	vec3 n = NORMAL * c + cross(k, NORMAL) * s + k * dot(k, NORMAL) * (1.0 - c);
-	vec4 world = MODEL_MATRIX * vec4(p, 1.0);
+	float x0 = MODEL_MATRIX[3].x;
+	float x1 = x0;
 	if (span > 0.0) {
-		float x0 = MODEL_MATRIX[3].x;
-		float x1 = mod(x0 + TIME * INSTANCE_CUSTOM.z + span * 0.5, span) - span * 0.5;
-		world.x += x1 - x0;
+		x1 = mod(x0 + TIME * INSTANCE_CUSTOM.z + span * 0.5, span) - span * 0.5;
+		p *= clamp((span * 0.5 - abs(x1)) / span_end, 0.0, 1.0);
 	}
+	vec4 world = MODEL_MATRIX * vec4(p, 1.0);
+	world.x += x1 - x0;
 	at = world.xyz;
 	wn = normalize(mat3(MODEL_MATRIX) * n);
 	bright = INSTANCE_CUSTOM.w;

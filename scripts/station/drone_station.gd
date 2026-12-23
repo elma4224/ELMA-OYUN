@@ -153,6 +153,7 @@ func enter() -> void:
 	guide = -1 if state.has_flag("flown") else 0
 	state.drone_out = true
 	state.on_board = 0
+	stand.screen.way = "Kapağa iniyor"
 	UiSounds.play("lift")
 
 
@@ -160,6 +161,7 @@ func enter() -> void:
 func _go_out() -> void:
 	_cut = true
 	stand.away = 0.0
+	stand.screen.way = ""
 	model = stand.release()
 	model.visible = true
 	add_child(model)
@@ -214,8 +216,8 @@ func _show_outside(on: bool) -> void:
 	room.light.key.visible = not on
 	belt.visible = on
 	hull.visible = on
-	for i in 4:
-		(room.hangar.space.get_node("Lane%d" % i) as Node3D).visible = not on
+	for n in ["Boulders", "Lane0", "Lane1", "Lane2", "Lane3"]:
+		(room.hangar.space.get_node(n) as Node3D).visible = not on
 	if room.rooms != null:
 		room.rooms.show_everything(on)
 
@@ -272,6 +274,7 @@ func _come_in() -> void:
 	model.set_layers(1)
 	model.set_arms(0.0)
 	stand.receive(model)
+	stand.screen.way = "Geri geldi"
 	_show_outside(false)
 	belt.queue_free()
 	belt = null
@@ -289,6 +292,7 @@ func _unload() -> void:
 	cage.clear()
 	model.clear_cargo()
 	model = null
+	stand.screen.way = ""
 	state.landed()
 
 

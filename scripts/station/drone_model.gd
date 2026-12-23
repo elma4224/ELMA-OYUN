@@ -39,8 +39,10 @@ const ARM_SHUT := 62.0                          # degrees; the elbow folds back 
 const JAW_SHUT := 118.0
 const ARM_OPEN := -4.0
 const JAW_OPEN := -10.0
-## Resting places in the cage (drone space), in the order they fill.
-const CARGO := [Vector3(-0.125, -0.253, -0.070), Vector3(0.128, -0.248, -0.050), Vector3(0.0, -0.246, 0.130), Vector3(-0.124, -0.250, 0.325), Vector3(0.126, -0.248, 0.335)]
+## Resting places in the cage (drone space). They fill from the back to the
+## mouth, or the stones would go through each other; the long cage has two more.
+const CARGO := [Vector3(0.0, -0.246, 0.130), Vector3(-0.125, -0.253, -0.070), Vector3(0.128, -0.248, -0.050)]
+const CARGO_LONG := [Vector3(-0.124, -0.250, 0.325), Vector3(0.126, -0.248, 0.335)]
 const STONE := 0.112                            # radius of a stone in the cage
 const MOUTH := Vector3(0, -0.14, -0.46)         # where the open claws close
 const LENGTH := 0.42                            # radius of the drone among rocks
@@ -371,7 +373,8 @@ func set_burning(on: bool) -> void:
 
 ## Where the next stone lies, in drone space.
 func cargo_place(i: int) -> Vector3:
-	return CARGO[clampi(i, 0, CARGO.size() - 1)]
+	var places: Array = CARGO_LONG + CARGO if "big_cage" in parts else CARGO
+	return places[clampi(i, 0, places.size() - 1)]
 
 
 ## A caught stone belongs to the cage now. One that hangs nowhere yet is put

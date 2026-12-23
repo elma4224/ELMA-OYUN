@@ -16,8 +16,11 @@ const BITE := Vector3(0.66, 0.10, 0.74)          # the open side (tools/space BI
 const RING_TILT := Vector3(17.0, 0.0, -14.0)
 const RING_SPIN := 0.0022                        # rad/s
 const LANE := 150.0                              # drifting stones wrap in a lane this wide
+const LANE_END := 6.0                            # they shrink away over its last metres, nobody sees one vanish
+const PLAIN := 0.010                             # radius : distance; whatever looks bigger is a boulder with a skin of its own
 
 var zuva: Node3D
+var boulders: Array[Dictionary] = []             # {node, size, x, drift, axis, spin, turn}
 var _ring: Node3D
 var _t := 0.0
 
@@ -63,6 +66,10 @@ func _process(delta: float) -> void:
 	if _ring != null:
 		_ring.rotate_object_local(Vector3.UP, RING_SPIN * delta)
 		zuva.get_node("Body").rotation_degrees = Vector3(0.0, 5.0 * sin(_t * 0.008), 1.5 * sin(_t * 0.005))
+	for b in boulders:
+		var node := b["node"] as Node3D
+		if node.is_visible_in_tree():
+			_drift(b)
 
 
 ## The rubble that has spread into a tilted ring round the planet.
@@ -98,19 +105,49 @@ func _build_wound(rng: RandomNumberGenerator) -> void:
 		_cloud(zuva, "Wound%d" % kind, kind, places, rng, 0.0)
 
 
-## Stones that drift past the windows, from far ones down to grit near the glass.
+## Stones that drift past the windows, from far ones down to grit near the
+## glass. The bigger ones are the belt's own boulders.
 func _build_lane(rng: RandomNumberGenerator) -> void:
+	var lane := Node3D.new()
+	lane.name = "Boulders"
+	add_child(lane)
 	for kind in 4:
+		var skin := _mat("space_boulder", {"skin": load(DIR + "belt_skin%d.webp" % kind), "bumps": load(DIR + "belt_bumps%d.jpg" % kind),
+			"grain": load(DIR + "belt_grain.png"), "sun": SUN})
 		var places := []
 		for i in 24:
 			var near := rng.randf()
 			var z := -lerpf(9.0, 150.0, near * near)
 			var s := lerpf(0.05, 2.1, pow(rng.randf(), 2.5)) * clampf(-z / 32.0, 0.35, 1.6)
-			places.append([Vector3(rng.randf_range(-LANE, LANE) * 0.5, rng.randfn(1.0, 1.0) + rng.randfn() * -z * 0.16, z), s, rng.randf_range(0.05, 0.5), rng.randf_range(0.12, 0.5), 1.0])
+			var p := [Vector3(rng.randf_range(-LANE, LANE) * 0.5, rng.randfn(1.0, 1.0) + rng.randfn() * -z * 0.16, z), s, rng.randf_range(0.05, 0.5), rng.randf_range(0.12, 0.5), 1.0]
+			if s / -z < PLAIN:
+				places.append(p)
+			else:
+				_boulder(lane, kind, p, skin)
 		for i in 40:                                              # grit
 			var z := -rng.randf_range(6.5, 26.0)
 			places.append([Vector3(rng.randf_range(-LANE, LANE) * 0.5, rng.randf_range(-5.0, 9.0), z), rng.randf_range(0.006, 0.03), rng.randf_range(0.3, 1.4), rng.randf_range(0.1, 0.35), 1.0])
 		_cloud(self, "Lane%d" % kind, kind, places, rng, LANE)
+
+
+## One of the bigger ones; `p` as in _cloud.
+func _boulder(parent: Node3D, kind: int, p: Array, skin: ShaderMaterial) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = boulders.size() * 7919 + kind
+	var mi := _part(parent, "Boulder%d" % boulders.size(), _mesh("belt.glb", "Boulder%d" % kind), skin)
+	mi.position = p[0]
+	var b := {"node": mi, "size": p[1], "x": (p[0] as Vector3).x, "drift": p[3], "axis": Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(),
+		"spin": float(p[2]) * (0.5 if rng.randf() < 0.5 else -0.5), "turn": Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU)}
+	boulders.append(b)
+	_drift(b)
+
+
+## Where a boulder is by now, and how it has turned.
+func _drift(b: Dictionary) -> void:
+	var node := b["node"] as Node3D
+	var x := fposmod(float(b["x"]) + _t * float(b["drift"]) + LANE * 0.5, LANE) - LANE * 0.5
+	var here := clampf((LANE * 0.5 - absf(x)) / LANE_END, 0.02, 1.0)
+	node.transform = Transform3D((Basis(b["axis"], _t * float(b["spin"])) * (b["turn"] as Basis)).scaled(Vector3.ONE * float(b["size"]) * here), Vector3(x, node.position.y, node.position.z))
 
 
 ## `places`: [position, size, spin, drift, brightness]

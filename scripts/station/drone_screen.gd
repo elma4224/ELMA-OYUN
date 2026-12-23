@@ -16,6 +16,7 @@ var index := 0
 var page := ""                                  # "" the drone's state, else what DroneWork shows: "test", "sharp", "load"
 var amount := 0.0                               # of the page: 0 .. 1
 var over := ""                                  # button under the pointer
+var way := ""                                   # said while the lift takes the player's drone down or up
 var _shown := []
 var _face: Control
 var _mat: StandardMaterial3D
@@ -68,7 +69,7 @@ func values() -> Array:
 	if index >= state.drones.size():
 		return ["", page, over]
 	var d := state.drones[index]
-	return [ceili(float(d["cell"]) * 100.0), d["fault"], (d["parts"] as Array).duplicate(), d["auto"], state.drone_away(index), (d["missing"] as Array).size(), index == 0 and state.drone_out, page, snappedf(amount, 0.01), over,
+	return [ceili(float(d["cell"]) * 100.0), d["fault"], (d["parts"] as Array).duplicate(), d["auto"], state.drone_away(index), (d["missing"] as Array).size(), index == 0 and state.drone_out, way, page, snappedf(amount, 0.01), over,
 		snappedf(_trip(), 0.02), state.bin_room() <= 0]
 
 
@@ -83,6 +84,8 @@ func status() -> Array:
 	if index >= state.drones.size():
 		return ["Yuva boş", FAINT.lightened(0.3)]
 	var d := state.drones[index]
+	if way != "":
+		return [way, WARM]
 	if index == 0 and state.drone_out:
 		return ["Dışarıda", WARM]
 	if not (d["missing"] as Array).is_empty():

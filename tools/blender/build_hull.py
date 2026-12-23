@@ -323,8 +323,8 @@ def hull_front(k):
 
 
 def arrow(d, w, h, im):
-    """Points down to the left, where the hatch is."""
-    d.polygon([(w * 0.04, h * 0.50), (w * 0.50, h * 0.08), (w * 0.50, h * 0.34), (w * 0.96, h * 0.34), (w * 0.96, h * 0.66), (w * 0.50, h * 0.66), (w * 0.50, h * 0.92)], fill=ORANGE)
+    """Points at the hatch: to the right for whoever reads the words from outside."""
+    d.polygon([(w * (1 - x), h * y) for x, y in ((0.04, 0.50), (0.50, 0.08), (0.50, 0.34), (0.96, 0.34), (0.96, 0.66), (0.50, 0.66), (0.50, 0.92))], fill=ORANGE)
 
 
 def hull_flap(k):

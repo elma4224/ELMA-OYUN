@@ -70,7 +70,11 @@ func test_a_flight_out_and_home() -> bool:
 	var over := [0]
 	f.closed.connect(func() -> void: over[0] += 1)
 	var ok := _check(f.stand.model != null, "the drone is not on its stand")
-	ok = _check(_launch(r), "the drone does not get out") and ok
+	var said := func() -> String: return f.stand.screen.status()[0]
+	f.enter()
+	ok = _check(said.call() == "Kapağa iniyor", "the computer beside it says %s" % said.call()) and ok
+	ok = _check(_until(f, 8.0, func() -> bool: return f.mode == DroneStation.Mode.FLY), "the drone does not get out") and ok
+	ok = _check(said.call() == "Dışarıda", "out there the computer says %s" % said.call()) and ok
 	ok = _check(r.player.busy and f.stand.model == null and state.drone_out and r.camera.environment != null and not r.light.sun.visible, "outside is not outside") and ok
 	var from := f.at
 	f.wish = Vector3(0, 0, -1)
@@ -89,7 +93,8 @@ func test_a_flight_out_and_home() -> bool:
 	ok = _check(f.mode == DroneStation.Mode.FLY, "the pilot cannot take it back") and ok
 	f.wish = Vector3.ZERO
 	f.call_home()
-	ok = _check(_until(f, 25.0, func() -> bool: return not f.is_open()), "it does not come home") and ok
+	ok = _check(_until(f, 25.0, func() -> bool: return f.stand.model != null) and said.call() == "Geri geldi", "on its lift again, the computer says %s" % said.call()) and ok
+	ok = _check(_until(f, 8.0, func() -> bool: return not f.is_open()) and said.call() == "Uçuşa hazır", "it does not come home (%s)" % said.call()) and ok
 	ok = _check(over[0] == 1 and not r.player.busy and f.stand.model != null and f.belt == null and not state.drone_out and r.camera.environment == null and r.light.sun.visible, "the hall is not as it was") and ok
 	ok = _check(state.stats["flights"] == 1 and f.stand.model.position.distance_to(Vector3.ZERO) < 2.0, "the flight does not count") and ok
 	# out a second time: everything is lit again
@@ -125,6 +130,29 @@ func test_the_claws_bring_stones_home() -> bool:
 	var home := state.bin.size() + state.on_bench.size() - had
 	ok = _check(home == want and state.stats["caught"] == want and f.cage.is_empty() and state.on_board == 0, "%d stones came home" % home) and ok
 	r.free()
+	return ok
+
+
+## Both cages fill from the back, so no stone goes through another on its way
+## in, and none lies in another or sticks out.
+func test_the_cage_fills_from_the_back() -> bool:
+	var ok := true
+	var m := DroneModel.new()
+	_tree().root.add_child(m)
+	m.build()
+	for parts: Array in [[], ["big_cage"]]:
+		m.fit(parts)
+		var many := int(DroneData.numbers(parts, "")["cage"])
+		var cage := m.pieces["CageLong" if many > 3 else "DroneCage"] as MeshInstance3D
+		var box := m.hull.global_transform.affine_inverse() * cage.global_transform * cage.mesh.get_aabb()
+		for i in many:
+			var p := m.cargo_place(i)
+			ok = _check(box.grow(0.02).encloses(AABB(p - Vector3.ONE * DroneModel.STONE, Vector3.ONE * DroneModel.STONE * 2.0)), "stone %d of %d sticks out of the cage" % [i, many]) and ok
+			for j in i:
+				var q := m.cargo_place(j)
+				ok = _check(p.distance_to(q) > DroneModel.STONE * 2.0 - 0.01, "stones %d and %d lie in each other" % [i, j]) and ok
+				ok = _check(p.z < q.z + 0.03, "stone %d has to pass stone %d" % [i, j]) and ok
+	m.free()
 	return ok
 
 

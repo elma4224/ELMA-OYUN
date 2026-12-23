@@ -224,11 +224,15 @@ func test_the_windows_look_out_on_the_broken_planet() -> bool:
 	var ok := _check(space != null and space.zuva != null, "no planet outside")
 	var tris := 0
 	var draws := 0
+	var close := 0
 	for n in space.find_children("*", "GeometryInstance3D", true, false):
 		var gi := n as GeometryInstance3D
-		draws += 1
 		ok = _check(gi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s casts shadows" % n.name) and ok
 		ok = _check(gi.material_override is ShaderMaterial and (gi.material_override as ShaderMaterial).shader != null, "%s has no space shader" % n.name) and ok
+		if n.get_parent().name == "Boulders":                 # drawn coarser the farther they are (the kit's own levels)
+			close += 1
+			continue
+		draws += 1
 		var mesh: Mesh = (n as MeshInstance3D).mesh if n is MeshInstance3D else (n as MultiMeshInstance3D).multimesh.mesh
 		var count := 1 if n is MeshInstance3D else (n as MultiMeshInstance3D).multimesh.instance_count
 		ok = _check(mesh != null, "%s has no mesh" % n.name) and ok
@@ -236,6 +240,7 @@ func test_the_windows_look_out_on_the_broken_planet() -> bool:
 			for s in mesh.get_surface_count():
 				tris += count * mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX].size() / 3
 	ok = _check(draws <= 16 and tris < 1500000, "outside: %d draws, %d triangles" % [draws, tris]) and ok
+	ok = _check(close > 24 and close <= 60, "%d boulders drift past the windows" % close) and ok
 	# from the bench the planet's centre lies behind a window, not behind the wall
 	var eye := Vector3(0, 1.6, 2.4)
 	var to := (space.zuva.position - eye).normalized()
@@ -246,4 +251,26 @@ func test_the_windows_look_out_on_the_broken_planet() -> bool:
 	ok = _check(seen, "the planet hides behind the wall at %s" % at) and ok
 	ok = _check(space.zuva.position.length() - SpaceView.ZUVA_R * 2.4 > 60.0, "the ring reaches the station") and ok
 	room.free()
+	return ok
+
+
+## Stones drift past the windows for hours, and none of them appears or
+## vanishes in view: where their lane begins and ends they are tiny.
+func test_drifting_stones_never_pop() -> bool:
+	var space := SpaceView.new()
+	space.build()
+	var ok := _check(space.boulders.size() > 24, "only %d boulders" % space.boulders.size())
+	var jumps := 0
+	for i in 900:
+		space._t += 1.0
+		for b in space.boulders:
+			var node := b["node"] as Node3D
+			var x := node.position.x
+			var big := node.scale.x
+			space._drift(b)
+			if absf(node.position.x - x) > 10.0:
+				jumps += 1
+				ok = _check(maxf(big, node.scale.x) < float(b["size"]) * 0.12, "a stone of %.2f m vanishes in view" % b["size"]) and ok
+	ok = _check(jumps > 10, "only %d stones came round again" % jumps) and ok
+	space.free()
 	return ok
