@@ -567,3 +567,43 @@ func test_names_of_found_stones_cover_nothing() -> bool:
 	ok = _check(stood > 330, "only %d of 360 stones have a name" % stood) and ok
 	r.free()
 	return ok
+
+
+func test_arrows_to_stones_outside_the_picture_cover_nothing() -> bool:
+	var r := _room(GameState.new(5))
+	var hud := DroneHud.new()
+	r.flight.add_child(hud)
+	hud.setup(r.flight)
+	hud.root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	hud.root.size = Vector2(1280, 720)
+	var ok := true
+	for size: float in [1.0, 1.15, 1.3]:
+		UiKit.text_scale = size
+		var frame := hud._frame()
+		var mid := frame.get_center()
+		var drone := Rect2(543, 429, 194, 136)
+		hud._labels = [Rect2(1100, 300, 120, 50), Rect2(50, 330, 100, 46)] as Array[Rect2]
+		var all := hud._labels + hud._instruments() + ([drone] as Array[Rect2])
+		var last := Vector2.INF
+		var jumps := 0
+		var stood := 0
+		for i in 1440:
+			var dir := Vector2.RIGHT.rotated(TAU * i / 1440.0)
+			var t := minf(frame.size.x / 2.0 / maxf(absf(dir.x), 0.001), frame.size.y / 2.0 / maxf(absf(dir.y), 0.001))
+			hud._taken = hud._instruments() + ([drone] as Array[Rect2])
+			var p := hud._free_place(mid + dir * t, dir, frame)
+			if p == Vector2.INF:
+				last = p
+				continue
+			stood += 1
+			var box := DroneHud._arrow_box(p, dir)
+			ok = _check(not all.any(func(o: Rect2) -> bool: return o.intersects(box)), "an arrow at %s covers something (text %.2f)" % [p, size]) and ok
+			ok = _check(Rect2(0, 60, 1280, 660).encloses(box), "an arrow leaves the picture: %s" % box) and ok
+			if last != Vector2.INF and last.distance_to(p) > 24.0:
+				jumps += 1
+			last = p
+		ok = _check(stood > 1400, "only %d of 1440 ways have an arrow (text %.2f)" % [stood, size]) and ok
+		ok = _check(jumps <= 8, "an arrow jumps %d times on its way round (text %.2f)" % [jumps, size]) and ok
+	UiKit.text_scale = 1.0
+	r.free()
+	return ok

@@ -13,6 +13,7 @@ const RANGE := 46.0                             # metres from the middle of the 
 const TAPE := Vector2(452, 30)
 const TAPE_SPAN := 100.0                        # degrees across the tape
 const NAMED := 6                                # so many found stones get a label, the nearest first
+const SLIDE := 260.0                            # an arrow moves this far along the edge to stand clear
 const GLASS := Color("10293a")
 const FAINT := Color("2c5166")
 const LINE := Color("a8e6ea")
@@ -372,13 +373,15 @@ func _draw_found(show: float) -> void:
 		_spots.clear()
 		return
 	lit.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return station.at.distance_squared_to(a["at"]) < station.at.distance_squared_to(b["at"]))
-	var frame := Rect2(Vector2(46, 84), root.size - Vector2(92, 250))
 	var outside: Array[Dictionary] = []
 	var named: Array[Dictionary] = []
 	var hidden := _instruments()
 	_taken = hidden.duplicate()
 	if not station.own_eye:
 		_taken.append(_drone_box())
+	for c: Control in [card, told, lesson, keys]:
+		if c != null and c.visible:
+			_taken.append(c.get_rect())
 	for i in lit.size():
 		var s := lit[i]
 		var a := smoothstep(0.0, 0.6, float(s["seen"])) * show
@@ -401,7 +404,7 @@ func _draw_found(show: float) -> void:
 	for n in named:                                             # once every ring is known
 		_label(n["p"], n["r"], n["s"], n["line"], n["memory"], n["a"])
 	for o in outside:
-		_draw_edge_arrow(o["at"], frame, o["colour"], o["far"], o["a"])
+		_draw_edge_arrow(o["at"], o["colour"], o["far"], o["a"])
 
 
 ## What the instruments cover of the picture.
@@ -460,20 +463,25 @@ func _label(p: Vector2, r: float, s: Dictionary, line: String, memory: bool, a: 
 	_write(marks, box.position + Vector2(10, 36.0 * k), line, UiKit.px(15), Color(UiKit.INK_SOFT, a), UiKit.BODY)
 
 
-func _draw_edge_arrow(world: Vector3, frame: Rect2, colour: Color, far: float, a: float) -> void:
+func _draw_edge_arrow(world: Vector3, colour: Color, far: float, a: float) -> void:
 	var cam := _camera()
 	var v := world * cam.global_transform                       # camera space
 	var dir := Vector2(v.x, -v.y)
 	if dir.length() < 0.001:
 		dir = Vector2.DOWN
 	dir = dir.normalized()
+	var frame := _frame()
 	var mid := frame.get_center()
 	var half := frame.size / 2.0
 	var t := minf(half.x / maxf(absf(dir.x), 0.001), half.y / maxf(absf(dir.y), 0.001))
-	var p := _clear_of_labels(mid + dir * t, dir, frame)
+	var p := mid + dir * t
 	if _arrows.any(func(o: Vector2) -> bool: return o.distance_to(p) < 46.0):       # a nearer stone lies the same way
 		return
 	_arrows.append(p)
+	p = _free_place(p, dir, frame)
+	if p == Vector2.INF:
+		return
+	_taken.append(_arrow_box(p, dir))
 	var side := dir.orthogonal()
 	var tri := PackedVector2Array([p + dir * 14.0, p - dir * 5.0 + side * 10.0, p - dir * 5.0 - side * 10.0])
 	marks.draw_colored_polygon(tri, colour)
@@ -483,18 +491,36 @@ func _draw_edge_arrow(world: Vector3, frame: Rect2, colour: Color, far: float, a
 	_write(marks, at - Vector2(16, 0), "%d m" % roundi(far), UiKit.px(16), Color(UiKit.PAPER, a))
 
 
-## The same place on the frame, moved along its edge until no label is under it.
-func _clear_of_labels(p: Vector2, dir: Vector2, frame: Rect2) -> Vector2:
+## The arrows to the stones outside the picture stand along this edge.
+func _frame() -> Rect2:
+	var top := 84.0 * UiKit.text_scale
+	return Rect2(46.0, top, root.size.x - 92.0, minf(root.size.y - 166.0, _instruments()[0].position.y - 26.0) - top)
+
+
+## The place on the edge nearest to p where an arrow and its distance cover
+## nothing. INF when all of the edge near it is taken.
+func _free_place(p: Vector2, dir: Vector2, frame: Rect2) -> Vector2:
 	var upright := absf(p.x - frame.position.x) < 1.0 or absf(p.x - frame.end.x) < 1.0
-	for step in 12:
-		for way: float in ([0.0] if step == 0 else [-1.0, 1.0]):
-			var q := p + (Vector2.DOWN if upright else Vector2.RIGHT) * way * step * 14.0
-			if not frame.grow(1.0).has_point(q):
-				continue
-			var box := _arrow_box(q, dir)
-			if not _labels.any(func(o: Rect2) -> bool: return o.grow(4.0).intersects(box)):
-				return q
-	return p
+	var along := Vector2.DOWN if upright else Vector2.RIGHT
+	var box := _arrow_box(p, dir)
+	var ways: Array[float] = [0.0]
+	var blocks: Array[Rect2] = []
+	for o: Rect2 in _labels + _taken:
+		var b := o.grow(4.0)
+		var strip := Rect2(box.position.x, b.position.y, box.size.x, b.size.y) if upright else Rect2(b.position.x, box.position.y, b.size.x, box.size.y)
+		if o.has_area() and b.intersects(strip):
+			blocks.append(b.grow(-0.01))
+			ways.append((b.position - box.end).dot(along))
+			ways.append((b.end - box.position).dot(along))
+	ways.sort_custom(func(x: float, y: float) -> bool: return absf(x) < absf(y))
+	for way in ways:
+		var q := p + along * way
+		if absf(way) > SLIDE or not frame.grow(1.0).has_point(q):
+			continue
+		var there := Rect2(box.position + along * way, box.size)
+		if not blocks.any(func(o: Rect2) -> bool: return o.intersects(there)):
+			return q
+	return Vector2.INF
 
 
 ## What an arrow and its distance cover.
