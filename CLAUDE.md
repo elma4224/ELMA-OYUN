@@ -50,12 +50,12 @@ Her 3D varlık ve yüzey malzemesi betikle Blender'da (4.x `bpy`) yapılır, dok
 | Oyunun simgesi, açılış resmi | `tools/ui/render_pictures.py --only icon_geode` -> `build_icon.py` | `assets/ui/icon.*`, `splash.png` |
 | Katalog resimleri, tamir kitabının resimleri (`fix_*`), dronun parça şeması | `tools/ui/render_pictures.py` -> `print_pictures.py` | `assets/ui/pics` |
 | Anı kartları, son resimleri | `tools/ui/memories.py` -> `print_memories.py` | `assets/ui/memories` |
-| Yabancıların portreleri | `tools/ui/portraits.py` -> `print_memories.py --cut` | `assets/ui/pics/who_*` |
+| Yabancıların portreleri | `tools/ui/render_visitors.py` | `assets/ui/pics/who_*` |
 | Müzik, sesler | `tools/music/get-samples.sh`, `pieces.py`, `sfx.py` | `assets/audio` (kaynaklar `KAYNAKLAR.md`) |
 
 Her betiğin başında tam komutu yazar. Blender betikleri: `bash tools/blender/blender.sh <betik> -- <argümanlar>`; çoğunda `--only`, `--draft <klasör>` (bake'siz taslak resim) var. Heykel ve baskı betikleri numpy, scipy, scikit-image, pillow ister (`/opt/pyenv/bin/python`).
 
-Yeni `.glb` ya da doku gelince: `godot --headless --path . --import`, `bash tools/blender/fix-imports.sh`, sonra yine `--import`. Betik doku sıkıştırmasını ayarlar (albedo/roughness/emission BC7, normal BC5). Blok izi çıkan doku `tools/blender/lossless-textures.txt`'ye yazılır. Yeni `class_name` eklenince de önce bir kez `--import` gerekir. Bake'ten sonra `/opt/pyenv/bin/python -I tools/blender/check_uv.py`: iki yüzey aynı doku parçasını paylaşıyorsa (harfin üstünde leke, lambada delik) hangi parçalar olduğunu yazar. Yazılı bir şey eklenince ya da yeri değişince, bake'ten önce `bash tools/blender/blender.sh tools/blender/check_prints.py` (~15 sn): üstü örtülen, kenardan taşan ya da havada duran baskıları yazar.
+Yeni `.glb` ya da doku gelince: `godot --headless --path . --import`, `bash tools/blender/fix-imports.sh`, sonra yine `--import`. Betik doku sıkıştırmasını ayarlar (albedo/roughness/emission BC7, normal BC5). Blok izi çıkan doku `tools/blender/lossless-textures.txt`'ye yazılır. Yeni `class_name` eklenince de önce bir kez `--import` gerekir. Bake'ten sonra `/opt/pyenv/bin/python -I tools/blender/check_uv.py`: iki yüzey aynı doku parçasını paylaşıyorsa (harfin üstünde leke, lambada delik) hangi parçalar olduğunu yazar. Yazılı bir şey eklenince ya da yeri değişince, bake'ten önce `bash tools/blender/blender.sh tools/blender/check_prints.py` (~15 sn): üstü örtülen, kenardan taşan, havada duran ya da zemini altındaki boyadan ayrı duran baskıları yazar.
 
 ## Kod haritası
 

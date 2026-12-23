@@ -9,6 +9,8 @@ random points of every patch a ray goes out and one goes in:
            is inside something: a label under a blank card, a badge in the shell
   FLOATS   a part of the patch has nothing under it: it runs past the edge of
            its panel, or stands off a surface that slopes away
+  SHOWS    letters painted straight onto a surface have a ground of another
+           colour than that surface: a box shows round them
 Parts called "Painted" are bodies with a picture for a skin (a globe, a jug):
 nothing lies under those. Things meant to be so are in KNOWN, with the reason. Exit code 1 on trouble.
 """
@@ -29,7 +31,8 @@ import kit as K  # noqa: E402
 SCRIPTS = ("build_hangar_props", "build_rooms", "build_machines", "build_tools", "build_drone", "build_stand", "build_hull")
 NEAR = 0.012            # m: things farther in front are seen past (a shelf's rail, a hanging coil)
 GAP = 0.004             # m: a print this far off its surface shows a shadow line
-COVER, FLOAT = 0.10, 0.12
+COVER, FLOAT, SHOW = 0.10, 0.12, 0.10
+TONE = 0.008            # how far two paints may differ (0 to 1, as seen)
 RAYS = 220
 KNOWN = {
     ("COVERED", "TradeKiosk"): "the scale runs round the big dial",
@@ -47,13 +50,19 @@ def kits_of(module) -> dict:
 
 
 def points_on(part, count: int):
-    """Random points of a patch, spread by area, with the face normal."""
-    verts, tris = part.data.vertices, part.data.loop_triangles
+    """Random points of a patch, spread by area: place, normal, place on the sheet."""
+    verts, tris, uvs = part.data.vertices, part.data.loop_triangles, part.data.uv_layers["PrintUV"].data
     rnd = random.Random(1)
     for t in rnd.choices(tris, [t.area for t in tris], k=count):
         r1, r2 = rnd.random() ** 0.5, rnd.random()
-        a, b, c = (verts[i].co for i in t.vertices)
-        yield a * (1 - r1) + b * (r1 * (1 - r2)) + c * (r1 * r2), t.normal
+        w = (1 - r1, r1 * (1 - r2), r1 * r2)
+        yield (sum((verts[i].co * k for i, k in zip(t.vertices, w)), Vector()), t.normal,
+               sum((uvs[i].uv * k for i, k in zip(t.loops, w)), Vector((0.0, 0.0))))
+
+
+def paint_of(part):
+    """The colour a part is painted with, as seen (sRGB)."""
+    return tuple(c * 12.92 if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055 for c in part.data.color_attributes["jk_base"].data[0].color[:3])
 
 
 def check(kit_name: str, mods: dict, sheet_size: int) -> int:
@@ -68,9 +77,11 @@ def check(kit_name: str, mods: dict, sheet_size: int) -> int:
             trees.append((p, tree, K._artwork(p, sheet) <= 0.0))
         for p in (part for part, _, solid in trees if not solid):
             over: dict[str, int] = {}
-            loose = 0
-            for q, n in points_on(p, RAYS):
-                under = 1.0
+            loose = shows = clear = 0
+            other_paint = None
+            ground = paint_of(p) if K._sheer(p, sheet) else None
+            for q, n, uv in points_on(p, RAYS):
+                under, on = 1.0, None
                 for other, tree, solid in trees:
                     if other is p:
                         continue
@@ -78,12 +89,18 @@ def check(kit_name: str, mods: dict, sheet_size: int) -> int:
                     if out is not None and (far < NEAR or (solid and out.dot(n) > 0.0)):
                         over[other.name] = over.get(other.name, 0) + 1
                     down = tree.ray_cast(q + n * 0.0002, -n, 0.05)
-                    if down[0] is not None:
-                        under = min(under, down[3])
+                    if down[0] is not None and down[3] < under:
+                        under, on = down[3], other
                 loose += under > GAP
+                if ground is not None and under <= GAP and sheet.img.getpixel((min(sheet.size - 1, int(uv.x * sheet.size)), min(sheet.size - 1, int((1 - uv.y) * sheet.size))))[3] < 64:
+                    clear += 1
+                    if max(abs(a - b) for a, b in zip(ground, paint_of(on))) > TONE:
+                        shows, other_paint = shows + 1, paint_of(on)
             said = [("COVERED", c / RAYS, "by " + name) for name, c in over.items() if c / RAYS > COVER]
             if loose / RAYS > FLOAT and not p.name.startswith("Painted"):
                 said.append(("FLOATS", loose / RAYS, "more than %d mm off its surface" % round(GAP * 1000)))
+            if shows / RAYS > SHOW and shows > clear / 2:
+                said.append(("SHOWS", shows / RAYS, "its ground %s on %s" % tuple("".join("%02x" % round(v * 255) for v in c) for c in (ground, other_paint))))
             if not said:
                 continue
             c = sum((v.co for v in p.data.vertices), Vector()) / len(p.data.vertices) - offsets[module]

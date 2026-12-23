@@ -275,8 +275,8 @@ def hull_front(k):
         k.decal(k.sheet.draw(260, 64, K.hazard()), (0.66, 0.16), (hx + s * 0.40, hy - 0.40, z + 1.6948), OUT, Y, "cream_dark")
     for s in (-1, 1):
         k.box("orange", (0.05, 0.05, 1.50), (hx + s * 0.36, hy - hh / 2 + 0.05, z + 0.86), 0.008, 2, name="Track")
-    k.decal(k.sheet.draw(560, 110, K.stencil("DRON ÇIKIŞI", CREAM)), (1.06, 0.208), (-0.95, -0.95, z), OUT, Y, "navy")
-    k.decal(k.sheet.draw(230, 230, arrow), (0.34, 0.34), (-1.80, -0.95, z), OUT, Y, "navy")
+    k.decal(k.sheet.draw(560, 110, K.stencil("DRON ÇIKIŞI", CREAM)), (1.06, 0.208), (-0.95, -0.95, z), OUT, Y, "navy", tint=0.93)
+    k.decal(k.sheet.draw(230, 230, arrow), (0.34, 0.34), (-1.80, -0.95, z), OUT, Y, "navy", tint=0.93)     # as the plate under them
     # belt: slate with an orange line and small lamps
     for x0, x1 in ((-7.4, -2.90), (-2.86, 2.86), (2.90, 7.4)):
         plate(k, "slate", rect(x0, x1, BELLY + 0.02, BELT - 0.02, 0.04), z, edge, t=0.05)

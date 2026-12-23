@@ -90,9 +90,7 @@ def clean(m, least):
 
 
 class Print:
-    def __init__(self, f, px, cut=False, shadow=False):
-        self.shadow = shadow                                 # somebody not met yet: only the outline, all navy
-        self.cut = cut                                       # no paper margin: the block itself, cut out
+    def __init__(self, f, px):
         z = np.load(f)
         with open(f[:-4] + ".json") as j:
             self.info = json.load(j)
@@ -139,23 +137,6 @@ class Print:
         pale[m] = PAPER
         cover[m] = 0.0
 
-    def look(self, m, d, ink, main, pale, cover, key):
-        """Human eyes: white, iris and pupil toward `centre`, a spark."""
-        g = np.array(d["centre"], np.float32)
-        a = np.arccos(np.clip((self.n * g).sum(-1), -1, 1))
-        n = np.stack([(self.n * q).sum(-1) for q in self.axes], -1)
-        n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-4)
-        spark = soft((n * np.array([-0.26, 0.40, 0.879])).sum(-1), 0.975, 0.990)
-        pupil = np.maximum(1 - soft(a, 0.26, 0.31), soft(a, 0.56, 0.61) * (1 - soft(a, 0.69, 0.74)))
-        key[m] = (pupil * (1 - spark))[m]
-        t = (soft(a, 0.69, 0.74))[..., None]
-        white = PAPER * 1.03
-        col = np.clip(ink * (1 - t) + white * t, 0, 1)
-        col = col * (1 - spark[..., None]) + PAPER * spark[..., None]
-        main[m] = col[m]
-        pale[m] = PAPER
-        cover[m] = 1.0
-
     def nearest(self, names, m, inks):
         """Painted colours of a game model, each pixel in the nearest ink."""
         names = names[1:].split("|")
@@ -174,9 +155,6 @@ class Print:
         info = self.info
         inks = {n: rgb(c) for n, c in info["inks"].items()}
         inks["key"] = KEY
-        if self.shadow:
-            n = info["sky"]["ink"]
-            inks[n] = PAPER + (inks[n] - PAPER) * 0.42
         # --- tone of the picture: lamps and sun, evened out
         L = self.light.copy()
         ref = np.percentile(L[self.solid], 88) if self.solid.any() else 1.0
@@ -202,13 +180,10 @@ class Print:
             if m.sum() < 30:
                 continue
             ink = self.nearest(d["ink"], m, inks) if d["ink"].startswith("*") else inks[d["ink"]]
-            if d["grain"] == "eye" and not self.shadow:
+            if d["grain"] == "eye":
                 self.eye(m, main, pale, cover, key)
                 continue
-            if d["grain"] == "look" and not self.shadow:
-                self.look(m, d, ink, main, pale, cover, key)
-                continue
-            if d["ink"] == "key" or self.shadow:
+            if d["ink"] == "key":
                 key[m] = 1.0
                 main[m] = KEY
                 pale[m] = KEY
@@ -236,9 +211,6 @@ class Print:
             t = np.zeros(hb.shape, np.float32)
             t[m[box]] = tone
             dark = np.clip((0.50 - t) / 0.40, 0, 1)
-            if self.cut:                                     # a face: no hatching in a shadow as small as the nose's
-                part, n = ndi.label((dark > 0) & m[box])
-                dark = np.where((np.bincount(part.ravel(), minlength=n + 1) > (74 * k) ** 2)[part], dark, 0)
             wdark = np.where(dark > 0.0, 0.16 + 0.74 * dark, 0) * d["line"]
             lite = np.clip((t - 0.80) / 0.42, 0, 1)
             wlite = np.where(lite > 0.0, 0.12 + 0.50 * lite, 0) * d["line"]
@@ -396,7 +368,7 @@ class Print:
     def press(self, pale, main, cover, key):
         H, W, k, seed = self.H, self.W, self.k, self.seed
         rng = np.random.default_rng(seed + 50)
-        m = int((0.012 if self.cut else 0.030) * W)          # paper margin round the block
+        m = int(0.030 * W)                                   # paper margin round the block
         ph, pw = H + 2 * m, W + 2 * m
         pad = [(m, m), (m, m)]
         ragged = [noise((ph, pw), 5 * k, seed + 51 + i) * 0.8 * k + noise((ph, pw), 1.6 * k, seed + 54 + i) * 0.35 * k for i in range(3)]
@@ -426,10 +398,7 @@ class Print:
         c3 = plate(key, (0, 0), 0.7, 2) * border[0] * dry[2] * (0.5 + 0.5 * roll) * 0.985
         ink = KEY * (1.0 + 0.05 * noise((ph, pw), 1.4 * k, seed + 72))[..., None]
         img = img * (1 - c3[..., None]) + ink * c3[..., None]
-        if self.cut:
-            a = np.maximum(np.clip(d_in + ragged[0] * 1.4 + 0.5, 0, 1), 0)[..., None]
-            img = np.concatenate([img, a], -1)
-        im = Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA" if self.cut else "RGB")
+        im = Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8), "RGB")
         return im.resize((self.px, round(self.px * ph / pw)), Image.LANCZOS)
 
 
@@ -439,8 +408,6 @@ if __name__ == "__main__":
     ap.add_argument("--px", type=int, default=960)
     ap.add_argument("--only", default="")
     ap.add_argument("--out", default=OUT)
-    ap.add_argument("--cut", action="store_true", help="no paper round the picture (portraits)")
-    ap.add_argument("--shadow", action="store_true", help="only the dark outline (<name>_shadow.png)")
     a = ap.parse_args()
     only = [x for x in a.only.split(",") if x]
     os.makedirs(a.out, exist_ok=True)
@@ -448,5 +415,5 @@ if __name__ == "__main__":
         n = os.path.basename(f)[:-4]
         if only and n not in only:
             continue
-        Print(f, a.px, a.cut, a.shadow).make().save(os.path.join(a.out, n + ("_shadow" if a.shadow else "") + ".png"), optimize=True)
+        Print(f, a.px).make().save(os.path.join(a.out, n + ".png"), optimize=True)
         print("print", n, flush=True)

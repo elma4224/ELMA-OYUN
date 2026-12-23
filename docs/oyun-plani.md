@@ -69,7 +69,7 @@ Sahibin sözleri: "drone'u biz kontrol edelim, taşları biz toplayalım, sonras
 
 ## 6. Oyuncunun karakteri
 
-**Karar (22 Aralık 2026, 13. kararın yerine):** Oyunda tek insan var, o da oyuncunun kendisi. Mürettebat, vardiya, nöbet, başka insan adı yok. Eski sekiz kişi ve onların çizilmiş portreleri kalktı ("mutlaka bu görseldekiler gibi olmasın"). Karakter, yabancılar gibi gerçek bir 3B model; tasarımı basit durmayacak ve sahibe sorularak şekillenecek.
+**Karar (22 Aralık 2026, 13. kararın yerine):** Oyunda tek insan var, o da oyuncunun kendisi. Mürettebat, vardiya, nöbet, başka insan adı yok. Eski sekiz kişi ve onların çizilmiş portreleri kalktı ("mutlaka bu görseldekiler gibi olmasın"). Karakter, yabancılar gibi gerçek bir 3B model; tasarımı basit durmayacak ve sahibe sorularak şekillenecek. Menülerdeki ve konuşma kâğıdındaki yüzler de (oyuncunun ve konukların) oyundaki modelden çıkar, çizim değildir.
 
 Sahibin seçtikleri:
 

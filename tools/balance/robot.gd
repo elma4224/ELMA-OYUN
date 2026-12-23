@@ -520,6 +520,12 @@ func use(id: String) -> bool:
 	if p.busy or p.mode != WorkshopPlayer.WALK:
 		fail("not free to walk to %s" % id)
 		return false
+	if rng.randf() < 0.1:                               # now and then the other view, for a while
+		var was := p.is_outside()
+		await tap(KEY_V)
+		await frames(30)
+		if p.is_outside() == was:
+			fail("V does not change the view")
 	var plan := way_to(id)
 	if plan.is_empty():
 		fail("no way to %s from %s" % [id, p.global_position.snappedf(0.01)])
