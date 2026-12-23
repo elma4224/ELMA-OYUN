@@ -264,6 +264,24 @@ func test_the_windows_look_out_on_the_broken_planet() -> bool:
 	return ok
 
 
+## The sky writes no depth, so the engine sorts it among the see-through things:
+## smoke, fire and sparks in front of it are only there if it is drawn first.
+func test_the_sky_is_drawn_before_all_that_lies_in_front_of_it() -> bool:
+	var room: WorkshopRoom = await _room()
+	var sky := (room.get_node("Hangar") as Hangar).space.get_node("Sky") as MeshInstance3D
+	var ok := _check(sky.material_override.render_priority == Material.RENDER_PRIORITY_MIN, "the sky comes at %d" % sky.material_override.render_priority)
+	for n in room.find_children("*", "GeometryInstance3D", true, false):
+		var gi := n as GeometryInstance3D
+		var worn: Array[Material] = [gi.material_override, gi.material_overlay]
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+			for s in (n as MeshInstance3D).mesh.get_surface_count():
+				worn.append((n as MeshInstance3D).get_active_material(s))
+		for m in worn:
+			ok = _check(gi == sky or m == null or m.render_priority > Material.RENDER_PRIORITY_MIN, "%s is drawn as early as the sky" % n.name) and ok
+	room.free()
+	return ok
+
+
 ## The ship stands on ground, it does not float: under its floor, flat where
 ## its legs are, and what one feels there is what one sees.
 func test_the_ship_stands_on_the_moon() -> bool:

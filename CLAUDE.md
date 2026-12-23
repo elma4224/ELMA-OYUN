@@ -92,6 +92,7 @@ Dikkat edilecekler:
 - Dışarısını `room.outside` (`OutsideView`) açıp kapatır: gövde, güneş, hava, lambalar, içerinin gizlenmesi. Onu dron da açılış filmi de kullanır; dışarıda görünmesi gereken düğüm `show_outside(true, [...])` listesine girer, yoksa uzaktan bakınca gizlenir.
 - Açılış filmi `OpeningFilm`: sahneler `SCENES`'te, yazılar `StoryData.FILM`'de. Her şeyi oyunun kendi odasında oynatır, `_end()` hepsini geri koyar. Filme yeni bir şey (ışık, gizlenen eşya, taşınan gövde) eklenince geri koyması da oraya yazılır; `tests/test_opening_film.gd` her anda geçilince odanın aynı kaldığına bakar. Duman, toz ve kıvılcım `FilmBits`, yazı ve göz kapakları `FilmFrame`.
 - `vertex()` içinde `POSITION` yazılırken `VERTEX` de değişiyorsa, `fragment()` görüş yerini kendi `varying`'inden okumalı: Godot `VERTEX`'i bir kez daha çevirir.
+- `depth_draw_never` yazan bir malzeme opak olsa da saydamlarla birlikte, uzaklığa göre sıralanır. Gökyüzü (`space_sky`) bu yüzden `RENDER_PRIORITY_MIN` ile en önce çizilir; yoksa duman, alev ve kıvılcım boş gökyüzünün önünde bazen kaybolur. Ortam ışığı gökyüzünden alınıyorsa onu `background_energy_multiplier` kısar, `ambient_light_energy` bir şey yapmaz.
 - Taş kalitesi (`quality`) yazıdır, sayı değil. `get_meta(ad, null)` hata basar, önce `has_meta`.
 
 ## Komutlar

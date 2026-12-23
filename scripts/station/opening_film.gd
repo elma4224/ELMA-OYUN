@@ -76,6 +76,8 @@ func setup(p_room: WorkshopRoom) -> void:
 	_sparks = FilmBits.new()
 	_sparks.setup("Sparks", 260, true)
 	add_child(_sparks)
+	_dust.material_override.render_priority = 1      # all three hang at one place: without this their order is chance
+	_sparks.material_override.render_priority = 2
 	_flash = _lamp("Flash", Color("ffc78a"), 46.0)
 	_cabin = OmniLight3D.new()
 	_cabin.name = "Cabin"
