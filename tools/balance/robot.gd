@@ -227,7 +227,9 @@ func _monkey() -> void:
 			if r < 0.72 and not all.is_empty():
 				await click(all[rng.randi_range(0, all.size() - 1)].get_global_rect().get_center())
 			elif r < 0.86:
-				await click(Vector2(rng.randf_range(20, 1260), rng.randf_range(20, 700)))
+				var at := Vector2(rng.randf_range(20, 1260), rng.randf_range(20, 700))
+				if not root.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.is_visible_in_tree() and b.name in ["quit", "menu", "Quit"] and b.get_global_rect().has_point(at)):
+					await click(at)
 			else:
 				await tap([KEY_Q, KEY_E, KEY_R, KEY_SPACE, KEY_1, KEY_2, KEY_4, KEY_5, KEY_8, KEY_TAB, KEY_ENTER][rng.randi_range(0, 10)])
 			await frames(rng.randi_range(1, 14))

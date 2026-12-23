@@ -13,6 +13,7 @@ const COLLAR := 0.36
 const STONE := 0.078                    # stones on the racks, radius
 const CASE_STONE := 0.053               # stones in the cases
 const READ_TIME := 2.2
+const NOWHERE := Transform3D(Vector3(0.0001, 0, 0), Vector3(0, 0.0001, 0), Vector3(0, 0, 0.0001), Vector3(0, -5, 0))
 
 var room: WorkshopRoom
 var state: GameState
@@ -25,6 +26,8 @@ var _hall: Array[Node3D] = []
 var _shown_shelf := []
 var _shown_stack := []
 var stands: Array[DroneStand] = []      # of the second and the third drone, in the drone room
+var laid := {}                          # "shelf", "stack" -> {stone id: {at (its foot, world), size, mesh, i}}
+var _lifted := -1                       # the stone the player has in the hand
 var _crystal: Node3D
 var _crystal_id := ""
 var _reading := -1.0
@@ -310,6 +313,8 @@ func _stones(parent: Node3D, n: String, spots: Array) -> void:
 	var g := Node3D.new()
 	g.name = n
 	parent.add_child(g)
+	var here := {}
+	laid[n.trim_prefix("Shown_")] = here
 	var by := {}
 	for s: Array in spots:
 		by.get_or_add(s[0], []).append(s)
@@ -323,12 +328,24 @@ func _stones(parent: Node3D, n: String, spots: Array) -> void:
 		for i in list.size():
 			var s: Array = list[i]
 			var turn := Basis(Vector3.UP, float(posmod(int(s[3]) * 67, 360)) * PI / 180.0)
-			mm.set_instance_transform(i, Transform3D(turn.scaled(Vector3.ONE * float(s[2]) / GeodeModels.MINERAL_R0), s[1]))
+			var t := Transform3D(turn.scaled(Vector3.ONE * float(s[2]) / GeodeModels.MINERAL_R0), s[1])
+			here[s[3]] = {"at": g.global_transform * Transform3D(turn, s[1]), "size": float(s[2]), "mesh": mm, "i": i, "own": t}
+			mm.set_instance_transform(i, NOWHERE if int(s[3]) == _lifted else t)
 		model.free()
 		var mi := MultiMeshInstance3D.new()
 		mi.name = String(mineral)
 		mi.multimesh = mm
 		g.add_child(mi)
+
+
+## Stone `id` of a place is in the player's hand (-1: it lies there again).
+func lift_stone(id: int, place: String) -> void:
+	var here: Dictionary = laid.get(place, {})
+	for one: int in [_lifted, id]:
+		if here.has(one):
+			var l: Dictionary = here[one]
+			(l["mesh"] as MultiMesh).set_instance_transform(l["i"], NOWHERE if one == id else l["own"])
+	_lifted = id
 
 
 ## The next unread memory waits in the reader.

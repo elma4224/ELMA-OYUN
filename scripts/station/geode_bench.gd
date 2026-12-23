@@ -1541,14 +1541,17 @@ func _set_quality() -> void:
 	value_multiplier = q[1]
 
 
+func _apply_quality_look(sp: Node3D) -> void:
+	sp.set_meta("quality", quality)
+	if quality == "catlak":
+		dull(sp, cracked_rough_add)
+
+
 ## A "catlak" stone is still one whole stone, just a little rougher and duller:
 ## a duplicate of its baked material, the textures kept. The roughness map is
 ## multiplied by the material's roughness, so the multiplier is raised until
-## the map's mean lands cracked_rough_add higher.
-func _apply_quality_look(sp: Node3D) -> void:
-	sp.set_meta("quality", quality)
-	if quality != "catlak":
-		return
+## the map's mean lands `more` higher.
+static func dull(sp: Node3D, more: float) -> void:
 	var mi := sp.get_node("Stone") as MeshInstance3D
 	var looks: Array[Material] = []
 	sp.set_meta("cracked_materials", looks)    # outlive the stone's mesh instance when it is freed
@@ -1559,7 +1562,7 @@ func _apply_quality_look(sp: Node3D) -> void:
 		var c := m.duplicate() as BaseMaterial3D
 		looks.append(c)
 		var mean := GeodeModels.rough_mean(m) * m.roughness
-		c.roughness = m.roughness * minf(1.0, mean + cracked_rough_add) / maxf(mean, 0.01)
+		c.roughness = m.roughness * minf(1.0, mean + more) / maxf(mean, 0.01)
 		c.albedo_color = m.albedo_color.darkened(0.08)
 		if c.emission_enabled:
 			c.emission_energy_multiplier = m.emission_energy_multiplier * 0.5

@@ -132,6 +132,10 @@ func start(s: GameState) -> void:
 		hud.set_shown(true)
 		hud.show_mode()
 		_save_soon = true)
+	room.hold.opened.connect(func() -> void: hud.set_shown(false))
+	room.hold.closed.connect(func() -> void:
+		hud.set_shown(true)
+		hud.show_mode())
 	scope = TelescopeView.new()
 	room.add_child(scope)
 	scope.setup(room)

@@ -7,7 +7,8 @@ extends Node3D
 ##   bench     the right hand holds the tool in use, the left the chisel or
 ##             rests on the bench
 ##   gesture() a wave or an open hand for the visitors, a look at the wrist
-##   at the drone's stand DroneWork says where both hands are
+##   at the drone's stand DroneWork says where both hands are, with a stone in
+##   the hand StoneHold does
 ## While a page or the drone has the player they are out of sight.
 
 ## Camera space, right hand; the left hand mirrors it. Meant for a view of
@@ -44,11 +45,12 @@ var gb: GeodeBench
 var right: PlayerHand
 var left: PlayerHand
 var work: DroneWork                       # the repair stand
+var hold: StoneHold                       # looking at a stone
 
 var _grips := {}                          # hand -> {"node", "id", "catch", "from"}
 var _pins := {}                           # hand -> Pin on the held tool
 var _seated := false
-var _lent := false                        # DroneWork has the hands
+var _lent := false                        # DroneWork or StoneHold has the hands
 var _press := 0.0                         # 1 .. 0 while a press runs
 var _gesture := ""
 var _gesture_t := 0.0
@@ -125,7 +127,7 @@ func _process(delta: float) -> void:
 func step(delta: float) -> void:
 	_clock += delta
 	var seat := at_bench()
-	var lent := work != null and work.open
+	var lent := work != null and work.open or hold != null and hold.open
 	visible = seat or lent or not player.is_outside()       # seen from behind, the figure has its own hands
 	if lent != _lent:
 		_lent = lent
@@ -137,7 +139,9 @@ func step(delta: float) -> void:
 		for h: PlayerHand in [right, left]:
 			_let_go(h)
 			h.set_near(not seat)
-	if lent:
+	if lent and hold != null and hold.open:
+		hold.place_hands(self, delta)
+	elif lent:
 		work.place_hands(self, delta)
 	elif seat:
 		_at_bench(delta)

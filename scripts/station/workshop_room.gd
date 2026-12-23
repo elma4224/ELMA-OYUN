@@ -61,6 +61,8 @@ var life: RoomLife
 var flight: DroneStation
 var work: DroneWork                             # the drones' repair stand
 var visit: VisitStage
+var hold: StoneHold                             # a stone in the player's hand
+var samples: Array[Node3D] = []                 # stones that lie on the bench for show
 var sound: RoomSound
 var rooms: StationRooms
 var state: GameState
@@ -122,6 +124,10 @@ func build() -> void:
 		visit = VisitStage.new()
 		add_child(visit)
 		visit.setup(self, state)
+	hold = StoneHold.new()
+	add_child(hold)
+	hold.setup(self, state)
+	hands.hold = hold
 
 
 ## The stand of drone `i`, null while there is none.
@@ -165,7 +171,7 @@ func _build_desk_props() -> void:
 	var row := [&"citrine", &"rose_quartz", &"ruby", &"turquoise"]
 	for i in row.size():
 		var sp := Minerals.specimen(row[i], SPECIMEN_SIZE, 30 + i)
-		place(sp, Vector3(-0.14 + i * 0.12, top, 0.185), mat_top, -20.0 + i * 25.0)
+		samples.append(place(sp, Vector3(-0.14 + i * 0.12, top, 0.185), mat_top, -20.0 + i * 25.0))
 	var hammer := place(BenchProps.hammer(), Vector3(0.53, top, 0.12), top, -60.0)
 	tray = place(BenchProps.sorting_tray(4, state == null), Vector3(-0.56, top, -0.17), top, 4.0)
 	# the geode on the mat and the closed ones waiting behind it
@@ -290,6 +296,11 @@ func _on_bin_changed() -> void:
 	geode_bench.refill()
 	_refilling = false
 	_show_bin()
+
+
+## The stones in the tray: id -> [spot, node].
+func tray_stones() -> Dictionary:
+	return _tray_stones
 
 
 func _free_tray_spot() -> int:

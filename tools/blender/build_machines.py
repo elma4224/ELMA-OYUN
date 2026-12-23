@@ -39,6 +39,7 @@ K.W.KINDS.update({
     "glow_violet": {"c": "a98ae0", "r": 0.3, "e": 0.9},
     "glow_amber": {"c": "e8b05a", "r": 0.3, "e": 0.9},
     "pleat": {"c": "ddd5c3", "r": 0.94, "cloth": 0.5},
+    "kraft": {"c": "b8966a", "r": 0.93},
 })
 
 
@@ -250,9 +251,24 @@ def air_filter(k):
         k.lathe("orange", [(0.079, 2.262), (0.086, 2.262, 0.002), (0.086, 2.288, 0.002), (0.079, 2.288), (0.079, 2.262)], (x, 0, z), Y, 32, name="Clamp", k=2)
         k.box("slate", (0.036, 0.024, 0.048), (x, 2.275, 0.022), 0.003)
     k.box("slate", (0.62, 0.050, 0.012), (0, 2.275, 0.006), 0.003)
-    # the pot that went aboard as a spare filter
-    P.plant_pot(k, (0.0, 1.654, 0.108), 0.050, "terracotta", 21, 13, 1.0)
-    P.card(k, 0.004, 1.655, 0.186, "yedek süzgeç", w=0.140, h=0.040, yaw=-5)
+    spare_filters(k, (0.0, 1.655, 0.118))
+
+
+def spare_filters(k, p):
+    """New papers for the tray, folded up like bellows and banded, in a rack
+    between the ducts."""
+    w, d = 0.292, 0.150
+    with k.at(p):
+        k.tub("orange", (w, 0.066, d), 0.007, 0.018, floor=0.006, bevel=0.003, name="Rack")
+        k.decal(k.sheet.draw(560, 96, K.stencil("YEDEK SÜZGEÇ", CREAM)), (0.246, 0.042), (0, 0.034, d / 2), Z, Y, "orange")
+        n, each = 5, 0.0650
+        for i, (tall, lean) in enumerate(((0.206, 0.0), (0.206, 0.0), (0.201, 0.0), (0.206, 3.0))):
+            deep = 0.118
+            front = [(-each / 2 + 0.002 + (each - 0.004) * j / (2 * n), -(deep / 2 if j % 2 else deep / 2 - 0.008)) for j in range(2 * n + 1)]
+            with k.at((-0.105 + i * 0.0685 + (0.002 if lean else 0.0), 0.008, 0.0), roll=lean):
+                k.prism("pleat", [(each / 2 - 0.002, deep / 2), (-each / 2 + 0.002, deep / 2)] + front, 0.0, tall, "y", (0, 0, 0), 0.0, name="Pleats")
+                k.rbox("kraft", (each + 0.0015, 0.050, deep + 0.004), (0, 0.128, 0), r=0.004, bevel=0.0015, name="Band")
+                k.decal(k.sheet.draw(200, 90, K.stencil(str(i + 3), INK)), (0.034, 0.0153), (0, 0.128, deep / 2 + 0.002), Z, Y, "kraft")
 
 
 def filter_tray(k):

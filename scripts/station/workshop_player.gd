@@ -109,6 +109,9 @@ var away := false                    # the camera is somewhere else (a visit, th
 var hints := HINTS.duplicate()       # the game may change a line (somebody waits at the airlock)
 ## What Esc does while playing; without it Esc only frees the mouse.
 var on_escape := Callable()
+## Looks for a stone where the dot points: func(id, from, dir, reach) -> bool
+## (StoneHold). Then the target is "stone".
+var finder := Callable()
 
 var _moving_to := ""                 # mode the camera glides to, "" when still
 var _t := 0.0
@@ -274,9 +277,12 @@ func current_target() -> String:
 	ray.target_position = Vector3(0, 0, -interact_distance - 0.25 * _back)
 	ray.force_raycast_update()
 	var c := ray.get_collider()
-	if c != null and c.has_meta("interact_id"):
-		return c.get_meta("interact_id")
-	return ""
+	if c == null or not c.has_meta("interact_id"):
+		return ""
+	var id: String = c.get_meta("interact_id")
+	if finder.is_valid() and finder.call(id, ray.global_position, -ray.global_basis.z, ray.target_position.length()):
+		return "stone"
+	return id
 
 
 ## Turns the view towards a point in the room (tools, tests).
@@ -299,7 +305,7 @@ func view_fov() -> float:
 
 
 ## How much of `way` (0 .. 1) a small ball can go from `at` before a wall or a prop stops it.
-func _free(at: Vector3, way: Vector3) -> float:
+func free_way(at: Vector3, way: Vector3) -> float:
 	if not is_inside_tree() or way.length() < 0.01:
 		return 1.0
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -321,9 +327,9 @@ func _chase(b: Basis) -> Transform3D:
 	var k := smoothstep(0.0, 1.0, _back)
 	var neck := shown_at() + _trail * k + Vector3(0, lerpf(eye_height, chase_height, k), 0)
 	var side := Basis(Vector3.UP, yaw) * Vector3(chase_side * k, 0, 0)
-	var pivot := neck + side * _free(neck, side)
+	var pivot := neck + side * free_way(neck, side)
 	var way := b.z * chase_length * k
-	return Transform3D(b, pivot + way * minf(_boom, _free(pivot, way)))
+	return Transform3D(b, pivot + way * minf(_boom, free_way(pivot, way)))
 
 
 ## Where the walking camera sits and looks: behind the shoulder, or in the
@@ -383,7 +389,7 @@ func _swing_back(delta: float) -> void:
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0))
 	var neck := shown_at() + _trail + Vector3(0, chase_height, 0)
 	var side := Basis(Vector3.UP, yaw) * Vector3(chase_side, 0, 0)
-	var room := _free(neck + side * _free(neck, side), b.z * chase_length)
+	var room := free_way(neck + side * free_way(neck, side), b.z * chase_length)
 	_boom = room if room < _boom else move_toward(_boom, room, delta * 1.3)
 
 
