@@ -1,41 +1,37 @@
-class_name RockFill
+class_name SandFill
 extends Node3D
-## The rock that fills one half of a geode, with the crystal stuck in it. It is a
-## height field in the half's own space (y up, the seam at y = 0): dig() takes
-## strips off it, the crystal comes out little by little, and freedom() says how
-## much of the rock round the crystal is gone. RockFill draws the rock itself; the
-## crystal is a normal model that stands in it.
-##
-## Each shell has its own filling (KINDS): clay peels off in curls, sand slides
-## back into the hole, slate breaks away in sheets, the iron's crust hardly
-## gives way to a hand tool.
+## The sand that fills one half of a geode, with the crystal stuck in it. It is a
+## height field in the half's own space (y up, the seam at y = 0): sweep() brushes
+## a soft furrow into it, blow() a hollow, and settle() lets it slide until every
+## slope is gentle. The crystal comes out little by little, and freedom() says how
+## much of the sand round it is gone. Nothing here can hurt the crystal. SandFill
+## draws the sand itself; the crystal is a normal model that stands in it.
 
 const N := 176                           # cells across
 const REACH := 0.88                      # of the geode's radius: the disc ends inside the shell's wall
 const MESH := 150                        # squares across the drawn disc
 const FAR := -1.0                        # "no crystal here"
-const BARE := 0.0013                     # an uncovered crystal: the rock lies this far under its skin
-const RIM := -0.0013                     # the rock meets the shell just under the cut lip
-const RING := 0.0052                     # the rock this close round the crystal holds it
+const BARE := 0.0013                     # an uncovered crystal: the sand lies this far under its skin
+const RIM := -0.0013                     # the sand meets the shell just under the cut lip
+const RING := 0.0046                     # the sand this close round the crystal holds it
 const SECTORS := 24
+const LID_LEVEL := -0.42                 # of the radius: so low lies what is left in the lid
+const STEEP := 0.95                      # rise over run: the slope loose sand can keep
+const SLIDE := 4.0                       # seconds it slides at most after a stroke
+## What each shell is filled with: its sand from dark to bright, the odd grain
+## that catches the light, and what flies up as dust.
 const KINDS := {
-	"standart_gri": {"fill": "clay", "bite": 0.0018, "speed": 0.26, "way": "peel", "near": 0.55,
-		"band": Color("6f5042"), "band_every": 0.0082, "band_mix": 0.30, "cut": Color("d6cbc6"), "crumb": [Color("8a6f60"), Color("a58b78"), Color("d2c3ad")]},
-	"kumtasi_kehribar": {"fill": "sand", "bite": 0.0020, "speed": 0.30, "way": "grain", "near": 0.5, "slump": 1.15,
-		"band": Color("b4693f"), "band_every": 0.0060, "band_mix": 0.55, "cut": Color("e2d3bd"), "crumb": [Color("d8ba86"), Color("bf7f4e"), Color("f0dfb8")]},
-	"arduvaz_mavi": {"fill": "slate", "bite": 0.0017, "speed": 0.22, "way": "sheet", "near": 0.5, "leaf": 0.0017,
-		"band": Color("44525f"), "band_every": 0.0072, "band_mix": 0.35, "cut": Color("d3dbe0"), "crumb": [Color("526070"), Color("7b8b98"), Color("a9bac2")]},
-	"demir_murdum": {"fill": "crust", "bite": 0.0008, "speed": 0.10, "way": "dust", "near": 0.5,
-		"band": Color("4d3033"), "band_every": 0.0064, "band_mix": 0.45, "cut": Color("d4c2bb"), "crumb": [Color("6a453f"), Color("98665a"), Color("5b5157")]},
-	"buz_kabuk": {"fill": "frost", "bite": 0.0017, "speed": 0.22, "way": "peel", "near": 0.5,
-		"band": Color("a9cad5"), "band_every": 0.0090, "band_mix": 0.35, "cut": Color("c9d4d8"), "crumb": [Color("66737f"), Color("8f9ca6"), Color("e4edee")]},
+	"standart_gri": {"dark": Color("9a8470"), "light": Color("d9c8ae"), "spark": Color("f6ecd9"), "dust": Color("cdbca4")},
+	"kumtasi_kehribar": {"dark": Color("bd9560"), "light": Color("f0dcb6"), "spark": Color("fff0c9"), "dust": Color("e6d0aa")},
+	"arduvaz_mavi": {"dark": Color("66798a"), "light": Color("b9c8d1"), "spark": Color("e6f0f4"), "dust": Color("a9b9c4")},
+	"demir_murdum": {"dark": Color("83483a"), "light": Color("d09677"), "spark": Color("f0c9ab"), "dust": Color("bd8269")},
+	"buz_kabuk": {"dark": Color("a8bccb"), "light": Color("eef5f7"), "spark": Color("ffffff"), "dust": Color("dde9ee")},
 }
-## Half width of the edge (m), how much of the rock's bite it takes, and at least
-## how much it takes even off hard rock.
+## How far a brush reaches (m) and how deep it goes over a centimetre of its way.
 const TOOLS := {
-	"scraper": {"half": 0.0046, "bite": 1.0, "least": 0.0},
-	"needle": {"half": 0.0015, "bite": 0.62, "least": 0.0007},
-	"airpen": {"half": 0.0026, "bite": 1.0, "least": 0.0024},
+	"scraper": {"half": 0.0092, "bite": 0.0036},
+	"needle": {"half": 0.0132, "bite": 0.0042},
+	"airpen": {"half": 0.0150, "bite": 0.0500},      # a second in one place
 }
 
 var shell := ""
@@ -43,13 +39,13 @@ var kind := {}
 var radius := 0.063
 var side := 0.111                        # width of the field (m)
 var cell := 0.00063
-var field := PackedFloat32Array()        # two values a cell: top of the rock, 0 old .. 1 fresh cut
-var first := PackedFloat32Array()        # how high the rock stood before digging
+var field := PackedFloat32Array()        # two values a cell: top of the sand, 0 as it lay .. 1 just moved
+var first := PackedFloat32Array()        # how high the sand stood at first
 var top := PackedFloat32Array()          # top of the crystal over each cell, FAR beside it
 var low := PackedFloat32Array()          # and its underside
 var ground := PackedFloat32Array()       # the shell's hollow
-var grip := 1.0                          # how tightly the rock holds this crystal (Minerals): close to it the edge bites that much less
-var goal := 0.0                          # dug down to here, the rock no longer holds the crystal
+var grip := 1.0                          # how firmly the sand sits round this crystal (Minerals)
+var goal := 0.0                          # brushed down to here, the sand no longer holds the crystal
 var revealed := 0                        # cells of the crystal that are bare
 var footprint := 0                       # cells it has in all
 
@@ -60,13 +56,13 @@ var _hidden_tex: ImageTexture
 var _dirty := false
 var _ring := PackedInt32Array()          # cells close round the crystal
 var _ring_sector := PackedInt32Array()
-var _held := PackedByteArray()           # 1: rock close to the crystal, or over it
+var _held := PackedByteArray()           # 1: sand close to the crystal, or over it
 var _sector_free := PackedFloat32Array()
 var _free := 0.0
 var _free_old := true
-var _blade := 0.0                        # height of the edge in this stroke
-var _run := 0.0                          # how far this stroke has gone (m)
-var _wave := 0.0
+var _streaks := 0.0                      # where the hairs of this stroke run
+var _turn := 0                           # of settle(): which rows, how wide a step
+var _sliding := {}                       # {at, half, t}: where it still slides
 var _seed := 0
 var _rng := RandomNumberGenerator.new()
 
@@ -75,12 +71,12 @@ static var _hollows := {}                # shell -> ground at radius 1 cell grid
 
 
 func _init() -> void:
-	name = "RockFill"
+	name = "SandFill"
 	_mi = MeshInstance3D.new()
-	_mi.name = "Rock"
+	_mi.name = "Sand"
 	_mi.mesh = _disc_mesh()
 	_mat = ShaderMaterial.new()
-	_mat.shader = Kept.shader("rock_fill")
+	_mat.shader = Kept.shader("sand_fill")
 	_mi.material_override = _mat
 	add_child(_mi)
 
@@ -123,6 +119,7 @@ func work_out(shell_id: String, p_radius: float, stone: PackedVector3Array, seed
 			if first[i] <= top[i]:
 				revealed += 1
 	_free_old = true
+	_sliding = {}
 
 
 ## The quick half: the maps go to the graphics card.
@@ -131,31 +128,36 @@ func show_it() -> void:
 	_upload()
 
 
-## The first face of the rock: broken flat across, a little higher over the
-## crystal, with its highest points showing.
+## How it lies at first: poured in and shaken flat, soft waves, a low mound over
+## the crystal with its highest points showing.
 func _lay(seed_value: int) -> void:
-	var rough := FastNoiseLite.new()
-	rough.seed = seed_value
-	rough.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	rough.frequency = 1.0
-	rough.fractal_octaves = 3
+	var waves := FastNoiseLite.new()
+	waves.seed = seed_value
+	waves.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	waves.frequency = 1.0
+	waves.fractal_type = FastNoiseLite.FRACTAL_NONE
 	first = PackedFloat32Array()
 	first.resize(N * N)
 	var peak := FAR
 	for t in top:
 		peak = maxf(peak, t)
-	var over := _blurred(top, 7, RIM)
+	var over := _blurred(top, 10, RIM)
+	var lie := waves.get_noise_1d(3.7) * PI
+	var way := Vector2(cos(lie), sin(lie))
 	for j in N:
 		var z := ((j + 0.5) / N - 0.5) * side
 		for i in N:
 			var x := ((i + 0.5) / N - 0.5) * side
 			var k := j * N + i
 			var r := sqrt(x * x + z * z) / (0.8 * radius)
-			var y := RIM + 0.0012 * rough.get_noise_2d(x * 55.0, z * 55.0) + 0.0005 * rough.get_noise_2d(x * 210.0 + 40.0, z * 210.0)
-			y -= 0.0012 * (1.0 - smoothstep(0.75, 1.0, r)) if peak <= FAR else 0.0
+			var soft := waves.get_noise_2d(x * 34.0, z * 34.0)
+			var y := RIM - 0.0006 + 0.0015 * soft
+			y += 0.00022 * sin((x * way.x + z * way.y) * 980.0 + 5.0 * waves.get_noise_2d(x * 60.0 + 9.0, z * 60.0)) * (0.5 + 0.5 * soft)
 			if peak > FAR:
-				y = maxf(y, minf(over[k] + 0.0016 + 0.0008 * rough.get_noise_2d(x * 130.0, z * 130.0), peak - 0.0030))
-			first[k] = lerpf(y, RIM, smoothstep(0.90, 1.02, r))
+				y = maxf(y, minf(over[k] + 0.0012, peak - 0.0030))
+				first[k] = lerpf(y, RIM, smoothstep(0.86, 1.02, r))
+			else:                                    # the lid: a little sand in the bottom of a bowl
+				first[k] = LID_LEVEL * radius + 2.2 * (y - RIM) if ground[k] < LID_LEVEL * radius + 0.0030 else FAR
 
 
 ## Box blur of a height map over the crystal; beside it `flat` counts.
@@ -192,7 +194,7 @@ func reshape(stone: PackedVector3Array) -> void:
 	flush()
 
 
-## The cells round the crystal that hold it, and how deep they must go.
+## The cells round the crystal that hold it, and how deep the sand must go.
 func _find_ring(stone: PackedVector3Array) -> void:
 	_ring = PackedInt32Array()
 	_ring_sector = PackedInt32Array()
@@ -205,7 +207,7 @@ func _find_ring(stone: PackedVector3Array) -> void:
 	for p in stone:
 		lo = minf(lo, p.y)
 		hi = maxf(hi, p.y)
-	goal = lo + 0.34 * (hi - lo)
+	goal = lo + 0.50 * (hi - lo)
 	var r := int(ceil(RING / cell))
 	var near := PackedByteArray()
 	near.resize(N * N)
@@ -228,7 +230,7 @@ func _find_ring(stone: PackedVector3Array) -> void:
 			_ring_sector.append(posmod(int(floor((a / TAU + 0.5) * SECTORS)), SECTORS))
 
 
-## 0 .. 1 per sector round the crystal: how much of the rock there is gone.
+## 0 .. 1 per sector round the crystal: how much of the sand there is gone.
 ## Sector 0 begins at -X and they go round toward -Z.
 func sectors() -> PackedFloat32Array:
 	if not _free_old and _sector_free.size() == SECTORS:
@@ -261,7 +263,7 @@ func freedom() -> float:
 	return _free
 
 
-# --- digging ---------------------------------------------------------------------------------
+# --- brushing --------------------------------------------------------------------------------
 
 func cell_at(p: Vector3) -> int:
 	var i := int((p.x / side + 0.5) * N)
@@ -275,7 +277,7 @@ func height(x: float, z: float) -> float:
 	return field[(j * N + i) * 2]
 
 
-## Where a ray (this node's space) meets rock or crystal:
+## Where a ray (this node's space) meets sand or crystal:
 ## {point, normal, crystal}, or {} beside the stone.
 func hit(from: Vector3, dir: Vector3) -> Dictionary:
 	if dir.y > -0.02:
@@ -286,17 +288,17 @@ func hit(from: Vector3, dir: Vector3) -> Dictionary:
 	for n in 170:
 		var k := cell_at(p)
 		if k >= 0:
-			var rock := field[k * 2]
+			var sand := field[k * 2]
 			var gem := top[k]
-			if p.y <= rock or p.y <= gem:
+			if p.y <= sand or p.y <= gem:
 				if p.x * p.x + p.z * p.z > pow(0.83 * radius, 2):
 					return {}
-				return {"point": p, "normal": normal_at(p.x, p.z), "crystal": gem >= rock}
+				return {"point": p, "normal": normal_at(p.x, p.z), "crystal": gem >= sand}
 		p += step
 	return {}
 
 
-## What a finger would feel there: the rock, or the crystal where it stands out.
+## What a finger would feel there: the sand, or the crystal where it stands out.
 func skin_at(x: float, z: float) -> float:
 	var k := cell_at(Vector3(x, 0, z))
 	return maxf(field[k * 2], top[k]) if k >= 0 else 0.0
@@ -313,155 +315,164 @@ func is_bare(p: Vector3) -> bool:
 	return k >= 0 and top[k] > FAR and field[k * 2] <= top[k]
 
 
-func begin_stroke(p: Vector3) -> void:
-	_blade = height(p.x, p.z)
-	_run = 0.0
-	_wave = _rng.randf_range(0.0, TAU)
+func begin_stroke() -> void:
+	_streaks = _rng.randf_range(0.0, TAU)
 
 
-## The edge of `tool` goes from `a` to `b` over the rock. Returns
-## {cut: rock taken (mm3), bare: metres over bare crystal, shown: cells of the
-## crystal that came out, depth: how deep the edge bit (m)}.
-func dig(a: Vector3, b: Vector3, tool: String, force := 1.0) -> Dictionary:
-	var out := {"cut": 0.0, "bare": 0.0, "shown": 0, "depth": 0.0}
+## The brush `tool` goes from `a` to `b` over the sand: most of it flies off, a
+## little is pushed along. Returns {moved: sand taken (mm3), shown: cells of the
+## crystal that came out}.
+func sweep(a: Vector3, b: Vector3, tool: String, force := 1.0) -> Dictionary:
+	var out := {"moved": 0.0, "shown": 0}
 	var way := Vector2(b.x - a.x, b.z - a.z)
 	var length := way.length()
 	if length < 0.00005:
 		return out
 	var t: Dictionary = TOOLS[tool]
 	var half: float = t["half"]
-	var bite: float = maxf(float(kind["bite"]) * float(t["bite"]), t["least"]) * force
 	var dir := way / length
-	var sheet: float = kind.get("leaf", 0.0) if tool != "needle" else 0.0
-	var steps := maxi(1, int(ceil(length / (cell * 1.8))))
+	var steps := maxi(1, int(ceil(length / (half * 0.30))))
 	var ds := length / steps
+	var bite: float = float(t["bite"]) * force * ds / 0.010
 	for s in steps:
-		var c := Vector2(a.x, a.z) + dir * ds * (s + 1)
-		_run += ds
-		_pass(c, dir, ds, half, bite * smoothstep(0.0, 0.004, _run), sheet, out)
-	if float(kind.get("slump", 0.0)) > 0.0:
-		_slump(Vector2(b.x, b.z), half + 0.006, kind["slump"])
-	if out["cut"] > 0.0:
-		_dirty = true
-		_free_old = true
+		_brush(Vector2(a.x, a.z) + dir * ds * (s + 1), dir, half, bite, out)
+	_moved(Vector2(b.x, b.z), half, out)
 	return out
 
 
-## One short piece of a stroke: the edge stands at `c` and moves along `dir`.
-func _pass(c: Vector2, dir: Vector2, ds: float, half: float, bite: float, sheet: float, out: Dictionary) -> void:
-	var reach := half + ds + cell
-	var i0 := maxi(0, int((((c.x - reach) / side) + 0.5) * N))
-	var i1 := mini(N - 1, int((((c.x + reach) / side) + 0.5) * N) + 1)
-	var j0 := maxi(0, int((((c.y - reach) / side) + 0.5) * N))
-	var j1 := mini(N - 1, int((((c.y + reach) / side) + 0.5) * N) + 1)
-	var limit2 := pow(0.80 * radius, 2)
-	# how high the rock stands before the edge, and what lies under its middle
-	var sum := 0.0
-	var n := 0
-	var bare := 0
-	var mid := 0
-	var tight := 0
-	var cells := PackedInt32Array()
-	var across := PackedFloat32Array()
+## Air blows into the sand at `p` for `delta` seconds.
+func blow(p: Vector3, tool: String, delta: float) -> Dictionary:
+	var out := {"moved": 0.0, "shown": 0}
+	var half: float = TOOLS[tool]["half"]
+	_brush(Vector2(p.x, p.z), Vector2.ZERO, half, float(TOOLS[tool]["bite"]) * delta, out)
+	_moved(Vector2(p.x, p.z), half, out)
+	return out
+
+
+func _moved(at: Vector2, half: float, out: Dictionary) -> void:
+	if out["moved"] <= 0.0:
+		return
+	_dirty = true
+	_free_old = true
+	_sliding = {"at": at, "half": half, "t": SLIDE}
+
+
+## One short piece of a stroke: a round soft head at `c`, going along `dir` (or
+## standing still, with air).
+func _brush(c: Vector2, dir: Vector2, half: float, bite: float, out: Dictionary) -> void:
+	var k_of := N / side
+	var i0 := maxi(0, int((c.x - half) * k_of + N * 0.5))
+	var i1 := mini(N - 1, int((c.x + half) * k_of + N * 0.5) + 1)
+	var j0 := maxi(0, int((c.y - half) * k_of + N * 0.5))
+	var j1 := mini(N - 1, int((c.y + half) * k_of + N * 0.5) + 1)
+	var limit2 := pow(0.86 * radius, 2)
+	var mid := height(c.x, c.y)
+	var taken := 0.0
+	var shown := 0
+	var still := dir == Vector2.ZERO
+	var firm := lerpf(1.0, grip, 0.25)
 	for j in range(j0, j1 + 1):
 		var z := ((j + 0.5) / N - 0.5) * side
+		var ez := (z - c.y) / half
 		for i in range(i0, i1 + 1):
 			var x := ((i + 0.5) / N - 0.5) * side
-			var ex := x - c.x
-			var ez := z - c.y
-			var along := ex * dir.x + ez * dir.y
-			if along < -ds - cell or along > cell * 0.8:
-				continue
-			var off := (ex * dir.y - ez * dir.x) / half
-			if off < -1.0 or off > 1.0 or x * x + z * z > limit2 * 1.12:
+			var ex := (x - c.x) / half
+			var d2 := ex * ex + ez * ez
+			if d2 >= 1.0 or x * x + z * z > limit2:
 				continue
 			var k := j * N + i
 			var h := field[k * 2]
 			var gem := top[k]
-			if absf(off) < 0.55:
-				mid += 1
-				if gem > FAR and h <= gem:
-					bare += 1
-				else:
-					sum += h
-					n += 1
-					tight += _held[k]
-			if not (gem > FAR and h <= gem):
-				cells.append(k)
-				across.append(off)
-	if mid > 0 and bare * 2 > mid:
-		out["bare"] = float(out["bare"]) + ds
-		return
-	if n == 0:
-		return
-	var face := sum / n
-	var hold := lerpf(1.0, grip, float(tight) / n)
-	bite /= hold
-	_blade = lerpf(_blade, face - bite, clampf(ds / 0.0022, 0.0, 1.0))
-	if sheet > 0.0:                          # slate: down to the next sheet
-		_blade = (floorf((face - 0.0006) / sheet)) * sheet
-	var most := bite * 2.6 if sheet <= 0.0 else (sheet + 0.0004) / hold
-	var ripple := bite * 0.10
-	var taken := 0.0
-	for q in cells.size():
-		var k := cells[q]
-		var off := across[q]
-		var edge := _blade + bite * 0.55 * off * off * off * off + ripple * sin(off * 7.0 + _wave)
-		var h := field[k * 2]
-		if h <= edge:
-			continue
-		var to := maxf(edge, h - most)
-		to = maxf(to, ground[k] - 0.0016)
-		if top[k] > FAR and to < top[k] + 0.0004:
-			to = top[k] - BARE
-			out["shown"] = int(out["shown"]) + 1
-			revealed += 1
-		if to < h:
-			taken += h - to
-			field[k * 2] = to
-			field[k * 2 + 1] = 1.0
-	out["cut"] = float(out["cut"]) + taken * cell * cell * 1e9
-	out["depth"] = maxf(out["depth"], face - _blade)
+			if gem > FAR and h <= gem:
+				continue
+			var w := (1.0 - d2) * (1.0 - d2)
+			var along := ex * dir.x + ez * dir.y
+			if along > 0.62 and not still:              # the heap it pushes along
+				if h < first[k] + 0.0015:
+					field[k * 2] = h + bite * 0.35 * (along - 0.62) * (1.0 - d2)
+					field[k * 2 + 1] = 1.0
+				continue
+			if not still:                              # the hairs leave fine streaks
+				w *= 1.0 + 0.30 * sin((ex * dir.y - ez * dir.x) * half * 2400.0 + _streaks)
+			w *= clampf(1.0 + (h - mid) / 0.0035, 0.35, 2.0)     # humps go first
+			if _held[k] == 1:
+				w /= firm
+			var to := maxf(h - bite * w, ground[k] - 0.0016)
+			if gem > FAR and to < gem + 0.0004:
+				to = gem - BARE
+				shown += 1
+				revealed += 1
+			if to < h:
+				taken += h - to
+				field[k * 2] = to
+				field[k * 2 + 1] = 1.0
+	out["shown"] = int(out["shown"]) + shown
+	out["moved"] = float(out["moved"]) + taken * cell * cell * 1e9
 
 
-## Dry sand slides into the hole until its slope is `steep` (rise over run).
-func _slump(c: Vector2, reach: float, steep: float) -> void:
-	var i0 := maxi(1, int((((c.x - reach) / side) + 0.5) * N))
-	var i1 := mini(N - 2, int((((c.x + reach) / side) + 0.5) * N))
-	var j0 := maxi(1, int((((c.y - reach) / side) + 0.5) * N))
-	var j1 := mini(N - 2, int((((c.y + reach) / side) + 0.5) * N))
-	var drop := steep * cell
-	for j in range(j0, j1 + 1):
+## Loose sand goes on sliding until it lies gently. Answers whether it still does.
+func settle(delta: float) -> bool:
+	if _sliding.is_empty():
+		return false
+	# the longer it slides, the farther out it comes from. Wide steps and narrow
+	# ones take turns: alone, the narrow ones would need half a minute
+	var far: float = float(_sliding["half"]) + 0.007 + 0.010 * (1.0 - float(_sliding["t"]) / SLIDE)
+	_turn = (_turn + 1) % 4
+	var worst := _slump(_sliding["at"], far, 1 if _turn < 2 else 4)
+	_sliding["t"] = float(_sliding["t"]) - delta
+	if worst < 0.10 * STEEP and _turn == 0 or float(_sliding["t"]) <= 0.0:
+		_sliding = {}
+	return true
+
+
+## Sand slides downhill where it lies steeper than STEEP, `step` cells at once.
+## Every other row at a time: half the work. Answers how much too steep it was.
+func _slump(c: Vector2, reach: float, step: int) -> float:
+	var i0 := maxi(step, int((((c.x - reach) / side) + 0.5) * N))
+	var i1 := mini(N - 1 - step, int((((c.x + reach) / side) + 0.5) * N))
+	var j0 := maxi(step, int((((c.y - reach) / side) + 0.5) * N))
+	var j1 := mini(N - 1 - step, int((((c.y + reach) / side) + 0.5) * N))
+	var drop := STEEP * cell * step
+	var most := 0.0
+	for j in range(j0 + _turn % 2, j1 + 1, 2):
 		for i in range(i0, i1 + 1):
 			var k := j * N + i
 			var h := field[k * 2]
-			if top[k] > FAR and h <= top[k]:
+			var gem := top[k]
+			if gem > FAR and h <= gem:
 				continue
-			for o: int in [1, -1, N, -N]:
+			var was := h
+			for o: int in [step, -step, N * step, -N * step]:
 				var m := k + o
 				var other := field[m * 2]
 				var over := h - other - drop
-				if over > 0.0 and other >= ground[m] - 0.0015:
-					var move := over * 0.24
+				if over > 0.0 and (top[m] <= FAR or other > top[m]):
+					var move := over * 0.25
+					most = maxf(most, over)
 					h -= move
-					if top[m] <= FAR or other > top[m]:
-						field[m * 2] = other + move
-						field[m * 2 + 1] = 1.0
-			if top[k] > FAR and h < top[k] + 0.0002:
-				h = top[k] - BARE
-				revealed += 1
-			field[k * 2] = h
+					field[m * 2] = other + move
+					field[m * 2 + 1] = minf(1.0, field[m * 2 + 1] + 0.25)
+			if h != was:
+				if gem > FAR and h < gem + 0.0002:
+					h = gem - BARE
+					revealed += 1
+				field[k * 2] = h
+	if most > 0.0:
+		_dirty = true
+		_free_old = true
+	return most / (cell * step)
 
 
-## The crystal is out: what it stood in keeps its shape.
+## The crystal is out: the hole it leaves slides shut.
 func imprint() -> void:
 	for k in N * N:
 		if low[k] > FAR:
 			field[k * 2] = clampf(minf(field[k * 2], low[k]), ground[k] - 0.0016, 1.0)
-			field[k * 2 + 1] = 0.6
+			field[k * 2 + 1] = 1.0
 			top[k] = FAR
 			low[k] = FAR
 	_ring = PackedInt32Array()
+	_sliding = {"at": Vector2.ZERO, "half": 0.030, "t": SLIDE}
 	_hidden_tex.update(Image.create_from_data(N, N, false, Image.FORMAT_RF, top.to_byte_array()))
 	_dirty = true
 	flush()
@@ -478,23 +489,13 @@ func flush() -> void:
 # --- the picture --------------------------------------------------------------------------------
 
 func _look(seed_value: int) -> void:
-	var fill: String = kind["fill"]
-	_mat.set_shader_parameter("skin", load("res://assets/rock/%s_albedo.png" % fill))
-	_mat.set_shader_parameter("detail", load("res://assets/rock/%s_detail.png" % fill))
+	_mat.set_shader_parameter("grains", load("res://assets/rock/sand_detail.png"))
 	_mat.set_shader_parameter("side", side)
-	_mat.set_shader_parameter("near_mix", kind["near"])
-	_mat.set_shader_parameter("band_col", kind["band"])
-	_mat.set_shader_parameter("band_every", kind["band_every"])
-	_mat.set_shader_parameter("band_mix", kind["band_mix"])
-	_mat.set_shader_parameter("leaf_every", kind.get("leaf", 0.0))
-	_mat.set_shader_parameter("cut_tint", kind["cut"])
+	_mat.set_shader_parameter("bottom", FAR if footprint > 0 else LID_LEVEL * radius - 0.006)
+	for c: String in ["dark", "light", "spark"]:
+		_mat.set_shader_parameter(c + "_col", kind[c])
 	_mat.set_shader_parameter("turn", Vector2(fposmod(seed_value * 0.371, 1.0), fposmod(seed_value * 0.713, 1.0)))
 	_mi.custom_aabb = AABB(Vector3(-side * 0.5, -radius, -side * 0.5), Vector3(side, radius * 1.5, side))
-
-
-## The picture of this rock, for what flies off it.
-func picture() -> Texture2D:
-	return load("res://assets/rock/%s_albedo.png" % kind["fill"])
 
 
 func set_near_colour(c: Color) -> void:

@@ -9,7 +9,8 @@ assets/models/tools/fine_tools.glb, one atlas, one mesh per piece.
 Frames (Godot axes): the hand tools lie on the table (y = 0), handle toward +X,
 working tip at x = -0.125 (AXIS in scripts/station/fine_work.gd has the height
 of each one's axis). The toothbrush's bristles end at y = 0 under x = -0.112.
-TongsL and TongsR are the two arms, both hinged at (0.052, 0.008, 0).
+The hair of the two sand brushes is a mesh of its own and grows out of the ferrule
+at x = -0.093, so the game can bend it. TongsL and TongsR are the two arms, both hinged at (0.052, 0.008, 0).
 TurnBase and TurnPlate share the middle of the turntable's foot; the geode
 rests on the rubber ring (radius 0.0322, top y = 0.0290). SprayTrigger hangs in
 the bottle's frame. HOLES in fine_work.gd are the holes of FineStand.
@@ -82,30 +83,51 @@ def turn_plate(k):
         k.cyl("orange", 0.0022, 0.0020, 0.0014, (0.0432 * math.cos(a), 0.0181, 0.0432 * math.sin(a)), segs=14, bevel=0.0004)
 
 
-def scraper(k):
-    y = 0.0085
-    tip = [(-0.1250, -0.0030), (-0.1236, -0.0044), (-0.1215, -0.0047), (-0.1085, -0.0047), (-0.0985, -0.0024), (-0.0920, -0.0022),
-           (-0.0920, 0.0022), (-0.0985, 0.0024), (-0.1085, 0.0047), (-0.1215, 0.0047), (-0.1236, 0.0044), (-0.1250, 0.0030)]
-    k.prism("alu", tip, y - 0.0008, y + 0.0008, "y", (0, 0, 0), 0.0005, 2, name="Blade")
-    k.prism("steel_soft", [(-0.1235, -0.0034), (-0.1185, -0.0036), (-0.1185, 0.0036), (-0.1235, 0.0034)], y + 0.0004, y + 0.0011, "y", (0, 0, 0), 0.0004, 1, name="Grind")
-    k.lathe("steel_soft", [(0, 0), (0.0025, 0.0, 0.0006), (0.0027, 0.0120, 0.004), (0.0040, 0.0200, 0.003), (0, 0.0210)], (-0.0950, y, 0), AXX, 16, name="Neck")
-    k.lathe("brass", [(0, 0), (0.0046, 0, 0.0008), (0.0056, 0.0030, 0.0008), (0.0056, 0.0100, 0.0008), (0, 0.0100)], (-0.0770, y, 0), AXX, 22, name="Ferrule")
-    k.lathe("wood", [(0, 0), (0.0054, 0, 0.0010), (0.0074, 0.0170, 0.010), (0.0060, 0.0480, 0.016), (0.0082, 0.0860, 0.014), (0.0070, 0.1060, 0.004), (0, 0.1080)],
-            (-0.0672, y, 0), AXX, 22, name="Handle", k=6)
-    k.lathe("orange", [(0.0060, 0), (0.0083, 0.0010, 0.0008), (0.0073, 0.0200, 0.0040), (0, 0.0222)], (0.0195, y, 0), AXX, 22, name="Butt", k=5)
-    for x in (-0.0560, -0.0520, -0.0480):
-        k.torus("cloth_navy", 0.0070, 0.0010, (x, y, 0), AXX, 20, 6)
+def _hair(k, y, r0, r1, rows, wool, tint):
+    """Soft hair from the ferrule (x = -0.093) to a round tip at x = -0.125."""
+    rnd = k.rnd
+    k.lathe(wool, [(0, 0), (r1 * 0.34, 0.0010, 0.002), (r1 * 0.66, 0.0050, 0.004), (r1 * 0.84, 0.0110, 0.006), (r0 * 0.93, 0.0268, 0.003), (r0 * 0.88, 0.0293), (0, 0.0293)],
+            (-0.1206, y, 0), AXX, 24, name="Core", tint=tint * 0.80)
+    for u0, n in rows:
+        for i in range(n):
+            a = math.tau * (i + rnd.uniform(-0.45, 0.45)) / n
+            u = u0 * rnd.uniform(0.95, 1.05)
+            end = -0.1254 + 0.0098 * u ** 2.8 + rnd.uniform(-0.0006, 0.0010)
+            swirl = rnd.uniform(-0.14, 0.14)
+            path = []
+            for x, r, turn in ((-0.0905, r0 * 0.96, 0.0), (-0.0985, r1 * 0.90, 0.2), (-0.1065, r1 * 1.0, 0.5), ((-0.1065 + end) * 0.5 - 0.0008, r1 * 0.97, 0.8), (end, r1 * 0.80, 1.0)):
+                path.append((x, y + math.cos(a + swirl * turn) * r * u, math.sin(a + swirl * turn) * r * u))
+            k.tube(wool, path if u0 > 0.9 else path[2:], 0.00092, 5, 1, tint=tint * rnd.uniform(0.86, 1.12), rfn=lambda t: 1.0 - 0.80 * t ** 3, smooth=False)
 
 
-def needle(k):
-    y = 0.0078
-    k.lathe("steel_soft", [(0, 0), (0.0007, 0.0040, 0.002), (0.0012, 0.0180, 0.004), (0.0014, 0.0400), (0, 0.0400)], (-0.1250, y, 0), AXX, 12, name="Point", k=3)
-    k.lathe("brass", [(0, 0), (0.0021, 0, 0.0004), (0.0036, 0.0060, 0.001), (0.0050, 0.0090, 0.001), (0.0050, 0.0170, 0.0008), (0, 0.0170)], (-0.0890, y, 0), AXX, 20, name="Collet", bumps=(10, 0.03))
-    k.lathe("navy", [(0, 0), (0.0052, 0, 0.0010), (0.0068, 0.0180, 0.010), (0.0058, 0.0560, 0.016), (0.0074, 0.0960, 0.012), (0.0062, 0.1140, 0.003), (0, 0.1150)], (-0.0725, y, 0), AXX, 22, name="Handle", k=6)
-    for x in (-0.0600, -0.0555):
-        k.torus("cream", 0.0064, 0.0009, (x, y, 0), AXX, 20, 6)
-    k.torus("cream", 0.0071, 0.0009, (0.0240, y, 0), AXX, 20, 6)
-    k.blob("steel_soft", (0.0110, 0.0120, 0.0120), (0.0440, y, 0), seg=16, rings=8)
+def sand_brush(k):
+    y = 0.0095
+    k.lathe("brass", [(0.0070, 0), (0.0078, 0.0004, 0.0004), (0.0079, 0.0060, 0.003), (0.0062, 0.0180, 0.004), (0.0060, 0.0215, 0.0006), (0, 0.0215)], (-0.0935, y, 0), AXX, 26, name="Ferrule")
+    for x in (-0.0880, -0.0850):
+        k.torus("brass", 0.0077, 0.0006, (x, y, 0), AXX, 26, 6)
+    k.lathe("wood", [(0, 0), (0.0057, 0, 0.0010), (0.0078, 0.0190, 0.010), (0.0060, 0.0540, 0.018), (0.0078, 0.0960, 0.014), (0.0066, 0.1160, 0.004), (0, 0.1180)],
+            (-0.0732, y, 0), AXX, 22, name="Handle", k=6)
+    k.lathe("orange", [(0.0060, 0), (0.0080, 0.0010, 0.0008), (0.0071, 0.0190, 0.0040), (0, 0.0212)], (0.0308, y, 0), AXX, 22, name="Butt", k=5)
+    for x in (-0.0600, -0.0560):
+        k.torus("cloth_navy", 0.0076, 0.0009, (x, y, 0), AXX, 20, 6)
+
+
+def sand_hair(k):
+    _hair(k, 0.0095, 0.0070, 0.0086, ((0.15, 5), (0.36, 14), (0.58, 25), (0.79, 38), (0.97, 58)), "cloth_cream", 1.0)
+
+
+def broad_brush(k):
+    y = 0.0125
+    k.lathe("steel_soft", [(0.0098, 0), (0.0108, 0.0004, 0.0004), (0.0110, 0.0075, 0.003), (0.0070, 0.0190, 0.005), (0.0064, 0.0225, 0.0006), (0, 0.0225)], (-0.0935, y, 0), AXX, 30, name="Ferrule")
+    k.torus("steel_soft", 0.0108, 0.0008, (-0.0875, y, 0), AXX, 30, 6)
+    k.lathe("navy", [(0, 0), (0.0061, 0, 0.0010), (0.0080, 0.0200, 0.010), (0.0062, 0.0560, 0.018), (0.0084, 0.1010, 0.012), (0.0070, 0.1220, 0.004), (0, 0.1235)],
+            (-0.0720, y, 0), AXX, 22, name="Handle", k=6)
+    for x in (-0.0600, -0.0555, 0.0300):
+        k.torus("cream", 0.0078, 0.0009, (x, y, 0), AXX, 20, 6)
+
+
+def broad_hair(k):
+    _hair(k, 0.0125, 0.0098, 0.0122, ((0.12, 6), (0.30, 16), (0.48, 28), (0.66, 40), (0.83, 54), (0.97, 78)), "bristle", 0.62)
 
 
 def _air_label(d, w, h, im):
@@ -113,9 +135,10 @@ def _air_label(d, w, h, im):
 
 
 def airpen(k):
-    """A small pneumatic chisel: the cartridge at the back makes the tip hammer."""
+    """Blows: air from the cartridge at the back comes out of the thin pipe."""
     y = 0.0112
-    k.lathe("steel_soft", [(0, 0), (0.0009, 0.0006, 0.0004), (0.0017, 0.0080, 0.002), (0.0019, 0.0200), (0, 0.0200)], (-0.1250, y, 0), AXX, 12, name="Chisel", k=2)
+    k.lathe("steel_soft", [(0.0009, 0.0040), (0.0010, 0, 0.0002), (0.0018, 0, 0.0004), (0.0020, 0.0200), (0, 0.0200)], (-0.1250, y, 0), AXX, 14, name="Pipe", k=2)
+    k.cyl("gasket", 0.0010, 0.0010, 0.0010, (-0.1215, y, 0), AXX, 10, 0.0, 1, name="Hidden")
     k.lathe("steel_mid", [(0, 0), (0.0030, 0, 0.0008), (0.0068, 0.0140, 0.002), (0.0078, 0.0190, 0.001), (0, 0.0190)], (-0.1090, y, 0), AXX, 22, name="Nose")
     k.torus("orange", 0.0080, 0.0015, (-0.0888, y, 0), AXX, 24, 8)
     k.lathe("cream", [(0, 0), (0.0080, 0, 0.0010), (0.0088, 0.0240, 0.012), (0.0080, 0.0560, 0.012), (0.0092, 0.0860, 0.004), (0, 0.0870)], (-0.0875, y, 0), AXX, 26, name="Body", k=6)
@@ -230,7 +253,7 @@ def fine_stand(k):
 
 
 PIECES = {
-    "TurnBase": turn_base, "TurnPlate": turn_plate, "Scraper": scraper, "Needle": needle, "AirPen": airpen, "TongsL": tongs_l, "TongsR": tongs_r,
+    "TurnBase": turn_base, "TurnPlate": turn_plate, "SandBrush": sand_brush, "SandHair": sand_hair, "BroadBrush": broad_brush, "BroadHair": broad_hair, "AirPen": airpen, "TongsL": tongs_l, "TongsR": tongs_r,
     "Toothbrush": toothbrush, "SprayBottle": spray_bottle, "SprayTrigger": spray_trigger, "FineStand": fine_stand,
 }
 

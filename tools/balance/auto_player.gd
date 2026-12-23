@@ -7,19 +7,19 @@ extends RefCounted
 ## Seconds a person needs, the walk there included.
 const TAKES := {
 	"sit": 5.0, "fly_out": 12.0, "catch": 17.0, "catch_wide": 12.5, "fly_home": 13.0, "mend": 45.0, "build_drone": 110.0, "mount": 35.0, "load": 20.0,
-	"place": 3.0, "blow": 3.4, "open": 1.5, "dig": 1.0, "wash": 34.0, "collect": 4.0, "tool": 2.0, "brush": 6.0, "heat": 7.0, "probe": 6.0, "drill": 5.0, "fork": 34.0,
+	"place": 3.0, "blow": 3.4, "open": 1.5, "dig": 1.0, "wash": 25.0, "collect": 4.0, "tool": 2.0, "brush": 6.0, "heat": 7.0, "probe": 6.0, "drill": 5.0, "fork": 34.0,
 	"sell": 24.0, "order": 16.0, "buy": 14.0, "research": 24.0, "build": 45.0, "charge": 14.0, "clean": 16.0, "polish": 7.0, "store": 14.0,
 	"visit": 95.0, "talk": 40.0, "read_memory": 40.0, "notes": 14.0, "look_round": 45.0, "drift": 25.0,
 }
-## Seconds of tapping until the weak place is found, and of digging until the
+## Seconds of tapping until the weak place is found, and of brushing until the
 ## crystal comes loose. The mouse hand (bench_hand.gd) needs about half of it.
 const FIND := {"standart_gri": 9.0, "kumtasi_kehribar": 4.0, "arduvaz_mavi": 4.0, "demir_murdum": 22.0, "buz_kabuk": 4.0}
-const DIG := {"standart_gri": 34.0, "kumtasi_kehribar": 26.0, "arduvaz_mavi": 36.0, "demir_murdum": 70.0, "buz_kabuk": 30.0}
-const CLOSE := 0.6                     # part of the digging that goes on close to the crystal (its `grip`)
+const DIG := {"standart_gri": 20.0, "kumtasi_kehribar": 20.0, "arduvaz_mavi": 20.0, "demir_murdum": 22.0, "buz_kabuk": 20.0}
+const CLOSE := 0.6                     # part of the brushing that goes on close to the crystal (its `grip`)
 ## Chance that a blow drives the crack on, with the right tool in hand, and how
 ## much a stone suffers from start to end (percent, for a beginner).
 const AIM := {"standart_gri": 0.84, "kumtasi_kehribar": 0.80, "arduvaz_mavi": 0.72, "demir_murdum": 0.78, "buz_kabuk": 0.80}
-const HURT := {"standart_gri": 18.0, "kumtasi_kehribar": 20.0, "arduvaz_mavi": 26.0, "demir_murdum": 26.0, "buz_kabuk": 22.0}
+const HURT := {"standart_gri": 11.0, "kumtasi_kehribar": 12.0, "arduvaz_mavi": 15.0, "demir_murdum": 15.0, "buz_kabuk": 13.0}
 const RIGHT := {"kumtasi_kehribar": "mallet", "arduvaz_mavi": "wedge", "demir_murdum": "probe", "buz_kabuk": "heat_gun"}
 const TICK := 1.0
 
@@ -400,7 +400,7 @@ func _crack() -> bool:
 	return true
 
 
-## Split, dig out, clean: the same steps as at the bench.
+## Split, brush out, clean: the same steps as at the bench.
 func _open(g: Dictionary) -> void:
 	var shell: String = g["shell"]
 	opened[shell] = int(opened.get(shell, 0)) + 1
@@ -408,8 +408,8 @@ func _open(g: Dictionary) -> void:
 	var like := Minerals.info(mineral)
 	var learned := minf(1.0, float(st.stats["cracked"]) / 60.0)
 	var p: float = float(AIM[shell]) * lerpf(0.86, 1.0, learned)
-	# half of the harm are scratches, half are blows and early pulls
-	var hurt: float = float(HURT[shell]) * lerpf(1.0, 0.40, learned) * (0.5 / float(like["hard"]) + 0.5 * float(like["brittle"]))
+	# only blows do harm
+	var hurt: float = float(HURT[shell]) * lerpf(1.0, 0.40, learned) * float(like["brittle"])
 	var pace := lerpf(1.15, 0.80, learned)
 	_pass("place")
 	if g["dusty"]:
@@ -447,14 +447,10 @@ func _open(g: Dictionary) -> void:
 	_pass("open")
 	var dig: float = float(DIG[shell]) * lerpf(1.0, float(like["grip"]), CLOSE)
 	if st.has_tool("airpen"):
-		dig *= 0.75
+		dig *= 0.6
 	elif st.has_tool("needle"):
-		dig *= 0.9
-	elif shell == "demir_murdum":
-		dig *= 2.0
+		dig *= 0.7
 	_pass("dig", dig * pace)
-	if st.has_tool("needle"):
-		hurt *= 0.8
 	var whole := clampf(100.0 - hurt * rng.randf_range(0.2, 1.9), 0.0, 100.0)
 	var q: String = GeodeBench.quality_for(roundi(whole))[0]
 	# whoever has the wheel lets it do the washing of the better stones

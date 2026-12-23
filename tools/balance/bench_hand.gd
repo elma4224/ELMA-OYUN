@@ -33,6 +33,8 @@ var _drag := 0.0
 var _turn_left := 0.0
 var _turn_way := 1
 var _free := 0.0                          # how loose the crystal was at best
+var _need := 0.0                          # an early pull came to nothing: this loose it has to be before the next one
+var _pulled := false
 var _idle := 0                            # strokes since then: this way it does not go on
 var rng := RandomNumberGenerator.new()
 
@@ -180,19 +182,24 @@ func _choose(gb: GeodeBench) -> Vector3:
 	return place.call(u)
 
 
-# --- digging ------------------------------------------------------------------------------------
+# --- the sand ------------------------------------------------------------------------------------
 
 func _dig(gb: GeodeBench, cam: Camera3D, delta: float) -> int:
 	var f := gb.fine
 	var place := f.half_place()
 	if f.is_pulling():
+		_pulled = true
 		down = true
 		_go(at + Vector2(0, -400), delta, 420.0)
 		return 0
+	if _pulled:                             # it did not come: back to the brush, like somebody who read the note
+		_pulled = false
+		_need = FineWork.EASY
 	if f.freedom() < 0.05:
 		_free = 0.0
 		_idle = 0
-	if f.freedom() >= lerpf(0.72, FineWork.EASY + 0.03, steady) or _idle > 14 and f.freedom() >= FineWork.EASY - 0.13:
+		_need = 0.0
+	if f.freedom() >= maxf(_need, lerpf(FineWork.EASY - 0.06, FineWork.EASY, steady)):
 		if f.held != "tongs":
 			down = false
 			if _wait <= 0.0:
@@ -206,12 +213,12 @@ func _dig(gb: GeodeBench, cam: Camera3D, delta: float) -> int:
 			return 0
 		down = _go(cam.unproject_position(gb._world(place * grip)), delta) and _wait <= 0.0
 		return 0
-	var best := "airpen" if gb.shell == "demir_murdum" and "airpen" in f.owned else "scraper"
+	var best: String = ["airpen", "needle", "scraper"].filter(func(id: String) -> bool: return id in f.owned)[0]
 	if f.held != best or f.is_flying(best):
 		down = false
 		if f.held != best and _wait <= 0.0:
 			_wait = 0.4
-			return KEY_3 if best == "airpen" else KEY_1
+			return {"scraper": KEY_1, "needle": KEY_2, "airpen": KEY_3}[best]
 		return 0
 	if _wait > 0.0:
 		return 0
@@ -219,18 +226,17 @@ func _dig(gb: GeodeBench, cam: Camera3D, delta: float) -> int:
 	if _stroke <= 0.0 or _spot == Vector3.INF:
 		_idle = 0 if f.freedom() > _free + 0.01 else _idle + 1
 		_free = maxf(_free, f.freedom())
-		_spot = _next_rock(f.fill)
+		_spot = _next_sand(f.fill)
 		_stroke = 0.55
 		_count("strokes")
-	var p := _spot + _way * 0.0085 * sin(_t * 7.5) + _off * lerpf(0.05, 0.01, steady)
+	var p := _spot + _way * 0.0110 * sin(_t * 9.0) + _off * lerpf(0.05, 0.01, steady)
 	p.y = f.fill.skin_at(p.x, p.z)
 	down = _go(cam.unproject_position(gb._world(place * p)), delta) or down
 	return 0
 
 
-## Where the rock still holds the crystal most: a place beside it, and the way
-## along its side.
-func _next_rock(fill: RockFill) -> Vector3:
+## Where the sand still holds the crystal most, and the way along its side.
+func _next_sand(fill: SandFill) -> Vector3:
 	var free := fill.sectors()
 	var worst := 0
 	for s in free.size():
@@ -241,7 +247,7 @@ func _next_rock(fill: RockFill) -> Vector3:
 	var mid := Vector3.ZERO
 	for q in fill._ring.size():
 		var k := fill._ring[q]
-		var p := Vector3(((k % RockFill.N + 0.5) / RockFill.N - 0.5) * fill.side, 0, ((k / RockFill.N + 0.5) / RockFill.N - 0.5) * fill.side)
+		var p := Vector3(((k % SandFill.N + 0.5) / SandFill.N - 0.5) * fill.side, 0, ((k / SandFill.N + 0.5) / SandFill.N - 0.5) * fill.side)
 		mid += p / fill._ring.size()
 		if fill._ring_sector[q] == worst and fill.field[k * 2] > maxf(fill.goal, fill.ground[k]) + 0.0008:
 			sum += p
@@ -249,20 +255,7 @@ func _next_rock(fill: RockFill) -> Vector3:
 	var there := sum / maxi(1, n)
 	var out := (there - mid).normalized()
 	_way = Vector3(-out.z, 0, out.x)
-	# the eye keeps the blade off the crystal where it shows
-	var at_rest := there + out * lerpf(0.0005, 0.0020, steady)
-	if _idle > 6:                          # it scrapes past it: from elsewhere, closer by
-		return there + out * rng.randf_range(-0.001, 0.002) + _way * rng.randf_range(-0.004, 0.004)
-	for i in 8:
-		var seen := 0
-		for k in range(-4, 5):
-			var p := at_rest + _way * 0.0021 * k
-			if fill.is_bare(p):
-				seen += 1
-		if seen == 0 or rng.randf() > steady:
-			break
-		at_rest += out * 0.0012
-	return at_rest
+	return there
 
 
 # --- cleaning -------------------------------------------------------------------------------------

@@ -7,8 +7,8 @@ extends Node
 ## they have to beat exactly.
 
 const RATE := 22050
-const LOOP_DB := {"brush": -20.0, "heat": -21.0, "drill": -19.0, "peel": -13.0, "grain": -13.0, "sheet": -13.0, "dust": -14.0,
-	"airpen": -16.0, "squeak": -15.0, "teeth": -15.0, "wet": -14.0, "turn": -15.0}
+const LOOP_DB := {"brush": -20.0, "heat": -21.0, "drill": -19.0, "sand": -15.0, "air": -17.0,
+	"teeth": -15.0, "wet": -14.0, "turn": -15.0}
 const TONE_LOW := 196.0                 # Hz at the left edge of the stone
 const TONE_SPAN := 1.0                  # octaves across it
 

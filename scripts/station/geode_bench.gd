@@ -1,19 +1,19 @@
 class_name GeodeBench
 extends Node3D
-## The work mat with its turntable: where a geode is split, its crystal dug out
-## and cleaned.
+## The work mat with its turntable: where a geode is split, its crystal brushed
+## out of the sand and cleaned.
 ##   IDLE -> CRACKING -> OPENING -> DIGGING -> CLEANING -> REVEALED -> COLLECTING -> IDLE
 ## This node looks after the geodes: which one lies on the turntable, who waits
 ## behind it, how whole the crystal inside still is, how the halves come apart
 ## and how the stone gets to the tray. The hand's work is done by its helpers:
 ##   SplitWork  tapping, blows, the crack that runs round the seam
-##   FineWork   digging the crystal out, the tongs, cleaning it in the hand
+##   FineWork   the sand round the crystal, the tongs, cleaning it in the hand
 ##   BenchTools the tool rail (dust, ice, listener, drill, the humming stone)
 ## Geodes come in shells (SHELLS): each has its own colours and pattern, its own
 ## weak place, and holds stones from its own weighted pool. Mistakes cost
 ## `integrity`; what is left of it at the end is the stone's quality (QUALITY).
-## The mineral is rolled when a geode comes onto the turntable: the rock round
-## it (RockFill) is worked out in another thread while the shell is split.
+## The mineral is rolled when a geode comes onto the turntable: the sand round
+## it (SandFill) is worked out in another thread while the shell is split.
 ## Which geode comes next is asked from `supply`: a dictionary {shell, dusty,
 ## grams, memory} from the ore bin, or {} when it is empty (then the turntable
 ## stays bare until refill()). Without a supply the shells are rolled by weight.
@@ -232,7 +232,6 @@ var queue_slots: Array[Vector3] = []
 var split: SplitWork
 var fine: FineWork
 var crumbs: Crumbs
-var peels: Peel
 var sounds: ToolSfx                     # the hand's sounds
 
 var _hammer_rest: Transform3D
@@ -250,7 +249,7 @@ var _seat := 0.0                        # height the active geode stands at
 var _kick := 0.0                        # 1 .. 0 after a blow
 var _kick_soft := false                 # squash and wobble, else a dull shudder
 var _kick_clock := 0.0
-var _tasks: Array[int] = []             # threads that work out the rock
+var _tasks: Array[int] = []             # threads that work out the sand
 var _leaning := ""                      # the view asked for
 var _lid_lies := false
 var _spin_push := 0.0
@@ -326,9 +325,6 @@ func setup(p_hammer: Node3D, p_chisel: Node3D, p_tray: Node3D, p_surface_y: floa
 	crumbs = Crumbs.new()
 	crumbs.ground = ground_at
 	add_child(crumbs)
-	peels = Peel.new()
-	peels.ground = ground_at
-	add_child(peels)
 	split = SplitWork.new()
 	add_child(split)
 	split.setup(self)
@@ -343,7 +339,7 @@ func setup(p_hammer: Node3D, p_chisel: Node3D, p_tray: Node3D, p_surface_y: floa
 ## loads.
 func warm_up() -> void:
 	for id: String in SHELLS:
-		RockFill.hollow_of(id)
+		SandFill.hollow_of(id)
 	for m: StringName in Minerals.ids():
 		for model: StringName in [m, Minerals.model_of(m, "kirik")]:
 			GemDirt.spots(model)
@@ -366,7 +362,7 @@ func set_input_enabled(on: bool) -> void:
 
 
 func _exit_tree() -> void:
-	_wait_for_rock()
+	_wait_for_sand()
 
 
 func has_geode() -> bool:
@@ -865,11 +861,10 @@ func kick(size: float, soft: bool) -> void:
 	_kick_clock = 0.0
 
 
-## The crystal inside suffers. A blow or a pull costs a brittle one more, a
-## scratch a hard one less (Minerals).
-func hurt(by: float, scratch := false) -> void:
+## The crystal inside suffers from a blow, a brittle one more (Minerals).
+func hurt(by: float) -> void:
 	if mineral != &"":
-		by *= 1.0 / float(Minerals.info(mineral)["hard"]) if scratch else float(Minerals.info(mineral)["brittle"])
+		by *= float(Minerals.info(mineral)["brittle"])
 	var before := _whole
 	_whole = maxf(0.0, _whole - by)
 	integrity = roundi(_whole)
@@ -897,7 +892,7 @@ func _break() -> void:
 	if instant:
 		return
 	if state in [State.IDLE, State.CRACKING]:              # nobody has seen it yet
-		_lay_rock(active, model)
+		_lay_sand(active, model)
 		return
 	fine.broke(model)
 	var at := specimen.get_parent_node_3d().global_transform * specimen.transform * Vector3(0, 0.02, 0)
@@ -1038,7 +1033,7 @@ func _new_geode(pos: Vector3, rest_y: float, shell_id := "", info := {}) -> Node
 
 
 ## The geode on the turntable becomes the one being worked: its weak place is
-## set, its stone is rolled and the rock round it gets worked out.
+## set, its stone is rolled and the sand round it gets worked out.
 func _activate(g: Node3D) -> void:
 	shell = g.get_meta("shell")
 	max_hits = SplitWork.blows(shell) if SHELLS.has(shell) else int(shell_data(shell)["max_hits"])
@@ -1066,7 +1061,7 @@ func _activate(g: Node3D) -> void:
 ## The geode leaves the turntable unopened.
 func _retire(g: Node3D) -> void:
 	_remove_marker(g)
-	_wait_for_rock()
+	_wait_for_sand()
 	for h: String in ["Bottom", "Top"]:
 		for c in _half(g, h).get_children():
 			if String(c.name).begins_with("ChalkDot"):
@@ -1120,11 +1115,11 @@ func _put_stone_in(g: Node3D) -> void:
 	_half(g, "Bottom").add_child(specimen)
 	specimen.basis = Basis.from_euler(Vector3(_rng.randf_range(-0.14, 0.14), _rng.randf_range(0.0, TAU), _rng.randf_range(-0.14, 0.14)))
 	if not instant:
-		_lay_rock(g, model)
+		_lay_sand(g, model)
 
 
-## The rock round the crystal, worked out beside the game.
-func _lay_rock(g: Node3D, model: StringName) -> void:
+## The sand round the crystal, worked out beside the game.
+func _lay_sand(g: Node3D, model: StringName) -> void:
 	# its highest point stands a little over the seam
 	specimen.position.y = 0.0
 	var place := specimen.transform * (specimen.get_node("Stone") as Node3D).transform
@@ -1134,17 +1129,17 @@ func _lay_rock(g: Node3D, model: StringName) -> void:
 		hi = maxf(hi, p.y)
 	specimen.position.y = stone_out - hi
 	tris = Transform3D(Basis(), specimen.position) * tris
-	_wait_for_rock()
-	RockFill.hollow_of(shell)
+	_wait_for_sand()
+	SandFill.hollow_of(shell)
 	var r: float = g.get_meta("radius")
 	fine.fill.grip = Minerals.info(mineral)["grip"]
 	var seed_low := _rng.randi() % 100000
 	var seed_lid := _rng.randi() % 100000
-	_tasks.append(WorkerThreadPool.add_task(fine.fill.work_out.bind(shell, r, tris, seed_low), true, "rock"))
+	_tasks.append(WorkerThreadPool.add_task(fine.fill.work_out.bind(shell, r, tris, seed_low), true, "sand"))
 	_tasks.append(WorkerThreadPool.add_task(fine.lid_fill.work_out.bind(shell, r, PackedVector3Array(), seed_lid), false, "lid"))
 
 
-func _wait_for_rock() -> void:
+func _wait_for_sand() -> void:
 	for t in _tasks:
 		WorkerThreadPool.wait_for_task_completion(t)
 	_tasks.clear()
@@ -1167,7 +1162,7 @@ func _low_y(g: Node3D, y: float) -> float:
 	return g.position.y + y - MeshKit.lowest_y(g)
 
 
-## How high crumbs and shavings can lie at `p`: on the open rock, on the
+## How high grains and crumbs can lie at `p`: on the sand, on the
 ## turntable, on the mat.
 func ground_at(p: Vector3) -> float:
 	var d := Vector2(p.x - slot.x, p.z - slot.z).length()
@@ -1673,7 +1668,7 @@ func _scuff_material() -> StandardMaterial3D:
 
 ## The crack has gone all the way round: the lid comes off, turns over to the
 ## right and lies there on its back. The lower half stays on the turntable, full
-## of rock, the crystal's tips showing.
+## of sand, the crystal's tips showing; most of the lid's runs out.
 func _open(g: Node3D) -> void:
 	_begin()
 	_set_quality()
@@ -1682,16 +1677,15 @@ func _open(g: Node3D) -> void:
 	var top := _half(g, "Top")
 	var memory := shell == MEMORY
 	if not instant and not memory:
-		_wait_for_rock()
+		_wait_for_sand()
 		for pair: Array in [[fine.fill, bottom], [fine.lid_fill, top]]:
-			var f: RockFill = pair[0]
+			var f: SandFill = pair[0]
 			f.get_parent().remove_child(f)
 			(pair[1] as Node3D).add_child(f)
 			f.transform = Transform3D(Basis(Vector3.BACK, PI), Vector3.ZERO) if f == fine.lid_fill else Transform3D()
 			f.show_it()
 			f.set_near_colour(Minerals.hint_color(mineral).lerp(Color("d8cfc2"), 0.45))
 			f.visible = true
-		peels.from_rock(fine.fill.picture(), fine.fill.kind["cut"])
 	if specimen != null:
 		specimen.visible = true
 	# the lid in bench space, then back into the geode's
@@ -1714,6 +1708,8 @@ func _open(g: Node3D) -> void:
 		var q := q0.slerp(q_mid, e * 2.0) if e < 0.5 else q_mid.slerp(q1, e * 2.0 - 1.0)
 		var at := start.origin.lerp(end, e) + Vector3(0, sin(PI * t) * r * 1.25, 0)
 		top.transform = inv * Transform3D(Basis(q), at)
+		if t > 0.04 and t < 0.62 and not instant and not memory:
+			_lid_runs_out(at, r)
 	var done := func() -> void:
 		_lid_lies = true
 		var at := _world(place * Vector3(0, 0.01, 0))
@@ -1738,7 +1734,7 @@ func _open(g: Node3D) -> void:
 		move.call(1.0)
 		done.call()
 		return
-	var cols := [shell_data(shell)["outer"], shell_data(shell)["rim"], shell_data(shell)["inner"]]
+	var cols := [shell_data(shell)["outer"], shell_data(shell)["rim"], SandFill.KINDS[shell]["light"] if not memory else shell_data(shell)["inner"]]
 	for i in 14:
 		var a := TAU * i / 14.0
 		var out := Vector3(cos(a), 0, sin(a))
@@ -1752,8 +1748,19 @@ func _open(g: Node3D) -> void:
 		done.call())
 
 
+## The sand that was in the lid falls out while it is lifted and turned over.
+func _lid_runs_out(at: Vector3, r: float) -> void:
+	var kind: Dictionary = SandFill.KINDS[shell]
+	for i in 3:
+		var a := _rng.randf() * TAU
+		var p := at + Vector3(cos(a), 0, sin(a)) * r * sqrt(_rng.randf()) * 0.62
+		crumbs.chip(p, Vector3(_rng.randf_range(-0.05, 0.05), -0.15, _rng.randf_range(-0.05, 0.05)), _rng.randf_range(0.0004, 0.0010), kind["light"] if i > 0 else kind["dark"], 0.9, 1.5)
+	if _rng.randf() < 0.5:
+		crumbs.puff(at + Vector3(_rng.randf_range(-0.4, 0.4), 0, _rng.randf_range(-0.4, 0.4)) * r, Vector3(0, -0.035, 0), 1, kind["dust"], 0.0070, 0.9, 0.06)
+
+
 func _crumb_colour() -> Color:
-	return RockFill.KINDS[shell]["crumb"][0]
+	return SandFill.KINDS[shell]["dark"]
 
 
 static func quality_for(value: int) -> Array:
@@ -1828,7 +1835,7 @@ static func _worn_look(m: BaseMaterial3D, more: float, dusty: float) -> BaseMate
 	return c
 
 
-# --- out of the rock, clean, on the tray -----------------------------------------------
+# --- out of the sand, clean, on the tray -----------------------------------------------
 
 ## FineWork: the tongs have pulled the crystal out.
 func _crystal_out() -> void:
@@ -1891,7 +1898,6 @@ func _collect() -> void:
 	var h_start := [halves[0].position, halves[1].position]
 	var h_turn := [halves[0].basis, halves[1].basis]
 	_lid_lies = false
-	peels.sweep()
 	crumbs.sweep()
 	var fade := func(t: float) -> void:
 		for i in 2:
@@ -1909,7 +1915,7 @@ func _collect() -> void:
 		if memory != "":
 			memory_taken.emit(memory)
 		else:
-			_wait_for_rock()
+			_wait_for_sand()
 			mineral_collected.emit(result[0], result[1], result[2], result[3], result[4], result[5])
 		_dispose(sp)
 		_dispose(g)

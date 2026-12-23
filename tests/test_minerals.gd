@@ -23,7 +23,7 @@ func test_twenty_kinds_each_with_its_own_table_row() -> bool:
 		notes[d["note"]] = true
 		tones[d["tone"]] = true
 		ok = _check(Economy.PRICE.has(id), "%s has no price" % id) and ok
-		for k: String in ["hard", "grip", "dirt", "brittle"]:
+		for k: String in ["grip", "dirt", "brittle"]:
 			ok = _check(float(d[k]) >= 0.5 and float(d[k]) <= 3.0, "%s: %s %.2f" % [id, k, float(d[k])]) and ok
 		for m: Array in Minerals.marks(id):
 			ok = _check(int(m[1]) in [1, 2, 3, 4, 5], "%s: %s is %d" % [id, m[0], int(m[1])]) and ok

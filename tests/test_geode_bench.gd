@@ -718,18 +718,14 @@ func test_a_full_tray_lets_the_player_get_up() -> bool:
 ## still creak on it.
 func test_the_tongs_are_called_for_when_the_crystal_comes_out() -> bool:
 	var ok := true
-	for steps: Array in [[0.60, 0.72, 0.80, 0.84], [0.60, 0.72, 0.80, 0.84, 0.86]]:
+	for steps: Array in [[0.40, 0.60, 0.72, 0.78], [0.40, 0.60, 0.72, 0.78, 0.82]]:
 		var gb := _bench(7, "standart_gri")
 		_split(gb)
 		var f := gb.fine
-		ok = _check(gb.state == GeodeBench.State.DIGGING and f.stage == FineWork.Stage.DIG, "the stone is not at the digging step") and ok
+		ok = _check(gb.state == GeodeBench.State.DIGGING and f.stage == FineWork.Stage.DIG, "the stone is not in the sand") and ok
 		var said: Array[String] = []
 		gb.said.connect(func(s: String) -> void: said.append(s))
-		var crystal := BoxMesh.new()                            # (an instant stone comes without its rock)
-		crystal.size = Vector3(0.02, 0.06, 0.02)
-		f.fill.fill("standart_gri", float(gb.active.get_meta("radius")), crystal.get_faces(), 1)
-		f.fill.visible = true
-		f.fill.sectors()
+		_pour(f, gb)
 		ok = _check(f.freedom() < 0.2, "nothing holds the crystal") and ok
 		var whole := gb.integrity
 		for free: float in steps:
@@ -741,17 +737,86 @@ func test_the_tongs_are_called_for_when_the_crystal_comes_out() -> bool:
 		said.clear()
 		f.held = "tongs"
 		f._clamped = true
-		f._creaks = 0
 		for p: float in [0.35, 0.60, 0.85, 1.0]:
-			f._pull = p
+			f._pull = p if f._clamped else 0.0
 			f._step_dig(0.016)
-		ok = _check(f.stage != FineWork.Stage.DIG, "the crystal did not come out") and ok
+		ok = _check(gb.integrity == whole, "pulling hurt the crystal: %d, it was %d" % [gb.integrity, whole]) and ok
 		if easy:
-			ok = _check(said.is_empty() and gb.integrity == whole, "it creaks although the tongs were called for: %s" % [said]) and ok
+			ok = _check(f.stage != FineWork.Stage.DIG and said.is_empty(), "the crystal did not come out: %s" % [said]) and ok
 		else:
-			ok = _check(said.size() == 1 and said[0].begins_with("Gıcırdıyor") and gb.integrity < whole, "a crystal that still sits tight: %s" % [said]) and ok
+			ok = _check(f.stage == FineWork.Stage.DIG and not f._clamped and said.size() == 1 and said[0].contains("kuma gömülü"), "a crystal that is still buried: %s" % [said]) and ok
 		_done(gb)
 	return ok
+
+
+func test_brushing_frees_the_crystal_and_never_harms_it() -> bool:
+	var ok := true
+	for tool: String in ["scraper", "needle", "airpen"]:
+		var gb := _bench(7, "standart_gri")
+		_split(gb)
+		var f := gb.fine
+		_pour(f, gb)
+		f.held = tool
+		var whole := gb.integrity
+		var place := f.half_place()
+		var way := 0.0
+		var t := 0.0
+		var r := 0.004
+		while f.freedom() < FineWork.EASY and t < 20.0:      # round and round over the crystal, at a calm pace
+			var a := way / 0.012
+			var from := Vector3(cos(a), 0, sin(a)) * r
+			way += 0.16 / 60.0
+			r = 0.013 + 0.007 * sin(t * 1.7)
+			var to := Vector3(cos(way / 0.012), 0, sin(way / 0.012)) * r
+			if tool == "airpen":
+				f._blow(to, 1.0 / 60.0, place)
+			else:
+				f._sweep(from, to, 1.0 / 60.0, place)
+			f.fill.settle(1.0 / 60.0)
+			t += 1.0 / 60.0
+		ok = _check(t > 0.4 and t < 10.0, "%s: the crystal is loose after %.1f s" % [tool, t]) and ok
+		ok = _check(gb.integrity == whole and f.fill.revealed > 50, "%s: %d%% whole, it was %d%%, %d cells bare" % [tool, gb.integrity, whole, f.fill.revealed]) and ok
+		_done(gb)
+	return ok
+
+
+func test_sand_slides_until_no_slope_is_steep() -> bool:
+	var fill := SandFill.new()
+	fill.fill("kumtasi_kehribar", 0.063, PackedVector3Array(), 3)
+	for i in SandFill.N * SandFill.N:                        # a full half without a crystal
+		fill.field[i * 2] = SandFill.RIM
+		fill.first[i] = SandFill.RIM
+	for i in 40:
+		fill.blow(Vector3(0.004, 0, 0.002), "airpen", 1.0 / 60.0)
+	var deep := fill.height(0.004, 0.002)
+	var before := _steepest(fill)
+	for i in int(SandFill.SLIDE * 60.0) + 2:
+		fill.settle(1.0 / 60.0)
+	var after := _steepest(fill)
+	var ok := _check(deep < -0.008, "the air made a hollow of %.1f mm" % (-deep * 1000.0))
+	ok = _check(before > SandFill.STEEP and after < SandFill.STEEP * 1.25 and fill.height(0.004, 0.002) > deep, "the steepest slope went from %.2f to %.2f" % [before, after]) and ok
+	ok = _check(not fill.settle(1.0 / 60.0), "it never comes to rest") and ok
+	fill.free()
+	return ok
+
+
+func _steepest(fill: SandFill) -> float:
+	var most := 0.0
+	for j in range(40, SandFill.N - 40):
+		for i in range(40, SandFill.N - 40):
+			var k := j * SandFill.N + i
+			for o: int in [1, SandFill.N]:
+				most = maxf(most, absf(fill.field[k * 2] - fill.field[(k + o) * 2]) / fill.cell)
+	return most
+
+
+## Sand round a plain crystal (an instant stone comes without any).
+func _pour(f: FineWork, gb: GeodeBench) -> void:
+	var crystal := BoxMesh.new()
+	crystal.size = Vector3(0.02, 0.06, 0.02)
+	f.fill.fill("standart_gri", float(gb.active.get_meta("radius")), crystal.get_faces(), 1)
+	f.fill.visible = true
+	f.fill.sectors()
 
 
 func _check(cond: bool, msg: String) -> bool:

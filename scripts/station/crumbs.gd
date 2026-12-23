@@ -118,11 +118,11 @@ func mote(from: Vector3, to: Vector3, col: Color, size: float, shine: float, lif
 	_drift.append({"i": i, "from": from, "to": to, "col": col, "size": size, "t": 0.0, "life": maxf(life, 0.05)})
 
 
-## A little cloud that spreads while it goes.
-func puff(at: Vector3, way: Vector3, n: int, col: Color, size := 0.004, life := 0.55) -> void:
+## A little cloud that spreads while it goes. `thick`: how much it hides.
+func puff(at: Vector3, way: Vector3, n: int, col: Color, size := 0.004, life := 0.55, thick := 0.20) -> void:
 	for k in n:
 		var off := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-0.6, 1), _rng.randf_range(-1, 1)) * 0.6
-		mote(at + off * size, at + (way + off * way.length()) * _rng.randf_range(0.6, 1.2), Color(col.darkened(0.12), 0.20), size * _rng.randf_range(1.6, 3.2), 0.0, life * _rng.randf_range(0.9, 1.6), 1.0)
+		mote(at + off * size, at + (way + off * way.length()) * _rng.randf_range(0.6, 1.2), Color(col.darkened(0.12), thick), size * _rng.randf_range(1.6, 3.2), 0.0, life * _rng.randf_range(0.9, 1.6), 1.0)
 
 
 ## Everything that lies about is wiped away.

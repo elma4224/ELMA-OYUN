@@ -7,7 +7,7 @@ extends CanvasLayer
 
 const NOTE_TIME := 5.5
 const SAID_TIME := 3.6
-const STEPS := ["Yar", "Kaz", "Temizle"]                # what is done to a stone at the bench ...
+const STEPS := ["Yar", "Süpür", "Temizle"]                # what is done to a stone at the bench ...
 const STEP_GAUGE := ["Çatlak", "Gevşedi", "Temiz"]      # ... and what tells how far it is
 const HOW_LONG := 5                                     # so many stones long the card says how
 
@@ -374,7 +374,7 @@ func _add_how(gb: GeodeBench) -> void:
 		match gb.fine.stage:
 			FineWork.Stage.DIG:
 				if early:
-					rows = [["Sol tık", "basılı tut, taşı kazı"], ["%s %s" % [KeyMap.name_of("move_left"), KeyMap.name_of("move_right")], "taşı çevir"], ["4", "gevşeyince kıskaç"]]
+					rows = [["Sol tık", "basılı tut, kumu süpür"], ["%s %s" % [KeyMap.name_of("move_left"), KeyMap.name_of("move_right")], "taşı çevir"], ["4", "gevşeyince kıskaç"]]
 			FineWork.Stage.LIFT, FineWork.Stage.CLEAN:
 				if early:
 					rows = [["Sol tık", "basılı tut, fırçala"], ["Sağ tık", "elinde çevir"], ["Boşluk", "su sık"]]

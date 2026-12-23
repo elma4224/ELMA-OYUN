@@ -1,31 +1,32 @@
 class_name FineWork
 extends Node3D
-## What comes after the split: the crystal is still stuck in the rock of the
+## What comes after the split: the crystal is still stuck in the sand of the
 ## lower half.
-##   DIG    the rock round it is taken off with a scraper, a needle or the air
-##          pen until it comes loose, then the tongs pull it out
-##   LIFT   it travels from the rock into the left hand
+##   DIG    a soft brush, a broad one or the air pen takes the sand round it
+##          away until it comes loose, then the tongs pull it out
+##   LIFT   it travels from the sand into the left hand
 ##   CLEAN  a brush and some water take the dirt off it
 ##   SHOW   clean, it turns in the hand until the player puts it on the tray
-## The mouse is the tool's tip. Hard rock slows the tip down, a tip that runs
-## over bare crystal scratches it, a crystal that is pulled too early suffers
-## (GeodeBench.hurt). The node sits at the bench's origin like GeodeBench and
-## works in its space; "half" below means the space of the lower half shell.
+## The mouse is the tool's tip. Nothing here can harm the crystal: a brush runs
+## over it, and tongs that come too early only find it stuck. The node sits at
+## the bench's origin like GeodeBench and works in its space; "half" below means
+## the space of the lower half shell.
 
 signal changed
 
 enum Stage { OFF, DIG, LIFT, CLEAN, SHOW }
 
 const MODEL := "res://assets/models/tools/fine_tools.glb"
-const DIGGERS := ["scraper", "needle", "airpen", "tongs"]        # the number keys while digging
+const DIGGERS := ["scraper", "needle", "airpen", "tongs"]        # the number keys in the sand
 const CLEANERS := ["toothbrush", "spray"]
-const PARTS := {"scraper": ["Scraper"], "needle": ["Needle"], "airpen": ["AirPen"], "tongs": ["TongsL", "TongsR"],
+const PARTS := {"scraper": ["SandBrush", "SandHair"], "needle": ["BroadBrush", "BroadHair"], "airpen": ["AirPen"], "tongs": ["TongsL", "TongsR"],
 	"toothbrush": ["Toothbrush"], "spray": ["SprayBottle", "SprayTrigger"]}
 ## Height of each tool's own axis while it lies on the table, the end of its
 ## handle (tools/blender/build_fine.py has the frames).
-const AXIS := {"scraper": 0.0085, "needle": 0.0078, "airpen": 0.0112, "tongs": 0.0080, "toothbrush": 0.0150}
-const END_X := {"scraper": 0.0417, "needle": 0.0495, "airpen": 0.0469, "tongs": 0.0572, "toothbrush": 0.0585}
+const AXIS := {"scraper": 0.0095, "needle": 0.0125, "airpen": 0.0112, "tongs": 0.0080, "toothbrush": 0.0150}
+const END_X := {"scraper": 0.0520, "needle": 0.0520, "airpen": 0.0469, "tongs": 0.0572, "toothbrush": 0.0585}
 const TIP_X := -0.125
+const ROOT_X := -0.093                                    # where a brush's hair grows out of its ferrule
 const HINGE := Vector3(0.052, 0.008, 0.0)
 const PADS := Vector3(-0.118, 0.008, 0.0)                # between the tongs' tips
 const ARM := 0.170                                       # hinge to pads
@@ -43,31 +44,26 @@ const BOTTLE_YAW := -38.0
 ## Where the hand holds each tool: pose, a point on its axis, the way the bar
 ## runs from thumb to little finger (BenchTools.GRIPS).
 const GRIPS := {
-	"scraper": ["pinch", Vector3(-0.052, 0.0085, 0.0), Vector3.LEFT],
-	"needle": ["pinch", Vector3(-0.054, 0.0078, 0.0), Vector3.LEFT],
+	"scraper": ["pinch", Vector3(-0.030, 0.0095, 0.0), Vector3.LEFT],
+	"needle": ["pinch", Vector3(-0.030, 0.0125, 0.0), Vector3.LEFT],
 	"airpen": ["pinch", Vector3(-0.062, 0.0112, 0.0), Vector3.LEFT],
 	"tongs": ["pinch", Vector3(-0.030, 0.0080, 0.0), Vector3.LEFT],
 	"toothbrush": ["pinch", Vector3(-0.034, 0.0120, 0.0), Vector3.LEFT],
 	"spray": ["can", Vector3(0.0, 0.0560, 0.0), Vector3.DOWN],
 }
-## The way the handle points while the tool works (bench space), how far it
-## follows the stroke, and how the tool feels: how fast its tip gets through the
-## rock, how badly it scratches bare crystal.
-const OUT := {"scraper": Vector3(0.52, 0.72, 0.50), "needle": Vector3(0.40, 0.92, 0.40), "airpen": Vector3(0.46, 0.86, 0.46), "tongs": Vector3(0.42, 0.86, 0.40)}
+## The way the handle points while the tool works (bench space) and how far it
+## follows the stroke.
+const OUT := {"scraper": Vector3(0.78, 0.64, 0.46), "needle": Vector3(0.76, 0.70, 0.46), "airpen": Vector3(0.46, 0.86, 0.46), "tongs": Vector3(0.42, 0.86, 0.40)}
 const FOLLOW := 34.0                                     # degrees
-const FEEL := {
-	"scraper": {"speed": 1.0, "scratch": 1.0, "pitch": 1.0},
-	"needle": {"speed": 1.15, "scratch": 0.55, "pitch": 1.30},
-	"airpen": {"speed": 1.0, "scratch": 1.7, "pitch": 0.92},
-}
-const HOVER := 0.0075                                    # the tip waits this high over the rock
-const GRACE := 0.0025                                    # metres of bare crystal a stroke may touch for free
-const SCRATCH_MM := 3.2                                  # then every so many millimetres cost one point
-const EASY := 0.85                                       # looser than this, the crystal comes out by itself
-const TIGHT := 0.60                                      # tighter, the tongs slip off
+const SWEEP := 1.10                                      # m/s: a brush keeps up with the mouse
+const DIP := 0.0030                                      # the hair's ends go this deep into the sand
+const LEAN := 0.42                                       # how far the hair bends back (rise over run)
+const AIR_UP := 0.0110                                   # the air pen blows from this high
+const HOVER := 0.0075                                    # the tip waits this high over the sand
+const EASY := 0.80                                       # looser than this, the crystal comes out by itself
 const PULL := 0.20                                       # of the picture's height, to pull it out
 const LIFT_TIME := 0.95
-const LAY_TIME := 0.55                          # seconds from the hand back into the rock
+const LAY_TIME := 0.55                          # seconds from the hand back into the sand
 const LIFT_UP := 0.075
 
 ## In the hand (camera space), as StoneHold shows a stone.
@@ -77,9 +73,9 @@ const NEAREST := 0.235
 const FARTHEST := 0.42
 const TURN := 0.0085                                     # radians per mouse pixel
 const TURN_KEYS := 2.0                                   # radians per second
-const BRUSH_REACH := 0.0165
-const BRUSH_DRY := 1.60                                  # dirt per second under the bristles
-const BRUSH_WET := 4.8
+const BRUSH_REACH := 0.0206
+const BRUSH_DRY := 2.16                                  # dirt per second under the bristles
+const BRUSH_WET := 6.48
 const WET_TIME := 9.0                                    # seconds until it has dried
 const SPRAY_TIME := 0.78
 const SPRAY_AT := 0.34
@@ -89,8 +85,8 @@ var stage := Stage.OFF
 var held := ""                                           # the tool in the right hand
 var nodes := {}                                          # tool -> Node3D
 var owned: Array[String] = ["scraper", "tongs", "toothbrush", "spray"]
-var fill: RockFill                                       # the rock in the lower half ...
-var lid_fill: RockFill                                   # ... and in the lid
+var fill: SandFill                                       # the sand in the lower half ...
+var lid_fill: SandFill                                   # ... and in the lid
 var dirt: GemDirt
 var stone: Node3D                                        # the crystal
 var half: Node3D                                         # the lower half shell
@@ -104,24 +100,22 @@ var _down := false
 var _turning := false                                    # the right button turns what is being worked on
 var _spot := {}                                          # what the pointer is on (half)
 var _tip := Vector3.ZERO                                 # where the tool's tip is (half)
-var _biting := false
+var _brushing := false
 var _way := Vector3.RIGHT                                # of the stroke (bench)
-var _peel_way := Vector3.RIGHT                           # when the shaving at the blade began
 var _yaw := 0.0
-var _bare := 0.0                                         # metres over bare crystal in this stroke
-var _run := 0.0
-var _shed_at := 0.0
+var _shed_at := 0.0                                      # metres (or seconds of air) since the last grains flew
+var _bend := Vector3.ZERO                                # how far the hair trails behind (bench)
 var _shiver := 0.0
-var _rest := Transform3D.IDENTITY                        # of the crystal in the rock
+var _rest := Transform3D.IDENTITY                        # of the crystal in the sand
 var _grip := {}                                          # where the tongs take it: {at, across, gap} (half)
 var _gap := 0.010                                        # the tongs' arms now
 var _clamped := false
 var _pull := 0.0
-var _creaks := 0
+var _loose := false                                       # it has come loose once: sand that slides back does not hold it again
 var _t := 0.0                                            # seconds in this stage
 var _from := Transform3D.IDENTITY                        # of the crystal when it was lifted
-var laid := false                               # the crystal is back in its rock: the tray was full and the player got up
-var _laid := 0.0                                # 0 in the hand .. 1 in the rock
+var laid := false                               # the crystal is back in its sand: the tray was full and the player got up
+var _laid := 0.0                                # 0 in the hand .. 1 in the sand
 var _turn := Basis.IDENTITY                              # of the crystal in the hand (camera)
 var _push := Vector2.ZERO
 var _dist := -AT.z
@@ -151,7 +145,8 @@ func setup(bench: GeodeBench) -> void:
 		n.name = String(PARTS[id][0]).trim_suffix("L").trim_suffix("Bottle")
 		_parts[id] = []
 		for mesh: String in PARTS[id]:
-			var at := {"TongsL": HINGE, "TongsR": HINGE, "SprayTrigger": TRIGGER}.get(mesh, Vector3.ZERO) as Vector3
+			var at := {"TongsL": HINGE, "TongsR": HINGE, "SprayTrigger": TRIGGER, "SandHair": Vector3(ROOT_X, AXIS["scraper"], 0),
+				"BroadHair": Vector3(ROOT_X, AXIS["needle"], 0)}.get(mesh, Vector3.ZERO) as Vector3
 			var pivot := Node3D.new()
 			pivot.name = mesh
 			pivot.position = at
@@ -165,10 +160,10 @@ func setup(bench: GeodeBench) -> void:
 		n.transform = home(id)
 	set_owned(owned)
 	_set_gap(0.010)
-	fill = RockFill.new()
-	lid_fill = RockFill.new()
+	fill = SandFill.new()
+	lid_fill = SandFill.new()
 	lid_fill.name = "LidFill"
-	for f: RockFill in [fill, lid_fill]:
+	for f: SandFill in [fill, lid_fill]:
 		f.visible = false
 		add_child(f)
 	dirt = GemDirt.new()
@@ -224,9 +219,10 @@ func open(p_half: Node3D, p_stone: Node3D, id: StringName) -> void:
 	_said.clear()
 	_down = false
 	_turning = false
-	_biting = false
-	_clamped = false
+	_brushing = false
 	_pull = 0.0
+	_pull = 0.0
+	_loose = false
 	_yaw = 0.0
 	_shiver = 0.0
 	share = 0.0
@@ -236,7 +232,7 @@ func open(p_half: Node3D, p_stone: Node3D, id: StringName) -> void:
 	take("scraper")
 
 
-## The crystal broke in the rock or in the hand: `model` is what is left of it.
+## The crystal broke in the sand or in the hand: `model` is what is left of it.
 func broke(model: StringName) -> void:
 	mineral = model
 	if stage == Stage.DIG:
@@ -253,7 +249,7 @@ func _enter(s: Stage) -> void:
 	changed.emit()
 
 
-## Everything is put away; the rock leaves the halves before they are thrown out.
+## Everything is put away; the sand leaves the halves before they are thrown out.
 func close() -> void:
 	if stage == Stage.OFF:
 		return
@@ -269,7 +265,7 @@ func close() -> void:
 	_laid = 0.0
 	_light.visible = false
 	_light.light_energy = 0.0
-	for f: RockFill in [fill, lid_fill]:
+	for f: SandFill in [fill, lid_fill]:
 		if f.get_parent() != self:
 			f.get_parent().remove_child(f)
 			add_child(f)
@@ -289,7 +285,7 @@ func pause(on: bool) -> void:
 			take("toothbrush")
 
 
-## No room on the tray: the crystal goes back where it sat in the rock, so the
+## No room on the tray: the crystal goes back where it sat in the sand, so the
 ## player can get up and make some.
 func lay_back() -> void:
 	laid = true
@@ -334,7 +330,11 @@ func choice() -> Array[String]:
 
 ## 0 .. 1: how loose the crystal sits.
 func freedom() -> float:
-	return fill.freedom() if stage == Stage.DIG and fill.visible else (1.0 if stage > Stage.DIG else 0.0)
+	if stage != Stage.DIG or not fill.visible:
+		return 1.0 if stage > Stage.DIG else 0.0
+	var now := fill.freedom()
+	_loose = _loose or now >= EASY
+	return maxf(now, EASY) if _loose else now
 
 
 ## 0 .. 1: how much of the dirt is gone.
@@ -377,7 +377,8 @@ func step(delta: float) -> void:
 		Stage.SHOW:
 			_step_show(delta)
 	_move_tools(delta)
-	if stage == Stage.DIG and fill.visible:
+	if stage in [Stage.DIG, Stage.LIFT] and fill.visible:
+		fill.settle(delta)
 		fill.flush()
 	if stage >= Stage.LIFT:
 		dirt.flush()
@@ -398,15 +399,30 @@ func _move_tools(delta: float) -> void:
 			if f["t"] >= 1.0:
 				_fly.erase(id)
 		elif id == held:
-			var k := 1.0 - exp(-delta * (60.0 if _biting else 20.0))
+			var k := 1.0 - exp(-delta * (60.0 if _brushing else 20.0))
 			n.transform = Transform3D(Basis(n.transform.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), minf(k, 0.35))), n.transform.origin.lerp(to.origin, k))
 		elif n.transform != to:
 			n.transform = to
+	_bend_hair(delta)
 	if held == "tongs" or _fly.has("tongs"):
 		var want: float = 0.010
 		if held == "tongs" and not _grip.is_empty():
 			want = float(_grip["gap"]) if _clamped else float(_grip["gap"]) + 0.0075
 		_set_gap(move_toward(_gap, want, delta * 0.12))
+
+
+## The hair of the brush in the hand trails behind the stroke and springs back.
+func _bend_hair(delta: float) -> void:
+	var want := -_way * LEAN if _brushing and held != "airpen" else Vector3.ZERO
+	_bend = _bend.lerp(want, 1.0 - exp(-delta * (16.0 if _brushing else 9.0)))
+	for id: String in ["scraper", "needle"]:
+		var hair := _parts[id][1] as Node3D
+		var b := Basis.IDENTITY
+		if id == held and _bend.length() > 0.002:
+			var way := (nodes[id] as Node3D).transform.basis.inverse() * _bend
+			# sheared, so it stays shut at the ferrule, and spread a little by the pressing
+			b = Basis(Vector3(0.94, -way.y, -way.z), Vector3(0, 1.0 + 0.35 * _bend.length(), 0), Vector3(0, 0, 1.0 + 0.35 * _bend.length()))
+		hair.basis = b
 
 
 func _set_gap(g: float) -> void:
@@ -430,7 +446,7 @@ func half_place() -> Transform3D:
 	return gb.active.transform * half.transform
 
 
-# --- digging --------------------------------------------------------------------------------------------
+# --- in the sand ----------------------------------------------------------------------------------------
 
 func _step_dig(delta: float) -> void:
 	if not fill.visible:
@@ -444,147 +460,92 @@ func _step_dig(delta: float) -> void:
 		_step_tongs(delta)
 	elif held != "" and delta > 0.0 and not _fly.has(held):
 		_step_tip(delta, place)
-	_sit_in_rock()
+	_sit_in_sand()
 	share = freedom()
-	if stage == Stage.DIG and share >= EASY:             # not before: earlier the tongs creak and hurt it
+	if stage == Stage.DIG and share >= EASY:
 		_tell("loose", "Kristal oynuyor. Kıskacı al, kristali tut ve yukarı çek.")
 
 
 ## The crystal where it stands, trembling when something works beside it.
-func _sit_in_rock() -> void:
+func _sit_in_sand() -> void:
 	if stone == null:
 		return
 	var amp := deg_to_rad(1.5) * _shiver * smoothstep(0.45, 1.0, share)
 	var sway := Basis(Vector3.RIGHT, amp * sin(_clock * 47.0)) * Basis(Vector3.BACK, amp * sin(_clock * 39.0 + 1.0))
 	var up := 0.0
 	if _clamped:
-		var free := freedom()
-		up = 0.030 * pow(clampf(_pull, 0.0, 1.0), 1.4) if free >= EASY else 0.0035 * clampf(_pull, 0.0, 1.0)
-		if free < EASY:
-			sway = Basis(Vector3.RIGHT, 0.020 * _pull * sin(_clock * 61.0)) * Basis(Vector3.BACK, 0.016 * _pull * sin(_clock * 53.0))
+		up = 0.030 * pow(clampf(_pull, 0.0, 1.0), 1.4) if freedom() >= EASY else 0.0022 * clampf(_pull, 0.0, 1.0)
 	stone.transform = Transform3D(sway * _rest.basis, sway * _rest.origin + Vector3(0, up, 0))
 
 
+## The tip goes after the pointer; with the button down it works in the sand.
 func _step_tip(delta: float, place: Transform3D) -> void:
-	if not _down or _spot.is_empty() and not _biting:
+	if not _down or _spot.is_empty() and not _brushing:
 		_end_stroke()
 		if not _spot.is_empty():
 			var over: Vector3 = _spot["point"]
 			_tip = _tip.lerp(Vector3(over.x, maxf(over.y, fill.skin_at(over.x, over.z)), over.z), 1.0 - exp(-delta * 22.0))
-		if held == "airpen" and _down:
-			gb.sounds.loop("airpen", 1.12, 0.35)
 		return
 	var goal: Vector3 = _spot["point"] if not _spot.is_empty() else _tip
-	if not _biting:
-		_tip = _tip.move_toward(goal, delta * 0.55)
-		if Vector2(goal.x - _tip.x, goal.z - _tip.z).length() < 0.0022:
-			_biting = true
-			_bare = 0.0
-			_run = 0.0
-			_shed_at = 0.0
-			fill.begin_stroke(_tip)
+	if not _brushing:
+		_tip = _tip.move_toward(goal, delta * SWEEP)
+		if Vector2(goal.x - _tip.x, goal.z - _tip.z).length() < 0.0040:
+			_brushing = true
+			_shed_at = 1.0
+			fill.begin_stroke()
 		return
-	var feel: Dictionary = FEEL[held]
-	var go := Vector3(goal.x - _tip.x, 0, goal.z - _tip.z).limit_length(float(fill.kind["speed"]) * float(feel["speed"]) * delta)
+	var go := Vector3(goal.x - _tip.x, 0, goal.z - _tip.z).limit_length(SWEEP * delta)
+	var to := Vector3(_tip.x + go.x, 0, _tip.z + go.z)
+	if go.length() > 0.00012:
+		var way := (place.basis * go).normalized()
+		_way = way if _way.dot(way) < -0.2 else _way.slerp(way, 0.25).normalized()
 	if held == "airpen":
-		gb.sounds.loop("airpen", 0.98 + 0.03 * sin(_clock * 23.0), 0.9)
-		if go.length() < 0.0004:                 # it hammers on the spot
-			go = Vector3(cos(_clock * 9.0), 0, sin(_clock * 9.0)) * 0.0005
-	if go.length() < 0.00012:
-		return
-	_cut(Vector3(_tip.x, 0, _tip.z), Vector3(_tip.x + go.x, 0, _tip.z + go.z), delta, place)
-	_tip = Vector3(_tip.x + go.x, fill.skin_at(_tip.x + go.x, _tip.z + go.z), _tip.z + go.z)
+		_blow(to, delta, place)
+	elif go.length() > 0.00012:
+		_sweep(Vector3(_tip.x, 0, _tip.z), to, delta, place)
+	_tip = Vector3(to.x, lerpf(_tip.y, fill.skin_at(to.x, to.z), 1.0 - exp(-delta * 26.0)), to.z)
 
 
-## The tool's edge goes from `a` to `b` (half space).
-func _cut(a: Vector3, b: Vector3, delta: float, place: Transform3D) -> void:
-	var feel: Dictionary = FEEL[held]
-	var r := fill.dig(a, b, held)
+## The brush goes from `a` to `b` (half space).
+func _sweep(a: Vector3, b: Vector3, delta: float, place: Transform3D) -> void:
+	var r := fill.sweep(a, b, held)
 	var moved := a.distance_to(b)
-	var way := (place.basis * (b - a)).normalized()
-	_way = way if _way.dot(way) < -0.2 else _way.slerp(way, 0.25).normalized()
-	_run += moved
-	var loud := clampf(moved / maxf(delta, 0.001) / 0.16, 0.15, 1.0)
-	var bare: float = r["bare"]
-	var at := place * Vector3(b.x, fill.skin_at(b.x, b.z), b.z)
-	var up := (place.basis * fill.normal_at(b.x, b.z)).normalized()
-	if bare > moved * 0.5:
-		_end_shaving()
-		_scratched(b, bare * float(feel["scratch"]), at, up)
-		gb.sounds.loop("squeak", 0.9 + 0.25 * loud, loud)
+	var loud := clampf(moved / maxf(delta, 0.001) / 0.20, 0.15, 1.0)
+	gb.sounds.loop("sand", (0.92 if held == "needle" else 1.0) * (0.90 + 0.18 * loud), loud * (1.0 if float(r["moved"]) > 0.0 else 0.4))
+	if float(r["moved"]) <= 0.0:
 		return
-	if held != "airpen":
-		gb.sounds.loop(fill.kind["way"], float(feel["pitch"]) * (0.88 + 0.22 * loud), loud * (1.0 if held == "scraper" else 0.6))
-	if float(r["cut"]) <= 0.0:
-		_end_shaving()
-		return
-	if share > 0.4:
-		_shiver = minf(1.0, _shiver + moved * 40.0)
-	_shed(r, at, up, moved)
-
-
-## What comes off in front of the edge, as this rock gives way.
-func _shed(r: Dictionary, at: Vector3, up: Vector3, moved: float) -> void:
-	var depth: float = r["depth"]
-	var half_wide: float = RockFill.TOOLS[held]["half"]
-	var cols: Array = fill.kind["crumb"]
+	_shiver = minf(1.0, _shiver + moved * 14.0)
 	_shed_at += moved
-	match fill.kind["way"]:
-		"peel":
-			if held == "scraper" and depth > 0.0004:
-				if gb.peels.growing() > 0.0 and (_peel_way.dot(_way) < 0.55 or gb.peels.ripe()):
-					_end_shaving()
-				if gb.peels.growing() <= 0.0:
-					_peel_way = _way
-				gb.peels.feed(at + up * 0.0004, _way, up, half_wide * 2.0 * clampf(float(r["cut"]) / maxf(moved * 1e6 * half_wide * 2.0 * depth, 0.001), 0.35, 1.0),
-					clampf(depth * 0.45, 0.0005, 0.0013), moved * 0.62)
-			if _shed_at > 0.008:
-				_shed_at = 0.0
-				gb.crumbs.chips(at, _way, 2, 0.0006, 0.0017, cols, 0.8, 0.30, 2.2)
-		"grain":
-			if _shed_at > 0.0022:
-				_shed_at = 0.0
-				gb.crumbs.chips(at, _way, 3, 0.0004, 0.0010, cols, 0.9, 0.34, 2.4)
-				if _rng.randf() < 0.35:
-					gb.crumbs.puff(at, up * 0.012 + _way * 0.010, 1, (cols[2] as Color), 0.0032, 0.5)
-		"sheet":
-			if _shed_at > 0.0065 and depth > 0.0006:
-				_shed_at = 0.0
-				gb.crumbs.chips(at, _way, 1 + _rng.randi() % 2, 0.0030, 0.0062, cols, 0.20, 0.42, 3.0)
-				gb.crumbs.chips(at, _way, 2, 0.0006, 0.0014, cols, 0.7, 0.36, 1.8)
-				gb.sounds.once("snap", _rng.randf_range(0.8, 1.1), -13.0)
-		_:
-			if _shed_at > 0.0034:
-				_shed_at = 0.0
-				gb.crumbs.chips(at, _way, 2, 0.0004, 0.0012, cols, 0.9, 0.36, 2.0)
-				gb.crumbs.puff(at, up * 0.014 + _way * 0.012, 2, (cols[1] as Color), 0.0030, 0.6)
+	if _shed_at > 0.0045:
+		_shed_at = 0.0
+		_shed(b + (b - a).normalized() * float(SandFill.TOOLS[held]["half"]) * 0.8, _way, place)
 
 
-func _end_shaving() -> void:
-	if gb.peels.growing() > 0.0 and gb.peels.snap(_way * 0.26):
-		gb.sounds.once("snap", _rng.randf_range(0.9, 1.2), -16.0)
+## Air over `p` (half space).
+func _blow(p: Vector3, delta: float, place: Transform3D) -> void:
+	var r := fill.blow(p, held, delta)
+	gb.sounds.loop("air", 1.0 + 0.02 * sin(_clock * 21.0), 0.9)
+	if float(r["moved"]) <= 0.0:
+		return
+	_shiver = minf(1.0, _shiver + delta * 3.0)
+	_shed_at += delta
+	if _shed_at > 0.022:
+		_shed_at = 0.0
+		var a := _rng.randf() * TAU
+		var out := Vector3(cos(a), 0, sin(a))
+		_shed(p + out * float(SandFill.TOOLS[held]["half"]) * 0.7, out, place)
+
+
+## Grains that fly off and the dust that hangs in the air after them.
+func _shed(p: Vector3, way: Vector3, place: Transform3D) -> void:
+	var at := place * Vector3(p.x, fill.skin_at(p.x, p.z) + 0.0004, p.z)
+	var air := held == "airpen"
+	gb.crumbs.chips(at, way, 3 if air else 2, 0.00035, 0.00080, [fill.kind["dark"], fill.kind["light"], fill.kind["light"]], 0.9, 0.42 if air else 0.26, 1.6)
+	gb.crumbs.puff(at, Vector3(0, 0.016, 0) + way * (0.030 if air else 0.014), 2, fill.kind["dust"], 0.0050, 0.9, 0.080)
 
 
 func _end_stroke() -> void:
-	if _biting:
-		_biting = false
-		_end_shaving()
-
-
-## The tip ran `length` metres over bare crystal at `p` (half space).
-func _scratched(p: Vector3, length: float, at: Vector3, up: Vector3) -> void:
-	_bare += length
-	if _bare < GRACE:
-		return
-	gb.hurt(length * 1000.0 / SCRATCH_MM, true)
-	var model := _model_place(stone.transform).affine_inverse()
-	dirt.scratch(model * Vector3(p.x, fill.skin_at(p.x, p.z), p.z), 0.0042)
-	dirt.flush()
-	_tick -= length
-	if _tick <= 0.0:
-		_tick = 0.004
-		gb.crumbs.mote(at, at + up * 0.012 + _way * 0.010, Color(0.96, 0.95, 0.92, 0.7), 0.0011, 0.5, 0.3)
-	_tell("scratch", "Alet kristale sürtüyor, çiziliyor. Ucu taşta tut.")
+	_brushing = false
 
 
 ## The crystal's mesh space in the space its node lives in.
@@ -652,19 +613,10 @@ func _step_tongs(delta: float) -> void:
 		_tip = _tip.lerp(p, 1.0 - exp(-delta * 20.0))
 	if not _clamped:
 		return
-	var free := freedom()
-	if free < TIGHT:
+	if freedom() < EASY:
 		if _pull >= 0.45:
-			_slip()
-		return
-	if free < EASY:
-		for at: float in [0.30, 0.55, 0.80]:
-			if _pull >= at and _creaks < [0.30, 0.55, 0.80].find(at) + 1:
-				_creaks += 1
-				gb.sounds.once("creak", _rng.randf_range(0.9, 1.1), -8.0)
-				gb.hurt((EASY - free) * 30.0)
-				_tell("creak", "Gıcırdıyor, hâlâ sıkı. Bıraksan ve biraz daha kazısan iyi olur.")
-	if _pull >= 1.0:
+			_stuck()
+	elif _pull >= 1.0:
 		_take_out()
 
 
@@ -673,19 +625,17 @@ func _grab() -> void:
 		return
 	_clamped = true
 	_pull = 0.0
-	_creaks = 0
 	gb.sounds.once("grip", 1.0, -8.0)
 
 
-## The tongs come off a crystal that is still held by its rock.
-func _slip() -> void:
+## Too early: the sand still holds it, the tongs let go.
+func _stuck() -> void:
 	_clamped = false
 	_down = false
 	_pull = 0.0
-	gb.sounds.once("skip", 1.25, -10.0)
-	gb.hurt(3.0)
+	gb.sounds.once("grip", 0.8, -9.0)
 	_shiver = 1.0
-	gb.said.emit("Kıskaç kaydı. Kristal taşa hâlâ sıkı tutunuyor, etrafını kaz.")
+	gb.said.emit("Kristal hâlâ kuma gömülü. Etrafını biraz daha süpür.")
 
 
 func _let_go_of_crystal() -> void:
@@ -694,7 +644,7 @@ func _let_go_of_crystal() -> void:
 		_pull = 0.0
 
 
-## It is out of the rock.
+## It is out of the sand.
 func _take_out() -> void:
 	_from = gb._local(stone)
 	_end_stroke()
@@ -713,9 +663,16 @@ func _take_out() -> void:
 	_turn = Basis.from_euler(Vector3(0.42, -0.35, 0.0))
 	gb.sounds.once("come", 1.0, -5.0)
 	if not gb.instant:
-		gb.crumbs.chips(_from.origin + Vector3(0, 0.012, 0), Vector3.BACK, 9, 0.0008, 0.0024, fill.kind.get("crumb", [Color("8a6f60")]), 0.8, 0.30, 2.5)
+		var cols := _sand_colours()
+		gb.crumbs.chips(_from.origin + Vector3(0, 0.010, 0), Vector3.BACK, 14, 0.0004, 0.0009, cols, 0.9, 0.26, 2.0)
+		gb.crumbs.puff(_from.origin + Vector3(0, 0.006, 0), Vector3(0, 0.024, 0), 6, cols[1], 0.0060, 1.1, 0.07)
 	_enter(Stage.LIFT)
 	gb._crystal_out()
+
+
+## Dark and bright, of the sand this crystal lay in.
+func _sand_colours() -> Array:
+	return [fill.kind.get("dark", Color("9a8470")), fill.kind.get("light", Color("d9c8ae"))]
 
 
 # --- into the hand -----------------------------------------------------------------------------------------------
@@ -824,7 +781,7 @@ func _brush(delta: float) -> void:
 	_tick = 0.055
 	var p: Vector3 = _on["point"]
 	var n: Vector3 = _on["normal"]
-	var cols: Array = fill.kind.get("crumb", [Color("8a6f60"), Color("a58b78")])
+	var cols := _sand_colours()
 	if wet:
 		var drop: Color = (cols[0] as Color).lerp(Color("9fb6bf"), 0.45)
 		gb.crumbs.mote(p, p + n * 0.010 + Vector3(_rng.randf_range(-0.012, 0.012), -0.055, 0), Color(drop, 0.85), 0.0016, 0.15, 0.38)
@@ -909,16 +866,13 @@ func _want(id: String) -> Transform3D:
 	var at := Vector3(gb.slot.x + 0.07, gb.surface_y + 0.13, gb.slot.z + 0.05)
 	if stage == Stage.DIG and half != null:
 		at = half_place() * _tip
-		if not _biting:
-			at.y += HOVER
-	if _biting:
+		at.y += AIR_UP if id == "airpen" else -DIP if _brushing else HOVER
+	if _brushing:
 		# the handle trails the stroke a little
 		var o: Vector3 = OUT[id]
 		var back := Vector2(-_way.x, -_way.z)
 		var turn := clampf(rad_to_deg(wrapf(Vector2(o.x, o.z).angle_to(back), -PI, PI)), -FOLLOW, FOLLOW)
 		_yaw = lerpf(_yaw, turn, 0.10)
-		if id == "airpen":
-			at += Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * 0.00045
 	else:
 		_yaw = lerpf(_yaw, 0.0, 0.05)
 	return _aimed(at, (OUT[id] as Vector3).normalized().rotated(Vector3.UP, -deg_to_rad(_yaw)), Vector3(TIP_X, AXIS[id], 0))

@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, diffuse_burley;
 // What sticks to a crystal fresh out of the rock (scripts/station/gem_dirt.gd):
 // an overlay on its baked material. `layer` is a small 3D picture round the
-// stone, r: dirt, g: scratches.
+// stone: how much dirt there is.
 
 uniform sampler3D layer : filter_linear, repeat_disable;
 uniform vec3 box_at = vec3(-0.05);
@@ -37,33 +37,17 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 f = texture(layer, (obj - box_at) / box_size).rg;
+	float dirt = texture(layer, (obj - box_at) / box_size).r;
 	float big = vnoise(obj * 380.0 + 7.0);
 	float fine = vnoise(obj * 1700.0);
 	float grain = big * 0.6 + fine * 0.4;
 	// crusts first, then only a film of dust in the last of it
-	float crust = smoothstep(0.50, 0.66, f.r + (grain - 0.5) * 0.62);
-	float film = clamp(f.r * 1.5, 0.0, 1.0) * (0.34 + 0.30 * fine);
+	float crust = smoothstep(0.50, 0.66, dirt + (grain - 0.5) * 0.62);
+	float film = clamp(dirt * 1.5, 0.0, 1.0) * (0.34 + 0.30 * fine);
 	float mud = max(crust * 0.96, film);
 	vec3 col = mix(clay_dark, clay, clamp(grain * 1.25 - 0.1, 0.0, 1.0)) * (1.0 - 0.38 * wet);
 	float a = mud;
 	float rough = mix(0.95, 0.34, wet);
-	// fine pale lines where a tool slipped over it. A line is never thinner than
-	// a pixel: thinner ones broke up into a patch of dots.
-	vec3 across = normalize(vec3(0.62, 0.35, 0.70));
-	float at = dot(obj, across) * 620.0 + 0.9 * vnoise(obj * 110.0);
-	float px = max(fwidth(at), 0.0001);
-	if (f.g > 0.02) {
-		float one = floor(at);
-		float along = dot(obj, normalize(vec3(0.70, -0.62, -0.31)));
-		float half_wide = max(0.045, 0.62 * px);
-		float line = 1.0 - smoothstep(half_wide - 0.5 * px, half_wide + 0.5 * px, abs(fract(at) - 0.5));
-		line = mix(line * min(1.0, 0.10 / px), 0.16, smoothstep(0.30, 0.55, px));      // far away: only a pale breath
-		line *= smoothstep(0.42, 0.62, vnoise(vec3(one * 7.3, along * 190.0, 2.0)) * 0.75 + f.g * 0.45);
-		float s = line * smoothstep(0.02, 0.5, f.g) * (1.0 - crust) * 0.85;
-		col = mix(col, vec3(0.90, 0.88, 0.85), s / max(a + s, 0.001));
-		a = max(a, s);
-	}
 	// water on it: hardly a colour, but it shines
 	float film_wet = wet * 0.16 * (1.0 - mud);
 	col = mix(col, vec3(0.30, 0.34, 0.38), film_wet / max(a + film_wet, 0.001));

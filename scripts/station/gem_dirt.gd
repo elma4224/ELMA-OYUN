@@ -1,10 +1,9 @@
 class_name GemDirt
 extends RefCounted
-## What sticks to a crystal that was just dug out, and the scratches the tools
-## left on it: a small 3D picture round the stone (dirt and scratch per cell)
-## that a thin overlay shows on its baked skin. rub() cleans where the brush is,
-## scratch() leaves a mark. Everything is measured in the model's own space
-## (radius GeodeModels.MINERAL_R0).
+## What sticks to a crystal that just came out of the sand: a small 3D picture
+## round the stone (dirt per cell) that a thin overlay shows on its baked skin.
+## rub() cleans where the brush is. Everything is measured in the model's own
+## space (radius GeodeModels.MINERAL_R0).
 
 const N := 30
 const SPOTS := 420                       # points on the skin that are looked at for left()
@@ -19,7 +18,7 @@ var material: ShaderMaterial
 var wet := 0.0
 var box := AABB()
 
-var _cells := PackedByteArray()          # two bytes each: dirt, scratch
+var _cells := PackedByteArray()          # the dirt in every cell
 var _slices: Array[Image] = []
 var _tex: ImageTexture3D
 var _changed := {}                       # slices to send again
@@ -78,11 +77,11 @@ static func spots(id: StringName) -> PackedVector3Array:
 func _init() -> void:
 	material = ShaderMaterial.new()
 	material.shader = Kept.shader("gem_dirt")
-	_cells.resize(N * N * N * 2)
+	_cells.resize(N * N * N)
 	for k in N:
-		_slices.append(Image.create_from_data(N, N, false, Image.FORMAT_RG8, _cells.slice(0, N * N * 2)))
+		_slices.append(Image.create_from_data(N, N, false, Image.FORMAT_R8, _cells.slice(0, N * N)))
 	_tex = ImageTexture3D.new()
-	_tex.create(Image.FORMAT_RG8, N, N, N, false, _slices)
+	_tex.create(Image.FORMAT_R8, N, N, N, false, _slices)
 	material.set_shader_parameter("layer", _tex)
 
 
@@ -101,8 +100,7 @@ func lay(id: StringName, stone: Node3D, rock: Color, seed_value: int) -> void:
 	for k in N:
 		for j in N:
 			for i in N:
-				_cells[((k * N + j) * N + i) * 2] = int(clampf(0.66 + 0.60 * rough.get_noise_3d(i, j, k), 0.16, 1.0) * 255.0)
-				_cells[((k * N + j) * N + i) * 2 + 1] = 0
+				_cells[(k * N + j) * N + i] = int(clampf(0.66 + 0.60 * rough.get_noise_3d(i, j, k), 0.16, 1.0) * 255.0)
 		_changed[k] = true
 	material.set_shader_parameter("box_at", box.position)
 	material.set_shader_parameter("box_size", box.size)
@@ -138,13 +136,6 @@ func rub(p: Vector3, reach: float, amount: float) -> void:
 	_sum()
 
 
-## A tool slipped over the skin at `p`.
-func scratch(p: Vector3, reach: float) -> void:
-	_around(p, reach, func(i: int, near: float) -> void:
-		_cells[i + 1] = mini(255, _cells[i + 1] + int(near * 210.0))
-		_cells[i] = maxi(0, _cells[i] - int(near * 90.0)))
-
-
 func _around(p: Vector3, reach: float, change: Callable) -> void:
 	var a := _cell(p - Vector3.ONE * reach)
 	var b := _cell(p + Vector3.ONE * reach)
@@ -155,13 +146,13 @@ func _around(p: Vector3, reach: float, change: Callable) -> void:
 				var c := box.position + one * Vector3(i + 0.5, j + 0.5, k + 0.5)
 				var d := c.distance_to(p) / reach
 				if d < 1.0:
-					change.call(((k * N + j) * N + i) * 2, 1.0 - d * d)
+					change.call((k * N + j) * N + i, 1.0 - d * d)
 		_changed[k] = true
 
 
 func _look_at(i: int) -> void:
 	var c := _cell(spots(mineral)[i])
-	_on[i] = _cells[((c.z * N + c.y) * N + c.x) * 2] / 255.0
+	_on[i] = _cells[(c.z * N + c.y) * N + c.x] / 255.0
 
 
 func _look_all() -> void:
@@ -187,7 +178,7 @@ func left() -> float:
 ## Everything at once: 1 leaves it as it is, 0 cleans it.
 func fade(to: float) -> void:
 	var most := int(clampf(to, 0.0, 1.0) * 255.0)
-	for i in range(0, _cells.size(), 2):
+	for i in _cells.size():
 		if _cells[i] > most:
 			_cells[i] = most
 	for k in N:
@@ -220,6 +211,6 @@ func flush() -> void:
 	if _changed.is_empty():
 		return
 	for k: int in _changed:
-		_slices[k] = Image.create_from_data(N, N, false, Image.FORMAT_RG8, _cells.slice(k * N * N * 2, (k + 1) * N * N * 2))
+		_slices[k] = Image.create_from_data(N, N, false, Image.FORMAT_R8, _cells.slice(k * N * N, (k + 1) * N * N))
 	_changed.clear()
 	_tex.update(_slices)

@@ -21,7 +21,7 @@ Süre: deneme oyuncusuyla 16,5–17 saat, etrafına bakınan biriyle tahminen 20
 ## 3. Oyun döngüsü
 
 1. **Topla.** Penceredeki masadan dronu uçurur, tarayıcıyla taş arar, kollarla alıp eve getirirsin. İlerleyince dronlar kendileri de getirir. *(Karar 5 ve sahibin dron isteği; bkz. "Dron")*
-2. **Yar, kaz, temizle.** Damarı dinleyip taşı yararsın, kristali kayanın içinden kazıp çıkarır, elinde temizlersin. *(Karar 6 ve sahibin zorluk isteği; bkz. "Taş işçiliği")*
+2. **Yar, süpür, temizle.** Damarı dinleyip taşı yararsın, kristali kumun içinden çıkarır, elinde temizlersin. *(Karar 6 ve sahibin zorluk isteği; bkz. "Taş işçiliği")*
 3. **Yerleştir.** Taşlar tepside birikir; depodaki rafa dizilir ya da kasalara istiflenir. *(Karar 8)*
 4. **Sat ya da teslim et.** Terminalden satarsın, siparişleri toplarsın, gelen yabancıyla yüz yüze alışveriş yaparsın, bıraktıkları listeyi tamamlarsın. *(Karar 9; bkz. "Konukların listesi")*
 5. **Geliştir.** Alet, araştırma, oda, dron. *(Karar 19, 21)*
@@ -40,9 +40,9 @@ Süre: deneme oyuncusuyla 16,5–17 saat, etrafına bakınan biriyle tahminen 20
 | Yarma kaması | arduvaz | çatlak her vuruşta iki kat yürür |
 | Taş dinleyici | demir damarlı | damar uzaktan duyulur |
 | Elmas uçlu matkap | demir damarlı | kılavuz delik açar, taş daha hafif vuruşla yarılır |
-| Kazıyıcı, kıskaç, ince fırça, su şişesi | taşın içi, başlangıç | kazır, çıkarır, temizler |
-| İğne | taşın içi | dar yerleri kristali çizmeden kazır |
-| Hava kalemi | taşın içi, en çok demirli kaya | sert kayayı tozutarak hızlı kazır |
+| Kum fırçası, kıskaç, ince fırça, su şişesi | taşın içi, başlangıç | kumu süpürür, çıkarır, temizler |
+| Kalın fırça | taşın içi | kumu daha geniş süpürür |
+| Hava kalemi | taşın içi | kumu üfleyip uçurur |
 | Isı tabancası | buzlu jeot | buzu eritmeden kabuğa vurulmaz |
 | Kıl fırça | tozlu kabuklar | desenleri ve zayıf noktayı ortaya çıkarır |
 | Parlatma çarkı | çıkan taş | taşı parlatır, değerini artırır |
@@ -56,20 +56,20 @@ Süre: deneme oyuncusuyla 16,5–17 saat, etrafına bakınan biriyle tahminen 20
 
 Sahibin sözleri: "en önemli sorun taşlar çok kolay kırılıyor … kırdıktan sonra içindeki taşların detaylı olmasını ve dümdüz çıkmasını değil de bizim çıkartmamızı isteyen bir sistem." Örnek verdiği şey *Potato, Please* oyunundaki el işçiliği; o oyundan bir şey kopyalanmaz.
 
-Sahibin seçtikleri: el işleri **yarma, kazıyıp çıkarma, temizleme**. Hata **çizer, zorlarsan kırar**. İlk taşlar **bir iki dakika**, değerliler **dört beş dakika**. Kota **olsun, cezası olmasın**.
+Sahibin seçtikleri: el işleri **yarma, kazıyıp çıkarma, temizleme**. Hata **çizer, zorlarsan kırar** (23 Aralık 2026'da değişti: yalnızca yarmada zarar var). İlk taşlar **bir iki dakika**, değerliler **dört beş dakika**. Kota **olsun, cezası olmasın**.
 
 1. **Yar.** Kısa tık keskiye hafifçe vurur: ses tok gelirse damar uzaktadır, tınlarsa yakındır. Tuşu basılı tutunca çekiç kalkar, bırakınca iner; ne kadar kalktıysa o kadar sert vurur. İyi vuruş dikiş boyunca bir çatlak başlatır, sonraki vuruşlar çatlağın ucuna yapılır. Çok sert vuruş içerideki kristale zarar verir, zayıf vuruş keskiyi sektirir. Beş kabuğun beşi de başka güç ve başka ipucu ister.
-2. **Kaz.** Kapak açılınca içi kaya doludur; kristalin yalnızca uçları görünür. Kazıyıcıyla etrafı azar azar kazılır, kristale değen alet onu çizer. Yeterince gevşeyince kıskaçla tutulup yukarı çekilir, erken çekilirse kırılır.
-3. **Temizle.** Kristal avuçta durur, üstünde kaya tozu vardır. İnce fırçayla ovulur, su sıkılınca daha çabuk çıkar. Kirli satmak serbesttir ama ucuza gider.
+2. **Süpür.** Kapak açılınca içi yumuşak kum doludur; kristalin yalnızca uçları görünür. Yumuşak fırçayla üstünden geçince kum tozar, kenarlardan kayar, kristal ortaya çıkar. Gevşeyince kıskaçla tutulup yukarı çekilir, erken çekilirse yerinden oynamaz. Bu aşamada kristale hiçbir şey zarar vermez (sahibin isteği: "fırçayla hafif şöyle üstünü silelim, kristale zarar verme olmasın, kumlar gerçek kum gibi dursun").
+3. **Temizle.** Kristal avuçta durur, üstünde kir ve toz vardır. İnce fırçayla ovulur, su sıkılınca daha çabuk çıkar. Kirli satmak serbesttir ama ucuza gider.
 
 Sağlamlık hep görünür: kusursuz, temiz, çatlak, kırık. Kırık kristal dörtte bir fiyatına satılır, oyun hiçbir hatada kilitlenmez.
 
 ### Yirmi çeşit kristal (sahibin isteği, 23 Aralık 2026)
 
-Sahibin sözü: "taşların çeşitlenmesi gerek, satıldığında hemen gelişmememiz gerek, yani kolay bitmemeli." Üçüncü soru turu yanıtsız kaldı, önerilen yapıldı: sekiz yerine **yirmi** kristal, deneme oyuncusunda 16,5–17,5, bir insanda **20–25 saat**.
+Sahibin sözü: "taşların çeşitlenmesi gerek, satıldığında hemen gelişmememiz gerek, yani kolay bitmemeli." Üçüncü soru turu yanıtsız kaldı, önerilen yapıldı: sekiz yerine **yirmi** kristal, deneme oyuncusunda 15,5–17,5, bir insanda **20–25 saat**. Taşın içi yumuşak kum olunca taş başına iş kısaldı, buna karşılık 90 zerreden pahalı şeylerin fiyatı üçte bir arttı.
 
 - Dört basamak: her taşta çıkanlar (kuvars, akik, pirit, ametist, sitrin, pembe kuvars), seyrekler, nadirler ve yalnızca zor kabuklarda bulunan beşi (ham yakut, krokoit, zümrüt, elmas, Zuvanit).
-- Her birinin huyu başka: sertse zor çizilir, tutunursa uzun kazılır, kirliyse uzun temizlenir, kırılgansa çabuk çatlar. Defterdeki Taşlar sayfası bunu gösterir.
+- Her birinin huyu başka: kuma tutunursa uzun süpürülür, kirliyse uzun temizlenir, kırılgansa çabuk çatlar. Defterdeki Taşlar sayfası bunu gösterir.
 - Her kristalin kırık hâli var: elde, tepside, rafta ve resimde kırık durur.
 
 ### Konukların listesi (sahibin isteği: kota olsun, cezası olmasın)
