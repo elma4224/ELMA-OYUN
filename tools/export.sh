@@ -24,6 +24,12 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 mkdir -p "$(dirname "$out")"
 rm -f "$out"
 
+# The black box (scripts/game/black_box.gd) names the build it ran in.
+info=scripts/game/build_info.gd
+cp "$info" "$info.keep"
+trap 'mv -f "$info.keep" "$info"' EXIT
+sed -i "s/^const NAME := .*/const NAME := \"$(git rev-parse --short HEAD 2>/dev/null || echo bilinmiyor) $(date -u +%Y-%m-%d) $mode\"/" "$info"
+
 godot --headless --path . --import || { echo "ERROR: godot --import failed" >&2; exit 1; }
 godot --headless --path . "--export-$mode" "$preset" "$out" || { echo "ERROR: godot export of '$preset' ($mode) failed" >&2; exit 1; }
 

@@ -12,8 +12,9 @@ const SCREEN_FILE := "user://ekran.cfg"
 const DEFAULTS := {
 	"quality": 1, "auto": true, "saver": false, "fullscreen": false, "vsync": true,
 	"volume_all": 0.9, "volume_music": 0.7, "volume_effects": 0.9, "volume_room": 0.8,
-	"mouse": 1.0, "bob": true, "third": true, "text": 1.0, "keys": {},
+	"mouse": 1.0, "bob": true, "third": true, "text": 1.0, "keys": {}, "driver": "vulkan",
 }
+const DRIVER_KEY := "rendering_device/driver.windows"
 const BUSES := {"volume_music": "Muzik", "volume_effects": "Efekt", "volume_room": "Ortam"}
 const MOUSE_BASE := 0.0022
 const TEXT_SIZES := [1.0, 1.15, 1.3]
@@ -25,6 +26,7 @@ const SAVER_LINES := 540
 static var values := DEFAULTS.duplicate()
 ## Where the file lives (tests point it somewhere else).
 static var file := FILE
+static var screen_file := SCREEN_FILE
 
 
 static func get_value(key: String) -> Variant:
@@ -55,9 +57,33 @@ static func save_file() -> void:
 		c.set_value("oyun", k, values[k])
 	c.save(file)
 	if file == FILE:
-		var w := ConfigFile.new()
-		w.set_value("display", "window/size/mode.template", DisplayServer.WINDOW_MODE_FULLSCREEN if values["fullscreen"] else DisplayServer.WINDOW_MODE_WINDOWED)
-		w.save(SCREEN_FILE)
+		_save_screen(String(values["driver"]))
+
+
+static func _save_screen(driver: String) -> void:
+	var w := ConfigFile.new()
+	w.set_value("display", "window/size/mode.template", DisplayServer.WINDOW_MODE_FULLSCREEN if values["fullscreen"] else DisplayServer.WINDOW_MODE_WINDOWED)
+	w.set_value("rendering", DRIVER_KEY, driver)
+	w.save(screen_file)
+
+
+## Direct3D is only tried: until the game has run for a moment (keep_driver) the
+## file says Vulkan, so a start that fails is not repeated. A start that finds
+## it so goes back to Vulkan for good.
+static func try_driver() -> void:
+	if values["driver"] == "vulkan":
+		return
+	var w := ConfigFile.new()
+	if w.load(screen_file) == OK and w.get_value("rendering", DRIVER_KEY, "vulkan") == "vulkan":
+		values["driver"] = "vulkan"
+		save_file()
+		return
+	_save_screen("vulkan")
+
+
+static func keep_driver() -> void:
+	if values["driver"] != "vulkan":
+		_save_screen(String(values["driver"]))
 
 
 ## One step lighter for a computer that cannot keep up. Answers false when

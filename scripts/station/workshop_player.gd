@@ -490,6 +490,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _glide_to(m: String) -> void:
+	BlackBox.note("tezgâha oturuyor" if m == BENCH else "tezgâhtan kalkıyor")
 	_moving_to = m
 	_t = 0.0
 	geode_bench.set_input_enabled(false)

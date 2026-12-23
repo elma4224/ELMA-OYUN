@@ -14,6 +14,7 @@ const MENU_VIEWS := [
 	[Vector3(0.15, 1.50, 4.55), Vector3(-0.15, 1.42, -2.2)],
 ]
 const MENU_DRIFT := 46.0               # seconds there and back
+const DRIVER_WORKS := 4.0              # the cover stood this long: the way of drawing works here
 
 var state: GameState
 var room: WorkshopRoom
@@ -37,6 +38,9 @@ func _ready() -> void:
 	randomize()
 	KeyMap.apply()
 	GameSettings.load_file()
+	if OS.has_feature("template"):
+		GameSettings.try_driver()
+		BlackBox.start()
 	GameSettings.apply()
 	get_window().size_changed.connect(_on_resized)
 	_watching = DisplayServer.get_name() != "headless" and RenderingServer.get_video_adapter_type() != RenderingDevice.DEVICE_TYPE_CPU
@@ -92,6 +96,7 @@ func _load_room(s: GameState) -> void:
 
 
 func open_menu() -> void:
+	BlackBox.note("kapak")
 	_curtain.color.a = 1.0
 	_close_all()
 	in_menu = true
@@ -109,10 +114,14 @@ func open_menu() -> void:
 	m.setup(slot != "")
 	m.chosen.connect(_on_menu)
 	_push(m)
+	if BlackBox.broke:
+		m.tell_of_crash()
+		BlackBox.broke = false
 	_raise_curtain()
 
 
 func start(s: GameState) -> void:
+	BlackBox.note("oyun açılıyor")
 	_curtain.color.a = 1.0
 	_close_all()
 	in_menu = false
@@ -150,12 +159,31 @@ func start(s: GameState) -> void:
 	add_child(hud)
 	hud.setup(s, room)
 	_connect_state()
+	_watch_steps()
 	p.enter_mode(WorkshopPlayer.WALK)
 	_since_save = 0.0
 	s.check_story()
 	_on_waiting(s.caller != "", false)
 	_raise_curtain()
 	started.emit()
+
+
+## The steps the black box writes down.
+func _watch_steps() -> void:
+	if not BlackBox.is_on():
+		return
+	var p := room.player
+	p.mode_changed.connect(func(m: String) -> void: BlackBox.note("oyuncu: " + m))
+	p.player_interacted.connect(func(id: String) -> void: BlackBox.note("E: " + id))
+	p.view_changed.connect(func(on: bool) -> void: BlackBox.note("bakış: " + ("arkadan" if on else "kendi gözünden")))
+	room.tools.tool_changed.connect(func(id: String) -> void: BlackBox.note("alet: " + id))
+	room.tools.belt_changed.connect(func(ids: Array) -> void: BlackBox.note("kemer: " + ", ".join(ids)))
+	room.geode_bench.state_changed.connect(func(s: int) -> void: BlackBox.note("taş: %s %s" % [GeodeBench.State.keys()[s], room.geode_bench.shell]))
+	room.hold.opened.connect(func() -> void: BlackBox.note("taş ele alındı"))
+	room.hold.closed.connect(func() -> void: BlackBox.note("taş bırakıldı"))
+	room.flight.closed.connect(func() -> void: BlackBox.note("dron döndü"))
+	room.work.closed.connect(func() -> void: BlackBox.note("tamir bitti"))
+	room.visit.finished.connect(func(_v: Dictionary) -> void: BlackBox.note("konuk gitti"))
 
 
 func _raise_curtain() -> void:
@@ -184,12 +212,15 @@ func _menu_camera(delta: float) -> void:
 # --- time ----------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	BlackBox.frame(delta)
 	if room == null:
 		return
 	if _watching:
 		_watch_picture()
 	music.set_mood(_mood())
 	if in_menu:
+		if _menu_time < DRIVER_WORKS and _menu_time + delta >= DRIVER_WORKS and BlackBox.is_on():
+			GameSettings.keep_driver()
 		_menu_camera(delta)
 		return
 	if stack.is_empty():
@@ -237,6 +268,7 @@ func autosave() -> void:
 	_since_save = 0.0
 	_save_soon = false
 	if state.ending != "git" and not room.visit.is_open():
+		BlackBox.note("kayıt")
 		SaveStore.write("auto", state)
 
 
@@ -258,6 +290,7 @@ func _connect_state() -> void:
 
 ## Lays a page over the game (or over the page below it).
 func _push(s: UiScreen) -> void:
+	BlackBox.note("sayfa: " + (s.get_script() as Script).get_global_name())
 	if not stack.is_empty():
 		stack[-1].visible = false
 	stack.append(s)
@@ -266,6 +299,7 @@ func _push(s: UiScreen) -> void:
 
 
 func _pop(s: UiScreen) -> void:
+	BlackBox.note("sayfa kapandı")
 	stack.erase(s)
 	s.queue_free()
 	if not stack.is_empty():
@@ -413,6 +447,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and state != null and not in_menu:
 		autosave()
+
+
+func _exit_tree() -> void:
+	BlackBox.stop()
 
 
 # --- hooks ----------------------------------------------------------------------------------
