@@ -83,7 +83,7 @@ func _log_page() -> void:
 		side.add_child(UiKit.row(8, [UiKit.grow(UiKit.text(e[0], 18)), UiKit.text(str(int(e[1])), 19, UiKit.INK, UiKit.STRONG)]))
 	side.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Tanıdığın kristal", 18)), UiKit.text("%d / %d" % [state.found.size(), Economy.PRICE.size()], 19, UiKit.INK, UiKit.STRONG)]))
 	side.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Kazanılan", 18)), UiKit.money(int(state.stats["earned"]), 19)]))
-	side.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Eklips'te geçen süre", 18)), UiKit.text(UiKit.time_text(state.play_time), 19, UiKit.INK, UiKit.STRONG)]))
+	side.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Eklips'te geçen süre", 18)), UiKit.text(UiKit.played_text(state.play_time), 19, UiKit.INK, UiKit.STRONG)]))
 	h.add_child(side)
 
 

@@ -1,10 +1,13 @@
 class_name SaveStore
 extends RefCounted
 ## Save files: one JSON per slot. "auto" is written by the game itself, slots
-## "1" .. "3" by the player. A save is written to a side file first and then
-## swapped in, so a crash mid-write never costs the old one.
+## "1" .. "3" by the player, "onceki" is the game that was on "auto" before a
+## new one began. A save is written to a side file first and then swapped in, so
+## a crash mid-write never costs the old one.
 
-const SLOTS := ["auto", "1", "2", "3"]
+const SLOTS := ["auto", "onceki", "1", "2", "3"]
+const OWN := ["auto", "onceki"]                              # the game writes these, the player only opens them
+const TRY_OUT := 600.0                                       # who plays less than this many seconds was only trying
 
 ## Folder of the saves (tests point it somewhere else).
 static var folder := "user://kayit"
@@ -40,6 +43,29 @@ static func read(slot: String) -> Dictionary:
 	if j.parse(FileAccess.get_file_as_string(path(slot))) != OK or not j.data is Dictionary:
 		return {}
 	return j.data
+
+
+static func played(slot: String) -> float:
+	return float(read(slot).get("play_time", 0.0))
+
+
+## A new game is about to write to "auto": the one that is there steps aside.
+## Its place is "onceki", then the player's first empty slot. Only when all of
+## them are taken does the shorter of the two games on the game's own slots go.
+## Gives the slot it lies in now, "" when nothing was kept.
+static func make_room() -> String:
+	if read("auto").is_empty():
+		return ""
+	var to := "onceki"
+	if exists(to) and not read(to).is_empty():
+		if played("auto") < TRY_OUT:
+			return ""
+		var empty := SLOTS.filter(func(s: String) -> bool: return not s in OWN and not exists(s))
+		if not empty.is_empty():
+			to = empty[0]
+		elif played("auto") < played(to):
+			return ""
+	return to if DirAccess.rename_absolute(ProjectSettings.globalize_path(path("auto")), ProjectSettings.globalize_path(path(to))) == OK else ""
 
 
 static func load_state(slot: String) -> GameState:

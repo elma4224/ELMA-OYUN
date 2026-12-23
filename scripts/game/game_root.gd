@@ -125,6 +125,8 @@ func open_menu() -> void:
 ## `with_film`: a new playthrough begins with how it all came about.
 func start(s: GameState, with_film := false) -> void:
 	BlackBox.note("oyun açılıyor")
+	if with_film:
+		SaveStore.make_room()          # a new game: the one before it stays in the list
 	_curtain.color.a = 1.0
 	_close_all()
 	in_menu = false

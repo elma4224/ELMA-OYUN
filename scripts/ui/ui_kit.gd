@@ -540,6 +540,11 @@ static func empty_note(title: String, how: String) -> Control:
 	return fill(m)
 
 
+## How long something was played: "15 dk", "3 sa 20 dk" (time_text is for clocks that run down).
+static func played_text(seconds: float) -> String:
+	return time_text(seconds) if seconds >= 3600.0 else "%d dk" % maxi(1, int(seconds / 60.0))
+
+
 static func time_text(seconds: float) -> String:
 	var s := int(seconds)
 	if s >= 3600:

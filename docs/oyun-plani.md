@@ -191,7 +191,7 @@ Son karede kamera oyuncunun gözündedir ve oyun oradan devam eder.
 - **Menüler (Karar 28, sahibin yeni kararı):** Yumuşatılmış kartlar: köşeleri yuvarlak, yüzü kemik beyazından bir ton açık ve düz, kenarı içeri eriyen turuncu, yazısı lacivert ve büyük. Kâğıt dokusu, yırtık kenar ve damga yok; parlak bilim kurgu panelleri de yok.
 - **Müzik (Karar 22):** Gizemli, sakin, özgün. Uzay filmlerinin havasından yararlanılır (uzun org sesleri, seyrek piyano, geniş yankı) ama hiçbir filmden melodi alınmaz; telif hakkı sorunu olur. Beğenilmezse çıkarılır.
 - **Karar 23:** Gece-gündüz yok.
-- **Kayıt (Karar 26):** Otomatik kayıt ve elle kayıt yuvaları.
+- **Kayıt (Karar 26):** Otomatik kayıt ve elle kayıt yuvaları. Yeni oyun başlayınca eskisi silinmez, listede "Önceki oyun" adıyla durur.
 
 ## 11. Yapım sırası
 

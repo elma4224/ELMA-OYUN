@@ -4,7 +4,7 @@ extends UiScreen
 
 signal picked(slot: String)
 
-const NAMES := {"auto": "Otomatik kayıt", "1": "1. kayıt", "2": "2. kayıt", "3": "3. kayıt"}
+const NAMES := {"auto": "Otomatik kayıt", "onceki": "Önceki oyun", "1": "1. kayıt", "2": "2. kayıt", "3": "3. kayıt"}
 
 var writing := false
 var _list: VBoxContainer
@@ -13,7 +13,7 @@ var _sure := ""
 
 func setup(p_writing: bool) -> void:
 	writing = p_writing
-	make_sheet("Kaydet" if writing else "Kayıtlar", Vector2(800, 520))
+	make_sheet("Kaydet" if writing else "Kayıtlar", Vector2(800, 520 if writing or not SaveStore.exists("onceki") else 630))
 	_list = UiKit.column(8)
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(_list)
@@ -23,10 +23,15 @@ func setup(p_writing: bool) -> void:
 func refresh() -> void:
 	UiKit.clear(_list)
 	for slot: String in SaveStore.SLOTS:
-		if writing and slot == "auto":
+		if writing and slot in SaveStore.OWN or slot == "onceki" and not SaveStore.exists(slot):
 			continue
 		_list.add_child(_slot_row(slot))
 		_list.add_child(UiKit.seam())
+
+
+## "2026-12-23 16:30:05" as it is written here: "23.12.2026 16:30".
+static func _day(at: String) -> String:
+	return "%s.%s.%s %s" % [at.substr(8, 2), at.substr(5, 2), at.left(4), at.substr(11, 5)] if at.length() >= 16 else at
 
 
 func _slot_row(slot: String) -> Control:
@@ -40,8 +45,8 @@ func _slot_row(slot: String) -> Control:
 		row.add_child(UiKit.grow(empty))
 	else:
 		row.add_child(UiKit.photo(CharacterScreen.face(d["look"]["who"]), 76, 18.0))
-		var line := "%s · %s · %s" % [d["name"] if d["name"] != "" else CharacterData.NO_NAME, StoryData.CHAPTERS[int(d["chapter"]) - 1], UiKit.time_text(float(d["play_time"]))]
-		var names := UiKit.column(-1, [UiKit.text(NAMES[slot], 20, UiKit.INK, UiKit.STRONG), UiKit.text(line, 18), UiKit.text(String(d["saved_at"]).left(16), 16, UiKit.INK_SOFT)])
+		var line := "%s · %s · %s" % [d["name"] if d["name"] != "" else CharacterData.NO_NAME, StoryData.CHAPTERS[int(d["chapter"]) - 1], UiKit.played_text(float(d["play_time"]))]
+		var names := UiKit.column(-1, [UiKit.text(NAMES[slot], 20, UiKit.INK, UiKit.STRONG), UiKit.text(line, 18), UiKit.text(_day(String(d["saved_at"])), 16, UiKit.INK_SOFT)])
 		names.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_child(UiKit.grow(names))
 		row.add_child(UiKit.money(int(d["money"]), 21))

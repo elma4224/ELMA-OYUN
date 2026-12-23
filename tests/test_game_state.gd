@@ -432,6 +432,38 @@ func test_a_saved_game_comes_back_the_same() -> bool:
 		and t.trust_level("zub") == 2 and t.stone(s.stones[0]["id"])["grams"] == 133 and t.rng.randi() == s.rng.randi()
 
 
+## A new game writes to the automatic save: the one that was there steps aside.
+func test_a_new_game_never_costs_the_old_one() -> bool:
+	var keep := SaveStore.folder
+	SaveStore.folder = "user://test_yer_%d" % OS.get_process_id()
+	var game := func(money: int, hours: float) -> void:
+		var s := _rich(money)
+		s.play_time = hours * 3600.0
+		SaveStore.write("auto", s)
+	var on := func(slot: String) -> int: return int(SaveStore.summary(slot).get("money", 0))
+	var ok := _check(SaveStore.make_room() == "", "it moved a game that is not there")
+	game.call(11, 9.0)
+	ok = _check(SaveStore.make_room() == "onceki" and on.call("onceki") == 11 and not SaveStore.exists("auto"), "the first game did not step aside") and ok
+	game.call(22, 0.05)
+	ok = _check(SaveStore.make_room() == "" and on.call("onceki") == 11 and not SaveStore.exists("1"), "a game of three minutes took a place") and ok
+	game.call(33, 1.0)
+	ok = _check(SaveStore.make_room() == "1" and on.call("1") == 33 and on.call("onceki") == 11, "the second game has no place") and ok
+	for i in 2:
+		game.call(44 + i, 1.0)
+		SaveStore.make_room()
+	ok = _check(on.call("2") == 44 and on.call("3") == 45, "the empty slots were not used") and ok
+	game.call(55, 2.0)
+	ok = _check(SaveStore.make_room() == "" and on.call("onceki") == 11, "a short game pushed the long one out") and ok
+	game.call(66, 12.0)
+	ok = _check(SaveStore.make_room() == "onceki" and on.call("onceki") == 66, "the longer game was not kept") and ok
+	ok = _check(on.call("1") == 33 and on.call("2") == 44 and on.call("3") == 45, "the player's own saves were touched") and ok
+	for slot in SaveStore.SLOTS:
+		SaveStore.erase(slot)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveStore.folder))
+	SaveStore.folder = keep
+	return ok
+
+
 func test_save_files_are_written_listed_and_survive_rubbish() -> bool:
 	var keep := SaveStore.folder
 	SaveStore.folder = "user://test_kayit_%d" % OS.get_process_id()

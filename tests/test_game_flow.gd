@@ -44,6 +44,9 @@ func test_the_cover_opens_over_the_hangar_and_a_new_game_starts() -> bool:
 	ok = _check(g.room != null and g.room.player.busy and not g.room.player.mouse_captured, "the player is not held back behind the cover") and ok
 	var menu := g.stack[0] as MainMenu
 	ok = _check(menu.find_child("continue", true, false) == null, "offers to go on without a save") and ok
+	var before := GameRoot.fresh(2)
+	before.money = 777
+	SaveStore.write("auto", before)
 	(menu.find_child("new", true, false) as Button).pressed.emit()
 	ok = _check(g.stack.size() == 2 and g.stack[1] is CharacterScreen, "no page to choose the look") and ok
 	var files := g.stack[1] as CharacterScreen
@@ -54,6 +57,7 @@ func test_the_cover_opens_over_the_hangar_and_a_new_game_starts() -> bool:
 	await _tree().process_frame
 	ok = _check(not g.in_menu and g.stack.is_empty() and g.state.look == {"who": "emre", "suit": "bordo"} and g.state.player_name == "Ege", "the new game did not start") and ok
 	ok = _check(g.film != null and g.film.playing and g.room.player.busy, "a new game starts without its film") and ok
+	ok = _check(int(SaveStore.summary("onceki").get("money", 0)) == 777, "the game before it is gone") and ok
 	if g.film != null:
 		g.film.skip()
 	await _tree().process_frame
