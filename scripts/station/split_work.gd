@@ -586,6 +586,12 @@ func _rim_at(a: float, grow: float, y := 0.0) -> Vector3:
 	return Vector3(p.x * grow, y, p.z * grow)
 
 
+## The crack belongs to the geode: wherever that turns, shakes or squashes, it goes along.
+func follow(place: Transform3D) -> void:
+	for mi: MeshInstance3D in [_edge, _gap, _glow]:
+		mi.transform = place
+
+
 ## The crack as far as it has run: a jagged dark gap with a pale broken edge.
 func draw_crack() -> void:
 	var g := gb.active
@@ -593,7 +599,7 @@ func draw_crack() -> void:
 		return
 	for mi: MeshInstance3D in [_edge, _gap, _glow]:
 		mi.visible = true
-		mi.transform = g.transform
+	follow(g.transform)
 	var d := GeodeBench.shell_data(gb.shell)
 	var long := shown_left + shown_right
 	var width := lerpf(0.0009, 0.0021, smoothstep(0.05, 0.9, long / TAU))

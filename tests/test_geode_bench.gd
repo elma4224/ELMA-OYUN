@@ -612,6 +612,27 @@ func _dot_colour(gb: GeodeBench) -> Color:
 
 ## Thirty places before the first crack and thirty after it: every one leaves
 ## its dot, and the dots turn orange toward the place for the next blow.
+## The crack is drawn apart from the shell: it has to go with the geode when it
+## is turned, shakes after a blow or squashes.
+func test_the_crack_turns_with_the_geode() -> bool:
+	var ok := true
+	for shell_id: String in ["standart_gri", "kumtasi_kehribar", "arduvaz_mavi", "demir_murdum", "buz_kabuk"]:
+		var gb := _bench(3, shell_id)
+		gb.split.drive(1.2, 0, Vector3(0.3, 0.0, 1.0).normalized())
+		gb.split.settle()
+		ok = _check(gb.split.started and gb.split._gap.visible, "%s: there is no crack" % shell_id) and ok
+		for by: float in [0.4, -1.7, 2.6]:
+			gb.turn(by)
+			for mi: MeshInstance3D in [gb.split._edge, gb.split._gap, gb.split._glow]:
+				ok = _check(mi.global_transform.is_equal_approx(gb.active.global_transform), "%s: %s stays behind when the geode is turned by %.1f" % [shell_id, mi.name, by]) and ok
+		gb.instant = false
+		gb.kick(1.0, true)
+		gb._process(0.02)
+		ok = _check(gb.split._gap.global_transform.is_equal_approx(gb.active.global_transform), "%s: the crack does not shake with the geode" % shell_id) and ok
+		_done(gb)
+	return ok
+
+
 func test_listening_leaves_a_dot_before_and_after_the_first_crack() -> bool:
 	var ok := true
 	for shell_id: String in ["standart_gri", "arduvaz_mavi"]:

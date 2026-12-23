@@ -846,6 +846,7 @@ func _pose_active() -> void:
 		else:
 			at += Vector3(sin(_kick_clock * 170.0), 0.0, 0.35 * sin(_kick_clock * 122.0)) * 0.0016 * k
 	active.transform = Transform3D(b, at)
+	split.follow(active.transform)
 
 
 var _kick_size := 1.0
