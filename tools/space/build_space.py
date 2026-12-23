@@ -9,7 +9,8 @@ sky.png          4096 x 2048 equirectangular haze (u = 0.5 looks along -Z); the
 zuva_albedo.png  the planet's skin; the bite shows its layers and the crystals
 zuva_bumps.png  normals in the planet's own space (not tangent space)
 zuva.glb         the planet's shape, radius about 1
-rocks.glb        four light faceted rocks for the ring and the drifting stones
+rocks.glb        four light faceted rocks for the ring and the drifting stones,
+                 Grit0-3: the same ones in 80 faces, for where they are specks
 
 The planet is one star-shaped surface r(d) of the direction d, so the skin, the
 bite and the layers inside it are all functions of d.
@@ -239,9 +240,9 @@ def build_rocks():
     import trimesh
     sc = trimesh.Scene()
     base = [hexc("8d8290"), hexc("a07f6c"), hexc("6f7388"), hexc("7d6a72")]
-    for k in range(4):
+    for name, k, fine in [("Rock", 0, 3), ("Rock", 1, 3), ("Rock", 2, 2), ("Rock", 3, 2)] + [("Grit", k, 1) for k in range(4)]:
         rng = np.random.default_rng(700 + k)
-        ico = trimesh.creation.icosphere(subdivisions=3 if k < 2 else 2, radius=1.0)
+        ico = trimesh.creation.icosphere(subdivisions=fine, radius=1.0)
         v = np.array(ico.vertices)
         stretch = np.array([[1.0, 0.72, 0.86], [1.15, 0.8, 0.7], [1.0, 0.9, 0.78], [1.3, 0.62, 0.8]])[k]
         rad = np.full(len(v), 1.12) + 0.16 * (value3(v, 1.7, 800 + k) - 0.5) * 2
@@ -264,7 +265,7 @@ def build_rocks():
         rgba = np.concatenate([np.clip(col, 0.03, 0.95), 1 - vein[:, None]], 1)
         m = trimesh.Trimesh(vertices=tri.reshape(-1, 3), faces=np.arange(len(tri) * 3).reshape(-1, 3),
                             vertex_normals=np.repeat(n, 3, 0), vertex_colors=(np.repeat(rgba, 3, 0) * 255).astype(np.uint8), process=False)
-        sc.add_geometry(m, node_name="Rock%d" % k, geom_name="Rock%d" % k)
+        sc.add_geometry(m, node_name="%s%d" % (name, k), geom_name="%s%d" % (name, k))
     sc.export(os.path.join(OUT, "rocks.glb"))
     print("space rocks.glb")
 

@@ -43,6 +43,7 @@ func enter() -> void:
 		return
 	open = true
 	room.player.set_busy(true)
+	room.hangar.space.look_closer(true)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_az = 0.0
@@ -62,6 +63,7 @@ func leave() -> void:
 	_layer.queue_free()
 	_layer = null
 	room.player.set_busy(false)
+	room.hangar.space.look_closer(false)
 	closed.emit()
 
 

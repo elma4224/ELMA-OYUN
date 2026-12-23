@@ -18,10 +18,12 @@ const RING_SPIN := 0.0022                        # rad/s
 const LANE := 150.0                              # drifting stones wrap in a lane this wide
 const LANE_END := 6.0                            # they shrink away over its last metres, nobody sees one vanish
 const PLAIN := 0.010                             # radius : distance; whatever looks bigger is a boulder with a skin of its own
+const SPECK := 2.4                               # smaller stones round Zuva are a few pixels wide: 80 faces will do
 
 var zuva: Node3D
 var boulders: Array[Dictionary] = []             # {node, size, x, drift, axis, spin, turn}
 var _ring: Node3D
+var _specks: Array[Dictionary] = []              # {stones, kind}: the clouds drawn with few faces
 var _t := 0.0
 
 
@@ -70,6 +72,12 @@ func _process(delta: float) -> void:
 		var node := b["node"] as Node3D
 		if node.is_visible_in_tree():
 			_drift(b)
+
+
+## Through the telescope the specks grow to stones: they get all their faces.
+func look_closer(on: bool) -> void:
+	for s in _specks:
+		(s["stones"] as MultiMesh).mesh = _mesh("rocks.glb", ("Rock%d" if on else "Grit%d") % s["kind"])
 
 
 ## The rubble that has spread into a tilted ring round the planet.
@@ -150,20 +158,33 @@ func _drift(b: Dictionary) -> void:
 	node.transform = Transform3D((Basis(b["axis"], _t * float(b["spin"])) * (b["turn"] as Basis)).scaled(Vector3.ONE * float(b["size"]) * here), Vector3(x, node.position.y, node.position.z))
 
 
-## `places`: [position, size, spin, drift, brightness]
+## `places`: [position, size, spin, drift, brightness]. What passes the glass
+## in a lane is small by itself, round Zuva the size decides.
 func _cloud(parent: Node3D, n: String, kind: int, places: Array, rng: RandomNumberGenerator, span: float) -> void:
+	var big := []
+	var small := []
+	for p: Array in places:
+		var b := Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU).scaled(Vector3.ONE * float(p[1]))
+		var how := Color(rng.randf(), float(p[2]) * (1.0 if rng.randf() < 0.5 else -1.0), p[3], p[4])
+		(small if span > 0.0 or float(p[1]) < SPECK else big).append([Transform3D(b, p[0]), how, (p[0] as Vector3).length() + float(p[1])])
+	if not big.is_empty():
+		_stones(parent, n, _mesh("rocks.glb", "Rock%d" % kind), big, span)
+	if not small.is_empty():
+		_specks.append({"stones": _stones(parent, n if big.is_empty() else n + "Specks", _mesh("rocks.glb", "Grit%d" % kind), small, span), "kind": kind})
+
+
+## `laid`: [transform, custom data, how far from the middle it reaches]
+func _stones(parent: Node3D, n: String, mesh: Mesh, laid: Array, span: float) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = _mesh("rocks.glb", "Rock%d" % kind)
-	mm.instance_count = places.size()
+	mm.mesh = mesh
+	mm.instance_count = laid.size()
 	var reach := 1.0
-	for i in places.size():
-		var p: Array = places[i]
-		var b := Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU).scaled(Vector3.ONE * float(p[1]))
-		mm.set_instance_transform(i, Transform3D(b, p[0]))
-		mm.set_instance_custom_data(i, Color(rng.randf(), float(p[2]) * (1.0 if rng.randf() < 0.5 else -1.0), p[3], p[4]))
-		reach = maxf(reach, (p[0] as Vector3).length() + float(p[1]))
+	for i in laid.size():
+		mm.set_instance_transform(i, laid[i][0])
+		mm.set_instance_custom_data(i, laid[i][1])
+		reach = maxf(reach, laid[i][2])
 	var mi := MultiMeshInstance3D.new()
 	mi.name = n
 	mi.multimesh = mm
@@ -171,6 +192,7 @@ func _cloud(parent: Node3D, n: String, kind: int, places: Array, rng: RandomNumb
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.custom_aabb = AABB(Vector3.ONE * -reach, Vector3.ONE * reach * 2.0)
 	parent.add_child(mi)
+	return mm
 
 
 static func _mesh(file: String, mesh_name: String) -> Mesh:

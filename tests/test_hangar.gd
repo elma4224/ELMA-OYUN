@@ -239,7 +239,13 @@ func test_the_windows_look_out_on_the_broken_planet() -> bool:
 		if mesh != null:
 			for s in mesh.get_surface_count():
 				tris += count * mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX].size() / 3
-	ok = _check(draws <= 16 and tris < 1500000, "outside: %d draws, %d triangles" % [draws, tris]) and ok
+	ok = _check(draws <= 22 and tris < 420000, "outside: %d draws, %d triangles" % [draws, tris]) and ok
+	var speck := space.zuva.get_node("RingTilt/Ring/Ring2Specks") as MultiMeshInstance3D
+	var few := speck.multimesh.mesh.get_faces().size()
+	space.look_closer(true)
+	ok = _check(speck.multimesh.mesh.get_faces().size() >= few * 4, "the telescope shows the ring's stones with %d corners" % speck.multimesh.mesh.get_faces().size()) and ok
+	space.look_closer(false)
+	ok = _check(speck.multimesh.mesh.get_faces().size() == few, "the ring keeps its close-up stones") and ok
 	ok = _check(close > 24 and close <= 60, "%d boulders drift past the windows" % close) and ok
 	# from the bench the planet's centre lies behind a window, not behind the wall
 	var eye := Vector3(0, 1.6, 2.4)
