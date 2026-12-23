@@ -38,6 +38,17 @@ jobs:
       - name: Install Godot
         run: GODOT_INSTALL_DIR="$HOME/godot" tools/install-godot.sh
 
+      # Importing every picture and model from scratch takes about a quarter of
+      # an hour. Godot compares checksums, so of a kept import only what has
+      # changed is done again.
+      - name: Cache imported assets
+        uses: actions/cache@v6
+        with:
+          path: .godot
+          key: import-${{ env.GODOT_VERSION }}-${{ runner.os }}-${{ hashFiles('assets/**', 'project.godot') }}
+          restore-keys: |
+            import-${{ env.GODOT_VERSION }}-${{ runner.os }}-
+
       # On failure the tail of the output is also posted as an annotation, so it
       # can be read on the run page without downloading the logs.
       - name: Run tests
@@ -69,8 +80,10 @@ jobs:
           test -s build/windows/ElmaOyun.exe
           test -s build/linux/ElmaOyun.x86_64
           mkdir -p dist
-          (cd build/windows && zip -9 -r ../../dist/ElmaOyun-windows.zip .)
-          (cd build/linux && zip -9 -r ../../dist/ElmaOyun-linux.zip .)
+          (cd build/windows && zip -q -6 -r ../../dist/ElmaOyun-windows.zip .) & win=$!
+          (cd build/linux && zip -q -6 -r ../../dist/ElmaOyun-linux.zip .) & lin=$!
+          wait "$win"
+          wait "$lin"
           for f in dist/ElmaOyun-windows.zip dist/ElmaOyun-linux.zip; do
             test -s "$f"
           done
