@@ -1,9 +1,9 @@
 class_name GameHud
 extends CanvasLayer
-## What lies over the picture while playing: a goal slip (upper left), the
-## purse with the two station gauges (upper right), notes that come and go
-## under it, and at the bench the tool strip and the geode's own slip. Few
-## words, large type, nothing that blinks.
+## What lies over the picture while playing: the goal (upper left), the purse
+## with the two station gauges (upper right), news that come and go under it,
+## and at the bench the tool strip and the geode's own card. Few words, large
+## type, nothing that blinks.
 
 const NOTE_TIME := 5.5
 const SAID_TIME := 3.6
@@ -88,7 +88,7 @@ func setup(p_state: GameState, p_room: WorkshopRoom) -> void:
 
 func _build_goal() -> void:
 	_goal_box = UiKit.column(0)
-	goal = UiKit.boxed(UiKit.slip_box(Vector2(18, 12)), _goal_box)
+	goal = UiKit.boxed(UiKit.slip_box(Vector2(20, 14), 20.0), _goal_box)
 	goal.name = "Goal"
 	goal.position = Vector2(26, 24)
 	goal.custom_minimum_size.x = 290
@@ -134,7 +134,7 @@ func _build_purse() -> void:
 	var money := UiKit.row(6, [UiKit.mark("shard", 26, UiKit.PURPLE), _money])
 	money.custom_minimum_size.x = 92
 	var row := UiKit.row(18, [money, UiKit.row(5, [UiKit.mark("bolt", 21), _energy]), UiKit.row(5, [UiKit.mark("air", 21), _air])])
-	purse = UiKit.boxed(UiKit.slip_box(Vector2(18, 9)), row)
+	purse = UiKit.boxed(UiKit.slip_box(Vector2(20, 10), 24.0), row)
 	purse.name = "Purse"
 	purse.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	purse.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -148,7 +148,7 @@ func _build_purse() -> void:
 	_notes.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_notes.offset_right = -26
 	_notes.offset_left = -26
-	_notes.offset_top = 92
+	_notes.offset_top = 96
 	_notes.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_notes)
 
@@ -165,16 +165,18 @@ func _show_money() -> void:
 	_money.text = str(roundi(_money_shown))
 
 
-## A slip that slides in, stays a while and goes.
+## A small card that comes in from the side, stays a while and goes.
 func note(s: String, mark := "page") -> void:
 	while _notes.get_child_count() >= 3:
 		var old := _notes.get_child(0)
 		_notes.remove_child(old)
 		old.queue_free()
 	var l := UiKit.para(s, 18)
-	l.custom_minimum_size.x = 290
+	l.custom_minimum_size.x = 272
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var p := UiKit.boxed(UiKit.slip_box(Vector2(16, 10)), UiKit.row(10, [UiKit.mark(mark, 22, UiKit.ORANGE), l]))
+	var dot := UiKit.boxed(UiKit.block_box(UiKit.TINT, Vector2(9, 9), 20.0), UiKit.mark(mark, 22, UiKit.ORANGE))
+	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var p := UiKit.boxed(UiKit.slip_box(Vector2(13, 11), 22.0), UiKit.row(12, [dot, l]))
 	p.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_notes.add_child(p)
 	UiSounds.play("write")
@@ -182,7 +184,7 @@ func note(s: String, mark := "page") -> void:
 		return
 	p.modulate.a = 0.0
 	var t := p.create_tween()
-	t.tween_property(p, "modulate:a", 1.0, 0.2)
+	t.tween_property(p, "modulate:a", 1.0, 0.22)
 	t.tween_interval(NOTE_TIME)
 	t.tween_property(p, "modulate:a", 0.0, 0.35)
 	t.tween_callback(p.queue_free)
@@ -194,7 +196,7 @@ func _build_bench() -> void:
 	_tools = UiKit.row(4)
 	_tool_name = UiKit.text("", 18, UiKit.INK, UiKit.STRONG)
 	_tool_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	strip = UiKit.boxed(UiKit.slip_box(Vector2(12, 8)), UiKit.column(2, [_tools, _tool_name]))
+	strip = UiKit.boxed(UiKit.slip_box(Vector2(12, 9), 22.0), UiKit.column(2, [_tools, _tool_name]))
 	strip.name = "ToolStrip"
 	strip.mouse_filter = Control.MOUSE_FILTER_STOP
 	strip.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -204,7 +206,7 @@ func _build_bench() -> void:
 	strip.offset_top = -20
 	root.add_child(strip)
 	_geode_box = UiKit.column(4)
-	geode = UiKit.boxed(UiKit.slip_box(Vector2(16, 11)), _geode_box)
+	geode = UiKit.boxed(UiKit.slip_box(Vector2(18, 13), 20.0), _geode_box)
 	geode.name = "GeodeSlip"
 	geode.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	geode.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -235,8 +237,8 @@ func _tool_button(id: String, on: bool) -> Button:
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.pressed.connect(func() -> void: room.tools.choose(id))
 	if on:
-		b.add_theme_stylebox_override("normal", UiKit.frame_box(UiKit.ORANGE_FILL, "frame_bold", Vector2(4, 4)))
-		b.add_theme_stylebox_override("hover", UiKit.frame_box(UiKit.ORANGE_FILL, "frame_bold", Vector2(4, 4)))
+		for box: String in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(box, SoftBox.card(UiKit.TINT, 14.0, Vector2(4, 4), UiKit.ORANGE_FILL, 2.5))
 	var im := UiKit.image(UiKit.pic("tool_" + id), 50)
 	im.set_anchors_preset(Control.PRESET_FULL_RECT)
 	im.offset_left = 5
@@ -245,7 +247,7 @@ func _tool_button(id: String, on: bool) -> Button:
 	im.offset_bottom = -3
 	b.add_child(im)
 	var n := UiKit.text(str(ToolData.RAIL.find(id) + 1), 14, UiKit.INK_SOFT, UiKit.STRONG)
-	n.position = Vector2(6, 1)
+	n.position = Vector2(8, 2)
 	b.add_child(n)
 	return b
 
@@ -279,7 +281,7 @@ func _show_geode() -> void:
 		b.name = "Aside"
 		b.focus_mode = Control.FOCUS_NONE                  # Space belongs to the hammer
 		b.tooltip_text = "Sıradaki kaya mata gelsin"
-		_geode_box.add_child(UiKit.dotted())
+		_geode_box.add_child(UiKit.seam())
 		_geode_box.add_child(UiKit.row(7, [UiKit.key(KeyMap.name_of("put_aside"), 15), b, UiKit.gap()]))
 	geode.reset_size()
 
@@ -291,25 +293,22 @@ func _geode_tip(s: String) -> Label:
 	return l
 
 
-## One printed mark per blow the shell needs; the done ones are filled.
+## One mark per blow the shell needs; the done ones are full.
 static func pips(done: int, all: int) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(all * 24.0, 18)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.draw.connect(func() -> void:
 		for i in all:
-			var r := Rect2(i * 24.0 + 1.0, 4.0, 18.0, 10.0)
-			if i < done:
-				c.draw_rect(r, UiKit.ORANGE_FILL)
-			c.draw_rect(r, UiKit.INK, false, 1.5))
+			UiKit.bar(c, Rect2(i * 24.0 + 1.0, 4.0, 19.0, 10.0), UiKit.ORANGE_FILL if i < done else UiKit.SEAM))
 	return c
 
 
 # --- short lines and key hints ---------------------------------------------------------------
 
 func _build_said() -> void:
-	_said_label = UiKit.text("", 23, UiKit.INK, UiKit.HAND)
-	said = UiKit.boxed(UiKit.slip_box(Vector2(20, 7)), _said_label)
+	_said_label = UiKit.text("", 20, UiKit.INK, UiKit.STRONG)
+	said = UiKit.boxed(UiKit.slip_box(Vector2(22, 9), 20.0), _said_label)
 	said.name = "Said"
 	said.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	said.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -330,7 +329,7 @@ func say(s: String) -> void:
 
 
 func _build_keys() -> void:
-	keys = UiKit.boxed(UiKit.slip_box(Vector2(14, 7)), UiKit.row(8, [UiKit.key(KeyMap.name_of("notebook"), 15), UiKit.text("Defter", 17), UiKit.gap(4.0),
+	keys = UiKit.boxed(UiKit.slip_box(Vector2(15, 8), 20.0), UiKit.row(8, [UiKit.key(KeyMap.name_of("notebook"), 15), UiKit.text("Defter", 17), UiKit.gap(4.0),
 		UiKit.key(KeyMap.name_of("view"), 15), UiKit.text("Bakış", 17), UiKit.gap(4.0), UiKit.key("Esc", 15), UiKit.text("Mola", 17)]))
 	keys.name = "Keys"
 	keys.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)

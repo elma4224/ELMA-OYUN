@@ -38,8 +38,8 @@ func _ask() -> void:
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var art := UiKit.memory_pic(c[3])
 		if art != null:
-			var im := UiKit.image(art, 250)
-			im.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var im := UiKit.photo(art, 250, 20.0, 0.035)
+			im.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			v.add_child(im)
 		v.add_child(UiKit.heading(c[1], 32))
 		v.add_child(UiKit.para(c[2], 20, UiKit.INK_SOFT))
@@ -72,7 +72,7 @@ func _show_page() -> void:
 	if art == null:
 		art = UiKit.memory_pic("end_" + how)
 	if art != null:
-		spread.add_child(UiKit.image(art, 400))
+		spread.add_child(UiKit.photo(art, 400, 22.0, 0.035))
 	var words := UiKit.column(18)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.alignment = BoxContainer.ALIGNMENT_CENTER

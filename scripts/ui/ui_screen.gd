@@ -1,6 +1,6 @@
 class_name UiScreen
 extends Control
-## One page of the catalogue lying over the game. A subclass calls make_sheet()
+## One page, a large soft card lying over the game. A subclass calls make_sheet()
 ## and fills `body`. Esc (or the close button) closes it; `closed` tells the
 ## game, which frees the page.
 
@@ -43,13 +43,13 @@ func make_sheet(heading: String, sheet_size := Vector2(1120, 620), veil := true,
 	_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_holder)
 	_stack = VBoxContainer.new()
-	_stack.add_theme_constant_override("separation", -7)
+	_stack.add_theme_constant_override("separation", 10)
 	_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_holder.add_child(_stack)
-	tab_row = UiKit.row(2)
+	tab_row = UiKit.row(8)
 	tab_row.visible = false
 	var tab_pad := MarginContainer.new()
-	tab_pad.add_theme_constant_override("margin_left", 26)
+	tab_pad.add_theme_constant_override("margin_left", 18)
 	tab_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tab_pad.add_child(tab_row)
 	_stack.add_child(tab_pad)
@@ -66,8 +66,7 @@ func make_sheet(heading: String, sheet_size := Vector2(1120, 620), veil := true,
 	body.add_child(title_row)
 	if can_close and with_close:
 		title_row.add_child(close_button())
-	body.add_child(double_rule())
-	_add_grain()
+	body.add_child(UiKit.rule())
 
 
 func close_button(caption := "Kapat") -> Control:
@@ -75,35 +74,7 @@ func close_button(caption := "Kapat") -> Control:
 	return UiKit.row(6, [b, UiKit.key("Esc", 15)])
 
 
-## The heavy and the fine line under a title.
-static func double_rule() -> Control:
-	return UiKit.column(0, [UiKit.rule(UiKit.INK, 3.0), UiKit.rule(UiKit.INK, 1.0)])
-
-
-## Paper grain over everything printed on the sheet.
-func _add_grain() -> void:
-	var hold := Control.new()
-	hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sheet.add_child(hold)
-	var g := TextureRect.new()
-	g.texture = UiKit.art("grain")
-	g.stretch_mode = TextureRect.STRETCH_TILE
-	g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	g.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	var m := CanvasItemMaterial.new()
-	m.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
-	g.material = m
-	hold.add_child(g)
-	var place := func() -> void:
-		var box := sheet.get_theme_stylebox("panel")
-		var tl := Vector2(box.get_margin(SIDE_LEFT), box.get_margin(SIDE_TOP)) - Vector2.ONE * 3.0
-		g.position = -tl
-		g.size = hold.size + tl * 2.0
-	hold.resized.connect(place)
-
-
-## Index tabs on the upper edge: pages is [[id, caption], ...].
+## The round buttons over the page: pages is [[id, caption], ...].
 func make_tabs(pages: Array, on_pick: Callable) -> void:
 	tab_row.visible = true
 	var group := ButtonGroup.new()

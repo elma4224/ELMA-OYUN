@@ -1,7 +1,7 @@
 class_name ResearchScreen
 extends UiScreen
-## The research chart: 24 cards on a printed grid of eight columns, one lane
-## per branch, joined by ruled lines. The slip below reads out the picked card.
+## The research chart: 24 cards on a grid of eight columns, one lane per
+## branch, joined by lines. The slip below reads out the picked card.
 
 const COL := 133.0
 const CARD := Vector2(118, 54)
@@ -88,25 +88,25 @@ func refresh() -> void:
 		var pad := Vector2(7, 3)
 		var done: bool = id in state.research
 		var open := _reachable(id)
-		var base: InkBox
+		var base: StyleBox
 		var ink := UiKit.INK
 		if done:
-			base = UiKit.block_box(UiKit.INK, pad)
-			ink = UiKit.PAPER
+			base = UiKit.block_box(colour.darkened(0.30), pad)
+			ink = UiKit.CARD
 		elif open:
-			base = UiKit.block_box(colour.lerp(UiKit.PAPER, 0.62), pad)
+			base = SoftBox.card(UiKit.CARD, 14.0, pad, colour, 2.5)
 		else:
-			base = UiKit.frame_box(Color(UiKit.INK, 0.42), "frame_dash", pad)
-			ink = Color(UiKit.INK, 0.66)
-		var over := UiKit.block_box(UiKit.ORANGE, pad)
+			base = UiKit.block_box(UiKit.SHADE, pad)
+			ink = Color(UiKit.INK, 0.68)
+		var over := UiKit.block_box(UiKit.ORANGE_FULL, pad)
 		b.add_theme_stylebox_override("normal", base)
 		b.add_theme_stylebox_override("hover", over)
 		b.add_theme_stylebox_override("pressed", over)
 		b.add_theme_stylebox_override("focus", UiKit.empty_box(pad))
 		b.add_theme_color_override("font_color", ink)
 		b.add_theme_color_override("font_focus_color", ink)
-		b.add_theme_color_override("font_hover_color", UiKit.PAPER)
-		b.add_theme_color_override("font_pressed_color", UiKit.PAPER)
+		b.add_theme_color_override("font_hover_color", UiKit.CARD)
+		b.add_theme_color_override("font_pressed_color", UiKit.CARD)
 	_chart.queue_redraw()
 	_show_slip()
 
@@ -117,9 +117,9 @@ func _draw_chart() -> void:
 	for br: String in ResearchData.BRANCHES:
 		var col: Color = ResearchData.BRANCHES[br]["colour"]
 		var y := i * (ROW * 2.0 + LANE_GAP)
-		_chart.draw_rect(Rect2(0, y, COL * 7.0, ROW * 2.0), Color(col, 0.10))
+		_chart.draw_style_box(SoftBox.flat(Color(col, 0.13), 20.0), Rect2(0, y, COL * 7.0, ROW * 2.0))
 		var f := UiKit.font(UiKit.HEAD)
-		_chart.draw_string(f, Vector2(COL * 6.0 + 8.0, y + 24.0), ResearchData.BRANCHES[br]["name"], HORIZONTAL_ALIGNMENT_RIGHT, COL - 20.0, UiKit.px(21), col.darkened(0.25))
+		_chart.draw_string(f, Vector2(COL * 6.0 + 2.0, y + 26.0), ResearchData.BRANCHES[br]["name"], HORIZONTAL_ALIGNMENT_RIGHT, COL - 20.0, UiKit.px(21), col.darkened(0.25))
 		i += 1
 	for id: String in ResearchData.NODES:
 		for n: String in ResearchData.info(id)["needs"]:
@@ -134,8 +134,7 @@ func _draw_chart() -> void:
 			_chart.draw_circle(b, 3.0 if done else 2.2, col, true, -1.0, true)
 	if picked != "":
 		var r := Rect2(spot(picked), CARD)
-		_chart.draw_rect(r.grow(3.5), UiKit.ORANGE_FILL, false, 2.0, true)
-		_chart.draw_rect(r.grow(6.5), UiKit.ORANGE_FILL, false, 1.0, true)
+		_chart.draw_style_box(UiKit.frame_box(UiKit.ORANGE_FILL, 3.0, Vector2.ZERO, 18.0), r.grow(5.0))
 
 
 func pick(id: String) -> void:
@@ -186,7 +185,7 @@ func _show_slip() -> void:
 	var h := UiKit.row(26, [UiKit.grow(left)])
 	_slip.add_child(h)
 	if done:
-		h.add_child(UiKit.stamp("Tamamlandı", UiKit.GREEN, -5.0, 24))
+		h.add_child(UiKit.badge("Tamamlandı", UiKit.GREEN, 21))
 		return
 	var cost := UiKit.column(4)
 	cost.alignment = BoxContainer.ALIGNMENT_CENTER

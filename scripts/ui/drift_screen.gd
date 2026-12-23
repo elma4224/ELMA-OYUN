@@ -55,7 +55,7 @@ func refresh() -> void:
 	UiKit.clear(_side)
 	var z: Dictionary = GameState.ZONES[zone]
 	var here := zone == state.zone
-	_side.add_child(UiKit.row(14, [UiKit.heading(z["name"], 34)] + ([UiKit.stamp("Buradayız", UiKit.GREEN, -4.0, 19)] if here else [])))
+	_side.add_child(UiKit.row(14, [UiKit.heading(z["name"], 34)] + ([UiKit.badge("Buradayız", UiKit.GREEN, 18, "pin")] if here else [])))
 	if _named():
 		_side.add_child(UiKit.row(14, [UiKit.text(String(z["old"][0]).to_lower(), 25, UiKit.PURPLE, UiKit.ZUVA), UiKit.hand("%s, yani %s" % [z["old"][0], z["old"][1]], 22, UiKit.PURPLE)]))
 	_side.add_child(UiKit.para(z["text"], 20))
@@ -91,8 +91,8 @@ func _shell_row(id: String, part: float) -> Control:
 	bar.custom_minimum_size = Vector2(150, 14)
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.draw.connect(func() -> void:
-		bar.draw_rect(Rect2(0, 5, bar.size.x, 5), Color(UiKit.INK, 0.16))
-		bar.draw_rect(Rect2(0, 3, bar.size.x * part, 9), TINT[zone]))
+		UiKit.bar(bar, Rect2(0, 2, bar.size.x, 10), UiKit.SEAM)
+		UiKit.bar(bar, Rect2(0, 2, maxf(10.0, bar.size.x * part), 10), TINT[zone]))
 	line.add_child(UiKit.grow(bar))
 	var share := UiKit.text("%d / 100" % roundi(part * 100.0), 17, UiKit.INK_SOFT)
 	share.custom_minimum_size.x = 68
@@ -181,7 +181,7 @@ func _draw_map() -> void:
 	var bite := PackedVector2Array([c + Vector2(2, 0)])
 	for i in 9:
 		bite.append(c + Vector2.from_angle(lerpf(-0.9, 0.55, i / 8.0)) * h * (0.185 - 0.05 * (i % 2)))
-	m.draw_colored_polygon(bite, UiKit.PAPER)
+	m.draw_colored_polygon(bite, UiKit.FACE)
 	m.draw_arc(c, h * 0.17, 0.62, TAU - 0.97, 60, UiKit.INK, 2.0, true)
 	m.draw_string(UiKit.font(UiKit.HEAD), c + Vector2(-60, h * 0.17 + 19.0), "Zuva", HORIZONTAL_ALIGNMENT_CENTER, 120, 19, UiKit.INK)
 	# the station
@@ -194,7 +194,7 @@ func _draw_map() -> void:
 			var a1 := lerp_angle(way, deg_to_rad(TURN[zone]), i / float(steps))
 			var r := h * (R_IN + R_OUT) / 2.0
 			m.draw_line(c + Vector2.from_angle(a0) * r, c + Vector2.from_angle(a1) * r, UiKit.ORANGE_FILL, 3.0, true)
-	m.draw_circle(s, 11.0, UiKit.PAPER, true, -1.0, true)
+	m.draw_circle(s, 11.0, UiKit.FACE, true, -1.0, true)
 	m.draw_arc(s, 11.0, 0, TAU, 32, UiKit.INK, 2.5, true)
 	m.draw_circle(s, 5.0, UiKit.ORANGE_FILL, true, -1.0, true)
 	if m.has_focus():

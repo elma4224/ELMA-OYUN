@@ -2,7 +2,7 @@ class_name VisitHud
 extends CanvasLayer
 ## The words of a visit: one slip at the bottom edge. What the visitor says
 ## stands there three times: in their own letters, as it sounds, and below the
-## dotted line what the translator makes of it. The player's own remarks are
+## line what the translator makes of it. The player's own remarks are
 ## written by hand. Answers are a short list with number keys.
 
 signal next_wanted
@@ -38,7 +38,7 @@ func _ready() -> void:
 	visor = ColorRect.new()
 	visor.name = "Visor"
 	var m := ShaderMaterial.new()
-	m.shader = load("res://assets/shaders/visor_rim.gdshader")
+	m.shader = Kept.shader("visor_rim")
 	visor.material = m
 	visor.set_anchors_preset(Control.PRESET_FULL_RECT)
 	visor.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -115,14 +115,14 @@ func show_line(who: String, line: Array, level: int) -> void:
 		_sound.add_child(b)
 	_meaning = UiKit.para("", 23, UiKit.INK_SOFT)
 	_meaning.custom_minimum_size = Vector2(560, 32)
-	var words := UiKit.column(5, [_sound, UiKit.dotted(), _meaning, _next_key()])
+	var words := UiKit.column(5, [_sound, UiKit.seam(), _meaning, _next_key()])
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var card := UiKit.column(0, [UiKit.heading(p["name"], 30, colour), UiKit.text(p["trade"], 17, UiKit.INK_SOFT), UiKit.gap(3.0), _script])
 	card.custom_minimum_size.x = 236
 	var parts: Array = []
 	var face := UiKit.pic("who_" + who)
 	if face != null:
-		parts.append(UiKit.image(face, 112))
+		parts.append(UiKit.photo(face, 112, 22.0, 0.075))
 	parts.append_array([card, words])
 	_fresh(UiKit.row(20, parts))
 

@@ -70,7 +70,7 @@ static var _left_mesh: ArrayMesh
 func setup(p_left: bool, glove: Color, sleeve: Color) -> void:
 	left = p_left
 	name = "LeftHand" if left else "RightHand"
-	add_child((load(MODEL) as PackedScene).instantiate())
+	add_child(Kept.scene(MODEL).instantiate())
 	skeleton = find_children("*", "Skeleton3D", true, false)[0]
 	mesh = find_children("*", "MeshInstance3D", true, false)[0]
 	mesh.extra_cull_margin = 0.3

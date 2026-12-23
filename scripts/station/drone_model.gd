@@ -179,7 +179,7 @@ func _build_jet(n: String) -> void:
 		flame.name = f[0]
 		flame.mesh = card
 		var mat := ShaderMaterial.new()
-		mat.shader = load("res://assets/shaders/%s.gdshader" % f[1])
+		mat.shader = Kept.shader(f[1])
 		mat.set_shader_parameter("seed", _flames.size() * 0.85)
 		flame.material_override = mat
 		flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

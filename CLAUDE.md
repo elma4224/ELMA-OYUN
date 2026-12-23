@@ -17,7 +17,7 @@ Bu dosya bu repoda çalışan her Claude Code oturumu için talimattır. Sahibi 
 - Basit, boş ya da yapay zekâ işi gibi durmayacak. Tok, yuvarlak hatlı, oyuncak gibi; her aletin tek ve gerçek bir işi var, her eşyanın bir sebebi var.
 - Krem, lacivert, kiremit turuncusu; saf beyaz, saf siyah, neon yok. Uzaylılar düz mor, zarif, robotumsu değil.
 - Var olan oyun, film, müzik ya da karakter kopyalanmaz. Gerçek dünyadan bayrak ve simge kullanılmaz.
-- Menüler basılı bir parça kataloğu gibidir: krem kâğıt, lacivert mürekkep, büyük yazı (`UiKit`). Başlık üstünde küçük etiket, renk geçişli yazı, buzlu cam, tek kenarı kalın kutu, emoji ya da simge harf, simge+başlık+yazı kart ızgarası yok. Kontrast en az 4,5:1; her düğmenin üstüne gelme, odak, basılı ve kapalı hâli var.
+- Menüler ve ekrandaki kartlar yumuşak karttır (sahibin kararı; kâğıt, yırtık kenar, damga ve eski doku istemiyor): kemik beyazından bir ton açık, temiz bir yüz, dört köşesi yuvarlak, içeri doğru eriyen turuncu kenar, altında yumuşak gölge, lacivert büyük yazı. Hepsi `UiKit` ve `SoftBox`tan gelir: sayfa `sheet_box`, ekrandaki kart `slip_box`, sayfadaki kart `card_box`, durum `badge`, doluluk `gauge`, köşesi yuvarlak resim `photo`, çizilen yuvarlak parça `patch`. El yazısı yalnızca defterde ve anılarda. Başlık üstünde küçük etiket, renk geçişli yazı, buzlu cam, tek kenarı kalın kutu, emoji ya da simge harf yok. Kontrast en az 4,5:1; her düğmenin üstüne gelme, odak, basılı ve kapalı hâli var.
 - Oyundaki bütün yazılar (sahibin kuralı): kısa, sade, günlük Türkçe; oyuncuya "sen" denir, defterde oyuncu kendi ağzından yazar. Abartılı söz (eşsiz, büyüleyici, muhteşem, kadim, gizemli, sonsuz boşluk), "X değil, Y" ve "sadece X değil, aynı zamanda Y" kalıbı, üçlü sıralama, özlü söz gibi biten cümle, "Tebrikler!", "Hazır mısın?" gibi hazır laf, emoji, uzun tire ve bol ünlem yok. Açıklamaların hepsi aynı kalıpla başlamasın. Yabancıların cümleleri de böyle: kısa ve günlük, atasözü gibi değil (`tests/test_texts.gd` bir kısmına bakar).
 
 ## Görsel hat: Blender -> `.glb` -> Godot (kalıcı kural)
@@ -46,7 +46,7 @@ Her 3D varlık ve yüzey malzemesi betikle Blender'da (4.x `bpy`) yapılır, dok
 | Dron, parçaları; kaidesi, el aletleri | `build_drone.py`, `build_stand.py` | `assets/models/drone` |
 | Geminin dıştan görünüşü | `build_hull.py` | `assets/models/ship` |
 | Gökyüzü, Zuva; kuşaktaki kayalar | `tools/space/build_space.py`, `build_belt.py` | `assets/space` |
-| Menü kâğıdı, simgeler | `tools/ui/build_ui_art.py` | `assets/ui` |
+| Menülerin küçük simgeleri (`sign_*`) | `tools/ui/build_ui_art.py` | `assets/ui` |
 | Oyunun simgesi, açılış resmi | `tools/ui/render_pictures.py --only icon_geode` -> `build_icon.py` | `assets/ui/icon.*`, `splash.png` |
 | Katalog resimleri, tamir kitabının resimleri (`fix_*`), dronun parça şeması | `tools/ui/render_pictures.py` -> `print_pictures.py` | `assets/ui/pics` |
 | Anı kartları, son resimleri | `tools/ui/memories.py` -> `print_memories.py` | `assets/ui/memories` |
@@ -61,7 +61,7 @@ Yeni `.glb` ya da doku gelince: `godot --headless --path . --import`, `bash tool
 
 - `scripts/game/` oyunun kuralları ve verisi. `GameState` tek bir oyunun her şeyini ve değiştiren her kuralı tutar (sahne bilmez, testleri hızlıdır). Veri tabloları: `ToolData`, `ResearchData`, `RoomData`, `CharacterData`, `StoryData`, `MemoryData`, `VisitData`, `Economy`; dil `ZuvaTongue`; siparişler `OrderBook`; kayıt `SaveStore` (yuva başına bir JSON, `user://`); ayarlar `GameSettings` (grafik üç düzey; `FrameWatch` yavaş bilgisayarı fark eder, oyun kendisi hafifletir); tuşlar `KeyMap` (oyuncu Ayarlar'da değiştirir: kodda `KEY_E` değil `is_action_pressed("interact")`, ekrana yazarken `KeyMap.name_of` ya da `[E]` + `KeyMap.fill`); müzik `MusicBox`; hepsini birleştiren `GameRoot`.
 - `scripts/station/` atölye ve odalar. `WorkshopRoom` hepsini kurar: `Hangar` (duvarlar), `HangarProps`, `RoomLight`, `GeodeBench` (kırma), `BenchTools` (alet rayı ve eldeki alet), `WorkshopPlayer` (yürüme, tezgâh, iki bakış), `PlayerBody` (oyuncunun karakteri: adım, bakış, kask, el hareketi), `BeltTools` (kemerde asılı aletler), `WristScreen` (bilek ekranı, sırttaki ad), `PlayerHands` + `PlayerHand` (kendi gözünden görünen eller), `DressingStage` (kapakta ve seçim sayfasında duran karakter), `DroneStation` (dronu uçurmak: iniş, uçuş, tarayıcı, kollar, dönüş; `DroneModel` dronun kendisi, `DroneStand` kaidesi, `DroneScreen` bilgisayarı, `BeltField` kayalar ve taşlar, `ShipHull` geminin dışı; göstergeler `scripts/ui/drone_hud.gd`), `DroneWork` (kaidenin başında elle tamir ve parça takma; işlerin adımları `RepairData`, yandaki resimli kitap `scripts/ui/drone_book.gd`), `VisitStage` + `Visitor` + `Airlock` (ziyaretler), `StationRooms` + `StationRoom` + `RoomSets` + `RoomDoor` (odalar), `SpaceView`, `RoomSound`.
-- `scripts/ui/` sayfalar. Her sayfa `UiScreen`'den türer, `make_sheet()` ile kâğıdını açar ve `UiKit` parçalarını kullanır.
+- `scripts/ui/` sayfalar. Her sayfa `UiScreen`'den türer, `make_sheet()` ile kartını açar ve `UiKit` parçalarını kullanır.
 - `tests/` testler; `tests/run_tests.gd` çalıştırıcı; `tests/fixtures/failing/` çalıştırıcının hatayı yakaladığını deneyen kasıtlı kötü test.
 
 Dikkat edilecekler:
@@ -72,6 +72,7 @@ Dikkat edilecekler:
 - Kaideler `StationRooms.stands` ve `room.stand_of(i)` ile bulunur: ilk dron holde, öteki ikisi dron hangarında.
 - Eller aletleri `BenchTools.GRIPS`'teki tutma noktasından kavrar; alet modeli değişirse o satır da değişir. Pozlar `PlayerHand.POSES`, elle yazılmaz: `hand_poses.py` çözer.
 - Yabancıların cümlelerinde yalnızca `ZuvaTongue.WORDS`'teki sözcükler geçer, her sözcük hep aynı anlama gelir (test bakar). Yeni sohbet `VisitData.TALK`'a, bir oda ya da alete bağlı söz `REMARKS`'a eklenir.
+- Oyun sırasında gelip giden her şey (alet, konuk, dron, taş örtüsü) yüklenirken bir kez kurulur, sonra yalnızca gösterilip gizlenir. Kendi malzemesi olan bir düğümü silip yeniden yapmak, malzemenin bir anahtarını (`use_z_clip_scale`, saydamlık, gölge) oyun içinde çevirmek ya da `surface_get_arrays` ile geri okumak ekran kartına programlarını baştan yazdırır; tezgâhtan kalkınca oyunun kapanmasının en güçlü şüphelisi buydu (konteynerde yinelenemedi). Shader ve sahneler `load` ile değil `Kept.shader` / `Kept.scene` ile alınır. Gerçek çizimde `Performance.PIPELINE_COMPILATIONS_*` sayaçları ikinci seferde artmamalı.
 - Taş kalitesi (`quality`) yazıdır, sayı değil. `get_meta(ad, null)` hata basar, önce `has_meta`.
 
 ## Komutlar

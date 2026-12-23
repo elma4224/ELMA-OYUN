@@ -21,7 +21,6 @@ extends Node3D
 
 const SUIT := "res://assets/models/people/suit.glb"
 const HEAD := "res://assets/models/people/head_%s.glb"
-const VISOR := "res://assets/shaders/visor.gdshader"
 
 ## The wrist screen in the suit's mesh: the middle of its glass, across, up, out;
 ## and the room it takes there.
@@ -151,7 +150,7 @@ func setup(look: Dictionary, seed_value := 0) -> void:
 	_noise.seed = _rng.randi()
 	_noise.frequency = 1.0
 	_t = _rng.randf() * 30.0
-	var scene := (load(SUIT) as PackedScene).instantiate() as Node3D
+	var scene := Kept.scene(SUIT).instantiate() as Node3D
 	scene.name = "Suit"
 	add_child(scene)
 	skeleton = scene.find_children("*", "Skeleton3D", true, false)[0]
@@ -191,7 +190,7 @@ func dress(look: Dictionary) -> void:
 	who = look["who"]
 	if _head != null:
 		_head.queue_free()
-	_head = (load(HEAD % who) as PackedScene).instantiate() as Node3D
+	_head = Kept.scene(HEAD % who).instantiate() as Node3D
 	_head.name = "Head"
 	skeleton.add_child(_head)
 	_head_bones = _head.find_children("*", "Skeleton3D", true, false)[0]
@@ -210,7 +209,7 @@ static func _own_materials(mi: MeshInstance3D) -> void:
 			continue
 		if mi.mesh.surface_get_material(i).resource_name == "Glass":
 			var g := ShaderMaterial.new()
-			g.shader = load(VISOR)
+			g.shader = Kept.shader("visor")
 			g.set_shader_parameter("near", NEAR)
 			mi.set_surface_override_material(i, g)
 			continue

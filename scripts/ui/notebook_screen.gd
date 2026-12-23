@@ -112,7 +112,7 @@ func _words_page() -> void:
 		glyph.custom_minimum_size.x = 112
 		line.add_child(glyph)
 		line.add_child(UiKit.grow(UiKit.column(-4, [UiKit.text(w, 19, UiKit.INK if open else Color(UiKit.INK, 0.6), UiKit.STRONG), UiKit.text(ZuvaTongue.WORDS[w][0] if open else "?", 17, UiKit.INK_SOFT)])))
-		grid.add_child(UiKit.grow(UiKit.column(0, [line, UiKit.dotted()])))
+		grid.add_child(UiKit.grow(UiKit.column(0, [line, UiKit.seam()])))
 
 
 # --- memories ---------------------------------------------------------------------------
@@ -212,7 +212,7 @@ func _person_card(id: String) -> Control:
 	var v := UiKit.column(8)
 	var face := UiKit.pic("who_" + id if met else "who_%s_shadow" % id)
 	if face != null:
-		var im := UiKit.image(face, 210)
+		var im := UiKit.photo(face, 210, 24.0, 0.075)
 		im.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(im)
 	if not met:
@@ -230,7 +230,7 @@ func _person_card(id: String) -> Control:
 	return UiKit.grow(UiKit.boxed(UiKit.card_box(Vector2(20, 14)), v))
 
 
-## Five printed marks for how close somebody is.
+## Five marks for how close somebody is.
 static func trust_line(level: int, colour: Color) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(0, 22)
@@ -242,7 +242,7 @@ static func trust_line(level: int, colour: Color) -> Control:
 			c.draw_line(Vector2(8, 11), Vector2(8 + w * level / 4.0, 11), colour, 4.0)
 		for i in 5:
 			var p := Vector2(8 + w * i / 4.0, 11)
-			c.draw_circle(p, 8.0, UiKit.SLIP, true, -1.0, true)
+			c.draw_circle(p, 8.0, UiKit.CARD, true, -1.0, true)
 			if i <= level:
 				c.draw_circle(p, 7.0, colour, true, -1.0, true)
 			else:

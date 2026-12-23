@@ -46,7 +46,7 @@ func show_page(id: String) -> void:
 	here.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Economy.value(a) > Economy.value(b))
 	for s: Dictionary in here:
 		(sc[1] as VBoxContainer).add_child(_row(s))
-		(sc[1] as VBoxContainer).add_child(UiKit.dotted())
+		(sc[1] as VBoxContainer).add_child(UiKit.seam())
 
 
 func _move(caption: String, place: String) -> Button:

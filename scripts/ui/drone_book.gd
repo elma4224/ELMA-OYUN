@@ -39,7 +39,7 @@ func _init() -> void:
 
 func setup(p_work: DroneWork) -> void:
 	work = p_work
-	_slip = UiKit.slip_box(Vector2.ZERO)
+	_slip = UiKit.slip_box(Vector2.ZERO, 12.0)
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -75,7 +75,7 @@ func width() -> float:
 	return EDGE + _wide() + 10.0
 
 
-## Whether the pointer is over paper and not over the drone.
+## Whether the pointer is over the book and not over the drone.
 func covers(p: Vector2) -> bool:
 	for c: Control in [sheet, tray, leave_slip]:
 		if c.is_visible_in_tree() and c.get_global_rect().has_point(p):
@@ -86,9 +86,9 @@ func covers(p: Vector2) -> bool:
 # --- building --------------------------------------------------------------------------------
 
 func _build_sheet() -> void:
-	var row := UiKit.row(4)
+	var row := UiKit.row(7)
 	row.name = "Tabs"
-	row.position = Vector2(EDGE + 16, EDGE)
+	row.position = Vector2(EDGE + 8, EDGE)
 	var group := ButtonGroup.new()
 	for t: Array in [["repair", "Tamir"], ["parts", "Parçalar"], ["computer", "Bilgisayar"]]:
 		var b := UiKit.button(t[1], Callable())
@@ -108,7 +108,7 @@ func _build_sheet() -> void:
 	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
 	sheet.anchor_bottom = 1.0
 	sheet.offset_left = EDGE
-	sheet.offset_top = EDGE + TAB_H - 6.0
+	sheet.offset_top = EDGE + TAB_H + 8.0
 	sheet.offset_right = EDGE + _wide()
 	sheet.offset_bottom = -EDGE
 	root.add_child(sheet)
@@ -142,7 +142,7 @@ func _build_tray() -> void:
 		b.add_child(c)
 		row.add_child(b)
 		_cards[id] = b
-	tray = UiKit.boxed(UiKit.slip_box(Vector2(10, 7)), row)
+	tray = UiKit.boxed(UiKit.slip_box(Vector2(11, 9), 22.0), row)
 	tray.name = "Tray"
 	tray.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(tray)
@@ -161,8 +161,8 @@ func _build_glass() -> void:
 
 
 func _build_said() -> void:
-	_said_label = UiKit.text("", 22, UiKit.INK, UiKit.HAND)
-	_said = UiKit.boxed(UiKit.slip_box(Vector2(18, 7)), _said_label)
+	_said_label = UiKit.text("", 20, UiKit.INK, UiKit.STRONG)
+	_said = UiKit.boxed(UiKit.slip_box(Vector2(22, 9), 20.0), _said_label)
 	_said.name = "Said"
 	_said.visible = false
 	root.add_child(_said)
@@ -210,7 +210,7 @@ func _signs() -> void:
 	var line := "%s çalışıyor. Bozulursa belirtisini burada ara." % DroneData.NAMES[work.index]
 	if fault != "":
 		line = "%s: %s" % [DroneData.NAMES[work.index], (DroneData.FAULTS[fault]["sign"] as String)]
-	_body.add_child(UiKit.boxed(UiKit.slip_box(Vector2(14, 9)), UiKit.para(line, 22, UiKit.INK if fault == "" else UiKit.ORANGE, UiKit.HAND)))
+	_body.add_child(UiKit.boxed(UiKit.card_box(Vector2(15, 11)), UiKit.para(line, 19, UiKit.INK if fault == "" else UiKit.ORANGE, UiKit.STRONG)))
 	for id: String in DroneData.FAULTS:
 		var f: Dictionary = DroneData.FAULTS[id]
 		var words := UiKit.column(0, [UiKit.text(f["part"], 20, UiKit.INK, UiKit.STRONG), UiKit.para(f["sign"], 17, UiKit.INK_SOFT)])
@@ -231,7 +231,7 @@ func _row_button(pic: String, side: float, words: Control, on_press: Callable, n
 	b.button_down.connect(func() -> void: UiSounds.play("press"))
 	var place := CenterContainer.new()
 	place.custom_minimum_size = Vector2(side * 1.25, side) * UiKit.text_scale
-	place.add_child(UiKit.image(UiKit.pic(pic), side * UiKit.text_scale))
+	place.add_child(UiKit.photo(UiKit.pic(pic), side * UiKit.text_scale, 12.0))
 	var r := UiKit.row(12, [place, UiKit.grow(words)])
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -286,7 +286,7 @@ func _computer() -> void:
 	var rows := [["Tarayıcı", "%d metre" % int(n["scan"]) if float(n["scan"]) > 0.0 else "çalışmıyor"], ["Taşlar parlak kalır", "%s saniye" % str(snappedf(n["shown"], 0.1)).replace(".", ",")],
 		["Sepet", "%d taş" % int(n["cage"])], ["Dolu pil", UiKit.time_text(n["battery"])], ["Hız", "%s m/sn" % str(snappedf(n["speed"], 0.1)).replace(".", ",")]]
 	for r: Array in rows:
-		_body.add_child(UiKit.row(6, [UiKit.text(r[0], 19), UiKit.grow(UiKit.dotted()), UiKit.text(r[1], 19, UiKit.INK, UiKit.STRONG)]))
+		_body.add_child(UiKit.row(6, [UiKit.text(r[0], 19), UiKit.gap(), UiKit.text(r[1], 19, UiKit.INK, UiKit.STRONG)]))
 	_body.add_child(UiKit.gap(4.0))
 	_body.add_child(UiKit.rule())
 	_body.add_child(UiKit.text("Otopilot", 24, UiKit.INK, UiKit.HEAD))
@@ -328,10 +328,10 @@ func show_job() -> void:
 		place.custom_minimum_size.y = (172.0 if short else 104.0) * UiKit.text_scale
 		var size := pic.get_size()
 		var side := place.custom_minimum_size.y - 10.0
-		place.add_child(UiKit.image(pic, side * maxf(size.x, size.y) / size.y if size.x < size.y * 1.7 else 290.0))
-		_body.add_child(UiKit.boxed(UiKit.frame_box(Color(UiKit.INK, 0.55), "frame", Vector2(6, 5)), place))
+		place.add_child(UiKit.photo(pic, side * maxf(size.x, size.y) / size.y if size.x < size.y * 1.7 else 290.0, 14.0))
+		_body.add_child(UiKit.boxed(UiKit.card_box(Vector2(6, 5)), place))
 	if work.healthy:
-		_body.add_child(UiKit.boxed(UiKit.slip_box(Vector2(14, 9)), UiKit.para("Burası sağlam. Başka sayfaya bak.", 22, UiKit.INK, UiKit.HAND)))
+		_body.add_child(UiKit.boxed(UiKit.card_box(Vector2(15, 11)), UiKit.para("Burası sağlam. Başka sayfaya bak.", 19, UiKit.INK, UiKit.STRONG)))
 	var s: Array = UiKit.scroller(9 if short else 6)
 	_body.add_child(UiKit.fill(s[0]))
 	for i in work.steps.size():
@@ -380,7 +380,7 @@ func _draw_number(c: Control, i: int) -> void:
 	var size := UiKit.px(20)
 	var s := str(i + 1)
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	c.draw_string(f, mid + Vector2(-w / 2.0, size * 0.35), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, UiKit.SLIP if is_on else UiKit.INK)
+	c.draw_string(f, mid + Vector2(-w / 2.0, size * 0.35), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, UiKit.CARD if is_on else UiKit.INK)
 
 
 func show_done() -> void:
@@ -396,7 +396,7 @@ func show_done() -> void:
 		words = "%s takıldı." % DroneData.info(work.job)["name"]
 	elif d["fault"] != "":
 		words = "%s hâlâ arızalı." % DroneData.NAMES[work.index]
-	var c := UiKit.row(14, [UiKit.stamp("TAMAM", UiKit.GREEN, -7.0, 27.0), UiKit.grow(UiKit.para(words, 19, UiKit.INK, UiKit.STRONG))])
+	var c := UiKit.row(14, [UiKit.badge("Tamam", UiKit.GREEN, 21.0), UiKit.grow(UiKit.para(words, 19, UiKit.INK, UiKit.STRONG))])
 	_body.add_child(c)
 	var more := work.state.parts_for(work.index).size() > 0
 	var b := UiKit.button("Sıradaki parça" if more else "Bitti", open_page.bind("parts") if more else work.leave)
@@ -410,7 +410,7 @@ func show_tool() -> void:
 		(_cards[id] as Button).set_pressed_no_signal(id == work.tool)
 
 
-## A line under the picture, in handwriting.
+## A line under the picture.
 func say(s: String) -> void:
 	_said_label.text = s
 	_said_left = SAY_TIME
@@ -475,11 +475,11 @@ func _draw_marks() -> void:
 		first = false
 
 
-## A ring drawn with a pen: ink round it, orange in it, open at one place.
+## A ring: ink round it, orange in it, open at one place.
 func _draw_ring(p: Vector2, r: float, on: bool, alpha: float) -> void:
 	var from := -0.6 + _clock * (0.0 if on else 0.35)
 	marks.draw_arc(p, r, from, from + TAU * 0.94, 48, Color(UiKit.INK, 0.8 * alpha), 6.0 if on else 5.0, true)
-	marks.draw_arc(p, r, from, from + TAU * 0.94, 48, Color(UiKit.SLIP if on else UiKit.ORANGE_FILL, alpha), 3.4 if on else 2.6, true)
+	marks.draw_arc(p, r, from, from + TAU * 0.94, 48, Color(UiKit.CARD if on else UiKit.ORANGE_FILL, alpha), 3.4 if on else 2.6, true)
 
 
 func _tag(at: Vector2, words: String) -> void:

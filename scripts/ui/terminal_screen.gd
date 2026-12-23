@@ -90,7 +90,7 @@ func _sell_page() -> void:
 	var col: VBoxContainer = sc[1]
 	for e: Array in list:
 		col.add_child(_sell_row(e[0], e[1]))
-		col.add_child(UiKit.dotted())
+		col.add_child(UiKit.seam())
 	var side := UiKit.boxed(UiKit.card_box(Vector2(20, 16)))
 	side.custom_minimum_size.x = 306
 	h.add_child(side)
@@ -203,7 +203,7 @@ func _show_slip() -> void:
 		var line := UiKit.row(6, [UiKit.text("%d" % n, 18, UiKit.INK, UiKit.STRONG), UiKit.grow(UiKit.text(Minerals.info(StringName(String(k).get_slice("|", 0)))["tr"], 18)), UiKit.text(str(state.quote(part)), 18)])
 		(sc[1] as VBoxContainer).add_child(line)
 	if ids.is_empty():
-		(sc[1] as VBoxContainer).add_child(UiKit.hand("Soldan taş ekle. Shift ile beşer beşer.", 20))
+		(sc[1] as VBoxContainer).add_child(UiKit.para("Soldan taş ekle. Shift ile beşer beşer.", 18, UiKit.INK_SOFT))
 	if not _spoken.is_empty() and ids.all(func(i: int) -> bool: return not _spoken.has(i)):
 		(sc[1] as VBoxContainer).add_child(UiKit.para("%d taş sipariş ya da araştırma için ayrıldı. “Hepsi” onları eklemez." % _spoken.size(), 16, UiKit.INK_SOFT))
 	var row2 := UiKit.row(4, [UiKit.button("Hepsi", _add_all, "quiet"), UiKit.gap(), UiKit.button("Boşalt", _clear_basket, "quiet")])
@@ -264,10 +264,10 @@ func _order_card(o: Dictionary) -> Control:
 	var face := UiKit.pic("who_" + String(o["who"]))
 	var head := UiKit.row(12)
 	if face != null:
-		head.add_child(UiKit.image(face, 62))
+		head.add_child(UiKit.photo(face, 62, 16.0, 0.075))
 	head.add_child(UiKit.grow(UiKit.column(-3, [UiKit.heading(who["name"], 27, colour), UiKit.text(String(who["name"]).to_lower(), 20, UiKit.INK_SOFT, UiKit.ZUVA)])))
 	v.add_child(head)
-	v.add_child(UiKit.hand("“%s”" % o["note"], 20))
+	v.add_child(UiKit.para("“%s”" % o["note"], 19, UiKit.INK_SOFT))
 	v.add_child(UiKit.rule())
 	var ready := true
 	for w in o["wants"]:
@@ -284,7 +284,7 @@ func _order_card(o: Dictionary) -> Control:
 			got.add_child(UiKit.mark("check", 18, UiKit.GREEN))
 		v.add_child(UiKit.row(8, [UiKit.picture("min_" + String(w["mineral"]), 44), UiKit.grow(words), got]))
 	v.add_child(UiKit.gap())
-	v.add_child(UiKit.dotted())
+	v.add_child(UiKit.seam())
 	v.add_child(UiKit.row(6, [UiKit.grow(UiKit.text("Öder", 19)), UiKit.money(int(o["pay"]), 24)]))
 	var left: float = float(o["bonus_until"]) - state.play_time
 	if left > 0.0:
@@ -368,7 +368,7 @@ func _tool_card(id: String) -> Control:
 	var d := ToolData.info(id)
 	var v := _card_top("tool_" + id, d["name"], d["job"], state.has_tool(id) or state.sells_tool(id))
 	if state.has_tool(id):
-		v.add_child(UiKit.row(6, [UiKit.gap(), UiKit.stamp("Sende var", UiKit.GREEN, -4.0, 18)]))
+		v.add_child(UiKit.row(6, [UiKit.gap(), UiKit.badge("Sende var", UiKit.GREEN, 17)]))
 	elif state.sells_tool(id):
 		var b := UiKit.button("Satın al", func() -> void: _buy(id))
 		b.disabled = state.money < int(d["price"])
@@ -424,7 +424,7 @@ func _part_card(id: String) -> Control:
 	elif not open:
 		v.add_child(_needs_card(ResearchData.info(d["card"])["name"]))
 	elif waits == 0:
-		v.add_child(UiKit.row(6, [UiKit.gap(), UiKit.stamp("Takılı", UiKit.GREEN, -4.0, 18)]))
+		v.add_child(UiKit.row(6, [UiKit.gap(), UiKit.badge("Takılı", UiKit.GREEN, 17)]))
 	return _card(v)
 
 

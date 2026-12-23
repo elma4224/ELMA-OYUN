@@ -1,6 +1,6 @@
 class_name PlanScreen
 extends UiScreen
-## The station plan: a printed ground plan of the Eklips with room to grow.
+## The station plan: the ground plan of the Eklips with room to grow.
 ## Pick a room card, then a free place on the plan; the button docks it.
 
 signal picked_place(room: String, cell: Vector2i)
@@ -63,6 +63,8 @@ func _room_card(id: String) -> Control:
 	b.toggle_mode = true
 	b.set_pressed_no_signal(room == id)
 	b.disabled = built or not open
+	if built:
+		b.add_theme_stylebox_override("disabled", UiKit.card_box(Vector2(14, 12)))
 	b.custom_minimum_size = Vector2(166, 190)
 	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var v := UiKit.column(4)
@@ -75,24 +77,17 @@ func _room_card(id: String) -> Control:
 	var dim := UiKit.INK if open or built else Color(UiKit.INK, 0.62)
 	var name_l := UiKit.heading(d["name"], 23, dim)
 	v.add_child(name_l)
-	var bar := ColorRect.new()
-	bar.color = Color(d["colour"] as Color, 1.0 if open or built else 0.45)
-	bar.custom_minimum_size = Vector2(0, 5)
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(bar)
+	v.add_child(UiKit.rule(Color(d["colour"] as Color, 1.0 if open or built else 0.45), 5.0))
 	var p := UiKit.para(d["text"], 15.5, dim if open or built else Color(UiKit.INK, 0.72))
 	p.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(p)
 	if built:
-		v.add_child(UiKit.stamp("Kuruldu", UiKit.GREEN, -4.0, 19))
+		v.add_child(UiKit.badge("Kuruldu", UiKit.GREEN, 17))
 	elif open:
 		v.add_child(UiKit.money(int(d["price"]), 22, UiKit.INK if state.money >= int(d["price"]) else UiKit.ORANGE))
 	else:
 		v.add_child(UiKit.row(5, [UiKit.mark("lock", 17, UiKit.INK_SOFT), UiKit.text(_needs(id), 15, UiKit.INK_SOFT)]))
 	b.add_child(v)
-	if room == id:
-		b.draw.connect(func() -> void:
-			b.draw_rect(Rect2(Vector2.ZERO, b.size).grow(2.0), UiKit.ORANGE_FILL, false, 2.5, true))
 	return UiKit.grow(b)
 
 
@@ -128,7 +123,7 @@ func _show_bar() -> void:
 		var tip := "Aşağıdan bir oda seç, sonra planda yerini göster."
 		if state.buildable_rooms().is_empty():
 			tip = "Şu an kurulabilecek oda yok. Yeni odalar araştırmayla açılır."
-		var l := UiKit.hand(tip, 22)
+		var l := UiKit.para(tip, 19, UiKit.INK_SOFT)
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_bar.add_child(l)
@@ -186,18 +181,12 @@ func _on_plan_input(ev: InputEvent) -> void:
 
 func _draw_plan() -> void:
 	var p := _plan
-	var faint := Color(UiKit.INK, 0.13)
-	# squared paper
-	var step := CELL.y / 8.0
-	var x := 0.0
-	while x <= p.size.x:
-		p.draw_line(Vector2(x, 0), Vector2(x, p.size.y), faint, 1.0)
-		x += step
-	var y := 0.0
-	while y <= p.size.y:
-		p.draw_line(Vector2(0, y), Vector2(p.size.x, y), faint, 1.0)
-		y += step
-	p.draw_rect(Rect2(Vector2.ZERO, p.size), Color(UiKit.INK, 0.55), false, 1.5)
+	# the ground, one dot to a metre and a half
+	p.draw_style_box(SoftBox.flat(UiKit.SHADE.lerp(UiKit.FACE, 0.35), 20.0), Rect2(Vector2.ZERO, p.size))
+	var step := CELL.y / 4.0
+	for i in range(1, ceili(p.size.x / step)):
+		for j in range(1, ceili(p.size.y / step)):
+			p.draw_circle(Vector2(i, j) * step, 1.3, Color(UiKit.INK, 0.14), true, -1.0, true)
 	# free places
 	for cx in range(RoomData.COLS.x, RoomData.COLS.y + 1):
 		for cy in range(RoomData.ROWS.x, RoomData.ROWS.y + 1):
@@ -207,32 +196,25 @@ func _draw_plan() -> void:
 			var r := cell_rect(c)
 			if room != "":
 				var here := c == cell
-				p.draw_rect(r, Color(UiKit.ORANGE_FILL, 0.30 if here else (0.20 if c == _hover else 0.09)))
-				_dashed_rect(r, UiKit.ORANGE_FILL, 2.5 if here else 1.5)
+				p.draw_style_box(SoftBox.flat(Color(UiKit.ORANGE_FILL, 0.34 if here else (0.22 if c == _hover else 0.10)), 14.0, Vector2.ZERO, UiKit.ORANGE_FILL, 3.0 if here else 1.5), r)
 				if here or c == _hover:
 					_room_label(r, RoomData.info(room)["name"], UiKit.INK)
 			else:
-				_dashed_rect(r, Color(UiKit.INK, 0.35), 1.2)
+				p.draw_style_box(UiKit.frame_box(Color(UiKit.INK, 0.20), 1.5, Vector2.ZERO, 14.0), r)
 	# the hangar and the rooms
 	_draw_hangar()
 	for c: Vector2i in state.rooms:
 		_draw_room(c, state.rooms[c])
 	# north arrow and scale
 	var f := UiKit.font(UiKit.BODY)
-	p.draw_string(f, Vector2(10, 17), "Pencere tarafı", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiKit.INK_SOFT)
-	p.draw_string(f, Vector2(10, p.size.y - 7), "Kapı tarafı", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiKit.INK_SOFT)
+	p.draw_string(f, Vector2(16, 20), "Pencere tarafı", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiKit.INK_SOFT)
+	p.draw_string(f, Vector2(16, p.size.y - 11), "Kapı tarafı", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiKit.INK_SOFT)
 	var m := CELL.x / 7.92
-	var a := Vector2(p.size.x - 20.0 - 5.0 * m, p.size.y - 11.0)
+	var a := Vector2(p.size.x - 24.0 - 5.0 * m, p.size.y - 15.0)
 	p.draw_line(a, a + Vector2(5.0 * m, 0), UiKit.INK_SOFT, 1.5)
 	for i in 6:
 		p.draw_line(a + Vector2(i * m, 0), a + Vector2(i * m, -6 if i % 5 == 0 else -3.5), UiKit.INK_SOFT, 1.5)
 	p.draw_string(f, a + Vector2(-34, 4), "5 m", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiKit.INK_SOFT)
-
-
-func _dashed_rect(r: Rect2, col: Color, w: float) -> void:
-	var q := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
-	for i in 4:
-		_plan.draw_dashed_line(q[i], q[(i + 1) % 4], col, w, 7.0)
 
 
 func _room_label(r: Rect2, s: String, col: Color) -> void:
@@ -246,8 +228,7 @@ func _wall(a: Vector2, b: Vector2) -> void:
 func _draw_hangar() -> void:
 	var p := _plan
 	var r := cell_rect(Vector2i(0, 0)).merge(cell_rect(Vector2i(1, 1)))
-	p.draw_rect(r, UiKit.SLIP)
-	p.draw_rect(r, UiKit.INK, false, 4.0)
+	p.draw_style_box(SoftBox.card(UiKit.CARD, 16.0, Vector2.ZERO, UiKit.INK, 3.5), r)
 	# windows, door, bench, kiosk, console
 	var m := r.size.x / Hangar.HALL_W
 	var o := Vector2(r.get_center().x, r.position.y - Hangar.WIN_Z * m * (r.size.y / (Hangar.HALL_D * m)))
@@ -256,10 +237,9 @@ func _draw_hangar() -> void:
 		p.draw_line(Vector2(o.x + w.x * m, r.position.y), Vector2(o.x + w.y * m, r.position.y), Color("7fb0b6"), 5.0)
 	p.draw_line(Vector2(o.x + Hangar.DOOR_SPAN.x * m, r.end.y), Vector2(o.x + Hangar.DOOR_SPAN.y * m, r.end.y), UiKit.ORANGE_FILL, 5.0)
 	var bench := Rect2(o + Vector2(-0.8 * m, -0.4 * sy), Vector2(1.6 * m, 0.8 * sy))
-	p.draw_rect(bench, UiKit.ORANGE_FILL)
-	p.draw_rect(bench, UiKit.INK, false, 1.5)
-	p.draw_rect(Rect2(r.position.x + 3, o.y - 2.0 * sy, 0.7 * m, 1.9 * sy), Color(UiKit.INK, 0.35))
-	p.draw_rect(Rect2(r.end.x - 3 - 0.7 * m, o.y - 2.0 * sy, 0.7 * m, 1.4 * sy), Color(UiKit.INK, 0.35))
+	p.draw_style_box(SoftBox.card(UiKit.ORANGE_FILL, 4.0, Vector2.ZERO, UiKit.INK, 1.5), bench)
+	p.draw_style_box(SoftBox.flat(Color(UiKit.INK, 0.35), 3.0), Rect2(r.position.x + 6, o.y - 2.0 * sy, 0.6 * m, 1.9 * sy))
+	p.draw_style_box(SoftBox.flat(Color(UiKit.INK, 0.35), 3.0), Rect2(r.end.x - 6 - 0.6 * m, o.y - 2.0 * sy, 0.6 * m, 1.4 * sy))
 	p.draw_string(UiKit.font(UiKit.HEAD), Vector2(r.position.x, o.y + 2.6 * sy), "Atölye", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 24, UiKit.INK)
 
 
@@ -278,6 +258,5 @@ func _draw_room(c: Vector2i, id: String) -> void:
 			mid.y += RoomSets.DOOR_AT * (1.0 if c.y == 0 else -1.0) * CELL.y / 5.76
 		var half := Vector2(absf(dir.x) * (CELL.x - ROOM.x) / 2.0 + absf(dir.y) * 9.0, absf(dir.y) * (CELL.y - ROOM.y) / 2.0 + absf(dir.x) * 9.0)
 		p.draw_rect(Rect2(mid - half, half * 2.0), UiKit.INK)
-	p.draw_rect(r, col.lerp(UiKit.PAPER, 0.55))
-	p.draw_rect(r, UiKit.INK, false, 3.5)
+	p.draw_style_box(SoftBox.card(col.lerp(UiKit.FACE, 0.55), 14.0, Vector2.ZERO, UiKit.INK, 3.0), r)
 	_room_label(r, d["name"], UiKit.INK)

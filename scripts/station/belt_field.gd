@@ -50,7 +50,7 @@ func build(zone: String, infos: Array, seed_value := 0) -> void:
 	var look: Dictionary = LOOK.get(zone, LOOK["akinti"])
 	for k in KINDS:
 		var m := ShaderMaterial.new()
-		m.shader = load("res://assets/shaders/belt_rock.gdshader")
+		m.shader = Kept.shader("belt_rock")
 		m.set_shader_parameter("skin", load(DIR + "belt_skin%d.webp" % k))
 		m.set_shader_parameter("bumps", load(DIR + "belt_bumps%d.jpg" % k))
 		m.set_shader_parameter("grain", load(DIR + "belt_grain.png"))
@@ -414,7 +414,7 @@ func add_stone(info: Dictionary, at: Vector3, r := 0.11) -> Dictionary:
 	add_child(node, true)
 	node.position = at
 	var glow := ShaderMaterial.new()
-	glow.shader = load("res://assets/shaders/scan_glow.gdshader")
+	glow.shader = Kept.shader("scan_glow")
 	var memory: bool = info["memory"] != ""
 	glow.set_shader_parameter("colour", Color("b79bf0") if memory else Color("ffb766"))
 	for m in node.find_children("*", "MeshInstance3D", true, false):

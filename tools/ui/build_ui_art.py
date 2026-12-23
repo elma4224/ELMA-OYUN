@@ -1,159 +1,31 @@
 #!/usr/bin/env python3
-"""Paper, ink and small signs of the menus (assets/ui).
-
-The menus look like a printed parts catalogue: cream stock, navy ink, brick
-orange as the second plate. Everything here is drawn by this script; no
-outside images.
+"""The small signs of the menus (assets/ui/sign_*.png): clean shapes with round
+ends, white with alpha, so the game can tint them. The cards themselves are
+drawn by the engine (scripts/ui/soft_box.gd).
 
   python3 tools/ui/build_ui_art.py [--only name,name]
-
-Nine-slice pictures are drawn at twice the size they are shown at (InkBox in
-scripts/ui/ink_box.gd draws them at half scale). Ink pictures are white with
-alpha: the game tints them.
 """
 import argparse
 import os
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
-from scipy import ndimage as ndi
+from PIL import Image, ImageDraw
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 OUT = os.path.join(ROOT, "assets", "ui")
-PAPER = np.array([0xED, 0xE4, 0xD3]) / 255.0
-SLIP = np.array([0xF1, 0xE9, 0xDA]) / 255.0
-SHADOW = np.array([0x16, 0x1D, 0x2A]) / 255.0
+GRID = 96         # the shapes are written on a 96 x 96 field
+S = 128           # and saved at this size (shown at 48 or smaller)
 
 
-def noise(shape, sigma, seed, wrap=True):
-    """Smooth noise, mean 0, standard deviation 1."""
-    n = np.random.default_rng(seed).standard_normal(shape)
-    n = ndi.gaussian_filter(n, sigma, mode="wrap" if wrap else "reflect")
-    return (n - n.mean()) / n.std()
-
-
-def fibres(shape, count, seed, length=26):
-    """Short curved paper fibres, 0 .. 1."""
-    rng = np.random.default_rng(seed)
-    im = Image.new("L", (shape[1] * 2, shape[0] * 2), 0)
-    d = ImageDraw.Draw(im)
-    for _ in range(count):
-        x, y = rng.uniform(0, shape[1] * 2), rng.uniform(0, shape[0] * 2)
-        a = rng.uniform(0, np.pi * 2)
-        pts = [(x, y)]
-        for _k in range(6):
-            a += rng.normal(0, 0.35)
-            x += np.cos(a) * length / 3
-            y += np.sin(a) * length / 3
-            pts.append((x, y))
-        d.line(pts, fill=int(rng.uniform(60, 200)), width=1)
-    return np.asarray(im.resize((shape[1], shape[0]), Image.LANCZOS)) / 255.0
-
-
-def save(name, rgba):
-    os.makedirs(OUT, exist_ok=True)
-    a = (np.clip(rgba, 0, 1) * 255 + 0.5).astype(np.uint8)
-    Image.fromarray(a, "RGBA" if a.shape[2] == 4 else "RGB").save(os.path.join(OUT, name + ".png"), optimize=True)
-    print("ui", name, a.shape[1], "x", a.shape[0])
-
-
-def rounded(shape, x0, y0, x1, y1, r, wob=0.0, seed=1, soft=0.7):
-    """Alpha of a rounded rectangle whose edge wavers by `wob` pixels."""
-    yy, xx = np.mgrid[0:shape[0], 0:shape[1]].astype(float)
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    qx = np.abs(xx - cx) - (x1 - x0) / 2 + r
-    qy = np.abs(yy - cy) - (y1 - y0) / 2 + r
-    d = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r
-    if wob:
-        d = d + noise(shape, 5.0, seed) * wob * 0.6 + noise(shape, 1.6, seed + 1) * wob * 0.4
-    return np.clip(0.5 - d / (2 * soft), 0, 1), d
-
-
-def paper(name, size, pad, off, blur, alpha, base, r=9, wob=0.9, seed=3, age=0.035):
-    h, w = size
-    a, d = rounded((h, w), pad, pad, w - pad, h - pad, r, wob, seed)
-    body = np.ones((h, w, 3)) * base
-    tone = noise((h, w), 38, seed + 5) * 0.006 + noise((h, w), 0.8, seed + 6) * 0.006
-    f = fibres((h, w), int(h * w / 900), seed + 7)
-    edge = np.clip(1 + d / 46.0, 0, 1) ** 2            # 1 at the rim, 0 well inside
-    body = body * (1 + tone[..., None]) - f[..., None] * 0.02
-    body = body * (1 - edge[..., None] * np.array([age, age * 1.25, age * 1.9]))
-    # a light rim on top and left, where the sheet catches the lamp
-    sh = ndi.gaussian_filter(np.roll(a, off, axis=0), blur) * alpha
-    out_a = a + sh * (1 - a)
-    rgb = (body * a[..., None] + SHADOW * (sh * (1 - a))[..., None]) / np.maximum(out_a, 1e-5)[..., None]
-    save(name, np.dstack([rgb, out_a]))
-
-
-def ink_edge(shape, seed, rough):
-    return noise(shape, 2.2, seed) * rough * 0.6 + noise(shape, 0.9, seed + 1) * rough * 0.4
-
-
-def voids(shape, seed, amount=1.0):
-    """Tiny holes where the ink did not take."""
-    n = noise(shape, 0.9, seed)
-    m = noise(shape, 14, seed + 1)
-    return 1 - np.clip((n - 2.35 + m * 0.35) * 2.0, 0, 1) * 0.55 * amount
-
-
-def ink_block(name, size, pad, r, rough=0.8, seed=11):
-    h, w = size
-    _a, d = rounded((h, w), pad, pad, w - pad, h - pad, r)
-    a = np.clip(0.5 - (d + ink_edge((h, w), seed, rough)) / 1.5, 0, 1) * voids((h, w), seed + 4)
-    save(name, np.dstack([np.ones((h, w, 3)), a]))
-
-
-def ink_frame(name, size, pad, r, line, rough=0.55, seed=21, dash=0):
-    h, w = size
-    _a, d = rounded((h, w), pad, pad, w - pad, h - pad, r)
-    band = np.abs(d + line / 2) - line / 2 + ink_edge((h, w), seed, rough) * 0.8
-    a = np.clip(0.5 - band / 1.4, 0, 1) * voids((h, w), seed + 4)
-    if dash:
-        yy, xx = np.mgrid[0:h, 0:w]
-        on = np.where(np.abs(xx - w / 2) * h > np.abs(yy - h / 2) * w, yy, xx) % dash < dash * 0.58
-        a = a * ndi.gaussian_filter(on.astype(float), 0.6)
-    save(name, np.dstack([np.ones((h, w, 3)), a]))
-
-
-def tab(name, size=(110, 220), pad=8, r=16, seed=41):
-    """An index tab: round at the top, open at the bottom."""
-    h, w = size
-    a, d = rounded((h, w), pad, pad, w - pad, h + 60, r, 0.8, seed)
-    body = np.ones((h, w, 3)) * PAPER * (1 + noise((h, w), 0.8, seed + 2)[..., None] * 0.006)
-    save(name, np.dstack([body, a]))
-
-
-def grain(name="grain", n=512):
-    """Paper grain laid over print by multiplying: ink and stock both get it."""
-    g = noise((n, n), 0.7, 61) * 0.011 + noise((n, n), 2.4, 62) * 0.007 + noise((n, n), 30, 63) * 0.006
-    f = fibres((n, n), 420, 64)
-    v = np.clip(0.975 + g - f * 0.03, 0.86, 1.0)
-    save(name, np.dstack([v, v * 0.998, v * 0.992]))
-
-
-def rub(name="rub", n=512):
-    """Where a rubber stamp or a dry roller left gaps: alpha multiplier."""
-    v = 1 - np.clip(noise((n, n), 1.3, 71) * 0.42 + noise((n, n), 9, 72) * 0.36 - 0.42, 0, 0.92)
-    save(name, np.dstack([v, v, v]))
-
-
-# --- signs: drawn eight times larger, then given an ink edge ------------------------------
-
-S = 96          # shown at 48 or smaller
-
-
-def sign(name, draw, seed, rough=0.55):
-    k = 6
-    im = Image.new("L", (S * k, S * k), 0)
+def sign(name, draw):
+    k = 8
+    im = Image.new("L", (GRID * k, GRID * k), 0)
     d = ImageDraw.Draw(im)
     draw(d, lambda *p: [(x * k, y * k) for x, y in p], k)
-    a = np.asarray(im.resize((S * 2, S * 2), Image.LANCZOS)) / 255.0
-    f = ndi.distance_transform_edt(a > 0.5) - ndi.distance_transform_edt(a <= 0.5)
-    f = ndi.gaussian_filter(f, 1.0) + ink_edge(f.shape, seed, rough)
-    a = np.clip(0.5 + f / 1.7, 0, 1) * voids(f.shape, seed + 3, 0.8)
-    im = Image.fromarray((a * 255).astype(np.uint8)).resize((S, S), Image.LANCZOS)
-    a = np.asarray(im) / 255.0
-    save("sign_" + name, np.dstack([np.ones((S, S, 3)), a]))
+    a = np.asarray(im.resize((S, S), Image.LANCZOS))
+    rgba = np.dstack([np.full((S, S, 3), 255, np.uint8), a])
+    Image.fromarray(rgba, "RGBA").save(os.path.join(OUT, "sign_" + name + ".png"), optimize=True)
+    print("ui sign_" + name)
 
 
 def poly(d, P, pts, fill=255):
@@ -168,6 +40,7 @@ def stroke(d, P, k, pts, w, fill=255, close=False):
 
 
 def signs():
+    """Name -> how it is drawn."""
     out = {}
 
     def shard(d, P, k):
@@ -311,28 +184,13 @@ def signs():
         stroke(d, P, k, [(27, 38), (69, 38)], 5)
         stroke(d, P, k, [(48, 12), (48, 38)], 5)
     out["mouse"] = mouse
-    for i, (n, f) in enumerate(out.items()):
-        sign(n, f, 100 + i * 7)
+    return out
 
-
-JOBS = {
-    "sheet": lambda: paper("sheet", (520, 520), 56, 16, 17, 0.42, PAPER, seed=3),
-    "slip": lambda: paper("slip", (220, 300), 22, 6, 6, 0.36, SLIP, r=6, wob=0.8, seed=13, age=0.02),
-    "card": lambda: paper("card", (200, 200), 8, 2, 2.2, 0.22, SLIP * 1.006, r=7, wob=0.7, seed=23, age=0.012),
-    "tab": lambda: tab("tab"),
-    "block": lambda: ink_block("block", (120, 160), 6, 7),
-    "frame": lambda: ink_frame("frame", (120, 160), 6, 7, 3.2),
-    "frame_bold": lambda: ink_frame("frame_bold", (120, 160), 6, 8, 6.4, seed=26),
-    "frame_dash": lambda: ink_frame("frame_dash", (120, 160), 6, 7, 3.2, seed=27, dash=20),
-    "grain": grain,
-    "rub": rub,
-    "signs": signs,
-}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="")
     only = [x for x in ap.parse_args().only.split(",") if x]
-    for job, fn in JOBS.items():
-        if not only or job in only:
-            fn()
+    for n, f in signs().items():
+        if not only or n in only:
+            sign(n, f)

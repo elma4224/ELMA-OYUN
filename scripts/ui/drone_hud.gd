@@ -2,7 +2,7 @@ class_name DroneHud
 extends CanvasLayer
 ## What the pilot has in front of them while the drone flies: an enamel
 ## instrument plate with the battery, a round radar, the cage and the bin; the
-## compass tape with the way home; the claws that close round a stone; and the
+## compass with the way home; the claws that close round a stone; and the
 ## stones the scanner found, with name, weight and distance.
 
 const TELL_TIME := 3.8
@@ -20,8 +20,6 @@ const LINE := Color("a8e6ea")
 const WARM := Color("f0b35c")
 const VIOLET := Color("c3a4f4")
 const ALARM := Color("d8562e")
-const ENAMEL := Color("efe6d5")
-const EDGE := Color("d9ccb4")
 ## The steps of the first flight: [key, words]. {q} and the like are the player's own keys.
 const GUIDE := [
 	["{w}", "Fareyle etrafa bak, {w} ile o yöne uç."],
@@ -36,6 +34,7 @@ var station: DroneStation
 var root: Control
 var glass: ColorRect
 var marks: Control
+var ground: Control
 var plate: Control
 var tape: Control
 var card: PanelContainer
@@ -73,19 +72,20 @@ func setup(p_station: DroneStation) -> void:
 	glass.set_anchors_preset(Control.PRESET_FULL_RECT)
 	glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var m := ShaderMaterial.new()
-	m.shader = load("res://assets/shaders/drone_glass.gdshader")
+	m.shader = Kept.shader("drone_glass")
 	glass.material = m
 	glass.visible = false
 	root.add_child(glass)
-	_slip = UiKit.slip_box(Vector2.ZERO)
+	_slip = UiKit.slip_box(Vector2.ZERO, 16.0)
 	marks = _sheet("Marks", _draw_marks)
 	tape = _sheet("Tape", _draw_tape)
+	ground = _sheet("PlateGround", _draw_ground)
 	plate = _sheet("Plate", _draw_plate)
-	card = UiKit.boxed(UiKit.slip_box(Vector2(12, 7)), Control.new())
+	card = UiKit.boxed(UiKit.slip_box(Vector2(14, 9)), Control.new())
 	card.visible = false
 	root.add_child(card)
-	_told_label = UiKit.text("", 23, UiKit.INK, UiKit.HAND)
-	told = _low_slip(UiKit.boxed(UiKit.slip_box(Vector2(20, 7)), _told_label), -168.0)
+	_told_label = UiKit.text("", 20, UiKit.INK, UiKit.STRONG)
+	told = _low_slip(UiKit.boxed(UiKit.slip_box(Vector2(22, 9), 20.0), _told_label), -168.0)
 	told.visible = false
 	if int(station.state.stats["flights"]) < KEYS_FLIGHTS:
 		_build_keys()
@@ -306,15 +306,15 @@ func _draw_marks() -> void:
 			mid = _on_screen(station.sight())
 			if mid == Vector2.INF:
 				return
-		_draw_claws(mid, 24.0, 0.0, Color(UiKit.PAPER, 0.80))
-		marks.draw_circle(mid, 2.2, Color(UiKit.PAPER, 0.95), true, -1.0, true)
+		_draw_claws(mid, 24.0, 0.0, Color(UiKit.FACE, 0.80))
+		marks.draw_circle(mid, 2.2, Color(UiKit.FACE, 0.95), true, -1.0, true)
 		return
 	var p := _on_screen(s["at"])
 	if p == Vector2.INF:
 		return
 	var r := _claw_radius(s)
 	var g := station.grab
-	_draw_claws(p, r + lerpf(minf(r * 0.75, 44.0), minf(r * 0.12, 10.0), g) + 5.0, g, UiKit.PAPER)
+	_draw_claws(p, r + lerpf(minf(r * 0.75, 44.0), minf(r * 0.12, 10.0), g) + 5.0, g, UiKit.FACE)
 	if g > 0.0:
 		var ring := _ring(r)
 		marks.draw_arc(p, ring, -PI / 2.0, -PI / 2.0 + TAU * g, 64, UiKit.INK, 7.0, true)
@@ -357,9 +357,9 @@ func _draw_level(mid: Vector2, show: float) -> void:
 		var fade := (1.0 - smoothstep(90.0, 150.0, absf(y - mid.y))) * show
 		var long := 30.0 if d == 0 else (18.0 if d % 30 == 0 else 11.0)
 		marks.draw_line(Vector2(x, y), Vector2(x + long, y), Color(UiKit.INK, 0.6 * fade), 4.0)
-		marks.draw_line(Vector2(x, y), Vector2(x + long, y), Color(UiKit.PAPER, 0.9 * fade), 1.8)
+		marks.draw_line(Vector2(x, y), Vector2(x + long, y), Color(UiKit.FACE, 0.9 * fade), 1.8)
 		if d % 30 == 0:
-			_write(marks, Vector2(x + long + 8.0, y + 5.0), str(d), 15.0, Color(UiKit.PAPER, 0.9 * fade))
+			_write(marks, Vector2(x + long + 8.0, y + 5.0), str(d), 15.0, Color(UiKit.FACE, 0.9 * fade))
 
 
 ## A ring round every stone that still glows; the nearest also carry a label.
@@ -455,10 +455,9 @@ func _label(p: Vector2, r: float, s: Dictionary, line: String, memory: bool, a: 
 	var to := Vector2(clampf(p.x, box.position.x + 8.0, box.end.x - 8.0), box.end.y if box.end.y < p.y else box.position.y)
 	if p.y > box.position.y and p.y < box.end.y:                # beside the ring
 		to = Vector2(box.position.x if box.position.x > p.x else box.end.x, p.y)
-	marks.draw_line(p + (to - p).normalized() * r, to, Color(UiKit.PAPER, 0.9 * a), 2.0, true)
+	marks.draw_line(p + (to - p).normalized() * r, to, Color(UiKit.FACE, 0.9 * a), 2.0, true)
 	marks.draw_set_transform(Vector2.ZERO)
-	marks.draw_rect(box, Color(UiKit.SLIP, 0.96 * a))
-	marks.draw_rect(box, Color(UiKit.INK, a), false, 1.5)
+	marks.draw_style_box(SoftBox.card(Color(UiKit.FACE, a), 11.0, Vector2.ZERO, Color(UiKit.PURPLE if memory else UiKit.RIM, a), 2.0), box)
 	_write(marks, box.position + Vector2(10, 18.0 * k), title, UiKit.px(16), Color(UiKit.PURPLE if memory else UiKit.INK, a), UiKit.STRONG)
 	_write(marks, box.position + Vector2(10, 36.0 * k), line, UiKit.px(15), Color(UiKit.INK_SOFT, a), UiKit.BODY)
 
@@ -488,7 +487,7 @@ func _draw_edge_arrow(world: Vector3, colour: Color, far: float, a: float) -> vo
 	marks.draw_polyline(tri + PackedVector2Array([tri[0]]), Color(UiKit.INK, 0.8 * a), 1.8, true)
 	var at := p - dir * 26.0 + Vector2(0, 6)
 	marks.draw_string_outline(UiKit.font(UiKit.HEAD), at - Vector2(16, 0), "%d m" % roundi(far), HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(16), 5, Color(UiKit.INK, 0.8 * a))
-	_write(marks, at - Vector2(16, 0), "%d m" % roundi(far), UiKit.px(16), Color(UiKit.PAPER, a))
+	_write(marks, at - Vector2(16, 0), "%d m" % roundi(far), UiKit.px(16), Color(UiKit.FACE, a))
 
 
 ## The arrows to the stones outside the picture stand along this edge.
@@ -556,11 +555,11 @@ func _draw_tape() -> void:
 	var home := _bearing(DroneStation.HOME, look)
 	var hx := clampf(home * per, -size.x / 2.0 + 8.0, size.x / 2.0 - 8.0)
 	var hp := Vector2(o.x + hx, box.end.y + 13.0 * k)
-	_draw_ship(tape, hp, 8.0 * k, UiKit.PAPER, UiKit.INK)
+	_draw_ship(tape, hp, 8.0 * k, UiKit.FACE, UiKit.INK)
 	if absf(home * per) > size.x / 2.0 - 8.0:
 		var way := Vector2.RIGHT if home > 0.0 else Vector2.LEFT
 		var tip := hp + way * 22.0 * k
-		tape.draw_colored_polygon(PackedVector2Array([tip, tip - way * 9.0 * k + Vector2(0, 6.0 * k), tip - way * 9.0 * k - Vector2(0, 6.0 * k)]), UiKit.PAPER)
+		tape.draw_colored_polygon(PackedVector2Array([tip, tip - way * 9.0 * k + Vector2(0, 6.0 * k), tip - way * 9.0 * k - Vector2(0, 6.0 * k)]), UiKit.FACE)
 	var far := "Eklips %d m" % roundi(station.at.distance_to(DroneStation.HOME))
 	var f := UiKit.font(UiKit.HEAD)
 	var w := f.get_string_size(far, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(18)).x
@@ -571,7 +570,7 @@ func _draw_tape() -> void:
 		tx = hp.x + 16.0 * k
 	var at := Vector2(tx, hp.y + 6.0 * k)
 	tape.draw_string_outline(f, at, far, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(18), 6, Color(UiKit.INK, 0.85))
-	tape.draw_string(f, at, far, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(18), UiKit.PAPER)
+	tape.draw_string(f, at, far, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(18), UiKit.FACE)
 	# the notch in the middle: straight ahead
 	tape.draw_colored_polygon(PackedVector2Array([Vector2(o.x - 7.0 * k, o.y - 5.0), Vector2(o.x + 7.0 * k, o.y - 5.0), Vector2(o.x, o.y + 6.0 * k)]), UiKit.ORANGE_FILL)
 
@@ -613,20 +612,40 @@ func _plate_shape(k: float) -> PackedVector2Array:
 	return _outline
 
 
+## The ground of the plate: a card like the others, in this shape. It is drawn
+## again only when the window or the size of the letters changes.
+func _draw_ground() -> void:
+	var k := UiKit.text_scale
+	var o := _foot()
+	var shape := _plate_shape(k)
+	for i in 6:                                    # the soft shadow
+		_fill(ground, shape, 2.0 + i * 2.2, o + Vector2(0, 4), Color(0.10, 0.07, 0.06, 0.075))
+	_fill(ground, shape, 0.0, o, UiKit.RIM)
+	var melt := 7
+	for i in melt:
+		_fill(ground, shape, -2.5 - i, o, UiKit.FACE.lerp(UiKit.RIM, 0.42 * (1.0 - float(i) / (melt - 1.0))))
+	for side: float in [-1.0, 1.0]:
+		UiKit.bar(ground, Rect2(o + Vector2(side * 185.0 - 97.0, -45.0) * k, Vector2(194.0 * k, 2.0)), UiKit.SEAM)
+
+
+## The outline `by` pixels wider (or narrower), filled, its edge smoothed.
+func _fill(c: Control, shape: PackedVector2Array, by: float, o: Vector2, colour: Color) -> void:
+	for part in Geometry2D.offset_polygon(shape, by, Geometry2D.JOIN_ROUND) if by != 0.0 else [shape]:
+		var at := PackedVector2Array()
+		for p: Vector2 in part:
+			at.append(p + o)
+		c.draw_colored_polygon(at, colour)
+		if colour.a >= 1.0:
+			c.draw_polyline(at + PackedVector2Array([at[0]]), colour, 1.0, true)
+
+
+func _foot() -> Vector2:
+	return Vector2(root.size.x / 2.0, root.size.y - 18.0)
+
+
 func _draw_plate() -> void:
 	var k := UiKit.text_scale
-	var o := Vector2(root.size.x / 2.0, root.size.y - 16.0)
-	var shape := _plate_shape(k)
-	var at := PackedVector2Array()
-	var low := PackedVector2Array()
-	for p in shape:
-		at.append(p + o)
-		low.append(p + o + Vector2(0, 5))
-	var ring := at + PackedVector2Array([at[0]])
-	plate.draw_colored_polygon(low, Color(0.05, 0.07, 0.11, 0.45))
-	plate.draw_colored_polygon(at, ENAMEL)
-	plate.draw_polyline(ring, UiKit.INK, 3.0, true)
-	_draw_inlay(o, k)
+	var o := _foot()
 	_draw_battery(o + Vector2(-276, 0) * k, k)
 	_draw_drone(o + Vector2(-276, 0) * k, k)
 	_draw_cage(o + Vector2(90, 0) * k, k)
@@ -634,50 +653,27 @@ func _draw_plate() -> void:
 	_draw_dish(o + Vector2(0, DISH_Y) * k, k)
 
 
-## A fine second line, the seam between the rows, four screws.
-func _draw_inlay(o: Vector2, k: float) -> void:
-	for side: float in [-1.0, 1.0]:
-		var a := o + Vector2(side * 88.0, -44.0) * k
-		var b := o + Vector2(side * 282.0, -44.0) * k
-		plate.draw_line(a, b, Color(UiKit.INK, 0.28), 1.4)
-		for y: float in [-PLATE.y + 13.0, -13.0]:
-			var c := o + Vector2(side * (PLATE.x / 2.0 - 13.0), y) * k
-			plate.draw_circle(c, 4.6 * k, EDGE, true, -1.0, true)
-			plate.draw_arc(c, 4.6 * k, 0.0, TAU, 20, Color(UiKit.INK, 0.7), 1.2, true)
-			var t := Vector2.from_angle(0.6 + side + y * 0.05) * 3.2 * k
-			plate.draw_line(c - t, c + t, Color(UiKit.INK, 0.8), 1.4, true)
-
-
-func _well(r: Rect2, colour := GLASS) -> void:
-	plate.draw_rect(r, colour)
-	plate.draw_rect(r, UiKit.INK, false, 1.6)
-	plate.draw_line(r.position + Vector2(2, 2), Vector2(r.end.x - 2, r.position.y + 2), Color(0, 0, 0, 0.35), 2.0)
-
-
 func _draw_battery(o: Vector2, k: float) -> void:
 	var share: float = station.drone()["cell"]
 	var low := share < DroneStation.LOW_CELL
-	_write(plate, o + Vector2(0, -88) * k, "PİL", 17.0 * k, UiKit.INK_SOFT)
+	_write(plate, o + Vector2(0, -88) * k, "Pil", 17.0 * k, UiKit.INK_SOFT)
 	_write(plate, o + Vector2(186, -88) * k, "%%%d" % ceili(share * 100.0), 19.0 * k, UiKit.ORANGE if low else UiKit.INK, UiKit.HEAD_BOLD, 1.0)
 	var blink := 0.55 + 0.45 * sin(station._clock * 7.0) if low else 1.0
 	for i in 4:
 		var r := Rect2(o + Vector2(i * 46.0, -81.0) * k, Vector2(41, 25) * k)
-		_well(r)
+		UiKit.patch(plate, r, UiKit.SEAM, 7.0 * k)
 		var fill := clampf(share * 4.0 - i, 0.0, 1.0)
 		if fill > 0.0:
-			var c := Color(ALARM, blink) if low else WARM
-			plate.draw_rect(Rect2(r.position + Vector2(3, 3) * k, Vector2((r.size.x - 6.0 * k) * fill, r.size.y - 6.0 * k)), c)
-			plate.draw_rect(Rect2(r.position + Vector2(3, 3) * k, Vector2((r.size.x - 6.0 * k) * fill, 4.0 * k)), Color(1, 1, 1, 0.28 * c.a))
-	plate.draw_rect(Rect2(o + Vector2(182.0, -74.0) * k, Vector2(5, 11) * k), UiKit.INK)
+			UiKit.patch(plate, Rect2(r.position, Vector2(maxf(8.0 * k, r.size.x * fill), r.size.y)), Color(ALARM, blink) if low else UiKit.TEAL, 7.0 * k)
+	UiKit.patch(plate, Rect2(o + Vector2(181.0, -74.0) * k, Vector2(5, 11) * k), UiKit.SEAM, 2.0 * k)
 
 
 ## The drone from above: which jets push, and how fast it goes.
 func _draw_drone(o: Vector2, k: float) -> void:
 	var c := o + Vector2(24, -22) * k
 	var fault: String = station.drone()["fault"]
-	plate.draw_rect(Rect2(c - Vector2(8, 11) * k, Vector2(16, 22) * k), EDGE)
-	plate.draw_rect(Rect2(c - Vector2(8, 11) * k, Vector2(16, 22) * k), UiKit.INK, false, 1.5)
-	plate.draw_circle(c + Vector2(0, -8) * k, 3.4 * k, UiKit.INK, true, -1.0, true)
+	UiKit.patch(plate, Rect2(c - Vector2(9, 13) * k, Vector2(18, 26) * k), UiKit.INK_SOFT, 7.0 * k)
+	plate.draw_circle(c + Vector2(0, -8) * k, 3.0 * k, LINE, true, -1.0, true)
 	var push := station.push
 	for i in 4:
 		var side := Vector2(-1 if i % 2 == 0 else 1, 1 if i < 2 else -1)       # BL BR FL FR
@@ -686,7 +682,6 @@ func _draw_drone(o: Vector2, k: float) -> void:
 		var dead := fault == "jet" and i == 0
 		plate.draw_circle(p, 6.6 * k, GLASS, true, -1.0, true)
 		plate.draw_circle(p, 4.6 * k * (0.35 if dead else 1.0), Color(ALARM if dead else WARM, 1.0 if dead else 0.25 + 0.75 * burn), true, -1.0, true)
-		plate.draw_arc(p, 6.6 * k, 0.0, TAU, 24, UiKit.INK, 1.5, true)
 	var v := station.vel.length()
 	var w := _write(plate, o + Vector2(56, -13) * k, ("%.1f" % v).replace(".", ","), 27.0 * k, UiKit.INK, UiKit.HEAD_BOLD)
 	_write(plate, o + Vector2(56, -13) * k + Vector2(w + 5.0 * k, 0), "m/sn", 15.0 * k, UiKit.INK_SOFT)
@@ -702,7 +697,6 @@ func _draw_drone(o: Vector2, k: float) -> void:
 	else:
 		for t: float in [PI / 4.0, -PI / 4.0]:
 			plate.draw_line(lamp - Vector2.from_angle(t) * 5.0 * k, lamp + Vector2.from_angle(t) * 5.0 * k, ALARM, 2.4, true)
-	plate.draw_arc(lamp, 9.0 * k, 0.0, TAU, 28, UiKit.INK, 1.6, true)
 	_write(plate, lamp + Vector2(-14, 5) * k, "Tara", 15.0 * k, UiKit.INK_SOFT if works else UiKit.ORANGE, UiKit.HEAD, 1.0)
 
 
@@ -710,13 +704,13 @@ func _draw_drone(o: Vector2, k: float) -> void:
 func _draw_cage(o: Vector2, k: float) -> void:
 	var room_for := int(station.numbers.get("cage", 3))
 	var all := 5 if "big_cage" in station.drone()["parts"] else 3
-	_write(plate, o + Vector2(0, -88) * k, "SEPET", 17.0 * k, UiKit.INK_SOFT)
+	_write(plate, o + Vector2(0, -88) * k, "Sepet", 17.0 * k, UiKit.INK_SOFT)
 	_write(plate, o + Vector2(186, -88) * k, "%d / %d" % [station.cage.size(), all], 19.0 * k, UiKit.INK, UiKit.HEAD_BOLD, 1.0)
 	var gap := 186.0 / all
 	for i in all:
 		var c := o + Vector2(gap * (i + 0.5), -67.0) * k
 		var r := 15.5 * k
-		plate.draw_circle(c, r, GLASS if i < room_for else EDGE, true, -1.0, true)
+		plate.draw_circle(c, r, UiKit.SEAM if i < room_for else UiKit.SHADE, true, -1.0, true)
 		if i < station.cage.size():
 			var tex := UiKit.pic("shell_" + String(station.cage[i]["shell"]))
 			if tex != null:
@@ -724,7 +718,8 @@ func _draw_cage(o: Vector2, k: float) -> void:
 				plate.draw_texture_rect(tex, Rect2(c - sz / 2.0, sz), false)
 		elif i >= room_for:                                     # the bin has no room for this one
 			plate.draw_line(c - Vector2(5, 0) * k, c + Vector2(5, 0) * k, Color(UiKit.INK, 0.5), 2.0)
-		plate.draw_arc(c, r, 0.0, TAU, 32, UiKit.INK, 1.7, true)
+		if i < station.cage.size():
+			plate.draw_arc(c, r, 0.0, TAU, 32, UiKit.ORANGE_FILL, 2.0, true)
 
 
 func _draw_bin(o: Vector2, k: float) -> void:
@@ -737,7 +732,7 @@ func _draw_bin(o: Vector2, k: float) -> void:
 	for i in all:
 		var r := Rect2(o + Vector2(x0 + each * i, -29.0) * k, Vector2(each - (2.0 if all <= 12 else 1.2), 14.0) * k)
 		var soon := i >= have and i < have + station.cage.size()
-		plate.draw_rect(r, UiKit.INK if i < have else (UiKit.ORANGE_FILL if soon else Color(UiKit.INK, 0.14)))
+		UiKit.patch(plate, r, UiKit.TEAL if i < have else (UiKit.ORANGE_FILL if soon else UiKit.SEAM), minf(4.0 * k, r.size.x / 2.0))
 	_write(plate, o + Vector2(186, -16) * k, "%d / %d" % [have, all], 19.0 * k, UiKit.INK, UiKit.HEAD_BOLD, 1.0)
 
 
@@ -745,7 +740,7 @@ func _draw_bin(o: Vector2, k: float) -> void:
 ## lamps (a tick above or below: higher or lower), the ship, the scanner's ring.
 func _draw_dish(c: Vector2, k: float) -> void:
 	var r := DISH * k
-	plate.draw_circle(c, r + 5.0 * k, UiKit.INK, true, -1.0, true)
+	plate.draw_circle(c, r + 4.0 * k, UiKit.RIM, true, -1.0, true)
 	plate.draw_circle(c, r, GLASS, true, -1.0, true)
 	for q: float in [1.0 / 3.0, 2.0 / 3.0]:
 		plate.draw_arc(c, r * q, 0.0, TAU, 40, FAINT, 1.2, true)
@@ -789,7 +784,7 @@ func _draw_dish(c: Vector2, k: float) -> void:
 	var home := _flat(DroneStation.HOME + Vector3(0, 0, 4.0), turn) * (r / RANGE)
 	if home.length() > r - 9.0 * k:
 		home = home.normalized() * (r - 9.0 * k)
-	_draw_ship(plate, c + home, 5.6 * k, UiKit.PAPER, GLASS)
+	_draw_ship(plate, c + home, 5.6 * k, UiKit.FACE, GLASS)
 	# the sweep and the drone itself
 	var s_dir := Vector2.from_angle(_sweep)
 	plate.draw_line(c, c + s_dir * (r - 1.0), Color(LINE, 0.55), 1.6, true)

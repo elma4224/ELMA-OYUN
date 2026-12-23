@@ -82,7 +82,7 @@ func _build_mask() -> void:
 	mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mask.draw.connect(func() -> void: _draw_mask(mask))
 	root.add_child(mask)
-	_title = UiKit.heading("", 26, UiKit.PAPER)
+	_title = UiKit.heading("", 26, UiKit.FACE)
 	_text = UiKit.text("", 19, UiKit.SHADE)
 	for l: Label in [_title, _text]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -92,7 +92,7 @@ func _build_mask() -> void:
 	v.offset_bottom = -16.0
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(v)
-	var keys := UiKit.row(8, [UiKit.key(KeyMap.name_of("leave_bench"), 17, UiKit.PAPER), UiKit.text("Kalk", 18, UiKit.PAPER), UiKit.gap(10.0), UiKit.text("Tekerlek: yaklaş", 18, UiKit.SHADE)])
+	var keys := UiKit.row(8, [UiKit.key(KeyMap.name_of("leave_bench"), 17, UiKit.FACE), UiKit.text("Kalk", 18, UiKit.FACE), UiKit.gap(10.0), UiKit.text("Tekerlek: yaklaş", 18, UiKit.SHADE)])
 	keys.position = Vector2(24, 18)
 	root.add_child(keys)
 
@@ -113,7 +113,7 @@ func _draw_mask(m: Control) -> void:
 	for k in 12:
 		m.draw_arc(c, r - k * 2.0, 0, TAU, 96, Color(dark, 0.5 * (1.0 - k / 12.0)), 2.2, true)
 	m.draw_arc(c, r + 1.0, 0, TAU, 128, Color("3a465c"), 3.0, true)
-	var line := Color(UiKit.PAPER, 0.30)
+	var line := Color(UiKit.FACE, 0.30)
 	for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 		m.draw_line(c + d * 16.0, c + d * r * 0.94, line, 1.0, true)
 		for i in range(2, 10):

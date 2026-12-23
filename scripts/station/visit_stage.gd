@@ -722,7 +722,7 @@ func _show_gate() -> void:
 	q.size = Vector2(1.96, 1.96)
 	disc.mesh = q
 	var m := ShaderMaterial.new()
-	m.shader = load("res://assets/shaders/gate.gdshader")
+	m.shader = Kept.shader("gate")
 	disc.material_override = m
 	disc.position = Vector3(0, 1.33, 0)
 	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

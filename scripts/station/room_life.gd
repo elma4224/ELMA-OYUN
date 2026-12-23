@@ -208,7 +208,7 @@ func _beam_mesh(parent: Node3D, from: Vector3, to: Vector3) -> MeshInstance3D:
 	mi.name = "Laser"
 	mi.mesh = c
 	var m := ShaderMaterial.new()
-	m.shader = load("res://assets/shaders/beam.gdshader")
+	m.shader = Kept.shader("beam")
 	m.set_shader_parameter("colour", Color("ff8a5a"))
 	m.set_shader_parameter("strained", Color("ff8a5a"))
 	m.set_shader_parameter("power", 9.0)

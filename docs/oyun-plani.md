@@ -146,7 +146,7 @@ Seçim yalnızca görünüştür; hiçbir seçim oyunu kolaylaştırmaz ya da zo
 ## 10. Görünüş, menüler, ses
 
 - **Hangar (Karar 27):** Şimdiki hali kalır, içi dolar: alet panosu, raflarda kristal tozu kavanozları, kiosk, dolaplar, bitkiler, takım arabası, makineler. Boşluk doldurmak için eşya konmaz; her şeyin bir işi ya da sahibi vardır.
-- **Menüler (Karar 28):** Krem kâğıt, lacivert mürekkep, büyük yazı. İstasyonun parça kataloğu ve kayıt defteri gibi; parlak bilim kurgu panelleri yok.
+- **Menüler (Karar 28, sahibin yeni kararı):** Yumuşatılmış kartlar: köşeleri yuvarlak, yüzü kemik beyazından bir ton açık ve düz, kenarı içeri eriyen turuncu, yazısı lacivert ve büyük. Kâğıt dokusu, yırtık kenar ve damga yok; parlak bilim kurgu panelleri de yok.
 - **Müzik (Karar 22):** Gizemli, sakin, özgün. Uzay filmlerinin havasından yararlanılır (uzun org sesleri, seyrek piyano, geniş yankı) ama hiçbir filmden melodi alınmaz; telif hakkı sorunu olur. Beğenilmezse çıkarılır.
 - **Karar 23:** Gece-gündüz yok.
 - **Kayıt (Karar 26):** Otomatik kayıt ve elle kayıt yuvaları.

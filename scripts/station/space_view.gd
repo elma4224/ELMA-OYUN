@@ -178,14 +178,15 @@ func _cloud(parent: Node3D, n: String, kind: int, places: Array, rng: RandomNumb
 	skin.set_shader_parameter("span", span)
 	var plain := _mat("space_rock", {"sun": SUN, "span": span})
 	if not big.is_empty():
-		_clouds.append({"node": _stones(parent, n, big), "kind": kind, "big": true, "plain": plain, "skin": skin})
+		_clouds.append({"node": _stones(parent, n, big, _level(kind, FACES[1])), "kind": kind, "big": true, "plain": plain, "skin": skin})
 	if not small.is_empty():
-		_clouds.append({"node": _stones(parent, n if big.is_empty() else n + "Specks", small), "kind": kind, "big": false, "plain": plain, "skin": skin})
+		_clouds.append({"node": _stones(parent, n if big.is_empty() else n + "Specks", small, _level(kind, FACES[0])), "kind": kind, "big": false, "plain": plain, "skin": skin})
 
 
 ## `laid`: [transform, custom data, how far from the middle it reaches]
-func _stones(parent: Node3D, n: String, laid: Array) -> MultiMeshInstance3D:
+func _stones(parent: Node3D, n: String, laid: Array, stone: Mesh) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
+	mm.mesh = stone                                       # before the places: the engine measures them against it
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.instance_count = laid.size()
@@ -238,7 +239,7 @@ static func _mesh(file: String, mesh_name: String) -> Mesh:
 
 static func _mat(shader: String, values: Dictionary) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = load("res://assets/shaders/%s.gdshader" % shader)
+	m.shader = Kept.shader(shader)
 	for k in values:
 		m.set_shader_parameter(k, values[k])
 	return m

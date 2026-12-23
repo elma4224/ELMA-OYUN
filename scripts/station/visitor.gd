@@ -77,7 +77,7 @@ func setup(who: String, seed_value := 0) -> void:
 	_noise.seed = _rng.randi()
 	_noise.frequency = 1.0
 	_t = _rng.randf() * 40.0
-	var scene := (load(DIR % who) as PackedScene).instantiate() as Node3D
+	var scene := Kept.scene(DIR % who).instantiate() as Node3D
 	add_child(scene)
 	skeleton = scene.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	for mi in scene.find_children("*", "MeshInstance3D", true, false):

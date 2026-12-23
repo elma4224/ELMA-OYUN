@@ -1,6 +1,6 @@
 class_name MemoryScreen
 extends UiScreen
-## One memory as a printed card: the picture, whose it is, and what it says.
+## One memory: the picture, whose it is, and what it says.
 
 var state: GameState
 
@@ -19,7 +19,7 @@ static func card(id: String, status: String, picture := 420.0) -> Control:
 	var closed := status == "found"
 	var tex := UiKit.memory_pic(id)
 	if tex != null and not closed:
-		var hold := UiKit.boxed(UiKit.card_box(Vector2(9, 9)), UiKit.image(tex, picture))
+		var hold := UiKit.photo(tex, picture, 22.0, 0.035)
 		hold.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		h.add_child(hold)
 	elif closed:
@@ -39,7 +39,7 @@ static func card(id: String, status: String, picture := 420.0) -> Control:
 	v.add_child(UiKit.hand(d["text"], 24, UiKit.INK))
 	v.add_child(UiKit.gap())
 	if status == "given":
-		v.add_child(UiKit.stamp("Sahibinde", UiKit.PURPLE, -5.0, 22))
+		v.add_child(UiKit.badge("Sahibinde", UiKit.PURPLE, 19))
 	else:
 		v.add_child(UiKit.para("Taş sende. %s geldiğinde geri verebilirsin." % who["name"], 17, UiKit.INK_SOFT))
 	h.add_child(UiKit.grow(v))

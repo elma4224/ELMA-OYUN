@@ -102,9 +102,9 @@ func _show_keys() -> void:
 		b.remove_theme_color_override("font_focus_color")
 		if a == _asking:
 			for box: String in ["normal", "focus", "hover"]:
-				b.add_theme_stylebox_override(box, UiKit.block_box(UiKit.INK, Vector2(12, 3)))
-			b.add_theme_color_override("font_color", UiKit.PAPER)
-			b.add_theme_color_override("font_focus_color", UiKit.PAPER)
+				b.add_theme_stylebox_override(box, UiKit.block_box(UiKit.ORANGE_FULL, Vector2(12, 3), 11.0))
+			b.add_theme_color_override("font_color", UiKit.CARD)
+			b.add_theme_color_override("font_focus_color", UiKit.CARD)
 	_usual.disabled = KeyMap.is_usual()
 
 
@@ -149,11 +149,7 @@ func _choice(caption: String, key: String, options: Array) -> Control:
 		var b := UiKit.button(o[1], Callable(), "frame")
 		b.toggle_mode = true
 		b.button_group = group
-		b.add_theme_stylebox_override("pressed", UiKit.block_box(UiKit.INK, Vector2(14, 5)))
-		b.add_theme_stylebox_override("hover_pressed", UiKit.block_box(UiKit.INK, Vector2(14, 5)))
-		b.add_theme_stylebox_override("normal", UiKit.frame_box(Color(UiKit.INK, 0.6), "frame", Vector2(14, 5)))
-		b.add_theme_stylebox_override("hover", UiKit.frame_box(UiKit.ORANGE, "frame", Vector2(14, 5)))
-		b.add_theme_color_override("font_hover_color", UiKit.ORANGE)
+		UiKit.choice(b)
 		b.add_theme_font_size_override("font_size", UiKit.px(17))
 		b.set_pressed_no_signal(GameSettings.get_value(key) == o[0])
 		b.pressed.connect(func() -> void: _change(key, o[0]))

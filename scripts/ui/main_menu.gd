@@ -1,6 +1,6 @@
 class_name MainMenu
 extends UiScreen
-## The cover of the catalogue, lying on the left over the quiet hangar.
+## The first page, lying on the left over the quiet hangar.
 
 signal chosen(what: String)
 
@@ -23,7 +23,7 @@ func setup(has_save: bool) -> void:
 	name_l.add_theme_font_size_override("font_size", 74)
 	name_l.add_theme_constant_override("line_spacing", -18)
 	body.add_child(name_l)
-	body.add_child(double_rule())
+	body.add_child(UiKit.gap(2.0))
 	body.add_child(_cover_art())
 	body.add_child(UiKit.gap())
 	if has_save:
@@ -33,7 +33,6 @@ func setup(has_save: bool) -> void:
 	else:
 		body.add_child(_entry("Yeni oyun", "new", "block"))
 	body.add_child(UiKit.row(10, [UiKit.grow(_entry("Ayarlar", "settings", "frame")), UiKit.grow(_entry("Çıkış", "quit", "frame"))]))
-	_add_grain()
 
 
 func _entry(s: String, what: String, kind: String) -> Button:
@@ -43,7 +42,7 @@ func _entry(s: String, what: String, kind: String) -> Button:
 	return b
 
 
-## A row of stones from the catalogue, like the plate on an old cover.
+## A stone, what hides in it and what opens it.
 func _cover_art() -> Control:
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(0, 190)

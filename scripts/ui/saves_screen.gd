@@ -26,7 +26,7 @@ func refresh() -> void:
 		if writing and slot == "auto":
 			continue
 		_list.add_child(_slot_row(slot))
-		_list.add_child(UiKit.dotted())
+		_list.add_child(UiKit.seam())
 
 
 func _slot_row(slot: String) -> Control:
@@ -39,7 +39,7 @@ func _slot_row(slot: String) -> Control:
 		empty.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_child(UiKit.grow(empty))
 	else:
-		row.add_child(UiKit.image(CharacterScreen.face(d["look"]["who"]), 76))
+		row.add_child(UiKit.photo(CharacterScreen.face(d["look"]["who"]), 76, 18.0))
 		var line := "%s · %s · %s" % [d["name"] if d["name"] != "" else CharacterData.NO_NAME, StoryData.CHAPTERS[int(d["chapter"]) - 1], UiKit.time_text(float(d["play_time"]))]
 		var names := UiKit.column(-1, [UiKit.text(NAMES[slot], 20, UiKit.INK, UiKit.STRONG), UiKit.text(line, 18), UiKit.text(String(d["saved_at"]).left(16), 16, UiKit.INK_SOFT)])
 		names.alignment = BoxContainer.ALIGNMENT_CENTER

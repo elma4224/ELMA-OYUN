@@ -1,7 +1,7 @@
 class_name WorkshopHud
 extends CanvasLayer
 ## The quiet marks in the middle of the picture. While walking: a small cream
-## dot, and under it a paper slip with what E does there. At the bench: no
+## dot, and under it a small card with what E does there. At the bench: no
 ## dot, only "Kalk [Q]" in the lower left corner. Nothing here takes clicks.
 
 const DOT_COL := Color(0.945, 0.914, 0.855, 0.85)
@@ -57,7 +57,7 @@ func _slip(node_name: String, size: int) -> Label:
 	var l := UiKit.text("", size, UiKit.INK, UiKit.STRONG)
 	l.name = node_name
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_stylebox_override("normal", UiKit.slip_box(Vector2(16, 6)))
+	l.add_theme_stylebox_override("normal", UiKit.slip_box(Vector2(17, 7), 16.0))
 	return l
 
 

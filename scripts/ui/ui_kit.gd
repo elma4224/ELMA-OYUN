@@ -1,21 +1,27 @@
 class_name UiKit
 extends RefCounted
-## The look of every menu: the printed parts catalogue of the Eklips. Cream
-## stock, navy ink, brick orange as the second plate; big, calm type. Screens
-## are put together only from the pieces made here, so they stay one family.
+## The look of every menu: soft cards. A clean face a step lighter than bone,
+## round corners all about, an orange rim that melts into the card, navy
+## letters. Screens are put together only from the pieces made here, so they
+## stay one family.
 
-const PAPER := Color("ede4d3")
-const SLIP := Color("f1e9da")
-const SHADE := Color("e2d6c0")
+const FACE := Color("fbf5ea")           # a page, a card over the picture
+const CARD := Color("fffcf6")           # a card lying on a page
+const SHADE := Color("f1e6d4")          # wells, resting tabs, what is switched off
+const SEAM := Color("e8d9c0")           # thin lines between things
 const INK := Color("26344a")
 const INK_SOFT := Color("4a5a74")
-const ORANGE := Color("b85a2c")          # text and marks on paper (dark enough to read)
-const ORANGE_FILL := Color("c96f40")
-const GREEN := Color("55713f")
+const ORANGE := Color("ad5122")         # letters (dark enough to read on a card)
+const ORANGE_FULL := Color("b95824")    # full buttons, under light letters
+const ORANGE_DEEP := Color("8a3f1a")
+const ORANGE_FILL := Color("e2803f")    # marks, bars, rings
+const RIM := Color("ea9a63")
+const TINT := Color("fdeadb")           # the ground of something picked
+const GREEN := Color("4b6b38")
 const PURPLE := Color("71539c")
 const TEAL := Color("35666d")
 const VEIL := Color(0.075, 0.10, 0.15, 0.58)
-const SPEAKER := {"zib": Color("7d5fae"), "zub": Color("5f4a8a"), "zab": Color("9a72c0")}
+const SPEAKER := {"zib": Color("7d5fae"), "zub": Color("5f4a8a"), "zab": Color("8d63b6")}
 
 const FONT_DIR := "res://assets/fonts/"
 const HEAD := "BarlowCondensed-SemiBold"
@@ -26,11 +32,11 @@ const HAND := "PatrickHand-Regular"
 const ZUVA := "Zuva"
 
 ## Text size chosen in the settings (1 = normal).
+static var _brush: StyleBoxFlat
 static var text_scale := 1.0
 static var _theme: Theme
 static var _theme_scale := 0.0
 static var _fonts := {}
-static var _stamp_mat: ShaderMaterial
 
 
 static func px(size: float) -> int:
@@ -61,24 +67,31 @@ static func memory_pic(id: String) -> Texture2D:
 
 # --- boxes -----------------------------------------------------------------------------
 
-static func sheet_box(pad := Vector2(34, 26)) -> InkBox:
-	return InkBox.make(art("sheet"), 30.0, 56.0, Color.WHITE, pad)
+## A whole page.
+static func sheet_box(pad := Vector2(34, 26)) -> SoftBox:
+	return SoftBox.card(FACE, 28.0, pad, RIM, 3.0, 11.0, 26.0)
 
 
-static func slip_box(pad := Vector2(14, 9)) -> InkBox:
-	return InkBox.make(art("slip"), 18.0, 22.0, Color.WHITE, pad)
+## A small card lying over the picture.
+static func slip_box(pad := Vector2(14, 9), radius := 18.0) -> SoftBox:
+	return SoftBox.card(FACE, radius, pad, RIM, 2.5, 7.0, 11.0)
 
 
-static func card_box(pad := Vector2(16, 12), tint := Color.WHITE) -> InkBox:
-	return InkBox.make(art("card"), 18.0, 8.0, tint, pad)
+## A card on a page.
+static func card_box(pad := Vector2(16, 12), face := CARD, line := SEAM) -> SoftBox:
+	return SoftBox.card(face, 18.0, pad, line, 1.5)
 
 
-static func block_box(colour: Color, pad := Vector2(18, 9)) -> InkBox:
-	return InkBox.make(art("block"), 20.0, 0.0, colour, pad)
+## A full patch of one colour: buttons, picked things.
+static func block_box(colour: Color, pad := Vector2(18, 9), radius := 14.0) -> SoftBox:
+	return SoftBox.card(colour, radius, pad, colour, 0.0)
 
 
-static func frame_box(colour: Color, kind := "frame", pad := Vector2(18, 9)) -> InkBox:
-	return InkBox.make(art(kind), 20.0, 0.0, colour, pad)
+## A line round an empty place; `width` 1.5 for quiet ones, 2.5 for what is picked.
+static func frame_box(colour: Color, width := 1.5, pad := Vector2(18, 9), radius := 14.0) -> StyleBoxFlat:
+	var b := SoftBox.flat(Color(colour, 0.0), radius, pad, colour, width)
+	b.draw_center = false
+	return b
 
 
 static func empty_box(pad := Vector2.ZERO) -> StyleBoxEmpty:
@@ -118,84 +131,66 @@ static func theme() -> Theme:
 		t.set_stylebox(s, "QuietButton", empty_box(Vector2(8, 6)))
 	t.set_stylebox("hover", "QuietButton", empty_box(Vector2(8, 6)))
 	t.set_stylebox("pressed", "QuietButton", empty_box(Vector2(8, 6)))
-	t.set_stylebox("focus", "QuietButton", frame_box(ORANGE_FILL, "frame", Vector2(8, 6)))
+	t.set_stylebox("focus", "QuietButton", frame_box(ORANGE_FILL, 1.5, Vector2(8, 6), 10.0))
 	_button_colours(t, "QuietButton", INK, ORANGE, ORANGE, Color(INK, 0.45))
-	# index tabs
-	var tab := InkBox.make(art("tab"), 22.0, 8.0, Color.WHITE, Vector2(20, 8))
-	var tab_back := InkBox.make(art("tab"), 22.0, 8.0, Color("d3c6ae"), Vector2(20, 8))
-	var tab_over := InkBox.make(art("tab"), 22.0, 8.0, Color("e2d5bd"), Vector2(20, 8))
+	# tabs: round buttons over the page, the open one is full
+	var tab_pad := Vector2(20, 8)
+	var tab := SoftBox.card(ORANGE_FULL, 17.0, tab_pad, RIM, 2.5, 0.0, 9.0)
+	var tab_back := SoftBox.card(SHADE, 17.0, tab_pad, SEAM, 1.5, 0.0, 9.0)
 	t.set_stylebox("normal", "TabButton", tab_back)
-	t.set_stylebox("hover", "TabButton", tab_over)
+	t.set_stylebox("hover", "TabButton", SoftBox.card(FACE, 17.0, tab_pad, RIM, 2.5, 0.0, 9.0))
 	t.set_stylebox("pressed", "TabButton", tab)
 	t.set_stylebox("hover_pressed", "TabButton", tab)
 	t.set_stylebox("disabled", "TabButton", tab_back)
-	t.set_stylebox("focus", "TabButton", empty_box())
-	_button_colours(t, "TabButton", INK_SOFT, INK, INK, Color(INK, 0.4))
+	t.set_stylebox("focus", "TabButton", frame_box(INK, 2.0, tab_pad, 17.0))
+	_button_colours(t, "TabButton", INK_SOFT, INK, CARD, Color(INK, 0.4))
 	# rows and cards that can be picked
-	t.set_stylebox("normal", "RowButton", empty_box(Vector2(10, 7)))
-	t.set_stylebox("hover", "RowButton", InkBox.make(art("block"), 20.0, 0.0, Color(ORANGE_FILL, 0.16), Vector2(10, 7)))
-	t.set_stylebox("pressed", "RowButton", InkBox.make(art("block"), 20.0, 0.0, Color(INK, 0.13), Vector2(10, 7)))
-	t.set_stylebox("hover_pressed", "RowButton", InkBox.make(art("block"), 20.0, 0.0, Color(INK, 0.17), Vector2(10, 7)))
-	t.set_stylebox("disabled", "RowButton", empty_box(Vector2(10, 7)))
-	t.set_stylebox("focus", "RowButton", frame_box(ORANGE_FILL, "frame", Vector2(10, 7)))
+	var row_pad := Vector2(10, 7)
+	t.set_stylebox("normal", "RowButton", empty_box(row_pad))
+	t.set_stylebox("hover", "RowButton", block_box(Color(RIM, 0.22), row_pad))
+	t.set_stylebox("pressed", "RowButton", SoftBox.card(TINT, 14.0, row_pad, ORANGE_FILL, 2.0))
+	t.set_stylebox("hover_pressed", "RowButton", SoftBox.card(TINT, 14.0, row_pad, ORANGE_FILL, 2.0))
+	t.set_stylebox("disabled", "RowButton", empty_box(row_pad))
+	t.set_stylebox("focus", "RowButton", frame_box(ORANGE_FILL, 2.0, row_pad))
 	_button_colours(t, "RowButton", INK, INK, INK, Color(INK, 0.45))
-	t.set_stylebox("normal", "CardButton", card_box(Vector2(14, 12)))
-	t.set_stylebox("hover", "CardButton", card_box(Vector2(14, 12), Color("fff6e8")))
-	t.set_stylebox("pressed", "CardButton", card_box(Vector2(14, 12), Color("f3e7d2")))
-	t.set_stylebox("hover_pressed", "CardButton", card_box(Vector2(14, 12), Color("f3e7d2")))
-	t.set_stylebox("disabled", "CardButton", card_box(Vector2(14, 12), Color(1, 1, 1, 0.6)))
-	t.set_stylebox("focus", "CardButton", frame_box(ORANGE_FILL, "frame_bold", Vector2(14, 12)))
+	var card_pad := Vector2(14, 12)
+	t.set_stylebox("normal", "CardButton", card_box(card_pad))
+	t.set_stylebox("hover", "CardButton", card_box(card_pad, CARD, RIM))
+	t.set_stylebox("pressed", "CardButton", SoftBox.card(TINT, 18.0, card_pad, ORANGE_FILL, 3.0))
+	t.set_stylebox("hover_pressed", "CardButton", SoftBox.card(TINT, 18.0, card_pad, ORANGE_FILL, 3.0))
+	t.set_stylebox("disabled", "CardButton", card_box(card_pad, SHADE.lerp(FACE, 0.45)))
+	t.set_stylebox("focus", "CardButton", frame_box(ORANGE_FILL, 2.5, card_pad, 18.0))
 	_button_colours(t, "CardButton", INK, INK, INK, Color(INK, 0.5))
 	# panels
 	t.set_stylebox("panel", "PanelContainer", empty_box())
 	t.set_stylebox("panel", "Panel", empty_box())
-	# scrolling: a thin printed rail
+	# scrolling: a thin round rail
 	for bar in ["VScrollBar", "HScrollBar"]:
-		var rail := StyleBoxFlat.new()
-		rail.bg_color = Color(INK, 0.10)
-		rail.set_corner_radius_all(3)
-		rail.set_content_margin_all(3)
-		var grab := StyleBoxFlat.new()
-		grab.bg_color = Color(INK, 0.55)
-		grab.set_corner_radius_all(3)
-		grab.set_content_margin_all(3)
-		var over := grab.duplicate() as StyleBoxFlat
-		over.bg_color = ORANGE_FILL
+		var rail := SoftBox.flat(SHADE, 4.0, Vector2.ONE * 4.0)
+		var grab := SoftBox.flat(RIM, 4.0, Vector2.ONE * 4.0)
+		var over := SoftBox.flat(ORANGE, 4.0, Vector2.ONE * 4.0)
 		t.set_stylebox("scroll", bar, rail)
 		t.set_stylebox("scroll_focus", bar, rail)
 		t.set_stylebox("grabber", bar, grab)
 		t.set_stylebox("grabber_highlight", bar, over)
 		t.set_stylebox("grabber_pressed", bar, over)
-	# sliders: a ruler line with a block to pull
-	var groove := StyleBoxFlat.new()
-	groove.bg_color = Color(INK, 0.30)
-	groove.content_margin_top = 1.5
-	groove.content_margin_bottom = 1.5
-	var filled := groove.duplicate() as StyleBoxFlat
-	filled.bg_color = ORANGE_FILL
+	# sliders: a round groove with a round knob
+	var groove := SoftBox.flat(SEAM, 4.0, Vector2(0, 4))
+	var filled := SoftBox.flat(ORANGE_FILL, 4.0, Vector2(0, 4))
 	t.set_stylebox("slider", "HSlider", groove)
 	t.set_stylebox("grabber_area", "HSlider", filled)
 	t.set_stylebox("grabber_area_highlight", "HSlider", filled)
-	t.set_icon("grabber", "HSlider", _knob(INK))
-	t.set_icon("grabber_highlight", "HSlider", _knob(ORANGE_FILL))
-	t.set_icon("grabber_disabled", "HSlider", _knob(Color(INK, 0.4)))
-	# writing on a form: a printed line, ink from the player's own hand
-	var line := StyleBoxFlat.new()
-	line.bg_color = Color(INK, 0.05)
-	line.border_color = INK
-	line.border_width_bottom = 2
-	line.content_margin_left = 12
-	line.content_margin_right = 12
-	line.content_margin_top = 4
-	line.content_margin_bottom = 4
-	var lit := line.duplicate() as StyleBoxFlat
-	lit.bg_color = Color(ORANGE_FILL, 0.12)
-	lit.border_color = ORANGE
+	t.set_icon("grabber", "HSlider", _knob(ORANGE_FILL))
+	t.set_icon("grabber_highlight", "HSlider", _knob(ORANGE))
+	t.set_icon("grabber_disabled", "HSlider", _knob(SEAM))
+	# a field to write in
+	var line := SoftBox.flat(CARD, 14.0, Vector2(16, 6), SEAM, 2.0)
+	var lit := SoftBox.flat(CARD, 14.0, Vector2(16, 6), ORANGE_FILL, 2.0)
 	t.set_stylebox("normal", "LineEdit", line)
 	t.set_stylebox("read_only", "LineEdit", line)
 	t.set_stylebox("focus", "LineEdit", lit)
-	t.set_font("font", "LineEdit", font(HAND))
-	t.set_font_size("font_size", "LineEdit", px(28))
+	t.set_font("font", "LineEdit", font(STRONG))
+	t.set_font_size("font_size", "LineEdit", px(25))
 	t.set_color("font_color", "LineEdit", INK)
 	t.set_color("font_placeholder_color", "LineEdit", Color(INK_SOFT, 0.85))
 	t.set_color("caret_color", "LineEdit", ORANGE)
@@ -207,30 +202,34 @@ static func theme() -> Theme:
 	return t
 
 
-static func _knob(c: Color) -> ImageTexture:
-	var im := Image.create(14, 26, false, Image.FORMAT_RGBA8)
-	im.fill(c)
-	for p in [Vector2i(0, 0), Vector2i(13, 0), Vector2i(0, 25), Vector2i(13, 25)]:
-		im.set_pixelv(p, Color(c, 0.3))
-	for y in range(7, 19):
-		im.set_pixel(6, y, PAPER)
-		im.set_pixel(7, y, PAPER)
-	return ImageTexture.create_from_image(im)
+## A round knob, drawn large enough for big screens.
+static func _knob(c: Color) -> Texture2D:
+	var side := 88
+	var im := Image.create(side, side, false, Image.FORMAT_RGBA8)
+	var mid := Vector2.ONE * (side - 1) / 2.0
+	for y in side:
+		for x in side:
+			var d := Vector2(x, y).distance_to(mid)
+			im.set_pixel(x, y, Color(CARD.lerp(c, clampf(d - 26.0, 0.0, 1.0)), clampf(42.0 - d, 0.0, 1.0)))
+	im.generate_mipmaps()
+	var tex := ImageTexture.create_from_image(im)
+	tex.set_size_override(Vector2i(22, 22))
+	return tex
 
 
 static func _button_style(t: Theme, type: String, kind: String) -> void:
 	var pad := Vector2(20, 9)
 	var solid := kind == "block"
-	t.set_stylebox("normal", type, block_box(INK, pad) if solid else frame_box(INK, "frame_bold", pad))
-	t.set_stylebox("hover", type, block_box(ORANGE, pad))
-	var down := block_box(Color("8f431f"), pad)
+	t.set_stylebox("normal", type, block_box(ORANGE_FULL, pad) if solid else SoftBox.card(CARD, 14.0, pad, RIM, 2.0))
+	t.set_stylebox("hover", type, SoftBox.card(ORANGE, 14.0, pad, RIM, 2.5) if solid else SoftBox.card(TINT, 14.0, pad, ORANGE_FILL, 2.0))
+	var down := block_box(ORANGE_DEEP, pad) if solid else SoftBox.card(Color("f8d9c0"), 14.0, pad, ORANGE, 2.0)
 	down.shift = Vector2(0, 1)
 	t.set_stylebox("pressed", type, down)
 	t.set_stylebox("hover_pressed", type, down)
-	t.set_stylebox("disabled", type, frame_box(Color(INK, 0.45), "frame_dash", pad))
-	var ring := frame_box(ORANGE_FILL, "frame_bold", pad)
-	t.set_stylebox("focus", type, ring)
-	_button_colours(t, type, PAPER if solid else INK, PAPER, PAPER, Color(INK, 0.55))
+	t.set_stylebox("disabled", type, block_box(SHADE, pad))
+	t.set_stylebox("focus", type, frame_box(INK, 2.0, pad))
+	var ink := CARD if solid else INK
+	_button_colours(t, type, ink, ink, ink, Color(INK, 0.58))
 	t.set_font("font", type, font(STRONG))
 	t.set_font_size("font_size", type, px(19))
 
@@ -303,6 +302,19 @@ static func image(tex: Texture2D, side: float, tint := Color.WHITE) -> TextureRe
 	return r
 
 
+## A picture with round corners; `crop` cuts that share off every side.
+static func photo(tex: Texture2D, side: float, radius := 14.0, crop := 0.0) -> TextureRect:
+	var r := image(tex, side)
+	var m := ShaderMaterial.new()
+	m.shader = Kept.shader("ui_round")
+	m.set_shader_parameter("radius", radius)
+	m.set_shader_parameter("crop", crop)
+	r.material = m
+	r.resized.connect(func() -> void: m.set_shader_parameter("size", r.size))
+	m.set_shader_parameter("size", r.custom_minimum_size)
+	return r
+
+
 static func mark(n: String, side := 22.0, tint := INK) -> TextureRect:
 	return image(art("sign_" + n), side, tint)
 
@@ -335,13 +347,22 @@ static func button(s: String, on_press: Callable, kind := "block") -> Button:
 
 
 ## The frame button's boxes with less room inside (steppers, choices).
-static func tighten(b: Button, pad: Vector2) -> void:
-	b.add_theme_stylebox_override("normal", frame_box(INK, "frame", pad))
-	b.add_theme_stylebox_override("hover", block_box(ORANGE, pad))
-	b.add_theme_stylebox_override("pressed", block_box(Color("8f431f"), pad))
-	b.add_theme_stylebox_override("hover_pressed", block_box(Color("8f431f"), pad))
-	b.add_theme_stylebox_override("disabled", frame_box(Color(INK, 0.4), "frame_dash", pad))
-	b.add_theme_stylebox_override("focus", frame_box(ORANGE_FILL, "frame", pad))
+static func tighten(b: Button, pad: Vector2, radius := 11.0) -> void:
+	b.add_theme_stylebox_override("normal", SoftBox.card(CARD, radius, pad, RIM, 1.5))
+	b.add_theme_stylebox_override("hover", SoftBox.card(TINT, radius, pad, ORANGE_FILL, 1.5))
+	b.add_theme_stylebox_override("pressed", SoftBox.card(Color("f8d9c0"), radius, pad, ORANGE, 1.5))
+	b.add_theme_stylebox_override("hover_pressed", SoftBox.card(Color("f8d9c0"), radius, pad, ORANGE, 1.5))
+	b.add_theme_stylebox_override("disabled", block_box(SHADE, pad, radius))
+	b.add_theme_stylebox_override("focus", frame_box(INK, 1.5, pad, radius))
+
+
+## A button that stays down while it is the one that holds (settings, looks).
+static func choice(b: Button, pad := Vector2(14, 5)) -> void:
+	tighten(b, pad)
+	for s in ["pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(s, block_box(ORANGE_FULL, pad, 11.0))
+	for c in ["font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, CARD)
 
 
 # --- layout ----------------------------------------------------------------------------
@@ -385,23 +406,36 @@ static func fill(c: Control) -> Control:
 	return c
 
 
-## A printed rule across the column.
-static func rule(colour := INK, width := 1.5) -> Control:
+## A quiet line across the column.
+static func rule(colour := SEAM, width := 2.0) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(0, maxf(3.0, width + 2.0))
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.draw.connect(func() -> void: c.draw_line(Vector2(0, c.size.y / 2.0), Vector2(c.size.x, c.size.y / 2.0), colour, width, true))
+	c.draw.connect(func() -> void: bar(c, Rect2(0, c.size.y / 2.0 - width / 2.0, c.size.x, width), colour))
 	return c
 
 
-static func dotted(colour := Color(0.149, 0.204, 0.29, 0.5)) -> Control:
-	var c := Control.new()
-	c.custom_minimum_size = Vector2(0, 4)
-	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.draw.connect(func() -> void: c.draw_dashed_line(Vector2(0, 2), Vector2(c.size.x, 2), colour, 1.5, 4.0))
-	return c
+## The thinner line between the rows of a list.
+static func seam() -> Control:
+	return rule(Color(SEAM, 0.75), 1.5)
+
+
+## A bar with round ends, drawn on `c`.
+static func bar(c: Control, r: Rect2, colour: Color) -> void:
+	patch(c, r, colour, minf(r.size.x, r.size.y) / 2.0)
+
+
+## A patch with round corners, drawn on `c`. One brush serves them all: some are
+## painted anew every frame.
+static func patch(c: Control, r: Rect2, colour: Color, radius: float) -> void:
+	if r.size.x <= 0.0 or r.size.y <= 0.0:
+		return
+	if _brush == null:
+		_brush = SoftBox.flat(colour, radius)
+	_brush.bg_color = colour
+	_brush.set_corner_radius_all(roundi(radius))
+	c.draw_style_box(_brush, r)
 
 
 static func boxed(box: StyleBox, child: Control = null) -> PanelContainer:
@@ -445,44 +479,32 @@ static func money(n: int, size := 20.0, colour := INK) -> HBoxContainer:
 	return h
 
 
-## A rubber stamp, a little crooked.
-static func stamp(s: String, colour := ORANGE, angle := -6.0, size := 22.0) -> Control:
-	var l := text(s, size, colour, HEAD_BOLD)
-	l.uppercase = false
-	var p := boxed(frame_box(colour, "frame_bold", Vector2(12, 3)), l)
-	if _stamp_mat == null:
-		_stamp_mat = ShaderMaterial.new()
-		_stamp_mat.shader = load("res://assets/shaders/ui_stamp.gdshader")
-		_stamp_mat.set_shader_parameter("rub", art("rub"))
-	p.material = _stamp_mat
-	l.use_parent_material = true
-	p.rotation_degrees = angle
-	p.resized.connect(func() -> void: p.pivot_offset = p.size / 2.0)
+## A small round label that says how something stands: owned, built, done.
+static func badge(s: String, colour := GREEN, size := 18.0, sign := "check") -> Control:
+	var l := text(s, size, colour, STRONG)
+	var inside: Control = l if sign == "" else row(6, [mark(sign, px(size) * 0.9, colour), l])
+	var p := boxed(SoftBox.card(CARD.lerp(colour, 0.13), px(size) * 0.85, Vector2(13, 4), CARD.lerp(colour, 0.45), 1.5), inside)
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return p
 
 
-## A printed ruler with a needle: 0 .. 1.
-static func gauge(value: float, width := 130.0, low := 0.25, colour := INK) -> Control:
+## How full something is, 0 .. 1; orange when it falls under `low`.
+static func gauge(value: float, width := 130.0, low := 0.25, colour := TEAL) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(width, 18)
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.set_meta("value", clampf(value, 0.0, 1.0))
 	c.draw.connect(func() -> void:
-		var w := c.size.x
 		var v: float = c.get_meta("value")
-		var y := c.size.y - 3.0
-		c.draw_rect(Rect2(0, y - 6, w * low, 6), Color(ORANGE_FILL, 0.35))
-		c.draw_line(Vector2(0, y), Vector2(w, y), colour, 1.5)
-		for i in 11:
-			var x := w * i / 10.0
-			c.draw_line(Vector2(x, y), Vector2(x, y - (9.0 if i % 5 == 0 else 5.0)), colour, 1.5)
-		var nx := clampf(w * v, 1.5, w - 1.5)
-		var col := ORANGE if v < low else colour
-		c.draw_colored_polygon(PackedVector2Array([Vector2(nx - 5, 0), Vector2(nx + 5, 0), Vector2(nx, 11)]), col)
-		c.draw_line(Vector2(nx, 9), Vector2(nx, y), col, 2.0))
+		var h := minf(11.0, c.size.y)
+		if c.size.y > 24.0:
+			h = c.size.y * 0.62
+		var y := (c.size.y - h) / 2.0
+		bar(c, Rect2(0, y, c.size.x, h), SEAM)
+		if v > 0.0:
+			bar(c, Rect2(0, y, maxf(h, c.size.x * v), h), ORANGE_FILL if v < low else colour))
 	return c
 
 
@@ -491,12 +513,15 @@ static func set_gauge(g: Control, value: float) -> void:
 	g.queue_redraw()
 
 
-## A key cap: [E]
+## A key cap: [E]. On a dark ground give it a light `tint`.
 static func key(s: String, size := 17.0, tint := INK) -> PanelContainer:
 	var l := text(s, size, tint, STRONG)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.custom_minimum_size.x = px(size) * 0.9
-	var p := boxed(frame_box(tint, "frame", Vector2(8, 1)), l)
+	var dark := tint.get_luminance() < 0.5
+	var cap := SoftBox.flat(CARD if dark else Color(tint, 0.08), 8.0, Vector2(8, 1), Color("d8c4a5") if dark else Color(tint, 0.75), 1.5)
+	cap.border_width_bottom = 3
+	var p := boxed(cap, l)
 	p.custom_minimum_size.y = px(size) + 13
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return p
@@ -504,7 +529,7 @@ static func key(s: String, size := 17.0, tint := INK) -> PanelContainer:
 
 ## An empty page that says what will stand here and how to get it.
 static func empty_note(title: String, how: String) -> Control:
-	var v := column(6, [heading(title, 26, INK_SOFT), hand(how)])
+	var v := column(6, [heading(title, 26, INK_SOFT), para(how, 20, INK_SOFT)])
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	(v.get_child(0) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	(v.get_child(1) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

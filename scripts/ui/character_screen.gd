@@ -41,7 +41,7 @@ func setup(first := {}) -> void:
 	title = UiKit.heading("Karakterini seç", 38)
 	title_row = UiKit.row(12, [title, UiKit.gap(), close_button("Geri")])
 	body.add_child(title_row)
-	body.add_child(double_rule())
+	body.add_child(UiKit.rule())
 	var faces := UiKit.row(9)
 	body.add_child(faces)
 	var group := ButtonGroup.new()
@@ -76,12 +76,11 @@ func setup(first := {}) -> void:
 	var go := UiKit.button("Gemiye bin", _go)
 	go.name = "Go"
 	body.add_child(go)
-	_add_grain()
 	_build_tools()
 	_show()
 
 
-## Two small things to do with the figure itself, on a slip at its feet.
+## Two small things to do with the figure itself, on a small card at its feet.
 func _build_tools() -> void:
 	var face := UiKit.button("Yüze yaklaş", Callable(), "frame")
 	face.name = "Close"
@@ -107,9 +106,7 @@ func _build_tools() -> void:
 	slip.offset_bottom = -30
 	add_child(slip)
 	for b: Button in [face, glass]:
-		UiKit.tighten(b, Vector2(14, 5))
-		b.add_theme_stylebox_override("pressed", UiKit.block_box(UiKit.INK, Vector2(14, 5)))
-		b.add_theme_color_override("font_pressed_color", UiKit.PAPER)
+		UiKit.choice(b)
 
 
 func _face(who: String) -> Button:
@@ -118,14 +115,13 @@ func _face(who: String) -> Button:
 	b.theme_type_variation = "CardButton"
 	b.toggle_mode = true
 	b.custom_minimum_size = Vector2((WIDE - 72.0 - 27.0) / 4.0, 138)
-	var im := UiKit.image(CharacterScreen.face(who), 0)
+	var im := UiKit.photo(CharacterScreen.face(who), 0, 14.0)
 	im.set_anchors_preset(Control.PRESET_FULL_RECT)
 	im.offset_left = 6
 	im.offset_right = -6
 	im.offset_top = 6
 	im.offset_bottom = -6
 	im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	im.clip_contents = true
 	b.add_child(im)
 	_ring(b)
 	return b
@@ -149,7 +145,7 @@ func _suit(id: String) -> Button:
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.draw.connect(func() -> void:
 		var z := c.size
-		c.draw_rect(Rect2(Vector2.ZERO, z), s["suit"])
+		c.draw_style_box(SoftBox.flat(s["suit"], 13.0), Rect2(Vector2.ZERO, z))
 		for i in range(1, 6):                               # the folds of the padding
 			var y := z.y * i / 6.0
 			c.draw_line(Vector2(0, y), Vector2(z.x, y), Color((s["suit"] as Color).darkened(0.28), 0.8), 1.5)
@@ -163,7 +159,7 @@ func _suit(id: String) -> Button:
 static func _ring(b: Button) -> void:
 	b.draw.connect(func() -> void:
 		if b.button_pressed:
-			b.draw_rect(Rect2(Vector2.ZERO, b.size).grow(1.0), UiKit.ORANGE_FILL, false, 3.0, true))
+			b.draw_style_box(UiKit.frame_box(UiKit.ORANGE_FILL, 3.0, Vector2.ZERO, 18.0), Rect2(Vector2.ZERO, b.size)))
 
 
 ## The person's picture (also beside a save).
