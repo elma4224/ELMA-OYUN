@@ -78,7 +78,8 @@ const HINTS := {
 @export var chase_height := 1.56
 @export var chase_fov := 62.0
 @export var chase_time := 0.35           ## seconds from one view to the other
-@export var chase_near := 0.30           ## closer than this to the head the figure is not drawn
+@export var chase_near := 0.50           ## closer than this to the head the figure is not drawn
+@export var chase_half := 0.30           ## half the figure's width: so much of it stays in the picture beside the dot
 @export var chase_trail := 10.0          ## how fast the camera catches up with somebody who sets off (1/s)
 
 @export_group("Body")
@@ -134,6 +135,7 @@ var _boom := 1.0                     # how much of the way back is free of walls
 var _ball: SphereShape3D
 var _went := Vector3.ZERO            # the last physics step
 var _lag := Vector3.ZERO             # from `position` to where the player is drawn, between two physics steps
+var _close := false                  # the camera is too close behind the head to draw the figure
 var _trail := Vector3.ZERO           # from there to where the camera behind the shoulder still is
 var _seen_at := Vector3.ZERO
 
@@ -353,11 +355,19 @@ func shown_at() -> Vector3:
 	return position + _lag
 
 
+## How far beside the head the camera stands with `back` metres between them: the
+## less room there is, the more it moves in behind the figure, or half of it
+## would stand outside the picture.
+func _beside(back: float) -> float:
+	var size := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(16, 9)
+	return clampf(back * tan(deg_to_rad(chase_fov) / 2.0) * size.x / maxf(size.y, 1.0) - chase_half, 0.0, chase_side)
+
+
 ## Beside the head and back along the look, as far as there is room.
 func _chase(b: Basis) -> Transform3D:
 	var k := smoothstep(0.0, 1.0, _back)
 	var neck := shown_at() + _trail * k + Vector3(0, lerpf(eye_height, chase_height, k), 0)
-	var side := Basis(Vector3.UP, yaw) * Vector3(chase_side * k, 0, 0)
+	var side := Basis(Vector3.UP, yaw) * Vector3(_beside(chase_length * _boom) * k, 0, 0)
 	var pivot := neck + side * free_way(neck, side)
 	var way := b.z * chase_length * k
 	return Transform3D(b, pivot + way * minf(_boom, free_way(pivot, way)))
@@ -446,8 +456,10 @@ func _show_body() -> void:
 	var how := "whole"
 	if away or mode == BENCH and not is_transitioning():
 		how = "none"
-	elif camera.position.distance_to(body.head_point()) < chase_near:
-		how = "shadow"
+	else:
+		_close = camera.position.distance_to(body.head_point()) < chase_near + (0.08 if _close else 0.0)
+		if _close:
+			how = "shadow"
 	body.show_as(how)
 
 
@@ -526,11 +538,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _glide_to(m: String) -> void:
-	BlackBox.note("tezgâha oturuyor" if m == BENCH else "tezgâhtan kalkıyor")
+	BlackBox.note(("tezgâha oturuyor" if m == BENCH else "tezgâhtan kalkıyor") + " · " + geode_bench.report())
 	_moving_to = m
 	_t = 0.0
 	_stop_leaning()
 	geode_bench.set_input_enabled(false)
+	BlackBox.detail("tezgâh elini bıraktı")
 	hud.show_none()
 	_from = camera.transform
 	_from_fov = camera.fov
@@ -558,15 +571,18 @@ func _arrive() -> void:
 	camera.fov = _to_fov
 	mode = _moving_to
 	_moving_to = ""
+	BlackBox.detail("kamera yerine vardı")
 	if mode == BENCH:
 		_set_mouse(false)
 		geode_bench.set_input_enabled(true)
 		hud.show_bench()
 	else:
 		_set_mouse(true)
+		BlackBox.detail("fare yakalandı")
 		target = ""
 		_update_target()
 	mode_changed.emit(mode)
+	BlackBox.detail("herkes öğrendi")
 
 
 func _update_target() -> void:

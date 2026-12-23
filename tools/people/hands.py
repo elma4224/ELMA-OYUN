@@ -31,12 +31,25 @@ FINGERS = {
     "pinky": ((0.0328, -0.0010, -0.0815), 10.0, (0.0325, 0.0210, 0.0185), (0.0114, 0.0106, 0.0100, 0.0093)),
 }
 CURL = (13.0, 17.0, 11.0)                    # how far each joint is bent in the sculpt
+# The game's own hands are sculpted with the fingers this much farther apart
+# (degrees), so that every finger is a tube of its own and no cloth is stretched
+# between two of them when one bends and the other does not; player_hand.gd
+# (OPEN) turns them back.
+OPEN = {"index": -9.0, "middle": -3.0, "ring": 4.0, "pinky": 10.0}
+WEB = (0.010, 0.019)                         # from the knuckle: here the fingers part
+SOFT = [0.008, 0.021]                       # how gradually they hand the cloth over: fingers, thumb
+OWN = [0.020, 0.032]                         # .. and here each one's cloth goes with it alone
+SLIT = 0.0014                                # half the gap between them
 THUMB = [(-0.0240, -0.0100, -0.0200), (-0.0500, -0.0175, -0.0480), (-0.0650, -0.0205, -0.0770), (-0.0725, -0.0215, -0.1005)]
 THUMB_R = (0.0190, 0.0155, 0.0136, 0.0118)
 
 
+SPLAY = {n: q[1] for n, q in FINGERS.items()}
+
+
 def finger_joints(name):
-    base, splay, ln, _r = FINGERS[name]
+    base, _s, ln, _r = FINGERS[name]
+    splay = SPLAY[name]
     pts, bend = [np.array(base)], 0.0
     y = rot(y=-splay)
     for n, c in zip(ln, CURL):
@@ -49,6 +62,19 @@ def finger_joints(name):
 JOINTS = {n: finger_joints(n) for n in FINGERS}
 RADII = {n: FINGERS[n][3] for n in FINGERS}
 JOINTS["thumb"], RADII["thumb"] = [np.array(q) for q in THUMB], THUMB_R
+
+
+def open_fingers():
+    for n in FINGERS:
+        SPLAY[n] = FINGERS[n][1] + OPEN[n]
+        JOINTS[n] = finger_joints(n)
+
+
+def past_web(p, name, web=WEB):
+    """0 at the knuckle, 1 where the finger is on its own."""
+    j = JOINTS[name]
+    ax = ((j[1] - j[0]) / np.linalg.norm(j[1] - j[0])).astype(np.float32)
+    return step01((p - j[0].astype(np.float32)) @ ax, *web)
 
 
 def limb(p, name, grow=0.0):
@@ -77,8 +103,16 @@ def palm(p):
 
 def glove_raw(p):
     d = palm(p)
-    for n in FINGERS:
-        d = su(d, limb(p, n), 0.0075)
+    names = list(FINGERS)
+    each = [limb(p, n) for n in names]
+    free = [past_web(p, n) for n in names]
+    for k, n in enumerate(names):
+        q = each[k]
+        for o in (k - 1, k + 1):                                # a slit between neighbours
+            if 0 <= o < len(names):
+                t = np.minimum(free[k], free[o])
+                q = ss(q, -((each[k] - each[o]) * 0.5 + SLIT - 0.02 * (1 - t)), 0.0014)
+        d = su(d, q, 0.0075 * (1 - free[k]) + 0.0008 * free[k])
     return su(d, limb(p, "thumb"), 0.016)
 
 
@@ -127,7 +161,15 @@ def weights(v):
     v = np.asarray(v, np.float32)
     names = list(FINGERS) + ["thumb"]
     dist = np.stack([limb(v, n) for n in names], 1)
-    near = np.exp(-(dist - dist.min(1, keepdims=True)) / 0.0022)
+    own = np.max(np.stack([past_web(v, n, OWN) for n in FINGERS], 1), 1)
+    soft = np.repeat((SOFT[0] * (1 - own) + 0.0004 * own)[:, None], len(names), 1)
+    near = np.exp(-(dist - dist.min(1, keepdims=True)) / soft)
+    # the cloth between thumb and hand gives over a wider stretch
+    rest = dist[:, :4].min(1)
+    t = step01(dist[:, 4] - np.minimum(rest, palm(v)), SOFT[1], -SOFT[1])
+    near[:, :4] /= near[:, :4].sum(1, keepdims=True) + 1e-9
+    near[:, :4] *= (1 - t)[:, None]
+    near[:, 4] = t
     near /= near.sum(1, keepdims=True)
     out = {"hand": np.zeros(len(v), np.float32)}
     for k, n in enumerate(names):
@@ -213,7 +255,7 @@ def hand():
     for n in FINGERS:
         j = JOINTS[n]
         c = (j[0] + (j[1] - j[0]) * 0.10).astype(np.float64) + np.array([0, FINGERS[n][3][0] * 0.95, 0.0])
-        parts.append(shell("Pad_" + n, lambda p, c=c, n=n: ell(p, tuple(c), (0.0088, 0.0090, 0.0135), rot(y=-FINGERS[n][1])), 0.0026, rubber, 130, rough=0.66))
+        parts.append(shell("Pad_" + n, lambda p, c=c, n=n: ell(p, tuple(c), (0.0088, 0.0090, 0.0135), rot(y=-SPLAY[n])), 0.0026, rubber, 130, rough=0.66))
     # strap with a buckle round the wrist; like the cuff under it, it widens toward the arm
     def strap(p):
         r, z = cuff_r(p)
@@ -291,6 +333,7 @@ def hand():
 if __name__ == "__main__":
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
+    open_fingers()
     data = hand()
     store(out, "hand", data)
     # slots of the three surfaces

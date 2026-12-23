@@ -188,6 +188,10 @@ func _build_sun() -> void:
 	sun.shadow_blur = 1.6
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 26.0
+	# the fine map reaches as far as one looks at the floor, and it melts into
+	# the coarse one: their border cut shadows off along a straight line
+	sun.directional_shadow_split_1 = 0.25
+	sun.directional_shadow_blend_splits = true
 	add_child(sun)
 	sun.look_at_from_position(Vector3.ZERO, SUN_DIR, Vector3.UP)
 	# soft light from straight above: gives everything on the floor its shadow
@@ -202,6 +206,8 @@ func _build_sun() -> void:
 	key.shadow_opacity = 0.85
 	key.shadow_caster_mask = 0xFFFFF & ~BLOCKER_LAYER
 	key.directional_shadow_max_distance = 18.0
+	key.directional_shadow_split_1 = 0.25
+	key.directional_shadow_blend_splits = true
 	key.rotation_degrees = Vector3(-72, -22, 0)
 	add_child(key)
 	var hull := MeshInstance3D.new()

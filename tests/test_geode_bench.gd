@@ -641,6 +641,23 @@ func test_listening_leaves_a_dot_before_and_after_the_first_crack() -> bool:
 	return ok
 
 
+## Q while the crystal lies in the hand: the player stays, and is told why.
+func test_nobody_gets_up_with_the_crystal_in_the_hand() -> bool:
+	var gb := _bench(7, "standart_gri")
+	_split(gb)
+	var q := InputMap.action_get_events("leave_bench")[0].duplicate() as InputEventKey
+	q.pressed = true
+	var said: Array[String] = []
+	gb.said.connect(func(s: String) -> void: said.append(s))
+	var ok := _check(gb.state == GeodeBench.State.DIGGING and not gb.takes_key(q) and said.is_empty(), "digging, Q belongs to the player: %s" % [said])
+	gb.press()
+	ok = _check(gb.state == GeodeBench.State.CLEANING and gb.takes_key(q), "cleaning, Q gets the player up") and ok
+	ok = _check(said.size() == 1 and said[0].contains(KeyMap.name_of("interact")), "said: %s" % [said]) and ok
+	ok = _check(gb.report().contains("CLEANING"), gb.report()) and ok
+	_done(gb)
+	return ok
+
+
 ## "Take the tongs" is said when the crystal really comes, not while the tongs
 ## still creak on it.
 func test_the_tongs_are_called_for_when_the_crystal_comes_out() -> bool:

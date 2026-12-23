@@ -460,26 +460,39 @@ func _on_menu(what: String) -> void:
 			if s != null:
 				start(s)
 		"new":
-			var c := CharacterScreen.new()
-			c.setup(state.look)
-			c.changed.connect(dressing.wear)
-			c.turned.connect(dressing.turn)
-			c.visor.connect(func(on: bool) -> void:
-				dressing.body.shut_visor(on)
-				UiSounds.play("visor" if on else "visor_open"))
-			c.close_up.connect(dressing.look_close)
-			c.closed.connect(func() -> void:
-				dressing.wear(state.look)
-				dressing.end())
-			c.chosen.connect(func(look: Dictionary, typed: String) -> void: start(GameRoot.fresh(0, look, typed), true))
-			_push(c)
-			dressing.begin(room.camera.transform, room.camera.fov)
+			if SaveStore.read("auto").is_empty():
+				_choose_player()
+				return
+			var q := NewGameScreen.new()
+			q.setup()
+			q.agreed.connect(func() -> void:
+				_pop(q)
+				_choose_player())
+			_push(q)
 		"saves":
 			_open_saves(false)
 		"settings":
 			_open_settings()
 		"quit":
 			get_tree().quit()
+
+
+## A new game begins with who plays it.
+func _choose_player() -> void:
+	var c := CharacterScreen.new()
+	c.setup(state.look)
+	c.changed.connect(dressing.wear)
+	c.turned.connect(dressing.turn)
+	c.visor.connect(func(on: bool) -> void:
+		dressing.body.shut_visor(on)
+		UiSounds.play("visor" if on else "visor_open"))
+	c.close_up.connect(dressing.look_close)
+	c.closed.connect(func() -> void:
+		dressing.wear(state.look)
+		dressing.end())
+	c.chosen.connect(func(look: Dictionary, typed: String) -> void: start(GameRoot.fresh(0, look, typed), true))
+	_push(c)
+	dressing.begin(room.camera.transform, room.camera.fov)
 
 
 func _on_pause(what: String) -> void:

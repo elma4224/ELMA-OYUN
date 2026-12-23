@@ -1066,6 +1066,8 @@ func handle(event: InputEvent) -> bool:
 			gb.collect()
 		return true
 	if event.is_action_pressed("leave_bench") and holds_stone():
+		if stage != Stage.LIFT:
+			gb.said.emit("Kristal elindeyken kalkamazsın. %s ile tepsiye bırak." % KeyMap.name_of("interact"))
 		return true
 	return false
 

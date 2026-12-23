@@ -47,7 +47,13 @@ func test_the_cover_opens_over_the_hangar_and_a_new_game_starts() -> bool:
 	var before := GameRoot.fresh(2)
 	before.money = 777
 	SaveStore.write("auto", before)
+	# a game lies on the automatic save: first a question, and "Vazgeç" changes nothing
 	(menu.find_child("new", true, false) as Button).pressed.emit()
+	ok = _check(g.stack.size() == 2 and g.stack[1] is NewGameScreen, "a new game begins over a saved one without a question") and ok
+	(g.stack[-1].find_child("stay", true, false) as Button).pressed.emit()
+	ok = _check(g.stack.size() == 1 and menu.visible and int(SaveStore.summary("auto").get("money", 0)) == 777, "saying no does not lead back to the menu") and ok
+	(menu.find_child("new", true, false) as Button).pressed.emit()
+	(g.stack[-1].find_child("begin", true, false) as Button).pressed.emit()
 	ok = _check(g.stack.size() == 2 and g.stack[1] is CharacterScreen, "no page to choose the look") and ok
 	var files := g.stack[1] as CharacterScreen
 	files.pick("emre")

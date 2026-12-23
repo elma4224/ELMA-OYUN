@@ -48,11 +48,18 @@ void fragment() {
 	vec3 col = mix(clay_dark, clay, clamp(grain * 1.25 - 0.1, 0.0, 1.0)) * (1.0 - 0.38 * wet);
 	float a = mud;
 	float rough = mix(0.95, 0.34, wet);
-	// fine pale lines where a tool slipped over it
+	// fine pale lines where a tool slipped over it. A line is never thinner than
+	// a pixel: thinner ones broke up into a patch of dots.
+	vec3 across = normalize(vec3(0.62, 0.35, 0.70));
+	float at = dot(obj, across) * 620.0 + 0.9 * vnoise(obj * 110.0);
+	float px = max(fwidth(at), 0.0001);
 	if (f.g > 0.02) {
-		vec3 across = normalize(vec3(0.62, 0.35, 0.70));
-		float at = dot(obj, across) * 1500.0 + 2.2 * vnoise(obj * 160.0);
-		float line = smoothstep(0.72, 0.97, abs(fract(at) * 2.0 - 1.0)) * smoothstep(0.35, 0.6, vnoise(obj * 240.0 + 31.0) * 0.7 + f.g * 0.6);
+		float one = floor(at);
+		float along = dot(obj, normalize(vec3(0.70, -0.62, -0.31)));
+		float half_wide = max(0.045, 0.62 * px);
+		float line = 1.0 - smoothstep(half_wide - 0.5 * px, half_wide + 0.5 * px, abs(fract(at) - 0.5));
+		line = mix(line * min(1.0, 0.10 / px), 0.16, smoothstep(0.30, 0.55, px));      // far away: only a pale breath
+		line *= smoothstep(0.42, 0.62, vnoise(vec3(one * 7.3, along * 190.0, 2.0)) * 0.75 + f.g * 0.45);
 		float s = line * smoothstep(0.02, 0.5, f.g) * (1.0 - crust) * 0.85;
 		col = mix(col, vec3(0.90, 0.88, 0.85), s / max(a + s, 0.001));
 		a = max(a, s);

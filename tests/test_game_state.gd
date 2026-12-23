@@ -443,8 +443,10 @@ func test_a_new_game_never_costs_the_old_one() -> bool:
 	var on := func(slot: String) -> int: return int(SaveStore.summary(slot).get("money", 0))
 	var ok := _check(SaveStore.make_room() == "", "it moved a game that is not there")
 	game.call(11, 9.0)
+	ok = _check(NewGameScreen.what_happens().contains("silinmez") and NewGameScreen.what_happens().contains("Önceki oyun"), "the question does not say that the game is kept") and ok
 	ok = _check(SaveStore.make_room() == "onceki" and on.call("onceki") == 11 and not SaveStore.exists("auto"), "the first game did not step aside") and ok
 	game.call(22, 0.05)
+	ok = _check(NewGameScreen.what_happens().contains("üstüne yazılır"), "the question does not say that the game goes") and ok
 	ok = _check(SaveStore.make_room() == "" and on.call("onceki") == 11 and not SaveStore.exists("1"), "a game of three minutes took a place") and ok
 	game.call(33, 1.0)
 	ok = _check(SaveStore.make_room() == "1" and on.call("1") == 33 and on.call("onceki") == 11, "the second game has no place") and ok
@@ -455,6 +457,7 @@ func test_a_new_game_never_costs_the_old_one() -> bool:
 	game.call(55, 2.0)
 	ok = _check(SaveStore.make_room() == "" and on.call("onceki") == 11, "a short game pushed the long one out") and ok
 	game.call(66, 12.0)
+	ok = _check(NewGameScreen.what_happens().contains("Orada duran eski oyun silinir"), "the question does not say that the older game goes") and ok
 	ok = _check(SaveStore.make_room() == "onceki" and on.call("onceki") == 66, "the longer game was not kept") and ok
 	ok = _check(on.call("1") == 33 and on.call("2") == 44 and on.call("3") == 45, "the player's own saves were touched") and ok
 	for slot in SaveStore.SLOTS:

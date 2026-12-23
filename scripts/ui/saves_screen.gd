@@ -34,6 +34,24 @@ static func _day(at: String) -> String:
 	return "%s.%s.%s %s" % [at.substr(8, 2), at.substr(5, 2), at.left(4), at.substr(11, 5)] if at.length() >= 16 else at
 
 
+## Whose game it is, how far it went and when it was saved.
+static func _tell(row: HBoxContainer, slot: String, d: Dictionary) -> void:
+	row.add_child(UiKit.photo(CharacterScreen.face(d["look"]["who"]), 76, 18.0))
+	var line := "%s · %s · %s" % [d["name"] if d["name"] != "" else CharacterData.NO_NAME, StoryData.CHAPTERS[int(d["chapter"]) - 1], UiKit.played_text(float(d["play_time"]))]
+	var names := UiKit.column(-1, [UiKit.text(NAMES[slot], 20, UiKit.INK, UiKit.STRONG), UiKit.text(line, 18), UiKit.text(_day(String(d["saved_at"])), 16, UiKit.INK_SOFT)])
+	names.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(UiKit.grow(names))
+	row.add_child(UiKit.money(int(d["money"]), 21))
+
+
+## The same on a page of its own (NewGameScreen).
+static func game_card(slot: String, d: Dictionary) -> Control:
+	var row := UiKit.row(16)
+	row.custom_minimum_size.y = 92
+	_tell(row, slot, d)
+	return row
+
+
 func _slot_row(slot: String) -> Control:
 	var d := SaveStore.summary(slot)
 	var row := UiKit.row(16)
@@ -44,12 +62,7 @@ func _slot_row(slot: String) -> Control:
 		empty.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_child(UiKit.grow(empty))
 	else:
-		row.add_child(UiKit.photo(CharacterScreen.face(d["look"]["who"]), 76, 18.0))
-		var line := "%s · %s · %s" % [d["name"] if d["name"] != "" else CharacterData.NO_NAME, StoryData.CHAPTERS[int(d["chapter"]) - 1], UiKit.played_text(float(d["play_time"]))]
-		var names := UiKit.column(-1, [UiKit.text(NAMES[slot], 20, UiKit.INK, UiKit.STRONG), UiKit.text(line, 18), UiKit.text(_day(String(d["saved_at"])), 16, UiKit.INK_SOFT)])
-		names.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_child(UiKit.grow(names))
-		row.add_child(UiKit.money(int(d["money"]), 21))
+		_tell(row, slot, d)
 	if writing:
 		row.add_child(UiKit.button("Kaydet" if d.is_empty() else "Üstüne yaz", func() -> void: picked.emit(slot), "block" if d.is_empty() else "frame"))
 	elif not d.is_empty():

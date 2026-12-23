@@ -76,6 +76,32 @@ func test_a_wall_behind_the_player_never_swallows_the_camera() -> bool:
 	return ok
 
 
+## Backing up to a wall the camera comes close: it moves in behind the figure,
+## and what is drawn of it stays in the picture.
+func test_backed_against_a_wall_the_figure_stays_in_the_picture() -> bool:
+	var size := _tree().root.size
+	_tree().root.size = Vector2i(1280, 720)
+	var room := await _room()
+	var p := room.player
+	var ok := true
+	var close := 0
+	var drawn := 0
+	for i in 30:
+		_stand(p, Vector3(0.0, 0, 3.6 + i * 0.1), Vector3(0, 1.3, 0))
+		if p.body.body.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			close += 1
+			continue
+		drawn += 1
+		var view := p.camera.get_viewport().get_visible_rect().size
+		for q: Vector3 in [p.body.head_point(), p.body.head_point() + Vector3(-0.2, -0.3, 0), p.body.head_point() + Vector3(0.2, -0.3, 0)]:
+			var at := p.camera.unproject_position(q) / view
+			ok = _check(not p.camera.is_position_behind(q) and at.x > 0.0 and at.x < 1.0, "%.1f m from the middle a shoulder is at %.2f" % [p.position.z, at.x]) and ok
+	ok = _check(drawn > 15 and close > 0, "drawn %d times, too close %d times" % [drawn, close]) and ok
+	room.queue_free()
+	_tree().root.size = size
+	return ok
+
+
 func test_the_centre_dot_reaches_from_the_player_not_from_the_camera() -> bool:
 	var room := await _room()
 	var p := room.player

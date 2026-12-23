@@ -194,6 +194,85 @@ func test_hands_hold_the_tools_at_the_bench_and_follow_the_blow() -> bool:
 	return ok
 
 
+## What of the hands, sleeves and hammer may stand before the stone: [middle, radius].
+func _in_the_way(room: WorkshopRoom) -> Array:
+	var out := []
+	for h: PlayerHand in [room.hands.right, room.hands.left]:
+		var to_world := h.skeleton.global_transform
+		var arm := h.skeleton.find_bone("arm")
+		for i in h.skeleton.get_bone_count():
+			if i != arm:
+				out.append([to_world * h.skeleton.get_bone_global_pose(i).origin, 0.014])
+		var sleeve := to_world * h.skeleton.get_bone_global_pose(arm)
+		for i in 12:
+			out.append([sleeve * Vector3(0, 0, PlayerHand.SLEEVE * i / 11.0), 0.045])
+	var hammer := room.geode_bench.hammer.global_transform
+	for i in 9:
+		out.append([hammer * GeodeBench.HAMMER_FACE.lerp(Vector3(-0.17, 0.035, -0.06), i / 8.0), 0.026])
+		out.append([hammer * Vector3(lerpf(-0.17, 0.18, i / 8.0), 0.034, 0.0), 0.014])
+	return out
+
+
+func _hidden(eyes: Vector3, p: Vector3, things: Array) -> bool:
+	var d := p - eyes
+	for t: Array in things:
+		var k := clampf(((t[0] as Vector3) - eyes).dot(d) / d.length_squared(), 0.0, 0.97)
+		if (eyes + d * k).distance_to(t[0]) < float(t[1]):
+			return true
+	return false
+
+
+## Leaning in to split: wherever the player aims, and however high the hammer
+## is, hands, sleeves and hammer leave the stone and the place itself in sight.
+func test_hands_and_hammer_leave_the_stone_in_sight() -> bool:
+	var room := _room()
+	var gb := room.geode_bench
+	room.player.enter_mode(WorkshopPlayer.BENCH)
+	_run(room, 1.0)
+	var ok := true
+	var k := 0
+	for id: String in ["arduvaz_mavi", "standart_gri", "buz_kabuk", "kumtasi_kehribar"]:
+		k += 1
+		seed(k * 7 + 1)
+		gb._rng.seed = k * 13 + 5
+		gb.set_active_shell(id)
+		var g := gb.active
+		var eyes := gb.view_of("split")[0] as Transform3D
+		room.hands._lifted = 1.0
+		(room.hands.get_parent() as Node3D).global_transform = gb.global_transform * eyes
+		# the side of the stone the player sees
+		var seen := []
+		for el in range(-50, 90, 14):
+			for az in range(-90, 91, 18):
+				var d := GeodeBench._dir(Vector2(az, el))
+				var s := gb._surface(g, d)
+				if (s[1] as Vector3).normalized().dot((eyes.origin - g.transform * (s[0] as Vector3)).normalized()) > 0.35:
+					seen.append([d, s])
+		ok = _check(seen.size() > 40, "%s: only %d places in sight" % [id, seen.size()]) and ok
+		var worst := 0.0
+		var gone := 0
+		for a: Array in seen:
+			var plan := gb.plan(g, {"dir": a[0], "p": a[1][0], "n": a[1][1]})
+			gb.chisel.transform = plan["hold"]
+			for deg: float in [SplitWork.LOW_DEG, 20.0, SplitWork.HIGH_DEG]:
+				gb.hammer.transform = GeodeBench.swung(plan, deg)
+				for h: PlayerHand in [room.hands.right, room.hands.left]:
+					room.hands._follow(h)
+				var things := _in_the_way(room)
+				var from := gb.global_transform * eyes.origin
+				var n := 0
+				for b: Array in seen:
+					if _hidden(from, gb.global_transform * g.transform * (b[1][0] as Vector3), things):
+						n += 1
+				worst = maxf(worst, float(n) / seen.size())
+				if _hidden(from, gb.global_transform * g.transform * (a[1][0] as Vector3), things):
+					gone += 1
+		ok = _check(worst < 0.25, "%s: %.0f %% of the stone is hidden" % [id, worst * 100.0]) and ok
+		ok = _check(gone == 0, "%s: the place is hidden at %d of %d aims" % [id, gone, seen.size() * 3]) and ok
+	room.free()
+	return ok
+
+
 func test_every_tool_has_a_grip_and_the_other_hand_rests() -> bool:
 	var room := _room()
 	var gb := room.geode_bench

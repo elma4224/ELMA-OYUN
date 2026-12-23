@@ -54,6 +54,14 @@ static func played(slot: String) -> float:
 ## them are taken does the shorter of the two games on the game's own slots go.
 ## Gives the slot it lies in now, "" when nothing was kept.
 static func make_room() -> String:
+	var to := place_for_auto()
+	if to == "":
+		return ""
+	return to if DirAccess.rename_absolute(ProjectSettings.globalize_path(path("auto")), ProjectSettings.globalize_path(path(to))) == OK else ""
+
+
+## Where make_room() will put the game on "auto"; "" when it is not kept.
+static func place_for_auto() -> String:
 	if read("auto").is_empty():
 		return ""
 	var to := "onceki"
@@ -65,7 +73,7 @@ static func make_room() -> String:
 			to = empty[0]
 		elif played("auto") < played(to):
 			return ""
-	return to if DirAccess.rename_absolute(ProjectSettings.globalize_path(path("auto")), ProjectSettings.globalize_path(path(to))) == OK else ""
+	return to
 
 
 static func load_state(slot: String) -> GameState:

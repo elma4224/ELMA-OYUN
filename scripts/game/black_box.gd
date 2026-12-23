@@ -63,6 +63,12 @@ static func note(text: String) -> void:
 	_since = 0
 
 
+## Something smaller inside a step: which part of getting up was done last.
+static func detail(text: String) -> void:
+	if _file != null:
+		_line("  " + text)
+
+
 ## Called every frame: the first frames after a step leave a mark, so that the
 ## report shows whether the picture still came after it.
 static func frame(delta: float) -> void:
@@ -73,8 +79,8 @@ static func frame(delta: float) -> void:
 		_line("yavaş kare: %d ms" % roundi(delta * 1000.0))
 	if _since in BEATS:
 		var p := _count_programs()
-		_line("  kare %d · boş bellek %d MB · görüntü belleği %d MB%s" % [_since, int(OS.get_memory_info().get("available", 0)) >> 20,
-			int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)) >> 20, " · yeni çizim programı %d" % (p - _programs) if p != _programs else ""])
+		_line("  kare %d · boş bellek %d MB · görüntü belleği %d MB · %d düğüm, %d nesne%s" % [_since, int(OS.get_memory_info().get("available", 0)) >> 20,
+			int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)) >> 20, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_COUNT)), " · yeni çizim programı %d" % (p - _programs) if p != _programs else ""])
 		_programs = p
 
 

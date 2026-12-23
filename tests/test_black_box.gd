@@ -25,12 +25,13 @@ func test_a_game_that_vanishes_leaves_its_last_steps() -> bool:
 	BlackBox.start()
 	var ok := not BlackBox.broke
 	BlackBox.note("tezgâhtan kalkıyor")
+	BlackBox.detail("fare yakalandı")
 	for i in 12:
 		BlackBox.frame(0.016)
 	BlackBox._file = null                         # the process is gone, nobody wrote the last line
 	BlackBox.start()
 	var r := FileAccess.get_file_as_string(DIR + BlackBox.REPORT)
-	ok = ok and BlackBox.broke and r.contains("tezgâhtan kalkıyor") and r.contains("kare 10 ") and r.contains("ekran kartı:")
+	ok = ok and BlackBox.broke and r.contains("tezgâhtan kalkıyor") and r.contains("  fare yakalandı") and r.contains("kare 10 ") and r.contains("ekran kartı:")
 	return _done(ok)
 
 

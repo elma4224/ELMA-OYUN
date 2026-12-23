@@ -164,11 +164,18 @@ const CHISEL_PROBE := [
 	Vector3(-0.088, 0.024, 0.0), Vector3(-0.088, 0.012, 0.0), Vector3(-0.088, 0.018, 0.006), Vector3(-0.088, 0.018, -0.006),
 ]
 const HAMMER_GRIP := Vector3(0.18, 0.034, 0.0)
-const CHISEL_LEFT := Vector3(-0.72, 0.62, 0.30)
-const CHISEL_UP := Vector3(-0.10, 1.0, 0.0)
-const CHISEL_LEAN := 58.0                # degrees from the shell's normal, at most
+## The chisel leans aside, across the line of sight: over the picture its handle
+## points this way (degrees, 90 up, 180 to the left), so that neither the hands
+## nor the hammer behind it stand between the eyes and the place.
+const CHISEL_TURN := Vector2(160.0, 126.0)     # on the left side of the stone, on the right side
+const CHISEL_TURN_LOW := 178.0                  # below the seam it comes from the side
+const CHISEL_TRY := [0.0, 14.0, -14.0, 28.0, -28.0, 44.0]
+const CHISEL_LEAN := [66.0, 76.0, 56.0]        # degrees from the shell's normal
+const CHISEL_TWIST := [0.0, 40.0, -40.0, 80.0]
+const CHISEL_SIGHT := 0.42                      # of its length it may point at the eyes
+const HAMMER_AWAY := 8.0                        # degrees its handle leans away from the eyes
 const CHISEL_NEAR := 0.0022            # so far over the rock its tip may stay
-const CHISEL_LEAN_UP := 72.0             # the same on the right side of the stone
+const CHISEL_FAR := 0.0055             # farther off than this it looks for another way
 ## Straight at the viewer from the geode: in front and above (the camera).
 const FRONT := Vector3(0.0, 0.5, 0.8660254)
 ## The turntable (tools/blender/build_fine.py): the geode rests on a rubber ring.
@@ -360,6 +367,12 @@ func set_input_enabled(on: bool) -> void:
 
 func _exit_tree() -> void:
 	_wait_for_rock()
+
+
+## One line for the black box: what was going on here.
+func report() -> String:
+	return "taş: %s %s, aşama %s, elde %s%s%s" % [shell if active != null else "yok", State.keys()[state], FineWork.Stage.keys()[fine.stage] if fine != null else "yok",
+		(fine.held if fine != null and fine.held != "" else (String(tools.held) if tools != null else "")), ", bir şey dönüyor" if _busy else "", ", dolgu hesaplanıyor" if not _tasks.is_empty() else ""]
 
 
 func has_geode() -> bool:
@@ -1421,43 +1434,50 @@ func plan(g: Node3D, blow: Dictionary) -> Dictionary:
 	var place := g.transform * _half_for(g, blow["dir"]).transform
 	var n := (place.basis * (blow["n"] as Vector3)).normalized()
 	var tip_at := place * (blow["p"] as Vector3) + n * 0.002
-	# its handle leans to the left, or up on the right side of the stone: so the
-	# hand that holds it never stands between the eyes and the place
-	var want := CHISEL_LEFT.lerp(CHISEL_UP, smoothstep(0.05, 0.75, n.x)).normalized()
-	var most := deg_to_rad(lerpf(CHISEL_LEAN, CHISEL_LEAN_UP, smoothstep(0.0, 0.7, n.x)))
+	# the picture as the player sees it: to the eyes, to the right, up
+	var eyes := ((view_of("split")[0] as Transform3D).origin - tip_at).normalized()
+	var right := Vector3.UP.cross(eyes).normalized()
+	var up := eyes.cross(right)
+	var from := tip_at - g.transform.origin
+	var r: float = g.get_meta("radius")
+	var turn := lerpf(CHISEL_TURN.x, CHISEL_TURN.y, smoothstep(-0.10, 0.75, from.dot(right) / r))
+	turn = lerpf(turn, CHISEL_TURN_LOW, smoothstep(0.10, -0.55, n.y))
+	var tries := []
+	for i in CHISEL_TRY.size() * CHISEL_LEAN.size():
+		var phi := deg_to_rad(turn + float(CHISEL_TRY[i % CHISEL_TRY.size()]))
+		var want := right * cos(phi) + up * sin(phi)
+		var cx := n.slerp(want, minf(1.0, deg_to_rad(CHISEL_LEAN[i / CHISEL_TRY.size()]) / maxf(n.angle_to(want), 0.01))).normalized()
+		if cx.y < 0.08:                  # its butt stays above its tip, or the hand would lie in the mat
+			cx = Vector3(cx.x, 0.08, cx.z).normalized()
+		# not at the eyes, and not over to the right: the left arm would reach across the stone
+		tries.append([(maxf(0.0, cx.dot(eyes) - CHISEL_SIGHT) + maxf(0.0, cx.dot(right) - 0.10)) * 20.0 + i * 0.05, cx])
+	tries.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	# where the rock is uneven its flat side would lie on a ridge, the tip in the
+	# air: then the next way to hold it, until the tip touches the rock
 	var hold := Transform3D()
 	var gap := INF
-	# where the rock is uneven its flat side would lie on a ridge, the tip in the
-	# air: there it stands up more, until the tip touches the rock
-	for lean: float in [1.0, 0.72, 0.45, 0.2]:
-		var cx := n.slerp(want, minf(1.0, most * lean / maxf(n.angle_to(want), 0.01))).normalized()
-		if cx.y < 0.35:                  # its butt stays well above its tip
-			cx = Vector3(cx.x, 0.35, cx.z).normalized()
-		var cz := Vector3.UP.cross(n) if absf(n.y) < 0.95 else Vector3.RIGHT      # the edge lies along the seam
-		cz = (cz - cx * cz.dot(cx)).normalized()
-		if cz.cross(cx).y < 0.0:
-			cz = -cz
-		var b := Basis(cx, cz.cross(cx), cz)
-		var there := Transform3D(b, tip_at - b * CHISEL_TIP)
-		# a pit can still be narrower than the blade: lift the chisel along the
-		# normal until the blade rests on its rim instead of in the stone
-		for i in 3:
-			var pen := _chisel_depth(g, there)
-			if pen <= 0.0002:
+	for twist: float in CHISEL_TWIST:
+		if gap < CHISEL_FAR + 0.003:
+			break                         # its edge lies along the seam unless the tip hangs too far off, or an arm is in the way
+		for t: Array in (tries if twist == 0.0 else tries.slice(0, 8)):
+			var there := _chisel_on(g, tip_at, n, t[1], twist)
+			var far := (there * CHISEL_TIP).distance_to(tip_at)
+			var off := far + float(t[0]) * 0.004 + maxf(0.0, far - CHISEL_FAR) * 6.0
+			if off < gap - 0.0004:
+				gap = off
+				hold = there
+			if far < CHISEL_NEAR:
 				break
-			there.origin += n * (pen + 0.0006)
-		var off := (there * CHISEL_TIP).distance_to(tip_at)
-		if off < gap - 0.0004:
-			gap = off
-			hold = there
-		if gap < CHISEL_NEAR:
-			break
 	var cb := hold.basis
 	var tdir := -cb.x
 	var butt := hold * CHISEL_BUTT
 	var hz := tdir
-	var hint := Vector3(0.80, 0.62, 0.02)   # its handle goes over the stone to the right hand
-	var hx := (hint - hz * hint.dot(hz)).normalized()
+	# its handle lies across the picture too, up and to the right hand, and never
+	# comes toward the eyes
+	var hx := eyes.cross(hz).normalized()
+	if hx.dot(right * 0.80 + up * 0.62) < 0.0:
+		hx = -hx
+	hx = hx.rotated(hz, deg_to_rad(HAMMER_AWAY) * signf(hx.cross(-eyes).dot(hz)))
 	var hb := Basis(hx, hz.cross(hx), hz)
 	var strike := Transform3D(hb, butt - tdir * 0.002 - hb * HAMMER_FACE)
 	return {
@@ -1470,6 +1490,26 @@ func plan(g: Node3D, blow: Dictionary) -> Dictionary:
 		"contact": tip_at,
 		"side": Vector3(n.x, 0.0, n.z).normalized() if Vector2(n.x, n.z).length() > 0.05 else Vector3.BACK,
 	}
+
+
+## The chisel leaning along `cx` with its tip at `tip_at` on the shell, its blade
+## turned `twist` degrees off the seam's direction; as near as the rock lets it.
+func _chisel_on(g: Node3D, tip_at: Vector3, n: Vector3, cx: Vector3, twist: float) -> Transform3D:
+	var cz := Vector3.UP.cross(n) if absf(n.y) < 0.95 else Vector3.RIGHT      # the edge lies along the seam
+	cz = (cz - cx * cz.dot(cx)).normalized()
+	if cz.cross(cx).y < 0.0:
+		cz = -cz
+	cz = cz.rotated(cx, deg_to_rad(twist))
+	var b := Basis(cx, cz.cross(cx), cz)
+	var there := Transform3D(b, tip_at - b * CHISEL_TIP)
+	# a pit can still be narrower than the blade: lift the chisel along the
+	# normal until the blade rests on its rim instead of in the stone
+	for i in 3:
+		var pen := _chisel_depth(g, there)
+		if pen <= 0.0002:
+			break
+		there.origin += n * (pen + 0.0006)
+	return there
 
 
 ## The hammer raised `deg` over the chisel of a plan().

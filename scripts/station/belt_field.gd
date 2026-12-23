@@ -120,6 +120,7 @@ static func outside_sun() -> DirectionalLight3D:
 	l.directional_shadow_split_1 = 0.06
 	l.directional_shadow_split_2 = 0.18
 	l.directional_shadow_split_3 = 0.45
+	l.directional_shadow_blend_splits = true          # no straight line across a shadow where two maps meet
 	l.look_at_from_position(Vector3.ZERO, -SpaceView.SUN, Vector3.UP)
 	return l
 

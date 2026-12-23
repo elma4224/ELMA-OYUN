@@ -11,8 +11,11 @@ extends Node3D
 
 const MODEL := "res://assets/models/people/hand.glb"
 const FINGERS := ["index", "middle", "ring", "pinky", "thumb"]
-## Which way each finger points in the sculpt (hands.py, FINGERS).
+## Which way each finger points (hands.py, FINGERS). The hands of this model are
+## sculpted with the fingers farther apart by OPEN, so that no two of them share
+## cloth; POSES are counted from the hand without it.
 const SPLAY := {"index": -5.0, "middle": -1.0, "ring": 4.0, "pinky": 10.0}
+const OPEN := {"index": -9.0, "middle": -3.0, "ring": 4.0, "pinky": 10.0}
 ## Per finger: spread, then how far the three joints close; the thumb has three
 ## turns (x, y, z) per joint. Degrees. Printed by tools/people/hand_poses.py.
 const POSES := {
@@ -196,16 +199,18 @@ func advance(delta: float) -> void:
 
 
 ## The turn of joint `i` of a finger of the right hand bent by the row `a` of POSES.
-static func bent(f: String, a: PackedFloat32Array, i: int) -> Quaternion:
+## `wide`: the sculpt is the one with OPEN in it (the body's gloves are not).
+static func bent(f: String, a: PackedFloat32Array, i: int, wide := false) -> Quaternion:
 	if f == "thumb":
 		return Basis.from_euler(Vector3(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]) * (PI / 180.0)).get_rotation_quaternion()
-	var q := Quaternion(Basis(Vector3.UP, -deg_to_rad(SPLAY[f])) * Vector3.RIGHT, -deg_to_rad(a[i + 1]))
-	return Quaternion(Vector3.UP, -deg_to_rad(a[0])) * q if i == 0 else q
+	var more: float = OPEN[f] if wide else 0.0
+	var q := Quaternion(Basis(Vector3.UP, -deg_to_rad(float(SPLAY[f]) + more)) * Vector3.RIGHT, -deg_to_rad(a[i + 1]))
+	return Quaternion(Vector3.UP, -deg_to_rad(a[0] - more)) * q if i == 0 else q
 
 
 func _bend(f: String) -> void:
 	for i in 3:
-		var q := bent(f, _now[f], i)
+		var q := bent(f, _now[f], i, true)
 		if left:
 			q = Quaternion(q.x, -q.y, -q.z, q.w)
 		skeleton.set_bone_pose_rotation(_bones[f][i], q)
