@@ -30,9 +30,10 @@ const SPRING := {
 	"hem_f": [4.4, 0.42], "hem_b": [3.6, 0.40], "hem_l": [4.0, 0.42], "hem_r": [4.0, 0.42],
 	"petal_l": [5.6, 0.30], "petal_r": [5.6, 0.30], "petal_b": [4.8, 0.30], "beard_l": [6.6, 0.34], "beard_r": [6.2, 0.34],
 }
-const GESTURE_TIME := {"look": 3.4, "count": 3.2, "wrap": 3.6, "nod": 2.2, "listen": 3.8, "point": 2.8}
+const GESTURE_TIME := {"look": 3.4, "count": 3.2, "wrap": 3.6, "nod": 2.2, "listen": 3.8, "point": 2.8, "weigh": 5.2}
 const LID_CAP := 92.8                    # how far down the lid reaches when it is not turned (degrees)
 const VOWELS := "aeiou"
+const PALM_UP := deg_to_rad(-112.0)      # a tool lies on the open palm: the arm turns that far about itself
 
 var id := "zib"
 var skeleton: Skeleton3D
@@ -65,6 +66,7 @@ var _noise := FastNoiseLite.new()
 var _rng := RandomNumberGenerator.new()
 var _voice: AudioStreamPlayer3D
 var _held: Node3D
+var _palm := 0.0                         # 0 the hand hangs .. 1 its palm is turned up under a tool
 
 
 func setup(who: String, seed_value := 0) -> void:
@@ -214,6 +216,7 @@ func step(delta: float) -> void:
 		if _act_t >= float(GESTURE_TIME.get(act, 2.0)):
 			act = ""
 	_sink = lerpf(_sink, (0.44 if id != "zab" else 0.26) if sitting else 0.0, 1.0 - exp(-delta * 2.6))
+	_palm = move_toward(_palm, 1.0 if _held != null and not _held_both() else 0.0, delta / 0.8)
 	for n in _pose:
 		var s: Array = SPRING[n]
 		var w: float = s[0]
@@ -322,6 +325,8 @@ func _goal(n: String) -> Vector3:
 				g += Vector3(6, -10, 15) * e
 			elif act == "wrap":
 				g += Vector3(17, 0, 0) * e
+			elif act == "weigh":                                 # the eyes on the tool
+				g += Vector3(15, 20, 4) * e
 			elif act == "look":
 				g += Vector3(2, 12 * sin(_act_t * 1.5 + 0.7), 5 * sin(_act_t * 0.9)) * e
 		"jaw":
@@ -339,6 +344,8 @@ func _goal(n: String) -> Vector3:
 				g += Vector3(-15 + 6.0 * sin(_act_t * 4.2 + left), 0, 0) * e
 			if _held != null and _held_both():
 				g += Vector3(-7, 0, 0)
+			elif _held != null and left > 0.0:                    # a tool is held up, not left hanging
+				g += Vector3(-10, 0, 4)
 		"fore_l", "fore_r":
 			var f: Vector3 = look["fore"]
 			g = Vector3(f.x, -f.y * left, 0) + Vector3(4.0 * swing * left * pace, 0, 0) + Vector3(2.4 * _drift(13 + left, 0.17), 2.4 * _drift(15 + left, 0.15), 0)
@@ -354,6 +361,10 @@ func _goal(n: String) -> Vector3:
 				g += Vector3(-12 + 9.0 * sin(_act_t * 4.2 + left * 1.4), (-9.0 + 9.0 * cos(_act_t * 4.2)) * left, 0) * e
 			if _held != null and _held_both():
 				g += Vector3(-14, 0, 0)
+			elif _held != null and left > 0.0:
+				g += Vector3(-62, 0, 0)
+				if act == "weigh":                                   # up and down, to feel how heavy it is
+					g += Vector3(-10 + 10.0 * sin(_act_t * 3.6), 0, 0) * e
 		"hand_l", "hand_r":
 			var h: Vector3 = look["hand"]
 			g = Vector3(h.x + 2.0 * _drift(17 + left, 0.2), 0, 3.0 * _drift(19 + left, 0.2))
@@ -361,6 +372,8 @@ func _goal(n: String) -> Vector3:
 				g += Vector3(16, 0, 0) * e
 			elif act == "count" and left > 0.0:
 				g += Vector3(20.0 * sin(_act_t * 5.6 - 0.5), 0, 0) * e
+			elif act == "weigh" and left > 0.0:
+				g += Vector3(9.0 * sin(_act_t * 3.6 - 0.7), 0, 0) * e
 		"hem_f", "hem_b", "hem_l", "hem_r":
 			# the cloth trails behind, and a knee pushes it forward at each step
 			var trail := 9.0 * pace
@@ -400,7 +413,10 @@ func _look_share(part: float) -> Vector3:
 
 func _show() -> void:
 	for n in _pose:
-		skeleton.set_bone_pose_rotation(_bones[n], Quaternion.from_euler(_pose[n]))
+		var q := Quaternion.from_euler(_pose[n])
+		if _palm > 0.0 and (n == "fore_r" or n == "hand_r"):
+			q *= Quaternion((_rest["hand_r"] as Vector3).normalized(), PALM_UP * 0.5 * smoothstep(0.0, 1.0, _palm))
+		skeleton.set_bone_pose_rotation(_bones[n], q)
 	var pace := clampf(_velocity / float(look["speed"]), 0.0, 1.0)
 	var bob := float(look["bob"]) * (absf(cos(_phase)) - 0.6) * pace + 0.0022 * sin(_t * TAU * float(look["breath"]))
 	skeleton.set_bone_pose_position(_bones["hips"], (_rest["hips"] as Vector3) + Vector3(0, bob - _sink, 0))

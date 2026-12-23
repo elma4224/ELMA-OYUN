@@ -314,11 +314,15 @@ func test_drones_fill_the_bin_and_the_laser_cracks() -> bool:
 	s.on_bench.append(s.roll_geode())                    # the last place in the tray is for the stone on the mat
 	s.energy = 1.0
 	s.tick(GameState.LASER_TIME * 2.0)
-	var kept := s.tray_free() == 1
+	var kept := s.tray_free() == 1 and not s.laser_works()
 	s.on_bench.clear()
+	var hums := s.bin.duplicate()
+	s.bin.assign([{"shell": "ani_tasi", "dusty": false, "grams": 100, "memory": "su_canlari"}])
+	var left := not s.laser_works()                      # the humming stone is the player's
+	s.bin.assign(hums)
 	s.energy = 1.0
 	s.tick(GameState.LASER_TIME * 2.0)
-	return one and full and cracked and kept and s.tray_free() == 0
+	return one and full and cracked and kept and left and s.tray_free() == 0
 
 
 ## Two drones and the player's own flight never bring the same humming stone.

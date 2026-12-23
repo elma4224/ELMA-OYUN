@@ -235,7 +235,7 @@ func step(delta: float) -> void:
 	_clean = move_toward(_clean, air, delta * 0.9)
 	_show()
 	_fly()
-	if _laser_on():
+	if is_lasing():
 		arms.rotation.y += LASER_SPIN * delta
 
 
@@ -256,16 +256,12 @@ func _show() -> void:
 
 
 func is_lasing() -> bool:
-	return _laser_on()
-
-
-func _laser_on() -> bool:
-	return state != null and state.has_tool("laser") and not state.bin.is_empty() and state.tray_free() > 0
+	return state != null and state.laser_works()
 
 
 ## The next rock of the bin stands on the platform while the lasers work.
 func _show_laser() -> void:
-	var on := _laser_on()
+	var on := is_lasing()
 	for b in _beams:
 		b.visible = on and fmod(_t, 3.1) < 2.5
 	var shell := ""

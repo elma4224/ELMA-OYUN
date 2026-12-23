@@ -635,7 +635,8 @@ func _give_in_hand(p: Visitor, what: String) -> void:
 			p.hold(_stone("ani_tasi", 0.042), "both", Transform3D(Basis.IDENTITY, _lap(p) + Vector3(0, 0.02, 0)))
 		"hammer":
 			var h := GlbModels.mesh_instance("res://assets/models/bench/hammer.glb", GlbModels.meshes("res://assets/models/bench/hammer.glb").keys()[0], "Model")
-			p.hold(h, "right", Transform3D(Basis.from_euler(Vector3(0.35, 1.2, 1.2)), Vector3(0.02, -0.10, 0.06)))
+			# flat on the open palm of zub.glb, balanced near the head
+			p.hold(h, "right", Transform3D(Basis(Vector3(-0.582, 0.704, 0.407), Vector3(-0.813, -0.517, -0.268), Vector3(0.022, -0.487, 0.873)).orthonormalized(), Vector3(-0.070, -0.035, 0.133)))
 		"":
 			p.drop()
 

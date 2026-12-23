@@ -209,6 +209,14 @@ func test_the_mason_borrows_the_hammer() -> bool:
 	ok = _check(_play(v, 0, func() -> bool: return v.phase == VisitStage.Phase.COME) and v.people[0]._held == null, "he brings a hammer along") and ok
 	ok = _check(_play(v, 0, func() -> bool: return v._stage == "bench" and v.phase == VisitStage.Phase.TALK) and v.people[0]._held != null, "he does not take the hammer") and ok
 	ok = _check(not "hammer" in belt.tools() and "chisel" in belt.tools() and not g.room.tools.nodes["hammer"].visible, "there are two hammers: %s" % [belt.tools()]) and ok
+	# he weighs it on his open palm, high enough to be seen over the slip with the words
+	for i in 40:
+		v.step(1.0 / 30.0)
+	var arm: Skeleton3D = v.people[0].skeleton
+	var lies := arm.global_transform * arm.get_bone_global_pose(arm.find_bone("hand_r")) * (v.people[0]._held.get_child(0) as Node3D).transform
+	var seen := _on_screen(g.room.camera, lies * Vector3(-0.15, 0.03, 0))
+	ok = _check(v.people[0].act == "weigh" and lies.basis.y.normalized().y > 0.7, "the hammer does not lie on his palm: %s, %s" % [v.people[0].act, lies.basis.y]) and ok
+	ok = _check(seen.x > 0.1 and seen.x < 0.95 and seen.y > 0.1 and seen.y < 0.74, "the hammer is out of sight: %s" % seen) and ok
 	ok = _check(_play(v) and "hammer" in belt.tools(), "the hammer did not come back: %s" % [belt.tools()]) and ok
 	_end(g)
 	return ok

@@ -37,7 +37,7 @@ const SCENES := {
 		{"give": {"money": 40}}]},
 	"usta": {"who": ["zub"], "stage": "bench", "hold": {"zub": "hammer"}, "steps": [
 		{"note": "Bu gelen o kadar iri ki kapıdan yan dönerek geçti."},
-		{"note": "Tezgâha geldi. Çekicimi istedi, eline alıp tarttı."},
+		{"who": "zub", "act": "weigh", "note": "Tezgâha geldi. Çekicimi istedi, eline alıp tarttı."},
 		{"who": "zub", "act": "point", "say": [["Uru.", "Ağır.", 1]]},
 		{"who": "zub", "act": "look", "say": [["Zub ba", "Bizim ustalar", 3], ["ziri,", "hafif vurur,", 1], ["uru dela.", "taşı uzun uzun dinler.", 2]]},
 		{"choice": [

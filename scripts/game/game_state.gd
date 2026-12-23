@@ -182,7 +182,7 @@ func _run_machines(delta: float) -> void:
 			if carry_wait <= 0.0:
 				carry_wait = CARRY_TIME
 				_carry(here[0])
-	if has_tool("laser") and not bin.is_empty() and tray_free() > mini(1, on_bench.size()):          # the player's own stone keeps its place
+	if laser_works():
 		laser_wait -= delta * machine_speed()
 		if laser_wait <= 0.0:
 			laser_wait = LASER_TIME
@@ -509,6 +509,12 @@ func store_tray(place: String) -> int:
 	if moved > 0:
 		stones_changed.emit()
 	return moved
+
+
+## Whether the laser platform has a stone to open and a place for it in the
+## tray. It leaves the humming stones, and a place for the stone on the mat.
+func laser_works() -> bool:
+	return has_tool("laser") and tray_free() > mini(1, on_bench.size()) and bin.any(func(g: Dictionary) -> bool: return g["shell"] != "ani_tasi")
 
 
 ## The laser platform opens the first waiting geode by itself: never flawless.
