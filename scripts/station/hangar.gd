@@ -279,7 +279,7 @@ func _build_seals() -> void:
 	for z in [WIN_Z, DOOR_Z]:
 		seal(g, Vector3(0, HALL_H, z), Vector3(0, 0, -signf(z)), Vector3.DOWN, HALL_W - 2.0 * SLOPE_IN + 0.3)
 	for sx in [-1.0, 1.0]:
-		seal(g, Vector3(sx * HALF_W, WALL_H, MID_Z), Vector3(-sx, 0, 0), Vector3.DOWN, HALL_D, 0.6)     # narrow: the ship's skin is close there
+		seal(g, Vector3(sx * HALF_W, WALL_H, MID_Z), Vector3(-sx, 0, 0), Vector3.DOWN, HALL_D + 0.3, 0.6)     # narrow: the ship's skin is close there
 	for a: Vector2 in ALCOVES:
 		seal(g, Vector3(a.x, ALCOVE_H / 2.0, DOOR_Z + ALCOVE_D), Vector3(0, 0, -1), Vector3.RIGHT, ALCOVE_H + 0.9)
 		seal(g, Vector3(a.y, ALCOVE_H / 2.0, DOOR_Z + ALCOVE_D), Vector3(0, 0, -1), Vector3.LEFT, ALCOVE_H + 0.9)
@@ -294,7 +294,7 @@ func _build_seals() -> void:
 		_shut_foot(g, Vector3((k.x + k.y) / 2.0, 0, DOOR_Z), Vector3.FORWARD, k.y - k.x)
 	for k: Vector2 in [Vector2(WIN_Z, BAYS["LA"] - GRID), Vector2(BAYS["LA"] + GRID, BAYS["LD"] - GRID), Vector2(BAYS["LD"] + GRID, DOOR_Z)]:
 		for sx in [-1.0, 1.0]:
-			_shut_foot(g, Vector3(sx * HALF_W, 0, (k.x + k.y) / 2.0), Vector3(-sx, 0, 0), k.y - k.x)
+			_shut_foot(g, Vector3(sx * HALF_W, 0, (k.x + k.y) / 2.0), Vector3(-sx, 0, 0), k.y - k.x + 0.12)     # a little way under the door's frame
 	for bay: String in BAYS:                      # these go when a door opens there
 		var foot := _group("Foot" + bay)
 		var sx := -1.0 if bay[0] == "L" else 1.0

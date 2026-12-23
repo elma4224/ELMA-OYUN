@@ -24,6 +24,10 @@ func build(to := "") -> void:
 	lid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lid.transform = Transform3D(Basis.from_scale(Vector3(0.30, 1.0, 0.40)), Vector3(0, OPEN.y + 0.085, -0.15))
 	add_child(lid)
+	var back := GlbModels.mesh_instance(Hangar.SEALS, "Sill", "LidBack")    # and behind their upper edge
+	back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	back.transform = Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN) * Basis.from_scale(Vector3(0.30, 1.0, 0.20)), Vector3(0, OPEN.y + 0.03, -0.25))
+	add_child(back)
 	if to != "":
 		var sign_plate := _mesh("Sign_" + to, "Sign")
 		sign_plate.position = Vector3(0, 2.62, 0)
