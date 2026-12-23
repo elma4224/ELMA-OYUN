@@ -69,7 +69,6 @@ func _pages(s: GameState) -> Array:
 	add.call("again", NewGameScreen.new(), [])
 	add.call("write", SavesScreen.new(), [true])
 	add.call("menu", MainMenu.new(), [true])
-	(add.call("crash", MainMenu.new(), [true]) as MainMenu).tell_of_crash()
 	add.call("character", CharacterScreen.new(), [])
 	add.call("drift", DriftScreen.new(), [s])
 	add.call("memory", MemoryScreen.new(), [s, MemoryData.ORDER[0]])

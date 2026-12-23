@@ -261,7 +261,6 @@ func _next() -> void:
 	scene += 1
 	_done.clear()
 	_owed = 0.0
-	BlackBox.note("film: " + String(SCENES[scene][0]))
 
 
 ## True the first time `at` has passed `t` in this scene.
@@ -290,7 +289,6 @@ func mood() -> String:
 
 func skip() -> void:
 	if playing:
-		BlackBox.note("film geçildi")
 		_end(true)
 
 

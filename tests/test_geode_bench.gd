@@ -653,7 +653,6 @@ func test_nobody_gets_up_with_the_crystal_in_the_hand() -> bool:
 	gb.press()
 	ok = _check(gb.state == GeodeBench.State.CLEANING and gb.takes_key(q), "cleaning, Q gets the player up") and ok
 	ok = _check(said.size() == 1 and said[0].contains(KeyMap.name_of("interact")), "said: %s" % [said]) and ok
-	ok = _check(gb.report().contains("CLEANING"), gb.report()) and ok
 	_done(gb)
 	return ok
 

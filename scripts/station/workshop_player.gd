@@ -542,12 +542,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _glide_to(m: String) -> void:
-	BlackBox.note(("tezgâha oturuyor" if m == BENCH else "tezgâhtan kalkıyor") + " · " + geode_bench.report())
 	_moving_to = m
 	_t = 0.0
 	_stop_leaning()
 	geode_bench.set_input_enabled(false)
-	BlackBox.detail("tezgâh elini bıraktı")
 	hud.show_none()
 	_from = camera.transform
 	_from_fov = camera.fov
@@ -575,18 +573,15 @@ func _arrive() -> void:
 	camera.fov = _to_fov
 	mode = _moving_to
 	_moving_to = ""
-	BlackBox.detail("kamera yerine vardı")
 	if mode == BENCH:
 		_set_mouse(false)
 		geode_bench.set_input_enabled(true)
 		hud.show_bench()
 	else:
 		_set_mouse(true)
-		BlackBox.detail("fare yakalandı")
 		target = ""
 		_update_target()
 	mode_changed.emit(mode)
-	BlackBox.detail("herkes öğrendi")
 
 
 func _update_target() -> void:

@@ -41,7 +41,6 @@ func _ready() -> void:
 	GameSettings.load_file()
 	if OS.has_feature("template"):
 		GameSettings.try_driver()
-		BlackBox.start()
 	GameSettings.apply()
 	get_window().size_changed.connect(_on_resized)
 	_watching = DisplayServer.get_name() != "headless" and RenderingServer.get_video_adapter_type() != RenderingDevice.DEVICE_TYPE_CPU
@@ -98,7 +97,6 @@ func _load_room(s: GameState) -> void:
 
 
 func open_menu() -> void:
-	BlackBox.note("kapak")
 	_curtain.color.a = 1.0
 	_close_all()
 	in_menu = true
@@ -112,11 +110,7 @@ func open_menu() -> void:
 	dressing.setup(room)
 	_menu_time = 0.0
 	_menu_camera(0.0)
-	var m := _menu_page()
-	_push(m)
-	if BlackBox.broke:
-		m.tell_of_crash()
-		BlackBox.broke = false
+	_push(_menu_page())
 	_raise_curtain()
 
 
@@ -129,7 +123,6 @@ func _menu_page() -> MainMenu:
 
 ## `with_film`: a new playthrough begins with how it all came about.
 func start(s: GameState, with_film := false) -> void:
-	BlackBox.note("oyun açılıyor")
 	if with_film:
 		SaveStore.make_room()          # a new game: the one before it stays in the list
 	_curtain.color.a = 1.0
@@ -168,7 +161,6 @@ func start(s: GameState, with_film := false) -> void:
 	s.visitor_waiting.connect(_on_waiting)
 	_new_hud()
 	_connect_state()
-	_watch_steps()
 	p.enter_mode(WorkshopPlayer.WALK)
 	if with_film:
 		_play_film()
@@ -215,24 +207,6 @@ func _on_film_over(skipped: bool) -> void:
 	_begin()
 
 
-## The steps the black box writes down.
-func _watch_steps() -> void:
-	if not BlackBox.is_on():
-		return
-	var p := room.player
-	p.mode_changed.connect(func(m: String) -> void: BlackBox.note("oyuncu: " + m))
-	p.player_interacted.connect(func(id: String) -> void: BlackBox.note("E: " + id))
-	p.view_changed.connect(func(on: bool) -> void: BlackBox.note("bakış: " + ("arkadan" if on else "kendi gözünden")))
-	room.tools.tool_changed.connect(func(id: String) -> void: BlackBox.note("alet: " + id))
-	room.tools.belt_changed.connect(func(ids: Array) -> void: BlackBox.note("kemer: " + ", ".join(ids)))
-	room.geode_bench.state_changed.connect(func(s: int) -> void: BlackBox.note("taş: %s %s" % [GeodeBench.State.keys()[s], room.geode_bench.shell]))
-	room.hold.opened.connect(func() -> void: BlackBox.note("taş ele alındı"))
-	room.hold.closed.connect(func() -> void: BlackBox.note("taş bırakıldı"))
-	room.flight.closed.connect(func() -> void: BlackBox.note("dron döndü"))
-	room.work.closed.connect(func() -> void: BlackBox.note("tamir bitti"))
-	room.visit.finished.connect(func(_v: Dictionary) -> void: BlackBox.note("konuk gitti"))
-
-
 func _raise_curtain() -> void:
 	if DisplayServer.get_name() == "headless":
 		_curtain.color.a = 0.0
@@ -259,7 +233,6 @@ func _menu_camera(delta: float) -> void:
 # --- time ----------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	BlackBox.frame(delta)
 	if room == null:
 		return
 	if _watching and film == null:
@@ -268,7 +241,7 @@ func _process(delta: float) -> void:
 	if film != null:
 		return
 	if in_menu:
-		if _menu_time < DRIVER_WORKS and _menu_time + delta >= DRIVER_WORKS and BlackBox.is_on():
+		if _menu_time < DRIVER_WORKS and _menu_time + delta >= DRIVER_WORKS and OS.has_feature("template"):
 			GameSettings.keep_driver()
 		_menu_camera(delta)
 		return
@@ -319,7 +292,6 @@ func autosave() -> void:
 	_since_save = 0.0
 	_save_soon = false
 	if state.ending != "git" and not room.visit.is_open():
-		BlackBox.note("kayıt")
 		SaveStore.write("auto", state)
 
 
@@ -341,7 +313,6 @@ func _connect_state() -> void:
 
 ## Lays a page over the game (or over the page below it).
 func _push(s: UiScreen) -> void:
-	BlackBox.note("sayfa: " + (s.get_script() as Script).get_global_name())
 	if not stack.is_empty():
 		stack[-1].visible = false
 	stack.append(s)
@@ -350,7 +321,6 @@ func _push(s: UiScreen) -> void:
 
 
 func _pop(s: UiScreen) -> void:
-	BlackBox.note("sayfa kapandı")
 	stack.erase(s)
 	s.queue_free()
 	if not stack.is_empty():
@@ -545,10 +515,6 @@ func _unhandled_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and state != null and not in_menu:
 		autosave()
-
-
-func _exit_tree() -> void:
-	BlackBox.stop()
 
 
 # --- hooks ----------------------------------------------------------------------------------

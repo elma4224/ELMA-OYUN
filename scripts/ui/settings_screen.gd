@@ -32,7 +32,7 @@ func setup() -> void:
 	a.add_child(_choice("Yazı boyu", "text", [[1.0, "Normal"], [1.15, "Büyük"], [1.3, "Çok büyük"]]))
 	if OS.get_name() == "Windows" or OS.has_environment("SHOW_DRIVER"):
 		a.add_child(_choice("Çizim yolu", "driver", [["vulkan", "Vulkan"], ["d3d12", "Direct3D"]]))
-		a.add_child(UiKit.para("Oyun kendi kendine kapanıyorsa öbürünü seç, sonra oyunu yeniden aç.", 16, UiKit.INK_SOFT))
+		a.add_child(UiKit.para("Değiştirirsen oyunu yeniden aç.", 16, UiKit.INK_SOFT))
 	b.add_child(UiKit.heading("Ses", 27))
 	b.add_child(UiKit.rule())
 	b.add_child(_slider("Hepsi", "volume_all", 0.0, 1.0))

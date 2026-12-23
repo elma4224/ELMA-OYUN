@@ -55,30 +55,6 @@ func _cover_art() -> Control:
 	return c
 
 
-## The game closed by itself last time: where its last steps are written.
-func tell_of_crash() -> void:
-	var card := UiKit.boxed(UiKit.slip_box(Vector2(24, 18)))
-	card.name = "CrashCard"
-	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	card.offset_left = -62 - 470
-	card.offset_right = -62
-	card.offset_bottom = -54
-	card.offset_top = -54
-	card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var c := UiKit.column(8)
-	card.add_child(c)
-	c.add_child(UiKit.heading("Oyun geçen sefer kendi kendine kapandı", 25))
-	c.add_child(UiKit.para("Kapanmadan önceki adımlar %s dosyasında yazıyor. Tekrar olursa Ayarlar'dan çizim yolunu değiştir." % BlackBox.REPORT, 18))
-	var show := UiKit.button("Dosyayı göster", func() -> void: OS.shell_show_in_file_manager(BlackBox.report_path()), "frame")
-	show.name = "show_file"
-	var fine := UiKit.button("Tamam", func() -> void: card.queue_free(), "block")
-	fine.name = "crash_ok"
-	c.add_child(UiKit.gap(2))
-	c.add_child(UiKit.row(10, [UiKit.grow(show), UiKit.grow(fine)]))
-	add_child(card)
-
-
 func open_anim() -> void:
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.5)

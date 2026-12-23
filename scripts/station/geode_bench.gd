@@ -369,12 +369,6 @@ func _exit_tree() -> void:
 	_wait_for_rock()
 
 
-## One line for the black box: what was going on here.
-func report() -> String:
-	return "taş: %s %s, aşama %s, elde %s%s%s" % [shell if active != null else "yok", State.keys()[state], FineWork.Stage.keys()[fine.stage] if fine != null else "yok",
-		(fine.held if fine != null and fine.held != "" else (String(tools.held) if tools != null else "")), ", bir şey dönüyor" if _busy else "", ", dolgu hesaplanıyor" if not _tasks.is_empty() else ""]
-
-
 func has_geode() -> bool:
 	return active != null
 
