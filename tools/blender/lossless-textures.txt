@@ -3,3 +3,5 @@
 # it from the repo root). tools/blender/fix-imports.sh reads this file.
 # numbers, not a picture: how far a boulder's surface stands from its middle
 assets/space/belt_shape.png
+# and the heights of the moon's ground
+assets/space/moon_shape.png

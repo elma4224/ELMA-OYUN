@@ -21,7 +21,7 @@ func _show() -> void:
 	_page.add_child(UiKit.row(10, [UiKit.text("%d / %d" % [state.bin.size(), state.bin_size()], 24, UiKit.INK, UiKit.STRONG), UiKit.text("kutuda", 19, UiKit.INK_SOFT),
 		UiKit.gap(12.0), UiKit.text(str(state.on_bench.size()), 24, UiKit.INK, UiKit.STRONG), UiKit.text("tezgâhta", 19, UiKit.INK_SOFT)]))
 	if state.is_blocked():
-		_page.add_child(UiKit.para("Kutu dolu ve hepsi alet bekliyor. Birini kuşağa bırakırsan yeni kayaya yer açılır.", 18, UiKit.ORANGE))
+		_page.add_child(UiKit.para("Kutu dolu ve hepsi alet bekliyor. Birini dışarı bırakırsan yeni kayaya yer açılır.", 18, UiKit.ORANGE))
 	if state.bin.is_empty() and state.on_bench.is_empty():
 		_page.add_child(UiKit.empty_note("Kutu boş", "Dronla çıkıp taş topla. Kumandası sol pencerenin önünde."))
 		return
@@ -38,7 +38,7 @@ func _show() -> void:
 		var free: Control = null
 		if state.bin[i]["memory"] == "":
 			free = UiKit.button("Geri bırak", _free.bind(i), "quiet")
-			free.tooltip_text = "Kaya kuşağa döner"
+			free.tooltip_text = "Kaya dışarı atılır"
 		grid.add_child(_line(state.bin[i], free))
 
 

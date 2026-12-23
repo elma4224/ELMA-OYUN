@@ -251,7 +251,7 @@ const REMARKS := [
 ## What the player notes when somebody drops by, by trust level.
 const ARRIVALS := {
 	"zib": [["Uzun olan yine eşikte durdu. Bu kez daha kısa.", "Kapıdan önce başı girdi, sonra kendisi.", "Uzun olan geldi, ayak sesini hiç duymadım."],
-		["Ziravi geldi. Pelerininde kuşağın tozu vardı.", "Ziravi geldi. Raflara göz attı, sonra bana bakıp durdu.", "Ziravi terminaldeki fiyatlara bir göz attı. Beğenmedi."],
+		["Ziravi geldi. Pelerininin eteği toz içindeydi.", "Ziravi geldi. Raflara göz attı, sonra bana bakıp durdu.", "Ziravi terminaldeki fiyatlara bir göz attı. Beğenmedi."],
 		["Ziravi kapıyı çalmadan önce bir şey mırıldanıyordu, içeriden duydum.", "Ziravi bugün acele etmiyor.", "Ziravi pencereden kendi gemisine baktı, sonra bana döndü."],
 		["Ziravi içeri girince pelerinini gevşetti.", "Ziravi artık kapıda beklemiyor, doğrudan giriyor.", "Ziravi ilk kez benden önce selam verdi."],
 		["Ziravi geldi, kapıyı gülerek açtım.", "Ziravi'yi kapıya vuruşundan tanıyorum artık.", "Ziravi içeri girip hiç sormadan en rahat köşeye geçti."]],

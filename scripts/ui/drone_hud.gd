@@ -552,7 +552,7 @@ func _draw_tape() -> void:
 			var x := _bearing(s["at"], look) * per
 			if absf(x) < size.x / 2.0 - 4.0:
 				tape.draw_circle(Vector2(o.x + x, box.end.y - 4.0 * k), 3.6 * k, UiKit.PURPLE if s["info"]["memory"] != "" else UiKit.ORANGE_FILL, true, -1.0, true)
-	var home := _bearing(DroneStation.HOME, look)
+	var home := _bearing(DroneStation.DOOR, look)
 	var hx := clampf(home * per, -size.x / 2.0 + 8.0, size.x / 2.0 - 8.0)
 	var hp := Vector2(o.x + hx, box.end.y + 13.0 * k)
 	_draw_ship(tape, hp, 8.0 * k, UiKit.FACE, UiKit.INK)
@@ -560,7 +560,7 @@ func _draw_tape() -> void:
 		var way := Vector2.RIGHT if home > 0.0 else Vector2.LEFT
 		var tip := hp + way * 22.0 * k
 		tape.draw_colored_polygon(PackedVector2Array([tip, tip - way * 9.0 * k + Vector2(0, 6.0 * k), tip - way * 9.0 * k - Vector2(0, 6.0 * k)]), UiKit.FACE)
-	var far := "Eklips %d m" % roundi(station.at.distance_to(DroneStation.HOME))
+	var far := "Eklips %d m" % roundi(station.at.distance_to(DroneStation.DOOR))
 	var f := UiKit.font(UiKit.HEAD)
 	var w := f.get_string_size(far, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(18)).x
 	var tx := hp.x + 18.0 * k if hx < 0.0 or absf(hx) < size.x / 2.0 - w - 40.0 else hp.x - 18.0 * k - w
@@ -781,7 +781,7 @@ func _draw_dish(c: Vector2, k: float) -> void:
 		if absf(up) > 3.0 and not out:
 			var y := -signf(up) * 7.5 * k
 			plate.draw_polyline(PackedVector2Array([c + p + Vector2(-3.4 * k, y), c + p + Vector2(0, y - signf(up) * 3.4 * k), c + p + Vector2(3.4 * k, y)]), col, 1.6, true)
-	var home := _flat(DroneStation.HOME + Vector3(0, 0, 4.0), turn) * (r / RANGE)
+	var home := _flat(DroneStation.DOOR + Vector3(0, 0, 4.0), turn) * (r / RANGE)
 	if home.length() > r - 9.0 * k:
 		home = home.normalized() * (r - 9.0 * k)
 	_draw_ship(plate, c + home, 5.6 * k, UiKit.FACE, GLASS)

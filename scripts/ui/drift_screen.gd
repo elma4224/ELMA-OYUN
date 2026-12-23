@@ -1,8 +1,8 @@
 class_name DriftScreen
 extends UiScreen
-## The belt map in the dome: where the station drifts, and what floats there.
-## The belt is drawn as a printed ring of four stretches; pick one, read what
-## its rocks are, and let the station drift over.
+## The belt map in the dome. The moon the ship stands on goes round Zuva
+## through the belt; the map says which stretch it is in and what floats there.
+## Pick another one, read what its rocks are, and wait until the moon is there.
 
 const TINT := {"akinti": Color("7f8d9f"), "kiyi": Color("c08a4e"), "sayfa": Color("4f7596"), "bogaz": Color("8d5548")}
 const TURN := {"akinti": 225.0, "kiyi": 315.0, "sayfa": 45.0, "bogaz": 135.0}      # middle of each stretch (degrees)
@@ -66,11 +66,11 @@ func refresh() -> void:
 		_side.add_child(_shell_row(id, share[id]))
 	_side.add_child(UiKit.gap())
 	if here:
-		_side.add_child(UiKit.hand("Haritadan başka bir bölge seçersen bilgisi burada çıkar.", 21))
+		_side.add_child(UiKit.para("Üstünde durduğumuz uydu kuşağın içinde dönüyor. Haritadan başka bir bölge seçersen bilgisi burada çıkar.", 18, UiKit.INK_SOFT))
 	else:
 		var why := state.zone_block(zone)
-		_side.add_child(UiKit.para("Yol, enerjinin beşte birini harcar." if why == "" else why + ".", 18, UiKit.INK_SOFT if why == "" else UiKit.ORANGE))
-		var b := UiKit.button("Buraya sürüklen", _go)
+		_side.add_child(UiKit.para("Beklerken enerjinin beşte biri gider." if why == "" else why + ".", 18, UiKit.INK_SOFT if why == "" else UiKit.ORANGE))
+		var b := UiKit.button("Burayı bekle", _go)
 		b.name = "Go"
 		b.disabled = why != ""
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -184,7 +184,7 @@ func _draw_map() -> void:
 	m.draw_colored_polygon(bite, UiKit.FACE)
 	m.draw_arc(c, h * 0.17, 0.62, TAU - 0.97, 60, UiKit.INK, 2.0, true)
 	m.draw_string(UiKit.font(UiKit.HEAD), c + Vector2(-60, h * 0.17 + 19.0), "Zuva", HORIZONTAL_ALIGNMENT_CENTER, 120, 19, UiKit.INK)
-	# the station
+	# the moon with the ship on it
 	var way := deg_to_rad(TURN[state.zone])
 	var s := c + Vector2.from_angle(way) * h * (R_IN + R_OUT) / 2.0
 	if zone != state.zone:
@@ -194,8 +194,10 @@ func _draw_map() -> void:
 			var a1 := lerp_angle(way, deg_to_rad(TURN[zone]), i / float(steps))
 			var r := h * (R_IN + R_OUT) / 2.0
 			m.draw_line(c + Vector2.from_angle(a0) * r, c + Vector2.from_angle(a1) * r, UiKit.ORANGE_FILL, 3.0, true)
-	m.draw_circle(s, 11.0, UiKit.FACE, true, -1.0, true)
-	m.draw_arc(s, 11.0, 0, TAU, 32, UiKit.INK, 2.5, true)
-	m.draw_circle(s, 5.0, UiKit.ORANGE_FILL, true, -1.0, true)
+	m.draw_circle(s, 15.0, Color("cfc3b9"), true, -1.0, true)
+	for q: Vector3 in [Vector3(-7.0, -5.0, 3.0), Vector3(7.5, 6.0, 2.4), Vector3(-5.5, 8.0, 1.8), Vector3(6.0, -8.5, 1.6)]:
+		m.draw_circle(s + Vector2(q.x, q.y), q.z, Color("a4958f"), true, -1.0, true)
+	m.draw_arc(s, 15.0, 0, TAU, 36, UiKit.INK, 2.5, true)
+	m.draw_circle(s, 4.6, UiKit.ORANGE_FILL, true, -1.0, true)
 	if m.has_focus():
 		m.draw_arc(c, h * 0.998, 0, TAU, 120, UiKit.ORANGE_FILL, 2.0, true)

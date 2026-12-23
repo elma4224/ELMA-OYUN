@@ -9,7 +9,7 @@ const CHAPTERS := ["Eklips", "Kapıdakiler", "Yarım cümleler", "Zuva", "Sofra"
 const STEPS := [
 	# --- 1 Eklips
 	{"id": "ilk_tas", "chapter": 1, "title": "İlk taş", "goal": "Tezgâhta bir jeot kır.",
-		"text": "Motor durdu, kuşağın ortasında kaldım. Cevher kutusunda üç kaya, tezgâhta da bir çekiç var. Bunlarla başlayayım.",
+		"text": "Eklips küçük bir uyduya düştü, motorlar çalışmıyor. Cevher kutusunda üç kaya, tezgâhta da bir çekiç var. Bunlarla başlayayım.",
 		"when": [["stat", "cracked", 1]], "gift": {}},
 	{"id": "isin", "chapter": 1, "title": "Pencereden geçen", "goal": "Dronla çıkıp iki taş getir.",
 		"text": "Geminin küçük bir dronu var, sağlam görünüyor. Kumandası sol pencerenin önünde. Dışarıdaki taşları onunla toplarım.",
@@ -95,7 +95,7 @@ const STEPS := [
 		"when": [["memory_open", "", 12], ["flag", "words_3", 1]], "gift": {}},
 	# --- 6 Kapı
 	{"id": "harita", "chapter": 6, "title": "Kuşağın haritası", "goal": "Gözlem kubbesini kur.",
-		"text": "Buradan bakınca tek tek taş görüyorum. Cam tavanlı bir oda kurup teleskopla bakarsam kuşağın haritasını çizebilirim.",
+		"text": "Uydu döndükçe tepemizden geçen taşlar değişiyor. Cam tavanlı bir oda kurup teleskopla bakarsam kuşağın haritasını çizebilirim.",
 		"when": [["room", "kubbe", 1]], "gift": {}},
 	{"id": "sokaklar", "chapter": 6, "title": "Eski adlar", "goal": "Hava kilidine git, Ziravi'yle görüş.",
 		"text": "Haritada dört bölge işaretledim, adlarını da ben uydurdum. Buraların eskiden adı var mıydı, sormak aklıma gelmedi.",

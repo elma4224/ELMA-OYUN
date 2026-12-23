@@ -12,7 +12,7 @@ Bu plan, sahibin 21 Aralık 2026'da verdiği cevaplardan çıkarıldı. Bundan s
 
 ## 2. Bir dakikada oyun
 
-Haritacılık görevindeki küçük gemin **Eklips**, dağılmış bir gezegenin taş kuşağında kalır. Dronunu kayaların arasında uçurup taşları kendin toplar, tezgâhta elle kırar, içinden çıkanları saklar ya da satarsın. Mor tenli yabancılar bir gün hava kilidine yanaşır. Taşlarına bakarlar, az konuşurlar, soruna cevap vermezler. Neden böyle davrandıklarını anladığında artık kırdığın şeyin yalnızca taş olmadığını da biliyorsundur.
+Haritacılık görevindeki küçük gemin **Eklips**, dağılmış bir gezegenin taş kuşağından geçerken vurulur ve kuşağın içindeki küçük bir uyduya düşer. Ayakları tozun içinde, pencerelerinde kayalık bir düzlük ve tepelerin üstünde Zuva vardır. Dronunu uydunun üstündeki kayaların arasında uçurup taşları kendin toplar, tezgâhta elle kırar, içinden çıkanları saklar ya da satarsın. Mor tenli yabancılar bir gün hava kilidinin kapısını çalar. Taşlarına bakarlar, az konuşurlar, soruna cevap vermezler. Neden böyle davrandıklarını anladığında artık kırdığın şeyin yalnızca taş olmadığını da biliyorsundur.
 
 Süre: deneme oyuncusuyla 16,5–17 saat, etrafına bakınan biriyle tahminen 20–25. Sonunda eve dönebilirsin ya da kalabilirsin.
 
@@ -80,7 +80,7 @@ Alışverişe başladıktan sonra bir konuk giderken duvara bir liste asar, yan�
 
 Sahibin sözleri: "drone'u biz kontrol edelim, taşları biz toplayalım, sonrasında biz getirelim; kontrolleri kolay olsun … drone'lar arızalanabilir olsun, arızalandığında biz sorunu çözelim, bir rehber tarzında oyuncuya öğretelim … drone'a ait bir tarayıcı olsun, çalıştırdığımızda 3-5 saniye taşları rahat görünebilir şekilde göstersin … ileride drone'ları kendimiz geliştirip otonom şekilde taş toplatabiliriz, gelişmiş robot malzemeleri satın alırız ve kendimiz monte ederiz, bir bilgisayara bağlayıp otonom sisteme geçtiğimizde drone'lar kendisi getirsin … drone kontrolleri de kolay olmalı ama basit gözükmemeli."
 
-1. **Uçur:** oyuncu dronu kuşakta kendi uçurur, taşı kendi tutar, gemiye kendi getirir. Bu, çekim ışınının yerine geçti ve oyunun başından beri vardır. Dron holün ortasındaki kaidede durur, asansörle iner, geminin önündeki kapaktan çıkar. Fare bakılan yer, W oraya uçar; ilk uçuşta beş adımlık bir öğretme vardır.
+1. **Uçur:** oyuncu dronu kuşakta kendi uçurur, taşı kendi tutar, gemiye kendi getirir. Bu, çekim ışınının yerine geçti ve oyunun başından beri vardır. Dron holün ortasındaki kaidede durur, asansörle iner, DRON ÇIKIŞI kapağından çıkar ve onun yanındaki DRON GİRİŞİ kapağından geri girer. Yer, tepeler, kayalar ve geminin çevresindeki eşyalar katıdır. Fare bakılan yer, W oraya uçar; ilk uçuşta beş adımlık bir öğretme vardır.
 2. **Tara:** tarayıcı 3–5 saniye boyunca taşları uzaktan da rahat seçilir gösterir (küçük göz 3,6, geniş göz 5 saniye).
 3. **Tamir et:** her uçuş dronu biraz yıpratır, çarpmak daha çok. Beş arıza var (motor, pil, kablo, kıskaç, göz); her birinin dışarıdan görünen bir belirtisi olur. Oyuncu kaidenin başına geçer ve parçaları eliyle söküp takar: çevirir, çeker, fırçalar, yerine iter. Yanında sayfa sayfa resimli bir el kitabı açık durur; hangi arızanın nasıl anlaşıldığını, sırada ne olduğunu gösterir. Tamir para istemez.
 4. **Geliştir:** yedi parça terminalden alınır (uzun pil, uzun sepet, güçlü motor, yakın göz, geniş göz, toz süzgeci, otopilot kartı) ve aynı kaidede elle takılır. İkinci ve üçüncü dron sandıkta parça parça gelir, sahibi kurar.
@@ -135,7 +135,7 @@ Seçim yalnızca görünüştür; hiçbir seçim oyunu kolaylaştırmaz ya da zo
 
 **Karar 15:** Gizemli; yer yer topraklarının acısı.
 
-- Taş kuşağı, onların **Zuva** dediği gezegenden kalan parçalar. *Zuva* kendi dillerinde "ev" demek.
+- Taş kuşağı, onların **Zuva** dediği gezegenden kalan parçalar. *Zuva* kendi dillerinde "ev" demek. Eklips'in düştüğü uydu bu kuşağın içinde Zuva'nın çevresinde döner.
 - Zuva işgal edildi. İşgalcilerin adını söylemezler; çevirmen o kelimede susar.
 - İnsanlar anılarını taşlara saklayıp göğe attı ki elden alınmasın: su çanları, teras tarlaları, bir çocuğun sokak kapısı, kapatılan okullar.
 - Yabancıların soğukluğu bundan. Onlara göre, tanımadıkları biri annelerinin sandığını kırıp satıyor.
@@ -163,7 +163,7 @@ Seçim yalnızca görünüştür; hiçbir seçim oyunu kolaylaştırmaz ya da zo
 | **Laboratuvar** | araştırma, kristal okuyucu |
 | **Sera** | bitkiler; hava süzgecini rahatlatır, çay |
 | **Yatak odası** | elle kayıt, dolap (karakterin görünüşü burada değiştirilir) |
-| **Gözlem kubbesi** | istasyonun nereye sürükleneceğini seçersin, gelen jeotlar değişir |
+| **Gözlem kubbesi** | uydu kuşağın içinde döner; hangi bölgesinden geçerken taş toplayacağını seçersin, gelen jeotlar değişir |
 | **Dron hangarı** | ikinci ve üçüncü dronun asansörleri, yedek parça rafı, tamir masası, duvarda dronun parça şeması |
 
 **Araştırma ağacı (Karar 21):** 24 düğüm, üç dal: *aletler, toplama, yabancılar*. Üç dal sonunda *Eve Dönüş Kapısı*nda birleşir.
@@ -222,7 +222,7 @@ Oyunu kurallarıyla baştan sona oynayan bir deneme oyuncusu var (`tools/balance
 Robot oyuncu (`tools/balance/robot.gd`) oyunu yalnızca tuş ve fareyle, kapaktan son karara kadar oynar. Beş ayrı oyunu iki sonla da bitirdi. Yolda bulduğu çıkmazlar kapatıldı; bu kurallar bozulmamalı:
 
 - **Kenara koy (R):** Uygun aleti olmayan oyuncu mattaki taşı kenara koyar, sıradaki gelir. Üzerinde çatlak olan taş kenara konmaz.
-- **Geri bırak:** Cevher kutusundan kuşağa kaya bırakılabilir (uğuldayan taş hariç). Kutu, açılamayan kayalarla dolup kilitlenmez.
+- **Geri bırak:** Cevher kutusundan dışarı kaya bırakılabilir (uğuldayan taş hariç). Kutu, açılamayan kayalarla dolup kilitlenmez.
 - **Buzlu kaya** ısı tabancası alınana kadar seyrek gelir ve tezgâha en son çıkar.
 - **"Hepsi" düğmesi** siparişin ya da açık bir araştırma kartının beklediği taşlara dokunmaz.
 - **Ziyaretçinin aldığı taş** tezgâhtan da gider.

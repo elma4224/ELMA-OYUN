@@ -64,7 +64,13 @@ func setup(p_room: WorkshopRoom, p_state: GameState) -> void:
 	state.memory_changed.connect(func(_id: String, _status: String) -> void: show_crystal())
 	show_stones()
 	show_crystal()
+	_shade()
 	step(0.0)
+
+
+## The shadow of all this on the ground out there.
+func _shade() -> void:
+	room.hangar.space.moon.set_ship(ShipHull.boxes_of(self))
 
 
 ## Docks one room: to the workshop if it stands beside it, and to every room
@@ -87,6 +93,7 @@ func add_room(id: String, cell: Vector2i) -> StationRoom:
 			show_crystal()
 		"dron":
 			_build_drones(r)
+	_shade()
 	_see()
 	return r
 

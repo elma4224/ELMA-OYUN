@@ -1,16 +1,18 @@
 class_name SpaceView
 extends Node3D
-## What the windows look out on (assets/space, made by tools/space/build_space.py):
-## the sky, the broken planet Zuva with the ring of its rubble, and stones
-## drifting past the station. The shaders light all of it with a sun of its own;
-## no lamp of the station reaches it.
+## What the windows look out on (assets/space, made by tools/space): the small
+## moon Eklips stands on (MoonGround), the broken planet Zuva over its hills
+## with the ring of its rubble, and stones of the belt drifting by above the
+## ground. The shaders light all of it with a sun of its own; no lamp of the
+## station reaches it.
 
 const DIR := "res://assets/space/"
 const SUN := Vector3(-0.80, 0.45, 0.40)          # toward the sun, for everything out there
-const SKY_R := 1400.0
+const SKY_R := 2600.0
 const ZUVA_AZ := -6.0                            # where Zuva stands from the hangar (degrees, distance)
-const ZUVA_EL := -2.0
-const ZUVA_DIST := 400.0
+const ZUVA_EL := 6.5
+const ZUVA_DIST := 1040.0
+const ZUVA_SCALE := 2.6                          # everything of the planet is built for 400 m and stands that much farther: behind the hills
 const ZUVA_R := 74.0
 const BITE := Vector3(0.66, 0.10, 0.74)          # the open side (tools/space BITE)
 const RING_TILT := Vector3(17.0, 0.0, -14.0)
@@ -22,6 +24,7 @@ const SPECK := 2.4                               # smaller stones round Zuva are
 const FACES := [1200, 1800, 3500]                # triangles at most: a bigger one from the windows; a speck and a bigger one through the telescope
 
 var zuva: Node3D
+var moon: MoonGround
 var boulders: Array[Dictionary] = []             # {node, size, x, drift, axis, spin, turn}
 var _ring: Node3D
 var _clouds: Array[Dictionary] = []              # {node, kind, big, plain, skin}
@@ -44,6 +47,7 @@ func build(seed_value := 7) -> void:
 	zuva.name = "Zuva"
 	add_child(zuva)
 	zuva.position = direction(ZUVA_AZ, ZUVA_EL) * ZUVA_DIST
+	zuva.scale = Vector3.ONE * ZUVA_SCALE
 	var skin := {"skin": load(DIR + "zuva_albedo.png"), "bumps": load(DIR + "zuva_bumps.png"), "sun": SUN}
 	var body := _part(zuva, "Body", _mesh("zuva.glb", "Zuva"), _mat("space_zuva", skin))
 	body.scale = Vector3.ONE * ZUVA_R
@@ -56,6 +60,9 @@ func build(seed_value := 7) -> void:
 	air.scale = Vector3.ONE * ZUVA_R * 1.045
 	_build_ring(rng)
 	_build_wound(rng)
+	moon = MoonGround.new()
+	add_child(moon)
+	moon.build()
 	_build_lane(rng)
 	look_closer(false)
 
@@ -122,7 +129,8 @@ func _build_wound(rng: RandomNumberGenerator) -> void:
 
 
 ## Stones that drift past the windows, from far ones down to grit near the
-## glass. The bigger ones are the belt's own boulders.
+## glass, all of them above the ground: this moon hardly pulls at them. The
+## bigger ones are the belt's own boulders.
 func _build_lane(rng: RandomNumberGenerator) -> void:
 	var lane := Node3D.new()
 	lane.name = "Boulders"
@@ -134,14 +142,14 @@ func _build_lane(rng: RandomNumberGenerator) -> void:
 			var near := rng.randf()
 			var z := -lerpf(9.0, 150.0, near * near)
 			var s := lerpf(0.05, 2.1, pow(rng.randf(), 2.5)) * clampf(-z / 32.0, 0.35, 1.6)
-			var p := [Vector3(rng.randf_range(-LANE, LANE) * 0.5, rng.randfn(1.0, 1.0) + rng.randfn() * -z * 0.16, z), s, rng.randf_range(0.05, 0.5), rng.randf_range(0.12, 0.5), 1.0]
+			var p := [Vector3(rng.randf_range(-LANE, LANE) * 0.5, rng.randf_range(3.0, 7.0) - z * (0.05 + 0.15 * absf(rng.randfn())) + s, z), s, rng.randf_range(0.05, 0.5), rng.randf_range(0.12, 0.5), 1.0]
 			if s / -z < PLAIN:
 				places.append(p)
 			else:
 				_boulder(lane, kind, p, skin)
 		for i in 40:                                              # grit
 			var z := -rng.randf_range(6.5, 26.0)
-			places.append([Vector3(rng.randf_range(-LANE, LANE) * 0.5, rng.randf_range(-5.0, 9.0), z), rng.randf_range(0.006, 0.03), rng.randf_range(0.3, 1.4), rng.randf_range(0.1, 0.35), 1.0])
+			places.append([Vector3(rng.randf_range(-LANE, LANE) * 0.5, rng.randf_range(0.5, 13.0), z), rng.randf_range(0.006, 0.03), rng.randf_range(0.3, 1.4), rng.randf_range(0.1, 0.35), 1.0])
 		_cloud(self, "Lane%d" % kind, kind, places, rng, LANE)
 
 

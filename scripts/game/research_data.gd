@@ -18,7 +18,7 @@ const NODES := {
 	# --- tools
 	"soft_blow": {"branch": "tools", "at": Vector2i(0, 0), "name": "Yumuşak vuruş", "text": "Kumtaşı sert vuruşta dağılıyor. Ucuna kauçuk geçirilmiş bir tokmak dene.",
 		"cost": 30, "stones": {}, "needs": [], "gives": {"tool": "mallet"}},
-	"brushing": {"branch": "tools", "at": Vector2i(0, 1), "name": "Önce temizle", "text": "Kuşaktan gelen taşların yarısı toz içinde. Desen tozun altında kalıyor.",
+	"brushing": {"branch": "tools", "at": Vector2i(0, 1), "name": "Önce temizle", "text": "Dışarıdan gelen taşların yarısı toz içinde. Desen tozun altında kalıyor.",
 		"cost": 30, "stones": {&"quartz": 1}, "needs": [], "gives": {"tool": "brush"}},
 	"splitting": {"branch": "tools", "at": Vector2i(1, 0), "name": "Katman ayırma", "text": "Arduvaz sayfa sayfa açılıyor. Geniş ağızlı bir kama iki sayfayı birden ayırır.",
 		"cost": 70, "stones": {&"agate": 2, &"rose_quartz": 1}, "needs": ["soft_blow"], "gives": {"tool": "wedge"}},
@@ -43,7 +43,7 @@ const NODES := {
 		"cost": 115, "stones": {&"agate": 2, &"citrine": 1}, "needs": ["strong_beam"], "gives": {"flag": "deep_bin"}},
 	"drone_bay": {"branch": "collect", "at": Vector2i(3, 0), "name": "Dron hangarı", "text": "Otopilot kartı takılan dron, sen tezgâhtayken de taş toplar. Yeni dronlar için bir oda gerek.",
 		"cost": 210, "stones": {&"fluorite": 2, &"malachite": 1}, "needs": ["deep_bin"], "gives": {"room": "dron"}},
-	"far_map": {"branch": "collect", "at": Vector2i(3, 1), "name": "Uzak harita", "text": "Kubbeden bakınca kuşağın katları ayırt ediliyor. İstasyonu istediğin yere sürükle.",
+	"far_map": {"branch": "collect", "at": Vector2i(3, 1), "name": "Uzak harita", "text": "Kubbeden bakınca kuşağın katları ayırt ediliyor. Hangi bölgede taş toplayacağını artık sen seçersin.",
 		"cost": 210, "stones": {&"fluorite": 2, &"lapis": 1}, "needs": ["dust"], "gives": {"room": "kubbe"}},
 	"drone_two": {"branch": "collect", "at": Vector2i(4, 0), "name": "Üçüncü dron", "text": "Kendi uçan iki dronun olursa biri taş ararken öteki tepsiyi depoya taşır, türüne göre rafa dizer.",
 		"cost": 275, "stones": {&"olivine": 2, &"lapis": 2}, "needs": ["drone_bay"], "gives": {"flag": "drone_two"}},

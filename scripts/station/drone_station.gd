@@ -22,8 +22,11 @@ const LAUNCH_OUT := 2.3                         # out of the hatch until the pla
 const DOCK_OUT := 1.5
 const DOCK_IN := 1.9
 const GLIDE := 0.7
-const HATCH := Vector3(-3.6, -1.46, -4.4)       # the drone in the open hatch, still under the floor
+const HATCH := Vector3(-3.6, -1.46, -4.4)       # the drone in the open way out, still under the floor
 const HOME := BeltField.HOME                    # in front of it
+const GATE := Vector3(-0.84, -1.46, -4.4)       # in the way in, beside the other
+const DOOR := Vector3(-0.84, -1.6, -7.2)        # and in front of that
+const OVER_GROUND := 2.2                        # as low as it comes home by itself
 const BOOST := 1.7
 const BOOST_COST := 2.3
 const IDLE_COST := 0.5
@@ -50,6 +53,7 @@ const EYE_FOV := 74.0
 const EYE_AT := Vector3(0, 0.134, -0.225)
 const EYE_OVER := Vector3(0, 0.20, -0.36)       # while the claws work the eye leans out over them
 const EYE_DOWN := 84.0                          # degrees
+const INSIDE_SEEN := 30.0                       # metres from which the furniture behind the windows is still drawn
 
 var state: GameState
 var room: WorkshopRoom
@@ -96,6 +100,7 @@ var _flown := 0.0
 var _seen_low := false
 var _air: Environment
 var _boxes: Array[AABB] = []
+var _shaded: Array[Light3D] = []                # lamps in the ship that throw no shadows while the camera is outside
 var _jets: AudioStreamPlayer
 
 
@@ -186,13 +191,14 @@ func _go_out() -> void:
 			state.hum_out = true
 		belt = BeltField.new()
 		add_child(belt)
+		belt.others = room.hangar.space.moon.scanned()
 		belt.build(state.zone, infos)
 		belt.found.connect(_on_found)
 	if hull == null:
 		hull = ShipHull.new()
 		add_child(hull)
 		hull.build(room.rooms)
-	_boxes = hull.boxes()
+	_boxes = hull.boxes() + room.hangar.space.moon.boxes()
 	_show_outside(true)
 	at = HATCH
 	vel = Vector3.ZERO
@@ -207,9 +213,19 @@ func _go_out() -> void:
 
 ## Swaps what the camera sees and which lamps burn.
 func _show_outside(on: bool) -> void:
-	for l in room.find_children("*", "Light3D", true, false):
-		if l != sun and not hull.is_ancestor_of(l) and not model.is_ancestor_of(l):      # the ship's lamps do not reach the belt
-			(l as Light3D).light_cull_mask &= ~BeltField.LAYER
+	var moon := room.hangar.space.moon
+	moon.set_flight(on)
+	for l: Light3D in room.find_children("*", "Light3D", true, false):
+		if l != sun and l != moon.lamp and not hull.is_ancestor_of(l) and not model.is_ancestor_of(l):      # the ship's lamps do not reach out there
+			l.light_cull_mask &= ~BeltField.LAYER
+			if on and l.shadow_enabled and not l is DirectionalLight3D:
+				_shaded.append(l)
+	for l in _shaded:                                       # nobody sees from out here what they do in there
+		l.shadow_enabled = not on
+	if on:
+		_thin_out()
+	else:
+		_shaded.clear()
 	if sun == null:
 		sun = BeltField.outside_sun()
 		add_child(sun)
@@ -227,6 +243,21 @@ func _show_outside(on: bool) -> void:
 		(room.hangar.space.get_node(n) as Node3D).visible = not on
 	if room.rooms != null:
 		room.rooms.show_everything(on)
+
+
+## From farther off nobody makes out what stands behind a window: only the
+## walls of the hall and of the rooms are drawn then.
+func _thin_out() -> void:
+	var inside: Array[Node] = []
+	for n in room.get_children():
+		if n != self and n != room.hangar and n != room.rooms:
+			inside.append(n)
+	if room.rooms != null:
+		for r: StationRoom in room.rooms.rooms.values():
+			inside.append(r.get_node("Pieces"))
+	for n in inside:
+		for mi: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
+			mi.visibility_range_end = INSIDE_SEEN
 
 
 ## The pilot has the drone.
@@ -264,7 +295,7 @@ func _dock() -> void:
 	mode = Mode.DOCK
 	_t = 0.0
 	_cut = false
-	_path = at if at.distance_to(HOME) < 9.0 else HOME + Vector3(0.5, 0.4, -5.0)
+	_path = at if at.distance_to(DOOR) < 9.0 else DOOR + Vector3(0.5, 0.4, -5.0)
 	_drop_grab()
 	_set_mouse(false)
 	if hud != null:
@@ -404,19 +435,19 @@ func _docking(delta: float) -> void:
 	_t += delta
 	if not _cut:
 		var k := clampf(_t / DOCK_OUT, 0.0, 1.0)
-		hull.open_flap(smoothstep(0.0, 0.35, k))
+		hull.open_gate(smoothstep(0.0, 0.35, k))
 		var before := at
 		var on := smoothstep(0.0, 1.0, k)
-		at = _path.lerp(HOME, minf(1.0, on * 1.7)).lerp(HATCH, clampf(on * 2.4 - 1.4, 0.0, 1.0))
+		at = _path.lerp(DOOR, minf(1.0, on * 1.7)).lerp(GATE, clampf(on * 2.4 - 1.4, 0.0, 1.0))
 		vel = (at - before) / maxf(delta, 0.001)
 		yaw = lerp_angle(yaw, PI, 1.0 - exp(-delta * 7.0))
 		pitch = lerpf(pitch, 0.0, 1.0 - exp(-delta * 7.0))
 		_show_model(delta, Vector3(0, 0.0, -0.4))
-		_camera(_look(Vector3(-1.1, -0.9, -11.6).lerp(Vector3(-1.4, -1.0, -10.2), k), at.lerp(HATCH, 0.4)), 48.0)
+		_camera(_look(Vector3(1.9, -0.6, -11.8).lerp(Vector3(1.4, -0.8, -10.4), k), at.lerp(GATE, 0.45)), 48.0)
 		if k < 1.0:
 			return
 		_t = 0.0
-		hull.open_flap(0.0)
+		hull.open_gate(0.0)
 		_come_in()
 	var k := clampf(_t / DOCK_IN, 0.0, 1.0)
 	stand.lower(1.0 - smoothstep(0.0, 0.75, k))
@@ -457,8 +488,8 @@ func _fly(delta: float) -> void:
 	_camera(_eye_view(delta) if own_eye else _chase_view(delta), move_toward(room.camera.fov, (EYE_FOV if own_eye else FOV) + (5.0 if fast else 0.0), delta * 40.0))
 	_scan_wait = maxf(0.0, _scan_wait - delta)
 	_teach()
-	if at.distance_to(HOME) < 2.6 and _flown > 6.0 and vel.dot(Vector3.BACK) > 0.0:
-		_dock()
+	if _flown > 6.0 and vel.dot(Vector3.BACK) > 0.0 and at.distance_to(Geometry3D.get_closest_point_to_segment(at, HOME, DOOR)) < 2.6:
+		_dock()                                                        # before either hatch: it goes round to the right one
 
 
 func top_speed() -> float:
@@ -482,8 +513,8 @@ func _steer(want: Vector3, ease: float, delta: float) -> void:
 	_shake = maxf(0.0, _shake - delta * 2.2)
 
 
-## Boulders and the ship push the drone off; a hard knock wears it. False when
-## there is no room for it here.
+## Ground, boulders and the ship push the drone off; a hard knock wears it.
+## False when there is no room for it here.
 func _touch() -> bool:
 	for i in 4:                                       # out of one boulder may be into the next
 		var hit := belt.near(at, DroneModel.LENGTH + 0.1)
@@ -730,12 +761,16 @@ func _fly_home(delta: float) -> void:
 	if _let_go and wish.length() > 0.5 and float(drone()["cell"]) > 0.0:
 		mode = Mode.FLY
 		return
-	var goal := HOME + Vector3(0, 0.3, -6.0)
+	var goal := DOOR + Vector3(0, 0.3, -6.0)
 	var left := goal - at
 	if left.length() < 1.6:
 		_dock()
 		return
 	var way := left.normalized()
+	# over whatever the ground does on the way
+	var next := at + way * minf(5.0, left.length())
+	var low := maxf(MoonGround.height(at.x, at.z), MoonGround.height(next.x, next.z)) + OVER_GROUND - at.y
+	way = (way + Vector3.UP * clampf(low * 0.6, 0.0, 1.6)).normalized()
 	# round whatever stands in the way
 	var ahead := belt.near(at + way * 2.6, 3.4)
 	if not ahead.is_empty():

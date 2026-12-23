@@ -321,7 +321,7 @@ func pick_stone(shell: String) -> StringName:
 ## "" when the station can drift there now, otherwise why not.
 func zone_block(id: String) -> String:
 	if not has_room("kubbe"):
-		return "Rota gözlem kubbesinden verilir"
+		return "Bölge gözlem kubbesinden seçilir"
 	if id == zone:
 		return "Zaten buradayız"
 	if energy < ZONE_ENERGY:
@@ -329,7 +329,7 @@ func zone_block(id: String) -> String:
 	return ""
 
 
-## Lets the station drift to another stretch of the belt.
+## Waits until the moon has come to another stretch of the belt.
 func set_zone(id: String) -> bool:
 	if zone_block(id) != "":
 		return false

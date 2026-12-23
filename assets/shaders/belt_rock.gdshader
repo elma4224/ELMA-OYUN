@@ -5,6 +5,8 @@ shader_type spatial;
 // the drone's scanner sends over it.
 render_mode diffuse_burley, specular_schlick_ggx;
 
+#include "moon_shape.gdshaderinc"
+
 uniform sampler2D skin : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D bumps : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -21,9 +23,10 @@ uniform vec3 scan_colour : source_color = vec3(1.0, 0.78, 0.46);
 varying vec3 at;                         // in the boulder's axes, metres
 varying vec3 world;
 varying vec3 out_n;
+varying flat float size;
 
 void vertex() {
-	float size = length(MODEL_MATRIX[0].xyz);
+	size = length(MODEL_MATRIX[0].xyz);
 	at = VERTEX * size;
 	out_n = NORMAL;
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -65,6 +68,7 @@ void fragment() {
 	col *= mix(1.0, (0.62 + 0.76 * g.z) * g.w, stone) * fine;
 	float lies = smoothstep(0.25, 0.75, dot(wn, normalize(up)) * 0.6 + g.z * 0.55) * dusty * stone;
 	col = mix(col, dust * (0.8 + 0.4 * g.z), lies);
+	col = mix(col, foot_dust * (0.75 + 0.5 * g.z), at_foot(world, size, g.z) * stone);
 	ALBEDO = clamp(col * mix(1.0, fine, 0.6 * lies), 0.02, 0.95);
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	ROUGHNESS = mix(0.16, 0.93 - 0.10 * g.z, stone);

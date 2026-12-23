@@ -291,7 +291,7 @@ func test_boulders_and_the_ship_are_solid() -> bool:
 				f.step(STEP)
 				worst = minf(worst, float(belt.near(f.at, 6.0).get("d", 9.0)))
 			ok = _check(worst > DroneModel.LENGTH * 0.8, "it sinks %.2f m into boulder %d (%d)" % [DroneModel.LENGTH - worst, k, seed_value]) and ok
-	for from: Vector3 in [Vector3(0, 0, -12), Vector3(14, 0, 1), Vector3(0, 12, 0)]:
+	for from: Vector3 in [Vector3(6, 2.5, -13), Vector3(14, 0, 1), Vector3(0, 12, 0), Vector3(0, -5.0, 1)]:
 		f.at = from
 		f.vel = Vector3.ZERO
 		f.wish = Vector3(0, 0, -1)
@@ -303,6 +303,42 @@ func test_boulders_and_the_ship_are_solid() -> bool:
 			ok = _check(not ShipHull.HALL.has_point(f.at), "it flies into the ship from %s" % from) and ok
 			if not ok:
 				break
+	# down onto the ground at full speed, on a flat place, a slope and into the crack
+	for over: Vector2 in [Vector2(-3, -20), Vector2(-30, -26), Vector2(4, -43), Vector2(30, -50)]:
+		f.at = Vector3(over.x, MoonGround.height(over.x, over.y) + 7.0, over.y)
+		f.vel = Vector3.ZERO
+		f.yaw = 0.3
+		f.pitch = -1.25
+		f.wish = Vector3(0, 0, -1)
+		f.boost = true
+		var least := INF
+		for i in 150:
+			f.step(STEP)
+			least = minf(least, f.at.y - MoonGround.height(f.at.x, f.at.z))
+		ok = _check(least > 0.12, "it sinks into the ground at %s: %.2f m" % [over, least]) and ok
+		var eye := r.camera.position
+		ok = _check(eye.y > MoonGround.height(eye.x, eye.z) + 0.02, "the picture is taken from under the ground at %s" % over) and ok
+	r.free()
+	return ok
+
+
+## It leaves by one hatch and comes back in by the one beside it, and each has
+## its name over it.
+func test_one_hatch_out_and_one_in() -> bool:
+	var state := GameState.new(4)
+	var r := _room(state)
+	var f := r.flight
+	f.enter()
+	var ok := _check(_until(f, 8.0, func() -> bool: return f.mode == DroneStation.Mode.LAUNCH and f._cut and f._t > 0.7), "it does not start")
+	ok = _check(absf(f.at.x - ShipHull.HATCH.x) < 0.3 and f.hull.flap.rotation_degrees.x < -60.0 and f.hull.gate.rotation_degrees.x > -1.0, "it leaves at %s, flaps %d and %d" % [f.at, f.hull.flap.rotation_degrees.x, f.hull.gate.rotation_degrees.x]) and ok
+	ok = _check(_until(f, 8.0, func() -> bool: return f.mode == DroneStation.Mode.FLY), "the drone does not get out") and ok
+	f.at = DroneStation.HOME + Vector3(-3.0, 1.0, -16.0)
+	f._flown = 9.0
+	f.call_home()
+	ok = _check(_until(f, 25.0, func() -> bool: return f.mode == DroneStation.Mode.DOCK and not f._cut and f._t > DroneStation.DOCK_OUT * 0.93), "it does not come back") and ok
+	ok = _check(absf(f.at.x - ShipHull.GATE.x) < 0.3 and f.hull.gate.rotation_degrees.x < -60.0 and f.hull.flap.rotation_degrees.x > -1.0, "it comes in at %s, flaps %d and %d" % [f.at, f.hull.flap.rotation_degrees.x, f.hull.gate.rotation_degrees.x]) and ok
+	var src := FileAccess.get_file_as_string("res://tools/blender/build_hull.py")
+	ok = _check(src.contains("\"DRON ÇIKIŞI\"") and src.contains("\"DRON GİRİŞİ\"") and src.contains("HATCH = (%.1f, %.2f" % [ShipHull.HATCH.x, ShipHull.HATCH.y]) and src.contains("ENTRY_X = %.2f" % ShipHull.GATE.x), "the hatches are elsewhere in Blender") and ok
 	r.free()
 	return ok
 
@@ -370,6 +406,11 @@ func test_every_stone_in_the_belt_can_be_reached() -> bool:
 			ok = _check(b.clear_way(DroneStation.HOME, DroneStation.HOME + Vector3(0, 0.4, -26), 3.0) >= 1.0, "%s %d: something stands before the hatch" % [zone, seed_value]) and ok
 			ok = _check(b.stones.size() >= BeltField.STONES - 1, "%s %d: only %d stones" % [zone, seed_value, b.stones.size()]) and ok
 			var close := 0
+			var low := b.stones.filter(func(s: Dictionary) -> bool: return s["at"].y - MoonGround.height(s["at"].x, s["at"].z) < 0.2).size()
+			ok = _check(low >= 4 and low <= 8, "%s %d: %d stones lie in the dust" % [zone, seed_value, low]) and ok
+			for q in b.rocks:
+				if q["near"] and not q["ground"]:
+					ok = _check((q["at"] as Vector3).y - MoonGround.height(q["at"].x, q["at"].z) > float(q["size"]) * 1.6, "%s %d: a boulder sits in the ground at %s" % [zone, seed_value, q["at"]]) and ok
 			for s in b.stones:
 				var at: Vector3 = s["at"]
 				if at.distance_to(DroneStation.HOME) < 36.0:

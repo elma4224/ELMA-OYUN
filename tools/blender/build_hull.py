@@ -4,8 +4,8 @@ cream sides and chunky frames round the windows.
     bash tools/blender/blender.sh tools/blender/build_hull.py -- [--only hull_front,hull_body,hull_rooms]
         [--draft folder] [--module HullFront] [--views "205,12;150,30"] [--together --draft folder]
 
-    hull_front    the face with the windows of the hall and the hatch of the
-                  drone, the flap of that hatch
+    hull_front    the face with the windows of the hall and the two hatches of
+                  the drone, one out and one in, the flaps of both
     hull_body     sides, belly, roof with what stands on it, the stern with the
                   two dead engines
     hull_rooms    one shell for every way the windows of a room can stand, the
@@ -35,7 +35,8 @@ from kit import CREAM, INK, ORANGE  # noqa: E402
 TAU = math.tau
 OUT = (0, 0, -1)
 BIG = 0.022                                      # bevel of a plate out here
-HATCH = (-3.6, -1.46, 1.72, 1.20)                # x, y, width, height of the drone's hatch (scripts/station/ship_hull.gd)
+HATCH = (-3.6, -1.46, 1.72, 1.20)                # x, y, width, height of the drone's way out (scripts/station/ship_hull.gd)
+ENTRY_X = -0.84                                  # its way back in stands beside it, as big and as high
 
 K.W.KINDS.update({
     "soot": {"c": "4a4440", "r": 0.95},
@@ -234,6 +235,63 @@ def _front_rings(z0, sign, n=6):
     return [(ROUND * (1.0 - math.cos(math.pi / 2 * i / n)), z0 + sign * ROUND * math.sin(math.pi / 2 * i / n)) for i in range(n + 1)]
 
 
+def drone_hatch(k, hx, z, edge, x0, x1, ring, words, inward):
+    """A lit tunnel into the belly, the plate round it from x0 to x1, and over
+    it a board that says which way it is meant."""
+    _, hy, hw, hh = HATCH
+    top, bottom = BELLY - 0.02, -2.42
+    # the plate is cut in four so that no face has a hole in it
+    w2, h2 = hw / 2 + 0.26, hh / 2 + 0.26
+    plate(k, "navy", rect(x0, hx - w2 + 0.10, bottom, top), z, edge, tint=0.95)
+    plate(k, "navy", rect(hx + w2 - 0.10, x1, bottom, top), z, edge, tint=0.95)
+    plate(k, "navy", rect(hx - w2 + 0.12, hx + w2 - 0.12, hy + h2 - 0.10, top), z, edge, tint=0.95, small=0.0)
+    plate(k, "navy", rect(hx - w2 + 0.12, hx + w2 - 0.12, bottom, hy - h2 + 0.10), z, edge, tint=0.95, small=0.0)
+    frame(k, "cream", (hw + 0.02, hh + 0.02, 0.24), (hw + 0.40, hh + 0.40, 0.40), hx, hy, z + 0.10, z - 0.16, 0.030, "HatchFrame", n=36)
+    frame(k, "orange", (hw + 0.03, hh + 0.03, 0.24), (hw + 0.13, hh + 0.13, 0.29), hx, hy, z - 0.13, z - 0.185, 0.012, "Trim", n=36)
+    for i in range(18):                                               # the ring of lights
+        a = TAU * (i + 0.5) / 18
+        s = _ray((hw + 0.27, hh + 0.27, 0.34), a)
+        k.lathe(ring if i % 3 else "glow_warm", [(0.030, 0.0), (0.028, 0.016, 0.008), (0, 0.022)], (hx + math.cos(a) * s, hy + math.sin(a) * s, z - 0.158), OUT, 18, k=2, name="Bulb")
+    # a tunnel with three lit ribs and a door at its end
+    tw, th = hw + 0.06, hh + 0.06
+    for i, (z0, z1) in enumerate(((z + 0.09, z + 0.62), (z + 0.66, z + 1.14), (z + 1.18, z + 1.66))):
+        frame(k, "hull_dark", (tw, th, 0.25), (tw + 0.10, th + 0.10, 0.28), hx, hy, z0, z1, 0.0, "Tunnel", n=28)
+        frame(k, "glow_warm", (tw - 0.02, th - 0.02, 0.24), (tw + 0.06, th + 0.06, 0.27), hx, hy, z1, z1 + 0.04, 0.0, "Rib", n=28)
+    k.rbox("slate", (tw + 0.1, th + 0.1, 0.05), (hx, hy, z + 1.75), r=0.2, axis="z", bevel=0.01, name="Door")
+    for s in (-1, 1):
+        k.rbox("cream_dark", (0.74, th - 0.18, 0.04), (hx + s * 0.40, hy, z + 1.715), r=0.05, axis="z", bevel=0.012, name="Door")
+        k.decal(k.sheet.draw(260, 64, K.hazard()), (0.66, 0.16), (hx + s * 0.40, hy - 0.40, z + 1.6948), OUT, Y, "cream_dark")
+    for s in (-1, 1):
+        k.box("orange", (0.05, 0.05, 1.50), (hx + s * 0.36, hy - hh / 2 + 0.05, z + 0.86), 0.008, 2, name="Track")
+    # the board over it, on two brackets, with a lamp at each end
+    y = 0.20
+    paint, ink = ("orange", CREAM) if inward else ("navy", CREAM)
+    with k.at((hx, y, z), pitch=-6):
+        k.rbox(paint, (2.44, 0.46, 0.05), (0, 0, -0.075), r=0.09, axis="z", bevel=0.016, segs=3, name="Board")
+        k.rbox("cream", (2.52, 0.54, 0.03), (0, 0, -0.048), r=0.12, axis="z", bevel=0.010, name="Rim")
+        k.decal(k.sheet.draw(860, 190, K.stencil(words, ink)), (1.62, 0.358), (-0.26, 0, -0.1002), OUT, Y, paint)
+        k.decal(k.sheet.draw(210, 190, way_sign(inward)), (0.40, 0.362), (0.90, 0, -0.1002), OUT, Y, paint)
+        for s in (-1, 1):
+            k.bolt((s * 1.14, 0.15, -0.100), OUT, 0.020, 0.012)
+            k.bolt((s * 1.14, -0.15, -0.100), OUT, 0.020, 0.012)
+            k.box("slate", (0.10, 0.34, 0.08), (s * 0.80, 0, -0.01), 0.012, 2, name="Bracket")
+
+
+def way_sign(inward):
+    """A hatch and an arrow: into it, or out of it. The arrow points down, to
+    the hatch under the board, or up and away from it."""
+    def fn(d, w, h, im):
+        def p(x, y):
+            return (w * (1.0 - x), h * y)                             # seen from outside
+        col, lw = CREAM, max(3, int(w * 0.085))
+        d.line([p(0.18, 0.56), p(0.18, 0.92), p(0.82, 0.92), p(0.82, 0.56)], fill=col, width=lw, joint="curve")
+        tip, tail = (0.74, 0.08) if inward else (0.06, 0.70)
+        back = tip + (-0.30 if inward else 0.30)
+        d.line([p(0.5, tail), p(0.5, (tip + back) / 2)], fill=col, width=lw)
+        d.polygon([p(0.5, tip), p(0.24, back), p(0.76, back)], fill=col)
+    return fn
+
+
 def hull_front(k):
     o = outline()
     rings = _front_rings(SPAN[0], -1.0) + [(ROUND + 0.07, FACE + 0.002), (ROUND + 0.07, FACE + 0.12)]
@@ -245,38 +303,13 @@ def hull_front(k):
     # dark sheets behind the grooves
     for y, h, w in ((-0.58, 0.16, 13.74), (-0.08, 0.14, 13.74), (0.50, 0.14, 13.74), (2.90, 0.14, 13.70), (3.44, 0.14, 13.00)):
         k.box("hull_dark", (w, h, 0.05), (0, y, z + 0.075), 0.0, 1, name="Back")
-    for x, y0, y1 in ((-5.76, -0.1, 3.4), (-2.89, -0.7, 4.55), (-1.43, -0.1, 3.4), (1.43, -0.1, 3.4), (2.89, -0.7, 4.55), (4.33, -0.1, 3.4), (-5.02, -2.5, -0.6), (-2.18, -2.5, -0.6), (0.5, -2.5, -0.6), (3.2, -2.5, -0.6)):
+    for x, y0, y1 in ((-5.76, 0.5, 3.4), (-2.89, 0.5, 4.55), (-2.89, -0.7, -0.1), (-1.43, 0.5, 3.4), (1.43, 0.5, 3.4), (2.89, -0.7, 4.55), (4.33, -0.1, 3.4), (-5.04, -2.5, 0.5), (-2.18, -2.5, 0.5), (0.5, -2.5, 0.5), (3.2, -2.5, -0.6)):
         k.box("hull_dark", (0.14, y1 - y0, 0.05), (x, (y0 + y1) / 2, z + 0.078), 0.0, 1, name="Back")
-    # belly: the hatch and four plates
-    hx, hy, hw, hh = HATCH
-    for x0, x1 in ((-7.4, -5.04), (-2.16, 0.48), (0.52, 3.18), (3.22, 7.4)):
-        plate(k, "navy", rect(x0, x1, -2.9, BELLY - 0.02), z, edge, tint=1.0 if x0 in (-7.4, 0.52) else 0.93)
-    top, bottom = BELLY - 0.02, -2.42
-    # round the hatch: the plate is cut in four so that no face has a hole in it
-    w2, h2 = hw / 2 + 0.26, hh / 2 + 0.26
-    plate(k, "navy", rect(-5.00, hx - w2 + 0.10, bottom, top), z, edge, tint=0.95)
-    plate(k, "navy", rect(hx + w2 - 0.10, -2.20, bottom, top), z, edge, tint=0.95)
-    plate(k, "navy", rect(hx - w2 + 0.12, hx + w2 - 0.12, hy + h2 - 0.10, top), z, edge, tint=0.95, small=0.0)
-    plate(k, "navy", rect(hx - w2 + 0.12, hx + w2 - 0.12, bottom, hy - h2 + 0.10), z, edge, tint=0.95, small=0.0)
-    frame(k, "cream", (hw + 0.02, hh + 0.02, 0.24), (hw + 0.40, hh + 0.40, 0.40), hx, hy, z + 0.10, z - 0.16, 0.030, "HatchFrame", n=36)
-    frame(k, "orange", (hw + 0.03, hh + 0.03, 0.24), (hw + 0.13, hh + 0.13, 0.29), hx, hy, z - 0.13, z - 0.185, 0.012, "Trim", n=36)
-    for i in range(18):                                               # the ring of lights
-        a = TAU * (i + 0.5) / 18
-        s = _ray((hw + 0.27, hh + 0.27, 0.34), a)
-        k.lathe("glow_yellow" if i % 3 else "glow_warm", [(0.030, 0.0), (0.028, 0.016, 0.008), (0, 0.022)], (hx + math.cos(a) * s, hy + math.sin(a) * s, z - 0.158), OUT, 18, k=2, name="Bulb")
-    # the way in: a tunnel with three lit ribs and a door at its end
-    tw, th = hw + 0.06, hh + 0.06
-    for i, (z0, z1) in enumerate(((z + 0.09, z + 0.62), (z + 0.66, z + 1.14), (z + 1.18, z + 1.66))):
-        frame(k, "hull_dark", (tw, th, 0.25), (tw + 0.10, th + 0.10, 0.28), hx, hy, z0, z1, 0.0, "Tunnel", n=28)
-        frame(k, "glow_warm", (tw - 0.02, th - 0.02, 0.24), (tw + 0.06, th + 0.06, 0.27), hx, hy, z1, z1 + 0.04, 0.0, "Rib", n=28)
-    k.rbox("slate", (tw + 0.1, th + 0.1, 0.05), (hx, hy, z + 1.75), r=0.2, axis="z", bevel=0.01, name="Door")
-    for s in (-1, 1):
-        k.rbox("cream_dark", (0.74, th - 0.18, 0.04), (hx + s * 0.40, hy, z + 1.715), r=0.05, axis="z", bevel=0.012, name="Door")
-        k.decal(k.sheet.draw(260, 64, K.hazard()), (0.66, 0.16), (hx + s * 0.40, hy - 0.40, z + 1.6948), OUT, Y, "cream_dark")
-    for s in (-1, 1):
-        k.box("orange", (0.05, 0.05, 1.50), (hx + s * 0.36, hy - hh / 2 + 0.05, z + 0.86), 0.008, 2, name="Track")
-    k.decal(k.sheet.draw(560, 110, K.stencil("DRON ÇIKIŞI", CREAM)), (1.06, 0.208), (-0.95, -0.95, z), OUT, Y, "navy", tint=0.93)
-    k.decal(k.sheet.draw(230, 230, arrow), (0.34, 0.34), (-1.80, -0.95, z), OUT, Y, "navy", tint=0.93)     # as the plate under them
+    # belly: the drone's two hatches and three plates
+    for x0, x1 in ((-7.4, -5.06), (0.52, 3.18), (3.22, 7.4)):
+        plate(k, "navy", rect(x0, x1, -2.9, BELLY - 0.02), z, edge, tint=0.93 if x0 == 3.22 else 1.0)
+    drone_hatch(k, HATCH[0], z, edge, -5.02, -2.20, "glow_yellow", "DRON ÇIKIŞI", False)
+    drone_hatch(k, ENTRY_X, z, edge, -2.16, 0.48, "glow_green", "DRON GİRİŞİ", True)
     # belt: slate with an orange line and small lamps
     for x0, x1 in ((-7.4, -2.90), (-2.86, 2.86), (2.90, 7.4)):
         plate(k, "slate", rect(x0, x1, BELLY + 0.02, BELT - 0.02, 0.04), z, edge, t=0.05)
@@ -284,7 +317,7 @@ def hull_front(k):
     for x in (-6.2, -1.9, 1.9, 6.2):
         lamp(k, x, BELT - 0.24, z - 0.03, 0.075)
     # below, beside and above the windows
-    for x0, x1 in ((-7.4, -5.78), (-5.74, -2.90), (-2.86, -1.45), (-1.41, 1.41), (1.45, 2.88), (2.92, 4.31), (4.35, 7.4)):
+    for x0, x1 in ((-7.4, -5.06), (-5.02, -2.20), (-2.16, 0.48), (0.52, 2.88), (2.92, 4.31), (4.35, 7.4)):
         plate(k, "cream", rect(x0, x1, BELT + 0.02, 0.48), z, edge, tint=0.985)
     for c in (-4.32, 0.0):
         frame(k, "cream", (H.WIN_W + 0.30, H.WIN_H + 0.30, 0.36), (2.84, 2.36, 0.05), c, H.WIN_CY, z, z + 0.05, BIG, "Plate", n=36)
@@ -317,23 +350,18 @@ def hull_front(k):
     k.rbox("navy", (0.22, 0.05, 0.05), (-2.14, 0.90, z - 0.07), r=0.02, axis="z", bevel=0.01)
     rail(k, [(-2.52, 1.34, z + 0.01), (-2.52, 1.36, z - 0.13), (-2.52, 2.50, z - 0.13), (-2.52, 2.52, z + 0.01)])
     rail(k, [(-1.78, 1.34, z + 0.01), (-1.78, 1.36, z - 0.13), (-1.78, 2.50, z - 0.13), (-1.78, 2.52, z + 0.01)])
-    rail(k, [(-2.02, -1.56, z + 0.01), (-1.98, -1.56, z - 0.13), (0.24, -1.56, z - 0.13), (0.28, -1.56, z + 0.01)])
+    rail(k, [(0.74, -1.56, z + 0.01), (0.78, -1.56, z - 0.13), (2.92, -1.56, z - 0.13), (2.96, -1.56, z + 0.01)])
     for x in (-3.6, 3.6):
         lamp(k, x, 3.17, z - 0.02, 0.13, -0.35)
 
 
-def arrow(d, w, h, im):
-    """Points at the hatch: to the right for whoever reads the words from outside."""
-    d.polygon([(w * (1 - x), h * y) for x, y in ((0.04, 0.50), (0.50, 0.08), (0.50, 0.34), (0.96, 0.34), (0.96, 0.66), (0.50, 0.66), (0.50, 0.92))], fill=ORANGE)
-
-
-def hull_flap(k):
-    """Shuts the hatch; its hinge is the origin (bottom edge), it falls outward."""
+def hull_flap(k, number="1"):
+    """Shuts a hatch; its hinge is the origin (bottom edge), it falls outward."""
     w, h = HATCH[2] - 0.02, HATCH[3] - 0.02
     k.rbox("cream", (w, h, 0.08), (0, h / 2 + 0.01, 0.0), r=0.22, axis="z", bevel=0.020, segs=3, name="Flap")
     k.rbox("cream_dark", (w - 0.26, h - 0.26, 0.03), (0, h / 2 + 0.01, -0.045), r=0.14, axis="z", bevel=0.010, name="Panel")
     k.rbox("slate", (w - 0.16, h - 0.16, 0.03), (0, h / 2 + 0.01, 0.046), r=0.16, axis="z", bevel=0.008, name="Inside")
-    k.decal(k.sheet.draw(330, 330, K.stencil("1", INK)), (0.44, 0.44), (0, h / 2 + 0.05, -0.0602), OUT, Y, "cream_dark")
+    k.decal(k.sheet.draw(330, 330, K.stencil(number, INK)), (0.44, 0.44), (0, h / 2 + 0.05, -0.0602), OUT, Y, "cream_dark")
     for s in (-1, 1):
         k.decal(k.sheet.draw(260, 90, K.hazard()), (0.34, 0.118), (s * 0.50, 0.24, -0.0602), OUT, Y, "cream_dark")
         k.lathe("steel_mid", [(0, -0.12), (0.040, -0.12, 0.006), (0.040, 0.12, 0.006), (0, 0.12)], (s * 0.55, 0.0, 0.0), X, 20, k=2, name="Hinge")
@@ -588,7 +616,7 @@ def _layouts():
 
 
 KITS = {
-    "hull_front": ({"HullFront": hull_front, "HullFlap": hull_flap}, 2048, dict(density={"HullFlap": 1.6}, edge_r=0.014, edge=0.20, floor_shade=0.0, ao_distance=0.45, grain=18.0, height=3.0)),
+    "hull_front": ({"HullFront": hull_front, "HullFlap": hull_flap, "HullGate": lambda k: hull_flap(k, "2")}, 2048, dict(density={"HullFlap": 1.6, "HullGate": 1.6}, edge_r=0.014, edge=0.20, floor_shade=0.0, ao_distance=0.45, grain=18.0, height=3.0)),
     "hull_body": ({"HullBody": hull_body}, 2048, dict(edge_r=0.014, edge=0.20, floor_shade=0.0, ao_distance=0.5, grain=14.0, height=3.0)),
     "hull_rooms": (dict(_layouts(), **{"RoomRoof": room_roof, "RoomRoofDome": room_roof_dome, "DockSleeve": dock_sleeve}), 2048, dict(edge_r=0.014, edge=0.20, floor_shade=0.0, ao_distance=0.45, grain=16.0, height=3.0)),
 }

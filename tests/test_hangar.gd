@@ -217,7 +217,7 @@ func test_texture_compression_settings() -> bool:
 
 ## Outside: the planet with its open side fills a good part of the view from
 ## the middle window, nothing out there casts shadows or sits in the hangar,
-## and the whole sky stays within a small computer's budget.
+## and all of it with the ground stays within a small computer's budget.
 func test_the_windows_look_out_on_the_broken_planet() -> bool:
 	var room: WorkshopRoom = await _room()
 	var space := (room.get_node("Hangar") as Hangar).space
@@ -229,10 +229,12 @@ func test_the_windows_look_out_on_the_broken_planet() -> bool:
 		var gi := n as GeometryInstance3D
 		ok = _check(gi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s casts shadows" % n.name) and ok
 		ok = _check(gi.material_override is ShaderMaterial and (gi.material_override as ShaderMaterial).shader != null, "%s has no space shader" % n.name) and ok
-		if n.get_parent().name == "Boulders" or n.name == "Body":   # drawn coarser the farther they are (their own levels)
+		var drifts: bool = n.get_parent().name == "Boulders"
+		var stands: bool = n.has_meta("piece")
+		if drifts or stands or n.name == "Body" or n.has_meta("kind"):   # drawn coarser the farther they are (their own levels)
 			var levels: Array = RenderingServer.mesh_get_surface((n as MeshInstance3D).mesh.get_rid(), 0).get("lods", [])
-			ok = _check(levels.size() > 2, "%s has only %d coarser levels" % [n.name, levels.size()]) and ok
-			close += 1 if n.name != "Body" else 0
+			ok = _check(levels.size() > (0 if stands else 2), "%s has only %d coarser levels" % [n.name, levels.size()]) and ok
+			close += 1 if drifts else 0
 			continue
 		draws += 1
 		var mesh: Mesh = (n as MeshInstance3D).mesh if n is MeshInstance3D else (n as MultiMeshInstance3D).multimesh.mesh
@@ -241,7 +243,7 @@ func test_the_windows_look_out_on_the_broken_planet() -> bool:
 		if mesh != null:
 			for s in mesh.get_surface_count():
 				tris += count * mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX].size() / 3
-	ok = _check(draws <= 22 and tris < 260000, "outside: %d draws, %d triangles" % [draws, tris]) and ok
+	ok = _check(draws <= 38 and tris < 350000, "outside: %d draws, %d triangles" % [draws, tris]) and ok
 	var speck := space.zuva.get_node("RingTilt/Ring/Ring2Specks") as MultiMeshInstance3D
 	var few := speck.multimesh.mesh.get_faces().size()
 	space.look_closer(true)
@@ -257,7 +259,46 @@ func test_the_windows_look_out_on_the_broken_planet() -> bool:
 	for w: Vector2 in Hangar.WINDOWS:
 		seen = seen or (at.x > w.x and at.x < w.y and absf(at.y - Hangar.WIN_CY) < 0.75)
 	ok = _check(seen, "the planet hides behind the wall at %s" % at) and ok
-	ok = _check(space.zuva.position.length() - SpaceView.ZUVA_R * 2.4 > 60.0, "the ring reaches the station") and ok
+	ok = _check(space.zuva.position.length() - SpaceView.ZUVA_R * SpaceView.ZUVA_SCALE * 2.4 > 60.0, "the ring reaches the station") and ok
+	room.free()
+	return ok
+
+
+## The ship stands on ground, it does not float: under its floor, flat where
+## its legs are, and what one feels there is what one sees.
+func test_the_ship_stands_on_the_moon() -> bool:
+	var room: WorkshopRoom = await _room()
+	var moon := (room.get_node("Hangar") as Hangar).space.moon
+	var ok := _check(moon != null and moon.stones.size() > 150 and moon.things.size() > 25, "nothing stands out there")
+	for x in range(-9, 10, 3):
+		for z in range(-9, 10, 3):
+			ok = _check(absf(MoonGround.height(x, z) - MoonGround.FLOOR) < 0.45, "the ground under the ship is at %.2f (%d, %d)" % [MoonGround.height(x, z), x, z]) and ok
+	var beside := 0
+	var points := 0
+	for mi in moon._land:
+		if not mi.name.begins_with("Near"):
+			continue
+		var v: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for i in range(0, v.size(), 7):
+			if Vector2(v[i].x, v[i].z).length() < 60.0:
+				var off := absf(MoonGround.height(v[i].x, v[i].z) - v[i].y)
+				points += 1
+				beside += 1 if off > 0.2 else 0
+				ok = _check(off < 0.8, "the ground is felt %.2f m beside where it is seen at %s" % [off, v[i]]) and ok
+	ok = _check(points > 300 and beside < points / 40, "%d of %d points of the ground are felt elsewhere" % [beside, points]) and ok
+	# above it, on it, under it
+	var h := MoonGround.height(-20.0, -20.0)
+	var over := MoonGround.near(Vector3(-20.0, h + 1.5, -20.0), 3.0)
+	ok = _check(over.get("d", 9.0) > 0.9 and over.get("d", 9.0) < 1.55 and (over["n"] as Vector3).y > 0.7, "1.5 m over the ground: %s" % over) and ok
+	ok = _check(float(MoonGround.near(Vector3(-20.0, h - 0.5, -20.0), 3.0).get("d", 9.0)) < -0.2, "under the ground is not under it") and ok
+	ok = _check(MoonGround.near(Vector3(-20.0, h + 12.0, -20.0), 3.0).is_empty(), "the ground reaches 12 m up") and ok
+	# stones lie in the ground, none floats over it and none is buried
+	for r in MoonGround.rocks():
+		var at: Vector3 = r["at"]
+		var up := at.y - MoonGround.height(at.x, at.z)
+		ok = _check(up > -0.4 * float(r["size"]) and up < 0.8 * float(r["size"]), "a stone of %.1f m hangs %.2f m over the ground" % [r["size"], up]) and ok
+	for t: Array in MoonRocks.THINGS:
+		ok = _check(absf((t[1] as Vector3).y - MoonGround.height(t[1].x, t[1].z)) < 0.25, "%s does not stand on the ground" % t[0]) and ok
 	room.free()
 	return ok
 

@@ -4,6 +4,9 @@ shader_type spatial;
 // there and by nothing of the station.
 render_mode unshaded, fog_disabled, shadows_disabled, ambient_light_disabled;
 
+#include "moon_shape.gdshaderinc"
+#include "ship_shade.gdshaderinc"
+
 uniform sampler2D skin : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D bumps : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -14,8 +17,10 @@ uniform vec3 day : source_color = vec3(1.0, 0.93, 0.83);
 varying vec3 at;                         // in the boulder's axes, for size 1
 varying vec3 out_n;
 varying vec3 world;
+varying flat float size;
 
 void vertex() {
+	size = length(MODEL_MATRIX[0].xyz);
 	at = VERTEX;
 	out_n = NORMAL;
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -39,7 +44,11 @@ void fragment() {
 	vec3 l = normalize(sun);
 	vec3 v = normalize(CAMERA_POSITION_WORLD - world);
 	float lit = smoothstep(-0.12, 0.85, dot(n, l));
-	vec3 col = c.rgb * mix(1.0, (0.66 + 0.68 * g.z) * g.w, stone) * mix(night, day, lit);
+	if (boxes > 0) {
+		lit *= ship_shade(world, l);
+	}
+	vec3 own = mix(c.rgb * mix(1.0, (0.66 + 0.68 * g.z) * g.w, stone), foot_dust * (0.75 + 0.5 * g.z), at_foot(world, size, g.z) * stone);
+	vec3 col = own * mix(night, day, lit);
 	float rim = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
 	col += night * c.rgb * rim * 1.2 * (1.0 - lit);
 	float gem = 1.0 - stone;

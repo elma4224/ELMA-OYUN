@@ -48,7 +48,8 @@ vec3 star_layer(vec3 d, float n, float share, vec2 size, float halo, float seed,
 	float r = mix(size.x, size.y, bright);
 	float off = length(g - cell - (0.25 + 0.5 * h.xy)) / px;
 	float body = 1.0 - smoothstep(r - 0.7, r + 0.7, off);
-	body += halo * bright * exp(-off * off / (r * r * 14.0)) * 0.30;
+	float room = 0.25 / px;                                // pixels to the nearest border of its cell: the halo ends before it
+	body += halo * bright * exp(-off * off / (r * r * 14.0)) * 0.30 * (1.0 - smoothstep(room * 0.3, room, off));
 	vec3 tint = mix(vec3(1.0, 0.86, 0.70), vec3(0.76, 0.86, 1.0), k.y);
 	return mix(tint, vec3(1.0), 0.45) * body * mix(0.22, 1.15, bright);
 }
