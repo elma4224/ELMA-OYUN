@@ -259,7 +259,7 @@ func watch() -> Node3D:
 	for i in body.mesh.get_surface_count():
 		if body.mesh.surface_get_material(i).resource_name in ["Fixed", "Wrist"]:
 			var mi := MeshInstance3D.new()
-			mi.mesh = GlbModels.piece(body.mesh, i, WATCH, WATCH_BOX)
+			mi.mesh = GlbModels.piece(body.mesh, i, WATCH, WATCH_BOX, true)
 			mi.set_surface_override_material(0, body.get_surface_override_material(i).duplicate())
 			(mi.get_surface_override_material(0) as BaseMaterial3D).distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_DISABLED
 			out.add_child(mi)

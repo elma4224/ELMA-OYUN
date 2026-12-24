@@ -521,6 +521,39 @@ func test_hammer_and_chisel_change_places_without_touching() -> bool:
 	return ok
 
 
+## The wrist screen on the bare arm is cut out of the figure: nothing of what is
+## next to it there comes along as splinters, and its case has a back.
+func test_the_wrist_screen_comes_off_the_figure_clean() -> bool:
+	var ok := true
+	for who: String in ["deniz", "asya", "emre", "kemal"]:
+		var body := PlayerBody.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(body)
+		body.setup(CharacterData.colours(CharacterData.look(who)), 3)
+		var watch := body.watch()
+		ok = _check(watch.get_child_count() == 2, "%s: %d pieces" % [who, watch.get_child_count()]) and ok
+		for mi: MeshInstance3D in watch.get_children():
+			var a := mi.mesh.surface_get_arrays(0)
+			var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			var part := GlbModels.parts(a[Mesh.ARRAY_VERTEX], index)
+			var faces := {}
+			for t in range(0, index.size(), 3):
+				faces[part[index[t]]] = faces.get(part[index[t]], 0) + 1
+			ok = _check(faces.values() == [index.size() / 3] and index.size() > 1500, "%s: parts of %s faces" % [who, faces.values()]) and ok
+			# closed all round, seen from the arm too
+			var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var open := {}
+			for t in range(0, index.size(), 3):
+				for k in 3:
+					var here := (at[index[t + k]] * 20000.0).round()
+					var there := (at[index[t + (k + 1) % 3]] * 20000.0).round()
+					if not open.erase([there, here]):
+						open[[here, there]] = true
+			ok = _check(open.is_empty(), "%s: %d open edges" % [who, open.size()]) and ok
+		watch.free()
+		body.free()
+	return ok
+
+
 ## Sitting down, the hands stay with the player until the bench is in reach.
 func test_hands_wait_for_the_bench_while_sitting_down() -> bool:
 	var room := _room()
