@@ -39,6 +39,7 @@ const ELBOW_READ := Vector3(0.44, -0.24, -0.26)
 const REST := Vector3(-0.330, 0.058, 0.255)             # left wrist on the bench (above the mat)
 const REST_TURN := Vector3(0.0, -24.0, 8.0)
 const CATCH_TIME := 0.14
+const IN_REACH := 0.35                   # sitting down: nearer to the seat than this the hands go for the tools
 const LIFT_TIME := 0.45                  # the elbows go up while the player leans in
 const FOLLOW := 13.0                                     # how fast a free hand gets where it wants (1/s)
 
@@ -238,6 +239,13 @@ func _drift(h: PlayerHand, want: Transform3D, delta: float, hurry := 1.0) -> voi
 
 func _at_bench(delta: float) -> void:
 	_still = 0.0
+	if player.is_transitioning() and player.camera.transform.origin.distance_to(player.bench_view.origin) > IN_REACH:
+		for h: PlayerHand in [right, left]:                    # still on the way there: the arms would stretch across the room
+			_let_go(h)
+			h.set_pose("easy")
+			_drift(h, _free_place(h.left, STAND_AT + AWAY_DROP, STAND_TURN), delta)
+			h.aim_arm(global_transform * _mirror(ELBOW, h.left))
+		return
 	_lifted = move_toward(_lifted, 1.0 if gb.leaning() == "split" and not tools.is_touch() else 0.0, delta / LIFT_TIME)
 	if gb.fine.is_open():
 		gb.fine.place_hands(self, delta)

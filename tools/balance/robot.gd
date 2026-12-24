@@ -979,6 +979,8 @@ func _fly() -> String:
 			key(code, down)
 	if rng.randf() < 0.3:                              # now and then through its own eye
 		await tap(KEY_V)
+	if int(g.state.stats["flights"]) <= 1 or rng.randf() < 0.3:
+		await _look_at_map(f)
 	while f.mode == DroneStation.Mode.FLY and f.cage.size() < want and g.state.play_time - t < 240.0:
 		await process_frame
 		if not g.state.waiting().is_empty() and not f.cage.is_empty():
@@ -1048,6 +1050,32 @@ func _fly() -> String:
 	if f.is_open() or g.room.player.busy:
 		fail("the drone does not come home (mode %d)" % f.mode)
 	return "flight"
+
+
+## M in flight: marks a stone on the map with the mouse, looks at the other page
+## and flies on.
+func _look_at_map(f: DroneStation) -> void:
+	await tap(KEY_M)
+	await frames(6)
+	var map := page() as FlightMap
+	if map == null:
+		fail("M does not open the map")
+		return
+	var was := f.at
+	var e: Array = map._places[rng.randi() % map._places.size()]
+	var want: Dictionary = map.stone_at(e[2])                       # (two may lie on one spot)
+	await click(map._marks.get_global_transform() * (e[2] as Vector2))
+	if f.mark.is_empty() or not is_same(f.mark, want):
+		fail("a click on the map does not mark the stone")
+	await push(button("Bütün kuşak", map), "the page of the whole belt")
+	await tap(KEY_M)
+	await frames(4)
+	if not g.stack.is_empty() or g.room.player.busy and f.mode != DroneStation.Mode.FLY:
+		fail("M does not close the map")
+		await shut()
+	elif f.at.distance_to(was) > 0.6:
+		fail("the drone flew on behind the map (%.1f m)" % f.at.distance_to(was))
+	say("marked a stone on the map, %d m off" % f.at.distance_to(want["at"]))
 
 
 ## The way to `to` round what stands between: a direction.

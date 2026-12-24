@@ -81,9 +81,14 @@ func test_every_card_goes_when_its_work_is_done() -> bool:
 	t.step(STEP)
 	ok = _check(t._shown == "tray", "with a clean crystal it says %s" % t._shown) and ok
 	state.stats["cracked"] = 1
+	gb.fine.close()
+	gb.split.started = false                        # the next stone lies on the mat
+	gb.split.taps = 0
 	t.step(STEP)
 	ok = _check(t._shown == "up", "after the tray it says %s" % t._shown) and ok
-	gb.fine.close()
+	gb.split.taps = 1
+	t.step(STEP)
+	ok = _check(t._shown == "" and t.card == null and state.tutor > 0, "it talks while the next stone is worked on: %s" % t._shown) and ok
 	p.enter_mode(WorkshopPlayer.WALK)
 	t.step(STEP)
 	ok = _check(t._shown == "fly" and t.place_of("drone_desk") != Vector3.INF, "on foot again it says %s" % t._shown) and ok

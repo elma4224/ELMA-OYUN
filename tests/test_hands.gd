@@ -464,6 +464,93 @@ func test_sitting_down_and_getting_up_builds_nothing_anew() -> bool:
 	return ok
 
 
+## The pointer jumps from one side of the stone to the other: the hammer turns
+## round on the way, and its arm goes around the one with the chisel.
+func test_hammer_and_chisel_change_places_without_touching() -> bool:
+	var room := _room()
+	var gb := room.geode_bench
+	var work := gb.split
+	gb.set_process(false)
+	work.set_process(false)
+	(room.get_viewport() as Window).size = Vector2i(1280, 720)
+	room.player.enter_mode(WorkshopPlayer.BENCH)
+	_run(room, 1.0)
+	gb.instant = false
+	gb._leaning = "split"
+	_run(room, 1.0)
+	var cam := room.get_viewport().get_camera_3d()
+	cam.fov = gb.view_of("split")[1]
+	cam.global_transform = gb.global_transform * (gb.view_of("split")[0] as Transform3D)
+	var low := [Vector2(720, 496), Vector2(760, 464), Vector2(680, 496)]
+	var others := [Vector2(640, 368), Vector2(720, 464), Vector2(600, 368), Vector2(640, 496), Vector2(720, 496), Vector2(560, 440)]
+	var ok := true
+	var moves := 0
+	for id: String in ["standart_gri", "kumtasi_kehribar", "arduvaz_mavi"]:
+		for turn: int in ([2, 0] if id == "standart_gri" else [2]):
+			seed(turn * 11 + 2)
+			gb._rng.seed = turn * 17 + 3
+			gb.set_active_shell(id)
+			gb.active.rotation.y = turn * 2.1
+			room.tools.choose({"kumtasi_kehribar": "mallet", "arduvaz_mavi": "wedge"}.get(id, "hammer"))
+			room.tools._flying.clear()
+			for a: Vector2 in low:
+				for b: Vector2 in others:
+					for way: Array in [[a, b], [b, a]]:
+						work._mouse = way[0]
+						work._look_for_place()
+						if work.aim.is_empty():
+							continue
+						for i in 24:
+							work._ready_tools(1.0 / 24.0)
+						work._mouse = way[1]
+						work._look_for_place()
+						if work.aim.is_empty():
+							continue
+						moves += 1
+						var worst := {"deep": -INF}
+						for i in 5:
+							work._ready_tools(1.0 / 60.0)
+							work._ready_tools(1.0 / 60.0)
+							room.hands.step(1.0)
+							var o := Gap.overlap(Gap.shapes(room.hands.right), Gap.shapes(room.hands.left))
+							if o["deep"] > worst["deep"]:
+								worst = o
+						ok = _check(worst["deep"] < 0.004, "%s, turn %d, %s to %s: %.3f m inside each other (%s)" % [id, turn, way[0], way[1], worst["deep"], worst.get("what", "")]) and ok
+	ok = _check(moves > 90, "only %d moves" % moves) and ok
+	room.free()
+	return ok
+
+
+## Sitting down, the hands stay with the player until the bench is in reach.
+func test_hands_wait_for_the_bench_while_sitting_down() -> bool:
+	var room := _room()
+	var p := room.player
+	p.enter_mode(WorkshopPlayer.WALK)
+	p.global_position = room.geode_bench.global_transform * Vector3(0.9, 0.0, 2.4)
+	_run(room, 0.6)
+	p._glide_to(WorkshopPlayer.BENCH)
+	var ok := _check(p.is_transitioning(), "the player is on the way")
+	var frames := 0
+	for i in 200:
+		if not p.is_transitioning():
+			break
+		p._process(1.0 / 60.0)
+		room.hands.step(1.0 / 60.0)
+		frames += 1
+		for h: PlayerHand in [room.hands.right, room.hands.left]:
+			var off := p.camera.global_position.distance_to(h.global_position)
+			ok = _check(off < 1.05, "frame %d: a hand is %.2f m from the eyes" % [i, off]) and ok
+		var o := Gap.overlap(Gap.shapes(room.hands.right), Gap.shapes(room.hands.left))
+		ok = _check(o["deep"] < 0.004, "frame %d: %.3f m inside each other (%s)" % [i, o["deep"], o["what"]]) and ok
+	ok = _check(frames > 5 and not p.is_transitioning(), "%d frames on the way" % frames) and ok
+	_run(room, 1.0)
+	for pair: Array in [[room.hands.right, room.geode_bench.hammer, "hammer"], [room.hands.left, room.geode_bench.chisel, "chisel"]]:
+		var e := _grip_error(pair[0], pair[1], pair[2])
+		ok = _check(e.x < 0.001 and e.y < 0.5, "%s in hand: %.4f m, %.1f deg" % [pair[2], e.x, e.y]) and ok
+	room.free()
+	return ok
+
+
 ## The brush goes to every side of a crystal that lies in the left hand, near
 ## the eyes and far from them: the two hands never touch.
 func test_the_brushing_hand_keeps_clear_of_the_one_that_holds() -> bool:

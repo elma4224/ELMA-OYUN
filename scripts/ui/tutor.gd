@@ -106,12 +106,21 @@ func step(delta: float) -> void:
 		if _now().get("sit", false) and not seated:
 			want = "sit"                                    # up again in the middle of it
 		elif _now().has("at") and seated and want != "sit":
-			want = "up"
+			want = _rest_card()
 		if room.player.is_transitioning() and _shown != "":
 			want = _shown
 	if want != _shown:
 		_show(want)
 	pin.queue_redraw()
+
+
+## Still seated though the next step is elsewhere: another rock may be cracked
+## first, and while that goes on the card keeps quiet.
+func _rest_card() -> String:
+	var gb := room.geode_bench
+	if gb.active == null:
+		return "empty"
+	return "" if gb.fine.is_open() or gb.split.started or gb.split.taps > 0 else "up"
 
 
 func _feel_walk() -> void:
@@ -173,7 +182,7 @@ func _show(id: String, fresh := true) -> void:
 	moved.emit()
 	if id == "":
 		return
-	var s := {"id": "up", "text": "Bu kadar. Şimdi tezgâhtan kalk.", "keys": [["{q}", "kalk"]]}
+	var s := {"text": "Sıradaki taşı da kırabilirsin. İşin bitince kalk." if id == "up" else "Tezgâhta taş kalmadı. Kalk.", "keys": [["{q}", "kalk"]]}
 	for q: Dictionary in STEPS:
 		if q["id"] == id:
 			s = q
@@ -229,7 +238,7 @@ func place_of(id: String) -> Vector3:
 
 
 func _draw_pin() -> void:
-	if state.tutor < 0 or _shown == "" or _shown == "up" or room.player.busy or room.player.is_transitioning():
+	if state.tutor < 0 or _shown in ["", "up", "empty"] or room.player.busy or room.player.is_transitioning():
 		return
 	var id := ""
 	for q: Dictionary in STEPS:

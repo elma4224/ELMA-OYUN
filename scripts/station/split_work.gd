@@ -22,6 +22,9 @@ const BACK_TIME := 0.20
 const LOW_DEG := 9.0                           # hammer raised for no force ..
 const HIGH_DEG := 48.0                         # .. and for all of it
 const HOVER := 0.0075                          # the chisel waits this far off the shell
+const ASIDE := Vector3(2.5, 1.0, 0.0)          # out swings the hammer so far for each metre the chisel has to go ..
+const ASIDE_MOST := 0.14                       # .. but for no more metres than this ..
+const TURN_ASIDE := Vector3(0.056, 0.022, 0.0) # .. and so far for each radian it has to turn itself
 const RUN_SPEED := 5.5                         # radians per second
 const NEAR_END := 14.0                         # degrees: met the crack's end
 const BESIDE := 28.0                           # degrees: only half
@@ -421,8 +424,7 @@ func step(delta: float) -> void:
 			_look_for_place()
 			_ready_tools(delta)
 		Phase.SET:
-			_go(gb.chisel, _plan["hold"], delta, 40.0)
-			_go(gb.hammer, _hammer_at(LOW_DEG), delta, 26.0)
+			_bring(_plan["hold"], _hammer_at(LOW_DEG), delta, 40.0, 26.0)
 			if _t >= TAP_TIME:
 				phase = Phase.RAISE
 				_t = 0.0
@@ -486,10 +488,19 @@ func _ready_tools(delta: float) -> void:
 	_plan = gb.plan(gb.active, aim)
 	var hold: Transform3D = _plan["hold"]
 	hold.origin += (_plan["out"] as Vector3) * HOVER
-	_go(gb.chisel, hold, delta, 17.0)
 	var up := _hammer_at(20.0)
 	up.origin += (_plan["out"] as Vector3) * HOVER + Vector3(0.016, 0.018, 0.010)
-	_go(gb.hammer, up, delta, 13.0)
+	_bring(hold, up, delta, 17.0, 13.0)
+
+
+## Both tools on their way to a place. The hammer swings out to the side as long
+## as the chisel is not there yet or it has to turn far itself: its arm would go
+## through the other one.
+func _bring(hold: Transform3D, up: Transform3D, delta: float, quick: float, slow: float) -> void:
+	var far := gb.chisel.transform.origin.distance_to(hold.origin)
+	var turn := gb.hammer.transform.basis.get_rotation_quaternion().angle_to(up.basis.get_rotation_quaternion())
+	_go(gb.chisel, hold, delta, quick)
+	_go(gb.hammer, up.translated(ASIDE * minf(far, ASIDE_MOST) + TURN_ASIDE * maxf(0.0, turn - 0.5)), delta, slow)
 
 
 var _down := false
