@@ -138,15 +138,19 @@ jobs:
           # (needs the repo's "immutable releases" setting to stay off).
           if gh release view "$RELEASE_TAG" --repo "$repo" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" --repo "$repo" --clobber "${assets[@]}"
-            # Move the tag to this commit (create it if it went missing).
-            gh api -X PATCH "repos/$repo/git/refs/tags/$RELEASE_TAG" \
-              -f sha="$GITHUB_SHA" -F force=true >/dev/null \
-              || gh api -X POST "repos/$repo/git/refs" \
-                   -f ref="refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA" >/dev/null
+            # The page has to say at once which version it offers.
             gh release edit "$RELEASE_TAG" --repo "$repo" \
               --prerelease \
               --title "Son sürüm (otomatik)" \
               --notes-file "$notes"
+            # Move the tag to this commit (create it if it went missing). GitHub
+            # refuses that when a newer commit changed this workflow meanwhile;
+            # the next build makes up for it.
+            gh api -X PATCH "repos/$repo/git/refs/tags/$RELEASE_TAG" \
+              -f sha="$GITHUB_SHA" -F force=true >/dev/null \
+              || gh api -X POST "repos/$repo/git/refs" \
+                   -f ref="refs/tags/$RELEASE_TAG" -f sha="$GITHUB_SHA" >/dev/null \
+              || echo "::warning title=son-surum::the tag stays where it was"
           else
             gh release create "$RELEASE_TAG" --repo "$repo" \
               --target "$GITHUB_SHA" \

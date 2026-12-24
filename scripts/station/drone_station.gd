@@ -71,6 +71,7 @@ var sun: DirectionalLight3D:
 	get: return room.outside.sun
 var own_eye := false                            # V: through the drone's eye
 var on_escape := Callable()                     # what Esc does out there
+var on_map := Callable()                        # and M
 var still := false                              # everything stands where it is: a page lies over the flight
 # where it is and what it does
 var at := HOME
@@ -84,6 +85,7 @@ var pressing := false                           # the left button is down
 var numbers := {}
 var cage: Array[Dictionary] = []                # the stones on board
 var aim := {}                                   # the stone the claws could take
+var mark := {}                                  # the stone picked on the map: the compass points to it
 var grab := 0.0                                 # 0 .. 1 while they close
 var noise := 0.0                                # 0 .. 1: how weak the signal is
 var knock := 0.0                                # 0 .. 1 just after a bump
@@ -105,6 +107,8 @@ var _let_go := false                            # on the way home: the flying ke
 var _path := Vector3.ZERO
 var _flown := 0.0
 var _seen_low := false
+var _mark_near := false
+var _map_seen := false                          # the map was open on this flight
 var _boxes: Array[AABB] = []
 var _jets: AudioStreamPlayer
 
@@ -218,6 +222,7 @@ func _go_out() -> void:
 	_near = 0.0
 	_flown = 0.0
 	_seen_low = false
+	_map_seen = false
 
 
 ## Swaps what the camera sees and which lamps burn.
@@ -272,6 +277,20 @@ func _set_mouse(captured: bool) -> void:
 
 # --- home -------------------------------------------------------------------------------------
 
+## The stone the pilot picked on the map ({}: none).
+func set_mark(s: Dictionary) -> void:
+	mark = s
+	_mark_near = false
+
+
+## Said once: the marked stone nobody scanned yet is somewhere here.
+func _watch_mark() -> void:
+	if _mark_near or mark.is_empty() or mark["known"] or hud == null or at.distance_to(BeltField.place(mark)) > 12.0:
+		return
+	_mark_near = true
+	hud.tell("İşaretlediğin taş bu civarda. Tara.")
+
+
 ## Q: the drone finds its way back. Pressed again, the rest of the way is skipped.
 func call_home(why := "") -> void:
 	if mode == Mode.FLY:
@@ -311,6 +330,7 @@ func _come_in() -> void:
 	_show_outside(false)
 	belt.queue_free()
 	belt = null
+	mark = {}
 	UiSounds.play("lift")
 
 
@@ -500,6 +520,7 @@ func _fly(delta: float) -> void:
 	_camera(_eye_view(delta) if own_eye else _chase_view(delta), move_toward(room.camera.fov, (EYE_FOV if own_eye else FOV) + (5.0 if fast else 0.0), delta * 40.0))
 	_scan_wait = maxf(0.0, _scan_wait - delta)
 	_teach()
+	_watch_mark()
 	if _flown > 6.0 and vel.dot(Vector3.BACK) > 0.0 and at.distance_to(Geometry3D.get_closest_point_to_segment(at, HOME, DOOR)) < 2.6:
 		_dock()                                                        # before either hatch: it goes round to the right one
 
@@ -704,6 +725,8 @@ func _take(s: Dictionary) -> void:
 	aim = {}
 	s["taken"] = true
 	belt.remove(s)
+	if is_same(s, mark):
+		mark = {}
 	_coming = {"stone": s, "t": 0.0, "from": model.hull.global_transform.affine_inverse() * (s["node"] as Node3D).global_transform}
 	var node := s["node"] as Node3D
 	node.get_parent().remove_child(node)
@@ -809,19 +832,25 @@ func _fly_home(delta: float) -> void:
 func _teach() -> void:
 	if guide < 0 or hud == null:
 		return
-	var done := guide < 4 and not cage.is_empty()              # somebody quicker than the lesson
+	var done := guide < 5 and not cage.is_empty()              # somebody quicker than the lesson
 	match guide:
 		_ when done:
 			pass
 		0:
 			done = at.distance_to(HOME + Vector3(0, 0.25, -4.5)) > 6.0
 		1:
-			done = belt.is_scanning() or belt.stones.any(func(s: Dictionary) -> bool: return s["known"])
+			done = _map_seen or _anything_known()
 		2:
+			done = _anything_known()
+		3:
 			done = not aim.is_empty()
 	if done:
 		guide += 1
 		hud.guide(guide)
+
+
+func _anything_known() -> bool:
+	return belt.is_scanning() or belt.stones.any(func(s: Dictionary) -> bool: return s["known"])
 
 
 # --- input -----------------------------------------------------------------------------------------------------------------
@@ -849,6 +878,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("scan"):
 		get_viewport().set_input_as_handled()
 		scan()
+	elif event.is_action_pressed("map") and on_map.is_valid() and grab == 0.0:
+		get_viewport().set_input_as_handled()
+		_map_seen = true
+		on_map.call()
 	elif event.is_action_pressed("view"):
 		get_viewport().set_input_as_handled()
 		own_eye = not own_eye

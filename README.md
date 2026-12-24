@@ -61,8 +61,11 @@ Dronu uçururken:
 | `Boşluk` ve `C` | yüksel, alçal |
 | Sağ tık ya da `F` | tara: taşlar birkaç saniye parlar |
 | Sol tık (basılı tut) | kollar taşı alır |
+| `M` | harita: hangi taş nerede; tıkladığın taşı pusula gösterir |
 | `V` | dronun kendi gözü |
 | `Q` | eve dön; bir daha basarsan hemen içeride |
+
+Yeni oyunun başında kısa bir öğretici var. İstemezsen `Esc` ile Mola sayfasını açıp kapatabilirsin.
 
 Bu tuşların çoğu Ayarlar sayfasındaki "Tuşlar" bölümünden değiştirilebilir; oklar her zaman da çalışır.
 

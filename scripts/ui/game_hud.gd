@@ -35,6 +35,7 @@ var _ring: StyleBox
 var _work_gauge: Control
 var _whole_gauge: Control
 var marks: HandMarks
+var tutor: Tutor
 var _said_label: Label
 var _said_left := 0.0
 var _slow := 0.0
@@ -57,6 +58,10 @@ func setup(p_state: GameState, p_room: WorkshopRoom) -> void:
 	marks = HandMarks.new()
 	root.add_child(marks)
 	marks.setup(room.geode_bench)
+	tutor = Tutor.new()
+	root.add_child(tutor)
+	tutor.setup(state, room)
+	tutor.moved.connect(func() -> void: _show_geode.call_deferred())
 	_build_goal()
 	_build_purse()
 	_build_bench()
@@ -80,7 +85,9 @@ func setup(p_state: GameState, p_room: WorkshopRoom) -> void:
 	state.order_done.connect(func(o: Dictionary, on_time: bool) -> void:
 		note("Sipariş teslim edildi: %d zerre" % (int(o["pay"]) + (int(o["bonus"]) if on_time else 0)), "check"))
 	var gb := room.geode_bench
-	gb.said.connect(say)
+	gb.said.connect(func(text: String) -> void:
+		if not (tutor.speaks() and text == FineWork.LOOSE):          # (its card says so already)
+			say(text))
 	gb.geode_changed.connect(_show_geode)
 	gb.fine.changed.connect(func() -> void:
 		_show_strip()
@@ -368,7 +375,7 @@ func _work_done() -> float:
 ## What the hands can do now, for the first stones; after that only what is
 ## easily forgotten.
 func _add_how(gb: GeodeBench) -> void:
-	var early: bool = state.stats["cracked"] < HOW_LONG
+	var early: bool = state.stats["cracked"] < HOW_LONG and not tutor.speaks()      # (the tutorial shows the same keys)
 	var rows: Array = []
 	if gb.fine.is_open():
 		match gb.fine.stage:

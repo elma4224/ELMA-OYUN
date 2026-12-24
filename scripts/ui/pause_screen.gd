@@ -10,7 +10,7 @@ func setup(state: GameState) -> void:
 	var line := "%s, Eklips'te %s" % [state.called(), UiKit.played_text(state.play_time)]
 	body.add_child(UiKit.text(line, 18, UiKit.INK_SOFT))
 	body.add_child(UiKit.gap(2))
-	for e: Array in [["Devam et", "resume", "block"], ["Kaydet", "save", "frame"], ["Ayarlar", "settings", "frame"], ["Ana menü", "menu", "frame"], ["Oyundan çık", "quit", "frame"]]:
+	for e: Array in [["Devam et", "resume", "block"]] + ([["Öğreticiyi kapat", "tutor", "frame"]] if state.tutor >= 0 else []) + [["Kaydet", "save", "frame"], ["Ayarlar", "settings", "frame"], ["Ana menü", "menu", "frame"], ["Oyundan çık", "quit", "frame"]]:
 		var b := UiKit.button(e[0], func() -> void: chosen.emit(e[1]), e[2])
 		b.name = e[1]
 		body.add_child(b)

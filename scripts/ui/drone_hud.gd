@@ -23,6 +23,7 @@ const ALARM := Color("d8562e")
 ## The steps of the first flight: [key, words]. {q} and the like are the player's own keys.
 const GUIDE := [
 	["{w}", "Fareyle etrafa bak, {w} ile o yöne uç."],
+	["{m}", "Haritayı aç, almak istediğin taşa tıkla."],
 	["Sağ tık", "Tarayıcıyı çalıştır. Taşlar birkaç saniye parlar."],
 	["", "Parlayan bir taşa yaklaş."],
 	["Sol tık", "Basılı tut, kollar taşı alsın."],
@@ -123,6 +124,7 @@ func _build_keys() -> void:
 	c.add_child(_key_row(UiKit.key(KeyMap.name_of("sprint"), 14), "Hızlan"))
 	c.add_child(_key_row(UiKit.key("Sağ tık", 14), "Tara"))
 	c.add_child(_key_row(UiKit.key("Sol tık", 14), "Taşı al"))
+	c.add_child(_key_row(UiKit.key(KeyMap.name_of("map"), 14), "Harita"))
 	c.add_child(_key_row(UiKit.key(KeyMap.name_of("view"), 14), "Dronun gözü"))
 	c.add_child(_key_row(UiKit.key(KeyMap.name_of("leave_bench"), 14), "Eve dön"))
 	keys = UiKit.boxed(UiKit.slip_box(Vector2(14, 10)), c)
@@ -151,7 +153,7 @@ func tell(s: String) -> void:
 
 
 static func own_keys(s: String) -> String:
-	return s.replace("{w}", KeyMap.name_of("move_forward")).replace("{q}", KeyMap.name_of("leave_bench"))
+	return s.replace("{w}", KeyMap.name_of("move_forward")).replace("{q}", KeyMap.name_of("leave_bench")).replace("{m}", KeyMap.name_of("map"))
 
 
 ## Shows one step of the first flight.
@@ -295,6 +297,7 @@ func _draw_marks() -> void:
 	_arrows.clear()
 	var rest := 1.0 - station.at_work()                         # nothing else while the claws are watched
 	_draw_found(rest)
+	_draw_picked(rest)
 	var mid := root.size / 2.0
 	if station.own_eye:
 		_draw_level(mid, rest)
@@ -490,6 +493,23 @@ func _draw_edge_arrow(world: Vector3, colour: Color, far: float, a: float) -> vo
 	_write(marks, at - Vector2(16, 0), "%d m" % roundi(far), UiKit.px(16), Color(UiKit.FACE, a))
 
 
+## The stone picked on the map: a pin over it, or an arrow at the picture's edge.
+func _draw_picked(show: float) -> void:
+	var s := station.mark
+	if s.is_empty() or s == station.aim or show <= 0.0:
+		return
+	var at := BeltField.place(s)
+	var far := station.at.distance_to(at)
+	var p := _on_screen(at)
+	if p == Vector2.INF or not Rect2(Vector2.ZERO, root.size).has_point(p) or _instruments().any(func(o: Rect2) -> bool: return o.has_point(p)):
+		_draw_edge_arrow(at, Color(UiKit.ORANGE_FILL, show), far, show)
+		return
+	var over := _claw_radius(s) + 14.0 if s["known"] else 0.0
+	UiKit.draw_pin(marks, p - Vector2(0, over), 1.25 * UiKit.text_scale, show)
+	if float(s["seen"]) <= 0.0:                                 # one that glows has its label already
+		FlightMap.words(marks, p - Vector2(0, over) + Vector2(14.0, -12.0) * UiKit.text_scale, "%d m" % roundi(far), 17, Color(UiKit.FACE, show), 0.0)
+
+
 ## The arrows to the stones outside the picture stand along this edge.
 func _frame() -> Rect2:
 	var top := 84.0 * UiKit.text_scale
@@ -552,6 +572,9 @@ func _draw_tape() -> void:
 			var x := _bearing(s["at"], look) * per
 			if absf(x) < size.x / 2.0 - 4.0:
 				tape.draw_circle(Vector2(o.x + x, box.end.y - 4.0 * k), 3.6 * k, UiKit.PURPLE if s["info"]["memory"] != "" else UiKit.ORANGE_FILL, true, -1.0, true)
+	if not station.mark.is_empty():
+		var x := clampf(_bearing(BeltField.place(station.mark), look) * per, -size.x / 2.0 + 6.0, size.x / 2.0 - 6.0)
+		UiKit.draw_pin(tape, Vector2(o.x + x, box.end.y - 1.0), 0.95 * k)
 	var home := _bearing(DroneStation.DOOR, look)
 	var hx := clampf(home * per, -size.x / 2.0 + 8.0, size.x / 2.0 - 8.0)
 	var hp := Vector2(o.x + hx, box.end.y + 13.0 * k)

@@ -18,6 +18,7 @@ const HOME := Vector3(-3.6, -1.6, -7.2)         # in front of the hatch
 const KEEP := AABB(Vector3(-40, -13, -15.0), Vector3(84, 29, 60))   # room for the ship
 const WAVE := 34.0                              # m/s of the scanner's ring
 const STONES := 15
+const GUESS := 5.0                              # metres: how far off the map is about a stone nobody scanned
 const STONE_R := Vector2(0.10, 0.128)           # light and heavy
 const RUBBLE := 110                             # pieces of each kind
 const ROOF := 46.0                              # boulders float up to here
@@ -474,6 +475,17 @@ func add_stone(info: Dictionary, at: Vector3, r := 0.11) -> Dictionary:
 	var s := {"node": node, "info": info, "at": at, "r": r, "seen": 0.0, "known": false, "glow": glow, "taken": false, "adrift": near(at, 0.5).is_empty()}
 	stones.append(s)
 	return s
+
+
+## Where the map has a stone: where it is once the scanner met it, before that
+## a place somewhere near.
+static func place(s: Dictionary) -> Vector3:
+	var at: Vector3 = s["at"]
+	if s["known"]:
+		return at
+	var a := TAU * fposmod(sin(at.x * 12.9898 + at.z * 78.233) * 43758.5453, 1.0)
+	var d := GUESS * sqrt(fposmod(sin(at.x * 39.3461 + at.z * 11.135) * 24634.6345, 1.0))
+	return at + Vector3(cos(a), 0.0, sin(a)) * d
 
 
 func remove(s: Dictionary) -> void:

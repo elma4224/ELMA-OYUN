@@ -52,9 +52,9 @@ const NODES := {
 	# --- visitors
 	"word_book": {"branch": "visitors", "at": Vector2i(0, 0), "name": "Kelime defteri", "text": "Hep aynı sesleri kullanıyorlar. Yazarsan ne dediklerini çözebilirsin.",
 		"cost": 40, "stones": {}, "needs": [], "gives": {"flag": "words_1"}},
-	"greenhouse": {"branch": "visitors", "at": Vector2i(1, 1), "name": "Yeşil köşe", "text": "Konuklar bitkilerine uzun uzun baktı. Bir sera kurabilirsin, cam yerine selenit kullanırsın.",
+	"greenhouse": {"branch": "visitors", "at": Vector2i(1, 1), "name": "Yeşil köşe", "text": "Konuklar bitkilerinin başından ayrılmadı. Bir sera kurabilirsin, cam yerine selenit kullanırsın.",
 		"cost": 130, "stones": {&"selenite": 2, &"rose_quartz": 1}, "needs": ["word_book"], "gives": {"room": "sera"}},
-	"weighing": {"branch": "visitors", "at": Vector2i(1, 0), "name": "Terazi dili", "text": "Sayıları ağırlıkla gösteriyorlar. Anlaşmak için terazi lazım.",
+	"weighing": {"branch": "visitors", "at": Vector2i(1, 0), "name": "Terazi dili", "text": "Sayıları ağırlıkla gösteriyorlar. Bir terazi olsa anlaşırsınız.",
 		"cost": 120, "stones": {&"rose_quartz": 2}, "needs": ["word_book"], "gives": {"tool": "scale"}},
 	"voices": {"branch": "visitors", "at": Vector2i(2, 0), "name": "Ses kalıpları", "text": "Aynı kelimeyi başka tonda söyleyince anlamı değişiyormuş.",
 		"cost": 195, "stones": {&"amethyst": 2, &"citrine": 1}, "needs": ["weighing"], "gives": {"flag": "words_2"}},

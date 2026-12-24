@@ -100,7 +100,7 @@ const SCENES := {
 	# --- chapter 6
 	"sokaklar": {"who": ["zib"], "stage": "window", "steps": [
 		{"note": "Ziravi kuşağın haritasını görmek istedi. Kâğıdı pencereye dayadım."},
-		{"note": "‘Kehribar Kıyı’ yazdığım yere parmağını koydu, uzun uzun baktı."},
+		{"note": "‘Kehribar Kıyı’ yazdığım yere parmağını koydu, bir süre öyle kaldı."},
 		{"who": "zib", "act": "look", "say": [["Nu numa.", "Adı bu değil.", 3], ["Sela Halu.", "Su Kapısı.", 3]]},
 		{"who": "zib", "act": "count", "say": [["Una zib,", "Bir yol vardı,", 1], ["duva zub,", "iki yanı duvar,", 2], ["uru neva.", "içi çocuk dolu.", 3]]},
 		{"note": "Taş yığını sandığım yer bir mahalleymiş."},

@@ -66,7 +66,7 @@ func refresh() -> void:
 		_side.add_child(_shell_row(id, share[id]))
 	_side.add_child(UiKit.gap())
 	if here:
-		_side.add_child(UiKit.para("Üstünde durduğumuz uydu kuşağın içinde dönüyor. Haritadan başka bir bölge seçersen bilgisi burada çıkar.", 18, UiKit.INK_SOFT))
+		_side.add_child(UiKit.para("Üstünde durduğumuz uydu kuşağın içinde dönüyor. Başka bir bölgeye tıklarsan orada ne çıktığını görürsün.", 18, UiKit.INK_SOFT))
 	else:
 		var why := state.zone_block(zone)
 		_side.add_child(UiKit.para("Beklerken enerjinin beşte biri gider." if why == "" else why + ".", 18, UiKit.INK_SOFT if why == "" else UiKit.ORANGE))

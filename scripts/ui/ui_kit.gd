@@ -459,6 +459,17 @@ static func patch(c: Control, r: Rect2, colour: Color, radius: float) -> void:
 	c.draw_style_box(_brush, r)
 
 
+## A pin whose tip is at `tip`.
+static func draw_pin(c: CanvasItem, tip: Vector2, k: float, a := 1.0) -> void:
+	var head := tip + Vector2(0, -15.0) * k
+	var shape := PackedVector2Array([tip])
+	for i in 17:
+		shape.append(head + Vector2.from_angle(lerpf(PI - 0.45, TAU + 0.45, i / 16.0)) * 7.6 * k)
+	c.draw_colored_polygon(shape, Color(ORANGE_FILL, a))
+	c.draw_polyline(shape + PackedVector2Array([tip]), Color(INK, 0.9 * a), 1.8, true)
+	c.draw_circle(head, 2.9 * k, Color(FACE, a), true, -1.0, true)
+
+
 static func boxed(box: StyleBox, child: Control = null) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", box)

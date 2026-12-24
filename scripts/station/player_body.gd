@@ -51,7 +51,7 @@ const LEAD := 0.062                      # and how far it looks ahead (s)
 const VISOR_TIME := 0.75
 const NEAR := Vector2(0.24, 0.62)        # metres from the camera: gone, whole
 ## Arms at rest, left side (degrees); the right side mirrors them.
-const ARM := Vector3(-5.0, 0.0, -10.0)
+const ARM := Vector3(-5.0, 0.0, -7.5)                # the gloves stay clear of the thigh pads
 const FORE := Vector3(-19.0, -8.0, 0.0)
 const WRIST_ARM := Vector3(-26.0, -4.0, -8.0)        # reading the little screen
 const WRIST_FORE := Vector3(-66.0, -58.0, 0.0)
@@ -805,7 +805,7 @@ func _goal(n: String) -> Vector3:
 			g = g.lerp(Vector3(5, 8, 0), wrist)
 		"arm_l", "arm_r":
 			var swing := -apart * side                          # + forward: against the leg of the same side
-			g = Vector3(ARM.x - 30.0 * swing * lerpf(1.0, 1.25, run) - 4.0 * run - 0.9 * _push.z, 0.0, (ARM.z + 1.3 * breath - 3.0 * run) * side + 0.8 * _push.x)
+			g = Vector3(ARM.x - 30.0 * swing * lerpf(1.0, 1.25, run) - 4.0 * run - 0.9 * _push.z, 0.0, (ARM.z + 1.3 * breath + 2.5 * pace - 2.0 * run) * side + 0.8 * _push.x)
 			g += Vector3(1.4 * _drift(9 + side, 0.15), 0, 1.2 * _drift(11 + side, 0.13)) * still
 			if side > 0.0:
 				g = g.lerp(WRIST_ARM, wrist)

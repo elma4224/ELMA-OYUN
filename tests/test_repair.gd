@@ -5,6 +5,9 @@ extends RefCounted
 
 const STEP := 1.0 / 40.0
 const Hand := preload("res://tools/balance/repair_hand.gd")
+const Gap := preload("res://tools/balance/hand_gap.gd")
+
+var _deep := {"deep": -INF, "what": ""}          # the worst moment of the two hands so far
 
 
 func _tree() -> SceneTree:
@@ -26,6 +29,11 @@ func _room(state: GameState) -> WorkshopRoom:
 	return r
 
 
+## No work at the stand puts one hand into the other.
+func _hands_apart() -> bool:
+	return _check(_deep["deep"] < 0.002, "the hands are %.0f mm in each other: %s" % [float(_deep["deep"]) * 1000.0, _deep["what"]])
+
+
 func _away(r: WorkshopRoom) -> void:
 	r.free()
 	_tree().root.size = Vector2i(64, 64)
@@ -38,6 +46,11 @@ func _tick(w: DroneWork) -> void:
 			w.model.step(STEP)
 	w.step(STEP)
 	w.room.hands.step(STEP)
+	if w.open:
+		var h := w.room.hands
+		var o := Gap.overlap(Gap.shapes(h.right), Gap.shapes(h.left))
+		if o["deep"] > _deep["deep"]:
+			_deep = {"deep": o["deep"], "what": "%s at step %d of %s, right %s, left %s" % [o["what"], w.at_step, w.job, h.right.position, h.left.position]}
 
 
 ## Works like a player until the job is over.
@@ -127,6 +140,7 @@ func test_every_fault_is_mended_by_hand() -> bool:
 		w.leave()
 		_rest(w, 1.0)
 		ok = _check(not w.open and not r.player.busy and w.book == null and r.camera.global_position.distance_to(r.player.eye_transform().origin) < 0.02, "%s: the player does not get up" % kind) and ok
+	ok = _hands_apart() and ok
 	_away(r)
 	return ok
 
@@ -159,6 +173,7 @@ func test_every_part_is_mounted_by_hand() -> bool:
 		ok = _check(_play(w), "%s with all parts: stuck at step %d (%s)" % [kind, w.at_step, w.now()]) and ok
 		w.leave()
 		_rest(w, 1.0)
+	ok = _hands_apart() and ok
 	_away(r)
 	return ok
 
@@ -176,6 +191,7 @@ func test_a_new_drone_is_built_piece_by_piece() -> bool:
 	ok = _check(w.begin(0) and w.steps.size() == DroneData.KIT.size() - 3, "it goes on where it was left") and ok
 	ok = _check(_play(w, 90.0), "stuck at piece %d of the rest" % w.at_step) and ok
 	ok = _check(state.drone_whole(0), "the new drone is not whole") and ok
+	ok = _hands_apart() and ok
 	_away(r)
 	return ok
 

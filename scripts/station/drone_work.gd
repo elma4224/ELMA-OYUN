@@ -52,7 +52,9 @@ const GRIPS := {
 }
 const ELBOW := Vector3(0.40, -0.56, -0.02)      # camera space, right arm
 const REST_AT := Vector3(0.30, -0.33, -0.46)    # the right hand while the pointer reads the book
-const PALM_AT := Vector3(-0.055, -0.225, -0.47) # the left palm with the screws
+const PALM_AT := Vector3(-0.125, -0.225, -0.47) # the left palm with the screws, clear of the right sleeve
+const OVER_LEFT := 0.050
+const STEP_CLOSER := 0.25
 const LEFT_AWAY := Vector3(-0.20, -0.52, -0.36)
 
 var room: WorkshopRoom
@@ -95,6 +97,7 @@ var _from := Transform3D.IDENTITY
 var _from_fov := 60.0
 var _t := 0.0
 var _pace := 0.0
+var _far := false                               # the eyes are still on their way
 var _eye := Transform3D.IDENTITY                # the camera on its way
 var _fov := 50.0
 var _spin := 0.0                                # the whole drone turned by the player
@@ -1268,6 +1271,8 @@ func _carry_tools(delta: float) -> void:
 
 ## Called by PlayerHands: both gloves (they hang on the camera).
 func place_hands(h: PlayerHands, delta: float) -> void:
+	# until the eyes are at the drone its pieces are out of reach
+	_far = not leaving and _eye.origin.distance_to((shot(view)[0] as Transform3D).origin) > STEP_CLOSER
 	_place_right(h.right, delta)
 	_place_left(h.left, delta)
 
@@ -1291,7 +1296,7 @@ func _move_hand(h: PlayerHand, key: String, want: Transform3D, pose: String, elb
 
 func _place_right(h: PlayerHand, delta: float) -> void:
 	var elbow := _eye * _elbow
-	if leaving:
+	if leaving or _far:
 		_move_hand(h, "away", _eye * Transform3D(Basis.IDENTITY, Vector3(0.3, -0.6, -0.3)), "easy", elbow, delta)
 		return
 	if tool != "":
@@ -1315,7 +1320,10 @@ func _place_right(h: PlayerHand, delta: float) -> void:
 		_move_hand(h, "rest", _eye * Transform3D(Basis.from_euler(Vector3(0.35, 0.25, -0.5)), REST_AT), "easy", elbow, delta)
 	else:
 		var way := (_tip - elbow).normalized()
-		_move_hand(h, "free", PlayerHand.pointing(false, _tip + _tip_out * (0.004 if pressing else 0.016), way, _eye.basis.y * 0.8 + _eye.basis.x * 0.5), "point", elbow, delta)
+		var tip := _tip + _tip_out * (0.004 if pressing else 0.016)
+		if _in_left() != "":                                    # over what the other hand holds it stays nearer to the eyes
+			tip += (_eye.origin - tip).normalized() * OVER_LEFT
+		_move_hand(h, "free", PlayerHand.pointing(false, tip, way, _eye.basis.y * 0.8 + _eye.basis.x * 0.5), "point", elbow, delta)
 
 
 ## What the right hand carries now.
@@ -1380,14 +1388,22 @@ func _link_place() -> Transform3D:
 	return _bow(_hook(), _port(), k if f["to"] == "port" else 1.0 - k)
 
 
+## The piece that lies in the left hand.
+func _in_left() -> String:
+	for id: String in _where:
+		if _where[id] == "park" and not _fly.has(id) and not amount.has(id):
+			return id
+	return ""
+
+
 func _place_left(h: PlayerHand, delta: float) -> void:
 	var elbow := _eye * Vector3(-ELBOW.x, ELBOW.y, ELBOW.z)
-	if not leaving:
-		for id: String in _where:
-			if _where[id] == "park" and not _fly.has(id) and not amount.has(id):
-				var g := _hold_of(id, true, elbow)
-				_move_hand(h, "hold " + id, g[0], g[1], elbow, delta)
-				return
+	if not leaving and not _far:
+		var held := _in_left()
+		if held != "":
+			var g := _hold_of(held, true, elbow)
+			_move_hand(h, "hold " + held, g[0], g[1], elbow, delta)
+			return
 		var screws := false
 		for id: String in _where:
 			screws = screws or _where[id] == "palm"

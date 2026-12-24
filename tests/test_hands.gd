@@ -3,6 +3,7 @@ extends RefCounted
 ## goes round the handle, it stays on the tool while the tool moves, and it
 ## keeps out of the way otherwise. Headless.
 
+const Gap := preload("res://tools/balance/hand_gap.gd")
 const STEP := 1.0 / 60.0
 const ALL := ["hammer", "mallet", "wedge", "probe", "brush", "drill", "heat_gun", "fork"]
 
@@ -460,4 +461,55 @@ func test_sitting_down_and_getting_up_builds_nothing_anew() -> bool:
 				if not before.has(k):
 					ok = _check(false, "%s, %s: %s is new" % [held, mode, k]) and ok
 		room.free()
+	return ok
+
+
+## The brush goes to every side of a crystal that lies in the left hand, near
+## the eyes and far from them: the two hands never touch.
+func test_the_brushing_hand_keeps_clear_of_the_one_that_holds() -> bool:
+	var room := _room()
+	var gb := room.geode_bench
+	var f := gb.fine
+	gb.set_process(false)
+	f.set_process(false)
+	(room.get_viewport() as Window).size = Vector2i(1280, 720)
+	room.player.enter_mode(WorkshopPlayer.BENCH)
+	_run(room, 0.5)
+	var cam := room.camera
+	cam.fov = gb.view_of("hand")[1]
+	cam.global_transform = gb.global_transform * (gb.view_of("hand")[0] as Transform3D)
+	var ok := true
+	for pair: Array in [["standart_gri", "quartz"], ["demir_murdum", "bismuth"], ["kumtasi_kehribar", "selenite"]]:
+		gb.set_active_shell(pair[0], {"mineral": pair[1], "seed": 24})
+		for i in 12:
+			if gb.state in [GeodeBench.State.IDLE, GeodeBench.State.CRACKING]:
+				gb.press()
+		gb.press()
+		if not _check(f.stage == FineWork.Stage.CLEAN and gb.mineral == StringName(pair[1]), "%s is not in the hand: %s" % [pair[1], gb.mineral]):
+			ok = false
+			break
+		var seen := 0
+		for tool: String in ["toothbrush", "spray"]:
+			f.take(tool)
+			f._fly.clear()
+			for turn in 2:
+				f._turn = Basis.from_euler(Vector3(0.42 + turn * 0.9, -0.35 + turn * 2.4, 0.0))
+				for far: float in [FineWork.NEAREST, FineWork.FARTHEST]:
+					f._dist = far
+					f.stone.transform = f.held_place()
+					var mid := cam.unproject_position(gb.global_transform * (f.stone.transform * (StoneHold.middle(f.mineral) * f._size())))
+					for k in 9:
+						f._mouse = mid + Vector2(k % 3 - 1, k / 3 - 1) * 66.0
+						f._on = f._under_pointer()
+						if not f._on.is_empty():
+							seen += 1
+						f.nodes[tool].transform = f._want(tool)
+						room.hands.step(1.0)
+						room.hands.step(1.0)
+						var o := Gap.overlap(Gap.shapes(room.hands.right), Gap.shapes(room.hands.left))
+						ok = _check(o["deep"] < 0.002, "%s, %s at %s: %s are %.0f mm in each other" % [pair[1], tool, f._mouse, o["what"], float(o["deep"]) * 1000.0]) and ok
+		ok = _check(seen > 20, "%s: the pointer met the crystal only %d times" % [pair[1], seen]) and ok
+		gb.collect()
+	(room.get_viewport() as Window).size = Vector2i(64, 64)
+	room.free()
 	return ok

@@ -60,6 +60,7 @@ const DIP := 0.0030                                      # the hair's ends go th
 const LEAN := 0.42                                       # how far the hair bends back (rise over run)
 const AIR_UP := 0.0110                                   # the air pen blows from this high
 const HOVER := 0.0075                                    # the tip waits this high over the sand
+const LOOSE := "Kristal oynuyor. Kıskacı al, kristali tut ve yukarı çek."
 const EASY := 0.80                                       # looser than this, the crystal comes out by itself
 const PULL := 0.20                                       # of the picture's height, to pull it out
 const LIFT_TIME := 0.95
@@ -69,10 +70,15 @@ const LIFT_UP := 0.075
 ## In the hand (camera space), as StoneHold shows a stone.
 const AT := Vector3(-0.034, -0.002, -0.315)
 const HAND_SIZE := 0.047
+const PALM_HEEL := Vector3(0.055, -0.50, 0.10)            # the hand under it points away from here
 const NEAREST := 0.235
 const FARTHEST := 0.42
 const TURN := 0.0085                                     # radians per mouse pixel
 const TURN_KEYS := 2.0                                   # radians per second
+const BRUSH_OUT := Vector3(0.90, 0.16, 0.36)             # where its handle points (camera space) ...
+const BRUSH_UP := Vector3(-0.50, 0.14, 0.86)             # ... and its back, away from the crystal
+const BRUSH_OVER := 0.58
+const BRUSH_LEAN := 20.0                                 # degrees it gives way to the crystal's side
 const BRUSH_REACH := 0.0206
 const BRUSH_DRY := 2.16                                  # dirt per second under the bristles
 const BRUSH_WET := 6.48
@@ -463,7 +469,7 @@ func _step_dig(delta: float) -> void:
 	_sit_in_sand()
 	share = freedom()
 	if stage == Stage.DIG and share >= EASY:
-		_tell("loose", "Kristal oynuyor. Kıskacı al, kristali tut ve yukarı çek.")
+		_tell("loose", LOOSE)
 
 
 ## The crystal where it stands, trembling when something works beside it.
@@ -919,21 +925,28 @@ static func _across(at: Vector3, x: Vector3, across: Vector3) -> Transform3D:
 	return Transform3D(b, at - b * PADS)
 
 
+## Its handle always comes from the upper right and the bristles lean by no more
+## than BRUSH_LEAN: laid flat against every side of the crystal it would push
+## the right hand down into the left one.
 func _brush_place() -> Transform3D:
 	var cam := _eyes()
-	var out := cam.basis * Vector3(0.84, -0.30, 0.34)
+	var out := cam.basis * BRUSH_OUT.normalized()
+	var up := cam.basis * BRUSH_UP.normalized()
 	if stage != Stage.CLEAN or _on.is_empty():
 		# it waits beside the stone
-		var at := cam * Vector3(AT.x + 0.075, AT.y - 0.020, -_dist + 0.035)
-		var y0 := (cam.basis * Vector3(0.55, 0.45, 0.70)).normalized()
-		return _bristles(at, y0, out)
+		return _bristles(cam * Vector3(AT.x + 0.078, AT.y + 0.012, -_dist + 0.030), up, out)
 	var n: Vector3 = _on["normal"]
-	n = n.slerp(cam.basis.z, 0.35).normalized()              # leaning toward the player, so the hand has room
+	# reaching across to the far side or low down, the hand passes over the fingers there
+	var seen := cam.affine_inverse() * (_on["point"] as Vector3)
+	out = (out + cam.basis.y * BRUSH_OVER * maxf(smoothstep(0.0, 0.042, AT.x - seen.x), smoothstep(0.0, 0.030, AT.y - seen.y))).normalized()
+	var off := up.angle_to(n)
+	if off > 0.001:
+		n = up.slerp(n, minf(1.0, deg_to_rad(BRUSH_LEAN) / off)).normalized()
 	var p: Vector3 = _on["point"]
 	if _down and held == "toothbrush":
 		p += (out - n * out.dot(n)).normalized() * 0.0036 * sin(_rub_t * 38.0)
 	else:
-		p += n * 0.010
+		p += (_on["normal"] as Vector3) * 0.010
 	return _bristles(p, n, out)
 
 
@@ -986,10 +999,12 @@ func _steady(h: PlayerHands, delta: float) -> void:
 	h.left.aim_arm(elbow)
 
 
-## The crystal lies in the open left hand.
+## The crystal lies in the open left hand. Its fingers point away from the
+## player, not across the picture: that side belongs to the hand with the brush.
 func _palm(h: PlayerHands, delta: float) -> void:
 	var cam := h.global_transform
 	var elbow := cam * StoneHold.ELBOW
+	var heel := cam * PALM_HEEL
 	var up := (cam.basis * StoneHold.PALM_UP).normalized()
 	var place := gb.global_transform * stone.transform
 	var size := _size()
@@ -997,11 +1012,11 @@ func _palm(h: PlayerHands, delta: float) -> void:
 	var low := INF
 	for p in StoneHold.outline(mineral):
 		low = minf(low, (place * (p * size) - c).dot(up))
-	var want := PlayerHand.flat(true, c + up * (low + 0.002), -up, elbow)
+	var want := PlayerHand.flat(true, c + up * (low + 0.002), -up, heel)
 	if stage == Stage.LIFT:                                  # it waits where the stone will come
 		var k := smoothstep(0.30, 1.0, _t / LIFT_TIME)
 		var end := gb.global_transform * held_place()
-		var there := PlayerHand.flat(true, end * (StoneHold.middle(mineral) * size) + up * (low + 0.002), -up, elbow)
+		var there := PlayerHand.flat(true, end * (StoneHold.middle(mineral) * size) + up * (low + 0.002), -up, heel)
 		h.left.set_pose("open" if k < 0.7 else "cup")
 		h._drift(h.left, cam.affine_inverse() * there, delta, 1.2)
 		h.left.aim_arm(elbow)

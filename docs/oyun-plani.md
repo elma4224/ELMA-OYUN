@@ -29,6 +29,10 @@ Süre: deneme oyuncusuyla 16,5–17 saat, etrafına bakınan biriyle tahminen 20
 
 **Öneri, para:** Yabancıların kullandığı küçük kristal parçaları. Oyundaki adı **zerre** ("120 zerre"). *(Karar 7)*
 
+### Öğretici (sahibin isteği, 24 Aralık 2026)
+
+Yeni oyun, filmden sonra tek tek gelen kartlarla başlar: yürü, tezgâha otur, dinle, vur, çatlağı yürüt, kumu süpür, kıskaçla çek, temizle, tepsiye bırak, dronu uçur, sat. Kart, iş yapılınca gider; işi kendiliğinden yapan oyuncu o kartı hiç görmez. Yürürken gidilecek yerin üstünde bir iğne durur, görüş dışındaysa ekranın kenarında bir ok. Mola sayfasındaki "Öğreticiyi kapat" hepsini bitirir. Eski kayıtlarda öğretici çıkmaz.
+
 ## 4. Aletler
 
 **Karar:** Her alet tek bir işe yarar. Aletler tezgâhın çevresinde düzenli asılı durur. Henüz alınmamış aletin yeri panoda boş siluet olarak görünür.
@@ -80,8 +84,9 @@ Alışverişe başladıktan sonra bir konuk giderken duvara bir liste asar, yan�
 
 Sahibin sözleri: "drone'u biz kontrol edelim, taşları biz toplayalım, sonrasında biz getirelim; kontrolleri kolay olsun … drone'lar arızalanabilir olsun, arızalandığında biz sorunu çözelim, bir rehber tarzında oyuncuya öğretelim … drone'a ait bir tarayıcı olsun, çalıştırdığımızda 3-5 saniye taşları rahat görünebilir şekilde göstersin … ileride drone'ları kendimiz geliştirip otonom şekilde taş toplatabiliriz, gelişmiş robot malzemeleri satın alırız ve kendimiz monte ederiz, bir bilgisayara bağlayıp otonom sisteme geçtiğimizde drone'lar kendisi getirsin … drone kontrolleri de kolay olmalı ama basit gözükmemeli."
 
-1. **Uçur:** oyuncu dronu kuşakta kendi uçurur, taşı kendi tutar, gemiye kendi getirir. Bu, çekim ışınının yerine geçti ve oyunun başından beri vardır. Dron holün ortasındaki kaidede durur, asansörle iner, DRON ÇIKIŞI kapağından çıkar ve onun yanındaki DRON GİRİŞİ kapağından geri girer. Yer, tepeler, kayalar ve geminin çevresindeki eşyalar katıdır. Fare bakılan yer, W oraya uçar; ilk uçuşta beş adımlık bir öğretme vardır.
+1. **Uçur:** oyuncu dronu kuşakta kendi uçurur, taşı kendi tutar, gemiye kendi getirir. Bu, çekim ışınının yerine geçti ve oyunun başından beri vardır. Dron holün ortasındaki kaidede durur, asansörle iner, DRON ÇIKIŞI kapağından çıkar ve onun yanındaki DRON GİRİŞİ kapağından geri girer. Yer, tepeler, kayalar ve geminin çevresindeki eşyalar katıdır. Fare bakılan yer, W oraya uçar; ilk uçuşta altı adımlık bir öğretme vardır.
 2. **Tara:** tarayıcı 3–5 saniye boyunca taşları uzaktan da rahat seçilir gösterir (küçük göz 3,6, geniş göz 5 saniye).
+   **Harita (sahibin isteği, 24 Aralık 2026):** uçarken M tuşu bölgenin haritasını açar. Taranmış taşın yeri belli, taranmamışınki 5 metrelik bir çemberdir; yandaki liste her kabuktan kaç tane olduğunu, en yakınının uzaklığını ve içinden neler çıktığını gösterir. Tıklanan taşı uçarken bir iğne ve pusula gösterir. İkinci sayfada dört bölgenin hangi kabuktan ne kadar taşıdığı yazar.
 3. **Tamir et:** her uçuş dronu biraz yıpratır, çarpmak daha çok. Beş arıza var (motor, pil, kablo, kıskaç, göz); her birinin dışarıdan görünen bir belirtisi olur. Oyuncu kaidenin başına geçer ve parçaları eliyle söküp takar: çevirir, çeker, fırçalar, yerine iter. Yanında sayfa sayfa resimli bir el kitabı açık durur; hangi arızanın nasıl anlaşıldığını, sırada ne olduğunu gösterir. Tamir para istemez.
 4. **Geliştir:** yedi parça terminalden alınır (uzun pil, uzun sepet, güçlü motor, yakın göz, geniş göz, toz süzgeci, otopilot kartı) ve aynı kaidede elle takılır. İkinci ve üçüncü dron sandıkta parça parça gelir, sahibi kurar.
 5. **Otonom:** otopilot kartı takılıp kablo kaidenin bilgisayarına bağlanınca dron kendi uçar: asansörüyle iner, taş bulur, sepetinde getirir, kutuya bırakır. Cevher kutusu doluysa evde bekler, arızalanırsa sahibini bekler.

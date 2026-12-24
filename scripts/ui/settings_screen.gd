@@ -7,7 +7,7 @@ signal changed(key: String)
 const KEY_CAP := Vector2(100, 29)
 const KEY_HELP := "Değiştirmek için tuşa tıkla, sonra yenisine bas."
 ## Left and right column: the actions, then keys that stay as they are.
-const KEY_ROWS := [["move_forward", "move_back", "move_left", "move_right", "sprint", "drone_up", "drone_down"], ["interact", "leave_bench", "put_aside", "notebook", "view", "scan"]]
+const KEY_ROWS := [["move_forward", "move_back", "move_left", "move_right", "sprint", "drone_up", "drone_down"], ["interact", "leave_bench", "put_aside", "notebook", "view", "scan", "map"]]
 const FIXED_ROWS := [[["1 - 8", "Alet seç"]], [["F11", "Tam ekran"], ["Esc", "Duraklat"]]]
 
 ## The piano's recording is free to use only when its maker is named here.

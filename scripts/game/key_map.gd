@@ -19,11 +19,12 @@ const ACTIONS := {
 	"drone_up": [KEY_SPACE],
 	"drone_down": [KEY_C, KEY_CTRL],
 	"scan": [KEY_F],
+	"map": [KEY_M],
 }
 const CAPTIONS := {
 	"move_forward": "İleri", "move_back": "Geri", "move_left": "Sola", "move_right": "Sağa", "sprint": "Hızlı yürü",
 	"interact": "Kullan", "leave_bench": "Kalk", "put_aside": "Taşı kenara koy", "notebook": "Defter",
-	"view": "Bakışı değiştir", "drone_up": "Dron: yüksel", "drone_down": "Dron: alçal", "scan": "Dron: tara",
+	"view": "Bakışı değiştir", "drone_up": "Dron: yüksel", "drone_down": "Dron: alçal", "scan": "Dron: tara", "map": "Dron: harita",
 }
 ## Keys with a job of their own: the pages, the tools on the rail, the answers.
 const FIXED := [KEY_NONE, KEY_UNKNOWN, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_F11, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT,
@@ -32,7 +33,10 @@ const FIXED := [KEY_NONE, KEY_UNKNOWN, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_
 ## this action may have it; an action that would get it in a swap takes one of
 ## SPARE.
 const ONLY := {KEY_SPACE: "drone_up"}
-const SPARE := [KEY_G, KEY_H, KEY_B, KEY_N, KEY_T, KEY_Y, KEY_U, KEY_K, KEY_L, KEY_M, KEY_P, KEY_X, KEY_Z, KEY_F, KEY_R]
+const SPARE := [KEY_G, KEY_H, KEY_B, KEY_N, KEY_T, KEY_Y, KEY_U, KEY_K, KEY_L, KEY_P, KEY_X, KEY_Z, KEY_F, KEY_R]
+## Actions that came with a later version: a player who had already put
+## something else on that key keeps it, and the new action takes a free one.
+const LATER := ["map"]
 const NAMES := {
 	KEY_SPACE: "Boşluk", KEY_ESCAPE: "Esc", KEY_CAPSLOCK: "Caps Lock", KEY_BACKSPACE: "Backspace", KEY_PAGEUP: "Page Up", KEY_PAGEDOWN: "Page Down",
 	KEY_COMMA: ",", KEY_PERIOD: ".", KEY_MINUS: "-", KEY_SLASH: "/", KEY_BACKSLASH: "\\", KEY_SEMICOLON: ";", KEY_APOSTROPHE: "'", KEY_QUOTEDBL: "\"",
@@ -73,6 +77,12 @@ static func allows(action: String, key: int) -> bool:
 ## hand (unknown names, one key twice) falls back to the usual keys.
 static func apply() -> void:
 	var own: Dictionary = GameSettings.get_value("keys")
+	for a: String in LATER:
+		if not own.has(a) and own.values().has(ACTIONS[a][0]):
+			var moved := own.duplicate()
+			moved[a] = _spare(KEY_NONE)
+			own = moved
+			GameSettings.set_value("keys", own)
 	var seen := {}
 	for a: String in ACTIONS:
 		seen[key_of(a)] = true

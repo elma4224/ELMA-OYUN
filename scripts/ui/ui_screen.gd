@@ -129,7 +129,8 @@ func make_tabs(pages: Array, on_pick: Callable) -> void:
 
 func pick_tab(id: String) -> void:
 	page = id
-	(_tabs[id] as Button).set_pressed_no_signal(true)
+	for t: String in _tabs:
+		(_tabs[t] as Button).set_pressed_no_signal(t == id)
 
 
 func tab_button(id: String) -> Button:

@@ -71,6 +71,7 @@ static func fresh(seed_value := 0, look := {}, player_name := "") -> GameState:
 	for g: Dictionary in [{"shell": "standart_gri", "dusty": false, "grams": 104, "memory": ""}, {"shell": "kumtasi_kehribar", "dusty": false, "grams": 92, "memory": ""},
 			{"shell": "standart_gri", "dusty": false, "grams": 126, "memory": ""}]:
 		s.bin.append(g)
+	s.tutor = 0
 	return s
 
 
@@ -133,6 +134,7 @@ func start(s: GameState, with_film := false) -> void:
 	p.hud.visible = true
 	p.on_escape = open_pause
 	room.flight.on_escape = open_pause
+	room.flight.on_map = open_map
 	p.player_interacted.connect(_on_used)
 	p.view_changed.connect(func(on: bool) -> void:
 		GameSettings.set_value("third", on)
@@ -272,7 +274,7 @@ func ease_picture() -> void:
 	GameSettings.apply_picture()
 	GameSettings.apply_room(room)
 	if hud != null:
-		hud.note("Bilgisayar zorlandı, grafik hafifletildi. Ayarlar'dan değiştirebilirsin.", "gear")
+		hud.note("Bilgisayar zorlandı, grafik bir kademe düştü. Ayarlar'dan değiştirebilirsin.", "gear")
 
 
 ## Which music fits what is going on.
@@ -352,6 +354,14 @@ func open_pause() -> void:
 	show_page(_pause_page())
 
 
+## The pilot's map: the flight waits under it.
+func open_map() -> void:
+	room.flight.set_still(true)
+	var m := FlightMap.new()
+	m.setup(room.flight)
+	show_page(m)
+
+
 func _pause_page() -> PauseScreen:
 	var p := PauseScreen.new()
 	p.setup(state)
@@ -397,8 +407,10 @@ func _new_text_size() -> void:
 		old.queue_free()
 	if in_menu or hud == null:
 		return
+	var before := hud.tutor.whereabouts()
 	hud.free()
 	_new_hud()
+	hud.tutor.go_on(before)
 	hud.set_shown(false)
 	room.player.hud.refresh_size()
 	room.flight.renew_hud()
@@ -468,6 +480,9 @@ func _choose_player() -> void:
 func _on_pause(what: String) -> void:
 	match what:
 		"resume":
+			stack[-1].close()
+		"tutor":
+			state.tutor = -1
 			stack[-1].close()
 		"save":
 			_open_saves(true)

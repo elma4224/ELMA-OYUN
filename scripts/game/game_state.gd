@@ -89,6 +89,7 @@ var player_name := ""                  # typed at the start
 var money := START_MONEY
 var powder := 0
 var play_time := 0.0
+var tutor := -1                         # step of the tutorial a new game begins with (Tutor.STEPS), -1: over
 var stones: Array[Dictionary] = []     # {id, mineral, quality, grams, polished, clean, place}
 var bin: Array[Dictionary] = []        # uncracked: {shell, dusty, grams, memory}
 var on_bench: Array[Dictionary] = []   # taken out of the bin, not opened yet (saved back into it)
@@ -1298,7 +1299,7 @@ func finish(how: String) -> void:
 
 # --- saving ---------------------------------------------------------------------------------
 
-const PLAIN := ["look", "player_name", "money", "powder", "play_time", "stones", "bin", "tools", "research", "flags", "orders", "order_wait", "guest_list", "list_wait", "gifts", "demand", "owed", "found",
+const PLAIN := ["look", "player_name", "money", "powder", "play_time", "tutor", "stones", "bin", "tools", "research", "flags", "orders", "order_wait", "guest_list", "list_wait", "gifts", "demand", "owed", "found",
 	"energy", "air", "trust", "memories", "zone", "stats", "visits", "visit_wait", "caller", "drones", "parts", "laser_wait", "tea", "tea_wait", "memory_due", "said",
 	"story_done", "ending"]
 
@@ -1325,7 +1326,7 @@ static func from_dict(d: Dictionary) -> GameState:
 	s.look = CharacterData.look(String(l.get("who", "")), String(l.get("suit", "")))
 	s.player_name = CharacterData.clean_name(String(d.get("player_name", "")))
 	s.money = int(d.get("money", START_MONEY))
-	for k in ["powder", "tea", "memory_due"]:
+	for k in ["powder", "tea", "memory_due", "tutor"]:
 		s.set(k, int(d.get(k, s.get(k))))
 	for k in ["play_time", "order_wait", "list_wait", "energy", "air", "visit_wait", "laser_wait", "tea_wait"]:
 		s.set(k, float(d.get(k, s.get(k))))

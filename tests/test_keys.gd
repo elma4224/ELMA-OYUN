@@ -107,6 +107,20 @@ func test_a_spoilt_file_gives_the_usual_keys() -> bool:
 	return ok
 
 
+## Somebody put the notebook on M before the map took that key: what they chose
+## stays, the map goes to a free one.
+func test_a_new_action_does_not_take_a_key_the_player_uses() -> bool:
+	_begin()
+	GameSettings.set_value("keys", {"notebook": KEY_M, "view": KEY_B})
+	KeyMap.apply()
+	var ok := _check(KeyMap.key_of("notebook") == KEY_M and KeyMap.key_of("view") == KEY_B, "the player's own keys are gone")
+	var k := KeyMap.key_of("map")
+	ok = _check(k != KEY_M and k in KeyMap.SPARE, "the map is on key %d" % k) and ok
+	ok = _check(_bound().values().size() == KeyMap.ACTIONS.size() and _bound()["map"] == k, "the input map does not follow") and ok
+	_end()
+	return ok
+
+
 func test_the_settings_page_changes_a_key() -> bool:
 	_begin()
 	var page := SettingsScreen.new()
