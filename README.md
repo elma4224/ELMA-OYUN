@@ -30,6 +30,7 @@ Oyun tam ekran açılır; `F11` pencereye alır. İlk açılış, ekran kartı h
 |---|---|
 | `W` `A` `S` `D` ya da oklar | yürü, `Shift` biraz hızlı |
 | Fare | bak |
+| `Boşluk` | zıpla; burada yerçekimi az, yükselip yavaş inersin |
 | `E` | baktığın şeyi kullan |
 | `V` | bakışı değiştir: karakterin arkasından ya da kendi gözünden |
 | `Q` | tezgâhtan kalk; uçarken dronu eve çağır |

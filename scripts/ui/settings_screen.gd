@@ -11,7 +11,7 @@ const KEY_ROWS := [["move_forward", "move_back", "move_left", "move_right", "spr
 const FIXED_ROWS := [[["1 - 8", "Alet seç"]], [["F11", "Tam ekran"], ["Esc", "Duraklat"]]]
 
 ## The piano's recording is free to use only when its maker is named here.
-const CREDITS := "Müzik ve sesler bu oyun için yazıldı. Çalgılar gerçek kayıtlardan: Salamander Grand Piano (Alexander Holm, CC BY 3.0, uyarlandı) ve VS Chamber Orchestra: Community Edition (Sam Gossner, Simon Dalzell, CC0). Yazılar: Barlow (Jeremy Tribby) ve Patrick Hand (Patrick Wagesreiter), SIL Open Font License. Yüzler MakeHuman topluluğunun insan modelinden biçimlendirildi (CC0). Oyun Godot Engine ile yapıldı."
+const CREDITS := "Müzik ve sesler bu oyun için yazıldı. Çalgılar gerçek kayıtlardan: Salamander Grand Piano (Alexander Holm, CC BY 3.0, uyarlandı) ve VS Chamber Orchestra: Community Edition (Sam Gossner, Simon Dalzell, CC0). Yazılar: Barlow (Jeremy Tribby) ve Patrick Hand (Patrick Wagesreiter), SIL Open Font License. Yüzler MakeHuman topluluğunun insan modelinden biçimlendirildi (CC0). Yürüyüş, gerçek insanların hareket kayıtlarından ölçüldü: Carnegie Mellon Üniversitesi (mocap.cs.cmu.edu, NSF EIA-0196217) ve Quaternius (CC0). Oyun Godot Engine ile yapıldı."
 
 
 func setup() -> void:

@@ -4,8 +4,8 @@ extends CharacterBody3D
 ## or through its own eyes, and the close view over the work mat for cracking
 ## geodes (BENCH), with a soft camera glide between them.
 ##
-## WALK: WASD or the arrow keys walk, Shift walks a little faster, the mouse
-## looks around, V changes between the two views (`third`). E uses what the
+## WALK: WASD or the arrow keys walk, Shift walks a little faster, Space jumps,
+## the mouse looks around, V changes between the two views (`third`). E uses what the
 ## centre dot points at: the bench (sits down at it), the consoles, the ore
 ## bin, the crates or the airlock door (they signal what was used; the game
 ## opens the matching screen).
@@ -16,6 +16,8 @@ extends CharacterBody3D
 ## clicks and Space are ignored, and the geode only takes hand input in BENCH.
 ## While a page, a visit or the drone has the player (set_busy), nobody walks
 ## and the mouse is free.
+## A jump lifts the eyes and the figure (`hop`), not the body the physics know:
+## that one stays on the floor, so nobody ends up on top of a shelf.
 
 signal mode_changed(new_mode: String)
 signal player_interacted(target_id: String)
@@ -28,6 +30,9 @@ const BENCH := "bench"
 const LAYER_WORLD := 1
 const LAYER_PROPS := 1 << 1
 const LAYER_PLAYER := 1 << 2
+const HELMET := 1.88                 # metres from the floor to its top
+const LANDING := Vector2(8.0, 0.85)  # how the knees take a landing: quickness (1/s), damping
+const JUMP_AGAIN := 0.18             # seconds a key pressed too early still counts
 ## Hint under the centre dot for each interactable (target id -> text).
 const HINTS := {
 	"workbench": "Tezgâh [E]",
@@ -57,11 +62,17 @@ const HINTS := {
 }
 
 @export_group("Walk")
-@export var walk_speed := 1.9        ## m/s: a heavy suit, sure steps
-@export var sprint_speed := 3.4      ## m/s with Shift
+@export var walk_speed := 1.6        ## m/s: a heavy suit, sure steps
+@export var sprint_speed := 3.3      ## m/s with Shift
 @export var accel := 6.5             ## m/s² when speeding up: a soft start, no lurch
 @export var decel := 8.5             ## m/s² when slowing down: stops soon, never slides like ice
 @export var gravity := 9.8
+
+@export_group("Jump")
+@export var jump_height := 0.85      ## metres: out here not much pulls anybody back
+@export var jump_pull := 3.7         ## m/s², so it takes its time coming down
+@export var jump_crouch := 0.13      ## metres the knees give before it
+@export var air_steer := 0.30        ## how much of `accel` is left without the floor
 
 @export_group("Look")
 @export var mouse_sensitivity := 0.0022  ## radians per mouse pixel
@@ -70,7 +81,6 @@ const HINTS := {
 @export var eye_height := 1.6            ## metres above the floor
 @export var head_bob_enabled := true
 @export var head_bob_amp := 0.025        ## metres, a gentle up and down while walking
-@export var head_bob_freq := 0.9         ## bob cycles per second at walk speed (two steps each)
 
 @export_group("Behind the shoulder")
 @export var chase_length := 2.25         ## metres from beside the head back to the camera
@@ -118,6 +128,18 @@ var on_escape := Callable()
 var finder := Callable()
 
 var leaning := false                 # bent over the work on the bench
+var hop := 0.0                       # metres the jump holds the player up; below zero: in the knees
+var leap := ""                       # "" on the floor, "down" into the knees, "push", "air", "land"
+
+var _leap_t := 0.0
+var _rise := 0.0                     # m/s, + is up
+var _deep := 0.0                     # how far down before this jump
+var _from_hop := 0.0
+var _hop_went := 0.0                 # the last physics step
+var _hop_lag := 0.0                  # as _lag
+var _lifted := 0.0                   # how far the camera behind the shoulder has come up with it
+var _soon := 0.0                     # seconds a jump asked for in the air is still wanted
+var _use_after := false              # E in the air: done once the boots are down
 
 var _lean_from := Transform3D.IDENTITY
 var _lean_to := Transform3D.IDENTITY
@@ -221,6 +243,8 @@ func enter_mode(m: String) -> void:
 	_moving_to = ""
 	mode = BENCH if m == BENCH else WALK
 	_stop_leaning()
+	_on_the_floor()
+	_lifted = 0.0
 	if mode == BENCH:
 		camera.transform = bench_view
 		camera.fov = bench_fov
@@ -246,6 +270,9 @@ func interact() -> bool:
 	var id := current_target()
 	if id == "":
 		return false
+	if leap in ["down", "push", "air"]:
+		_use_after = true
+		return true
 	if body != null and _back > 0.0 and id != "workbench":
 		var p := ray.get_collision_point()
 		facing = atan2(p.x - position.x, p.z - position.z)
@@ -254,6 +281,97 @@ func interact() -> bool:
 	if id == "workbench":
 		_glide_to(BENCH)
 	return true
+
+
+## Space: up, higher and slower than anybody would at home.
+func jump() -> bool:
+	if mode != WALK or is_transitioning() or busy or not is_on_floor():
+		return false
+	if leap in ["down", "push", "air"]:
+		_soon = JUMP_AGAIN
+		return false
+	leap = "down"
+	_leap_t = 0.0
+	_from_hop = hop
+	_soon = 0.0
+	_deep = jump_crouch * lerpf(1.0, 0.55, _hurry())
+	return true
+
+
+## 0 at a walk .. 1 at a run.
+func _hurry() -> float:
+	return clampf(inverse_lerp(walk_speed, sprint_speed, Vector2(velocity.x, velocity.z).length()), 0.0, 1.0)
+
+
+## 0 .. 1 through the air, -1 with the boots on the floor.
+func aloft() -> float:
+	return clampf(0.5 - 0.5 * _rise / sqrt(2.0 * jump_pull * jump_height), 0.0, 1.0) if leap == "air" else -1.0
+
+
+## One step of a jump: into the knees, off the floor, up and down, and the knees
+## once more.
+func _leap_on(delta: float) -> void:
+	var was := hop
+	_soon = maxf(0.0, _soon - delta)
+	_leap_t += delta
+	var top := sqrt(2.0 * jump_pull * jump_height)
+	match leap:
+		"down":
+			var time := lerpf(0.11, 0.07, _hurry())
+			hop = lerpf(_from_hop, -_deep, smoothstep(0.0, 1.0, _leap_t / time))
+			if _leap_t >= time:
+				leap = "push"
+				_leap_t -= time
+		"push":                                                 # evenly quicker, until it is fast enough at the top
+			hop = -_deep + 0.25 * top * top / _deep * _leap_t * _leap_t
+			if hop >= 0.0:
+				leap = "air"
+				_rise = top
+		"air":
+			_rise -= jump_pull * delta
+			hop += _rise * delta
+			var ahead := Vector3(velocity.x, 0, velocity.z)
+			var roof := _roof(position)
+			if ahead.length() > 0.3:                            # a door on the way: down in time
+				if hop > _roof(position + ahead * 0.30):
+					_rise = minf(_rise, -2.0)
+				roof = minf(roof, _roof(position + ahead * delta))
+			if hop > roof:
+				hop = maxf(roof, minf(was, hop) - 3.0 * delta)
+				_rise = minf(_rise, 0.0)
+			if hop <= 0.0:
+				leap = "land"
+				_leap_t = 0.0
+		"land":
+			var quick := LANDING.x * lerpf(1.0, 1.4, _hurry())
+			_rise -= (hop * quick + 2.0 * LANDING.y * _rise) * quick * delta
+			hop += _rise * delta
+			if absf(hop) < 0.002 and absf(_rise) < 0.02:
+				_on_the_floor()
+	_hop_went = hop - was
+	if leap == "land":
+		if _soon > 0.0 and not busy:
+			jump()
+		elif _use_after:
+			_use_after = false
+			interact()
+
+
+## How high a jump may go at `at` before the helmet meets something.
+func _roof(at: Vector3) -> float:
+	var way := Vector3(0, jump_height + 0.4, 0)
+	return maxf(0.0, 1.5 + way.y * free_way(at + Vector3(0, 1.5, 0), way) + _ball.radius - HELMET)
+
+
+## No jump any more, at once.
+func _on_the_floor() -> void:
+	leap = ""
+	hop = 0.0
+	_rise = 0.0
+	_hop_went = 0.0
+	_hop_lag = 0.0
+	_soon = 0.0
+	_use_after = false
 
 
 ## Q: stands up from the bench and glides back to the walking eye.
@@ -306,7 +424,7 @@ func current_target() -> String:
 		return ""
 	var skip := 0.0
 	if _back > 0.0:
-		skip = maxf(0.0, (shown_at() + Vector3(0, chase_height, 0) - camera.position).dot(-camera.basis.z))
+		skip = maxf(0.0, (shown_at() + Vector3(0, chase_height + _lifted, 0) - camera.position).dot(-camera.basis.z))
 	ray.position = Vector3(0, 0, -skip)
 	ray.target_position = Vector3(0, 0, -interact_distance - 0.25 * _back)
 	ray.force_raycast_update()
@@ -322,7 +440,7 @@ func current_target() -> String:
 ## Turns the view towards a point in the room (tools, tests).
 func look_at_point(p: Vector3) -> void:
 	for i in 12 if _back > 0.0 else 1:                          # the camera swings round the shoulder while it turns
-		var d := p - (position + Vector3(0, eye_height, 0) if _back <= 0.0 else eye_transform().origin)
+		var d := p - (position + Vector3(0, eye_height + shown_hop(), 0) if _back <= 0.0 else eye_transform().origin)
 		yaw = atan2(-d.x, -d.z)
 		pitch = clampf(atan2(d.y, Vector2(d.x, d.z).length()), -deg_to_rad(pitch_limit_deg), deg_to_rad(pitch_limit_deg))
 	if mode == WALK and not is_transitioning():
@@ -356,6 +474,11 @@ func shown_at() -> Vector3:
 	return position + _lag
 
 
+## How far off the floor (or down in its knees) it is drawn.
+func shown_hop() -> float:
+	return hop + _hop_lag
+
+
 ## How far beside the head the camera stands with `back` metres between them: the
 ## less room there is, the more it moves in behind the figure, or half of it
 ## would stand outside the picture.
@@ -367,7 +490,7 @@ func _beside(back: float) -> float:
 ## Beside the head and back along the look, as far as there is room.
 func _chase(b: Basis) -> Transform3D:
 	var k := smoothstep(0.0, 1.0, _back)
-	var neck := shown_at() + _trail * k + Vector3(0, lerpf(eye_height, chase_height, k), 0)
+	var neck := shown_at() + _trail * k + Vector3(0, lerpf(eye_height + shown_hop(), chase_height + _lifted, k), 0)
 	var side := Basis(Vector3.UP, yaw) * Vector3(_beside(chase_length * _boom) * k, 0, 0)
 	var pivot := neck + side * free_way(neck, side)
 	var way := b.z * chase_length * k
@@ -386,7 +509,7 @@ func eye_transform() -> Transform3D:
 		lift = sin(_bob_phase * 2.0) * head_bob_amp * _bob_weight
 		sway = sin(_bob_phase) * head_bob_amp * 0.4 * _bob_weight
 	var side := Basis(Vector3.UP, yaw) * Vector3(sway, 0, 0)
-	return Transform3D(b, shown_at() + Vector3(0, eye_height + lift, 0) + side)
+	return Transform3D(b, shown_at() + Vector3(0, eye_height + shown_hop() + lift, 0) + side)
 
 
 ## One step of walking: `wish` is the stick / key direction (x right, y back),
@@ -397,19 +520,28 @@ func move_step(delta: float, wish: Vector2, sprint := false) -> void:
 	var dir := Basis(Vector3.UP, yaw) * Vector3(wish.x, 0, wish.y)
 	var want := Vector2(dir.x, dir.z) * (sprint_speed if sprint else walk_speed)
 	var h := Vector2(velocity.x, velocity.z)
-	h = h.move_toward(want, (accel if want.length_squared() > 0.0001 else decel) * delta)
+	var grip := accel if want.length_squared() > 0.0001 else decel
+	if leap == "air":                                           # nothing to push against, and nothing that brakes
+		grip = accel * air_steer if want.length_squared() > 0.0001 else decel * 0.05
+	h = h.move_toward(want, grip * delta)
 	velocity.x = h.x
 	velocity.z = h.y
 	velocity.y = 0.0 if is_on_floor() else velocity.y - gravity * delta
 	move_and_slide()
 	var speed := Vector2(velocity.x, velocity.z).length()
-	var moving := is_on_floor() and speed > 0.15
+	var moving := is_on_floor() and speed > 0.15 and leap != "air"
 	_bob_weight = move_toward(_bob_weight, clampf(speed / walk_speed, 0.0, 1.0) if moving else 0.0, delta * 4.0)
 	if moving:
-		_bob_phase = fmod(_bob_phase + delta * PI * head_bob_freq * speed / walk_speed * 2.0, TAU)
+		_bob_phase = fmod(_bob_phase + delta * TAU * speed / PlayerBody.stride_at(speed), TAU)
+	if leap != "":
+		_leap_on(delta)
 
 
 func _physics_process(delta: float) -> void:
+	if busy and leap != "" and mode == WALK and not away and not led:            # a page opened: down it comes all the same
+		_leap_on(delta)
+		_hop_lag = 0.0
+		camera.transform = eye_transform()
 	if mode != WALK or is_transitioning() or busy:
 		return
 	var before := position
@@ -417,6 +549,7 @@ func _physics_process(delta: float) -> void:
 	move_step(delta, wish, Input.is_action_pressed("sprint"))
 	_went = (position - before).limit_length(0.2)
 	_lag = Vector3.ZERO
+	_hop_lag = 0.0
 	camera.transform = eye_transform()
 	_update_target()
 
@@ -429,7 +562,7 @@ func _swing_back(delta: float) -> void:
 		_boom = 1.0
 		return
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0))
-	var neck := shown_at() + _trail + Vector3(0, chase_height, 0)
+	var neck := shown_at() + _trail + Vector3(0, chase_height + _lifted, 0)
 	var side := Basis(Vector3.UP, yaw) * Vector3(chase_side, 0, 0)
 	var room := free_way(neck + side * free_way(neck, side), b.z * chase_length)
 	_boom = room if room < _boom else move_toward(_boom, room, delta * 1.3)
@@ -448,7 +581,10 @@ func move_body(delta: float) -> void:
 		facing = yaw + PI
 	elif Vector2(v.x, v.z).length() > 0.3:
 		facing = atan2(v.x, v.z)
+	body.leap(shown_hop(), aloft())
 	body.walk_with(delta, shown_at(), v, facing, Basis.from_euler(Vector3(pitch, yaw, 0)) * Vector3.FORWARD)
+	if _bob_weight > 0.0:
+		_bob_phase = body.beat()                                # the head goes up and down with the boots that are heard
 	_show_body()
 
 
@@ -473,6 +609,7 @@ func _process(delta: float) -> void:
 		_lean(delta / maxf(lean_time, 0.001))
 	if mode == WALK and not is_transitioning() and not busy:
 		_lag = _went * (Engine.get_physics_interpolation_fraction() - 1.0)
+		_hop_lag = _hop_went * (Engine.get_physics_interpolation_fraction() - 1.0) if leap != "" else 0.0
 		_follow(minf(delta, 0.05))
 	move_body(minf(delta, 0.05))
 
@@ -483,6 +620,7 @@ func _follow(delta: float) -> void:
 	var moved := now - _seen_at
 	_seen_at = now
 	_trail = ((_trail - moved) * exp(-delta * chase_trail)).limit_length(0.3) if moved.length() < 0.5 else Vector3.ZERO
+	_lifted = lerpf(_lifted, 0.60 * maxf(shown_hop(), 0.0) + 0.35 * minf(shown_hop(), 0.0), 1.0 - exp(-delta * 9.0))
 	_swing_back(delta)
 	camera.transform = eye_transform()
 	camera.fov = view_fov()
@@ -521,6 +659,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("leave_bench"):
 		get_viewport().set_input_as_handled()
 		leave_bench()
+	elif event.is_action_pressed("drone_up"):
+		if mode == WALK and still:
+			get_viewport().set_input_as_handled()
+			jump()
 	elif event.is_action_pressed("view"):
 		if mode == WALK and body != null:
 			get_viewport().set_input_as_handled()
@@ -545,6 +687,7 @@ func _glide_to(m: String) -> void:
 	_moving_to = m
 	_t = 0.0
 	_stop_leaning()
+	_on_the_floor()
 	geode_bench.set_input_enabled(false)
 	hud.show_none()
 	_from = camera.transform

@@ -43,6 +43,7 @@ Her 3D varlık ve yüzey malzemesi betikle Blender'da (4.x `bpy`) yapılır, dok
 | Hangar eşyaları, makineler, odalar; konukların rafı, hediyeleri, sandığı | `build_hangar_props.py`, `build_machines.py`, `build_rooms.py`, `build_gifts.py` (`kit.py` ile) | `assets/models/hangar_props` |
 | Uzaylılar | `tools/people/sculpt.py` -> `build_people.py` | `assets/models/people` |
 | Oyuncunun karakteri | `tools/people/get-human.sh`, `player.py --game`, `faces.py --game` -> `tools/blender/bake_player.py` | `assets/models/people/suit.glb`, `head_*.glb` |
+| Karakterin yürüyüşü (gerçek hareket kayıtlarından ölçülür) | `tools/people/get-motions.sh`, `gait.py` | `scripts/station/gait.gd` (kaynaklar `assets/models/people/KAYNAKLAR.md`) |
 | Karakterin resimleri | `tools/ui/render_looks.py` | `assets/ui/pics/look_*` |
 | Oyuncunun eli | `tools/people/hands.py` -> `build_people.py --only hand`; tutuşlar `hand_poses.py` | `assets/models/people/hand.glb` |
 | Dron, parçaları; kaidesi, el aletleri | `build_drone.py`, `build_stand.py` | `assets/models/drone` |

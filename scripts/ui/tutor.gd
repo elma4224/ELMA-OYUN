@@ -14,7 +14,7 @@ const RISE := 0.24
 ## id, words, [[key, words] ...]; `at`: what the pin stands over (interact id);
 ## `sit`: done at the bench. {e} and the like are the player's own keys.
 const STEPS := [
-	{"id": "walk", "text": "Biraz yürü, fareyle etrafına bak.", "keys": [["{w} {a} {s} {d}", "yürü"], ["{shift}", "hızlan"]]},
+	{"id": "walk", "text": "Biraz yürü, fareyle etrafına bak.", "keys": [["{w} {a} {s} {d}", "yürü"], ["{shift}", "hızlan"], ["{space}", "zıpla"]]},
 	{"id": "sit", "text": "Taşlar tezgâhta kırılıyor. Yanına git, otur.", "keys": [["{e}", "otur"]], "at": "workbench"},
 	{"id": "listen", "text": "Taşa kısa tıklayıp dinle. Boş ses gelen yeri bul.", "keys": [["Sol tık", "dinle"], ["{a} {d}", "taşı çevir"]], "sit": true},
 	{"id": "strike", "text": "Şimdi oraya vur. Gösterge turuncuya gelince tuşu bırak.", "keys": [["Sol tık", "basılı tut, bırak"]], "sit": true},
@@ -169,7 +169,7 @@ func _done(id: String) -> bool:
 # --- the card -------------------------------------------------------------------------------------------
 
 static func own_keys(s: String) -> String:
-	for k: Array in [["{w}", "move_forward"], ["{a}", "move_left"], ["{s}", "move_back"], ["{d}", "move_right"], ["{shift}", "sprint"], ["{e}", "interact"], ["{q}", "leave_bench"], ["{j}", "notebook"]]:
+	for k: Array in [["{w}", "move_forward"], ["{a}", "move_left"], ["{s}", "move_back"], ["{d}", "move_right"], ["{shift}", "sprint"], ["{space}", "drone_up"], ["{e}", "interact"], ["{q}", "leave_bench"], ["{j}", "notebook"]]:
 		s = s.replace(k[0], KeyMap.name_of(k[1]))
 	return s
 

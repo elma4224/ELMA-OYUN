@@ -24,13 +24,13 @@ const ACTIONS := {
 const CAPTIONS := {
 	"move_forward": "İleri", "move_back": "Geri", "move_left": "Sola", "move_right": "Sağa", "sprint": "Hızlı yürü",
 	"interact": "Kullan", "leave_bench": "Kalk", "put_aside": "Taşı kenara koy", "notebook": "Defter",
-	"view": "Bakışı değiştir", "drone_up": "Dron: yüksel", "drone_down": "Dron: alçal", "scan": "Dron: tara", "map": "Dron: harita",
+	"view": "Bakışı değiştir", "drone_up": "Zıpla, dronda yüksel", "drone_down": "Dron: alçal", "scan": "Dron: tara", "map": "Dron: harita",
 }
 ## Keys with a job of their own: the pages, the tools on the rail, the answers.
 const FIXED := [KEY_NONE, KEY_UNKNOWN, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_F11, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT,
 	KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_META, KEY_MENU, KEY_PRINT]
 ## The space bar also strikes at the bench and turns a visitor's page, so only
-## this action may have it; an action that would get it in a swap takes one of
+## this action may have it (on foot it is the jump); an action that would get it in a swap takes one of
 ## SPARE.
 const ONLY := {KEY_SPACE: "drone_up"}
 const SPARE := [KEY_G, KEY_H, KEY_B, KEY_N, KEY_T, KEY_Y, KEY_U, KEY_K, KEY_L, KEY_P, KEY_X, KEY_Z, KEY_F, KEY_R]

@@ -20,6 +20,7 @@ var _laser: AudioStreamPlayer3D
 var _drone: AudioStreamPlayer3D
 var _wait := 18.0
 var _last_step := 0
+var _landed := -1000                      # when a jump last ended (ms)
 var _air := 1.0
 
 
@@ -106,16 +107,21 @@ func _groan() -> void:
 	_creak.play()
 
 
-## A boot comes down on the deck (0 .. 1: how hard), never the same sample twice running.
+## A boot comes down on the deck (1: a full step, more: out of a jump), never the
+## same sample twice running.
 func foot(hard := 1.0) -> void:
+	if hard > 1.0 and Time.get_ticks_msec() - _landed < 90:                 # both boots at once are one thud
+		return
+	if hard > 1.0:
+		_landed = Time.get_ticks_msec()
 	var n := (_last_step + randi_range(1, STEPS - 1)) % STEPS
 	_last_step = n
 	var path := DIR % ("step_%d" % (n + 1))
 	if DisplayServer.get_name() == "headless" or not ResourceLoader.exists(path):
 		return
 	_step.stream = load(path)
-	_step.pitch_scale = randf_range(0.84, 0.95)             # heavy boots
-	_step.volume_db = randf_range(-19.0, -16.0) + linear_to_db(clampf(hard, 0.2, 1.0))
+	_step.pitch_scale = randf_range(0.84, 0.95) * lerpf(1.0, 0.80, clampf(hard - 1.0, 0.0, 1.0))            # heavy boots
+	_step.volume_db = randf_range(-19.0, -16.0) + linear_to_db(clampf(hard, 0.2, 2.0))
 	_step.play()
 
 

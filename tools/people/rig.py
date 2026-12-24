@@ -15,6 +15,7 @@ import sdf as S
 from sdf import step01
 
 SIDES = ("l", "r")
+TOE = (0.007, -0.093, 0.076)             # from the ankle to where the sole gives, right behind the steel cap
 
 
 def bones(suit, head=None, fingers=False):
@@ -28,7 +29,7 @@ def bones(suit, head=None, fingers=False):
         out += [("eye_" + s, "head", eye * k), ("arm_" + s, "chest", suit.shoulder * k), ("cap_" + s, "chest", suit.shoulder * k),
                 ("elbow_" + s, "arm_" + s, suit.elbow * k), ("fore_" + s, "arm_" + s, suit.elbow * k), ("hand_" + s, "fore_" + s, suit.wrist * k),
                 ("thigh_" + s, "hips", suit.hip * k), ("tasset_" + s, "hips", belt * k), ("knee_" + s, "thigh_" + s, suit.knee * k),
-                ("shin_" + s, "thigh_" + s, suit.knee * k), ("foot_" + s, "shin_" + s, suit.ankle * k), ("toe_" + s, "foot_" + s, suit.ankle * k)]
+                ("shin_" + s, "thigh_" + s, suit.knee * k), ("foot_" + s, "shin_" + s, suit.ankle * k), ("toe_" + s, "foot_" + s, (suit.ankle + np.array(TOE)) * k)]
         if fingers:
             import hands as H
             for f in list(H.FINGERS) + ["thumb"]:
@@ -40,6 +41,11 @@ def bones(suit, head=None, fingers=False):
 
 # bones that go part of the way with another one
 FOLLOW = {"cap": ("arm", 0.45), "elbow": ("fore", 0.5), "knee": ("shin", 0.5), "tasset": ("thigh", 0.80)}
+
+
+def toes(v):
+    """How far a point of the boot goes with the toes: the edge leans back like the steel cap's."""
+    return step01(v[:, 2] - 0.42 * np.maximum(v[:, 1] - 0.050, 0.0), 0.030, 0.080)
 
 
 def weights(suit, part):
@@ -66,7 +72,11 @@ def weights(suit, part):
         return {"hips": 1 - b, "thigh_" + side: b}
     if name[:-2] == "Boot":
         b = step01(v[:, 1], 0.165, 0.100)
-        return {"shin_" + side: 1 - b, "foot_" + side: b}
+        t = toes(v)
+        return {"shin_" + side: 1 - b, "foot_" + side: b * (1 - t), "toe_" + side: b * t}
+    if name[:-2] in ("Sole", "Instep"):
+        t = toes(v)
+        return {"foot_" + side: 1 - t, "toe_" + side: t}
     return {w: np.ones(len(v), np.float32)}
 
 

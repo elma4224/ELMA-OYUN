@@ -444,6 +444,7 @@ func say(s: String) -> void:
 
 func _build_keys() -> void:
 	keys = UiKit.boxed(UiKit.slip_box(Vector2(15, 8), 20.0), UiKit.row(8, [UiKit.key(KeyMap.name_of("notebook"), 15), UiKit.text("Defter", 17), UiKit.gap(4.0),
+		UiKit.key(KeyMap.name_of("drone_up"), 15), UiKit.text("Zıpla", 17), UiKit.gap(4.0),
 		UiKit.key(KeyMap.name_of("view"), 15), UiKit.text("Bakış", 17), UiKit.gap(4.0), UiKit.key("Esc", 15), UiKit.text("Mola", 17)]))
 	keys.name = "Keys"
 	keys.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
