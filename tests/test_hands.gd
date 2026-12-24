@@ -224,7 +224,8 @@ func _hidden(eyes: Vector3, p: Vector3, things: Array) -> bool:
 
 
 ## Leaning in to split: wherever the player aims, and however high the hammer
-## is, hands, sleeves and hammer leave the stone and the place itself in sight.
+## is, hands, sleeves and hammer leave the stone and the place itself in sight,
+## and no hand is in the other one's sleeve.
 func test_hands_and_hammer_leave_the_stone_in_sight() -> bool:
 	var room := _room()
 	var gb := room.geode_bench
@@ -259,6 +260,8 @@ func test_hands_and_hammer_leave_the_stone_in_sight() -> bool:
 				gb.hammer.transform = GeodeBench.swung(plan, deg)
 				for h: PlayerHand in [room.hands.right, room.hands.left]:
 					room.hands._follow(h)
+				var o := Gap.overlap(Gap.shapes(room.hands.right), Gap.shapes(room.hands.left))
+				ok = _check(o["deep"] < 0.004, "%s, %d deg: %.3f m inside each other (%s)" % [id, deg, o["deep"], o["what"]]) and ok
 				var things := _in_the_way(room)
 				var from := gb.global_transform * eyes.origin
 				var n := 0

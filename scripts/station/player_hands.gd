@@ -18,6 +18,7 @@ const ELBOW := Vector3(0.31, -0.52, 0.16)
 const ELBOW_BENCH := Vector3(0.56, -0.62, -0.06)
 const ELBOW_BLOW := Vector3(0.62, 0.10, -0.12)     # leaning in to split: up at the side, or the arms would hide the stone
 const ELBOW_HOLD := Vector3(0.66, -0.06, -0.24)
+const ELBOW_ROOM := 0.17                 # nearer than this to the other fist a forearm gives way: the right one up, the left one down
 const STAND_AT := Vector3(0.262, -0.300, -0.405)
 const STAND_TURN := Vector3(15.0, 9.0, -58.0)           # degrees
 const LEFT_OFF := Vector3(0.010, -0.014, 0.012)         # no two hands hang alike
@@ -304,7 +305,21 @@ func _let_go(h: PlayerHand) -> void:
 
 
 func _elbow(h: PlayerHand) -> Vector3:
-	return global_transform * _mirror(ELBOW_BENCH.lerp(ELBOW_HOLD if h.left else ELBOW_BLOW, smoothstep(0.0, 1.0, _lifted)), h.left)
+	var elbow := global_transform * _mirror(ELBOW_BENCH.lerp(ELBOW_HOLD if h.left else ELBOW_BLOW, smoothstep(0.0, 1.0, _lifted)), h.left)
+	var other := left if h == right else right
+	if not _grips.has(h) or not _grips.has(other):
+		return elbow
+	var from := _held_at(h)
+	var fist := _held_at(other)
+	var t := clampf((fist - from).dot(elbow - from) / maxf((elbow - from).length_squared(), 0.0001), 0.0, 1.0)
+	var give := maxf(0.0, ELBOW_ROOM - from.lerp(elbow, t).distance_to(fist)) / maxf(t, 0.25)
+	return elbow + global_transform.basis.y * (-give if h.left else give)
+
+
+## Where a hand holds its tool (world).
+func _held_at(h: PlayerHand) -> Vector3:
+	var g: Dictionary = _grips[h]
+	return (g["node"] as Node3D).global_transform * ((g["grip"] as Array)[1] as Vector3)
 
 
 func _grip_place(h: PlayerHand, g: Array, tool: Transform3D) -> Transform3D:
