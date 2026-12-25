@@ -381,10 +381,10 @@ func _puff(spot: Vector2, n: int) -> void:
 # --- the player outside ----------------------------------------------------------------------------
 
 func _turn_bolt(delta: float, work: float) -> void:
-	var before := floori(turned)
+	var before := ceili(turned)
 	if pressing:
 		turned = minf(work, turned + delta / TURN)
-	if floori(turned) > before:
+	if ceili(turned) > before:                   # the next pull begins
 		UiSounds.play("screw", 0.85 + 0.1 * turned)
 	frame.set_task(FilmData.WORK[0], FilmData.WORK[1], turned / work)
 	if turned >= work:
