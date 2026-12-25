@@ -545,6 +545,10 @@ static func set_gauge(g: Control, value: float) -> void:
 	g.queue_redraw()
 
 
+## What the texts call the parts of the mouse, and the signs they get on a cap.
+const MOUSE := {"Sol tık": "mouse_left", "Sağ tık": "mouse_right", "Tekerlek": "mouse_wheel", "Fare": "mouse"}
+
+
 ## A key cap: [E]. On a dark ground give it a light `tint`.
 static func key(s: String, size := 17.0, tint := INK) -> PanelContainer:
 	var l := text(s, size, tint, STRONG)
@@ -553,10 +557,17 @@ static func key(s: String, size := 17.0, tint := INK) -> PanelContainer:
 	var dark := tint.get_luminance() < 0.5
 	var cap := SoftBox.flat(CARD if dark else Color(tint, 0.08), 8.0, Vector2(8, 1), Color("d8c4a5") if dark else Color(tint, 0.75), 1.5)
 	cap.border_width_bottom = 3
-	var p := boxed(cap, l)
+	var p := boxed(cap, l if not MOUSE.has(s) else row(5, [mark(MOUSE[s], px(size) + 4, tint), l]))
 	p.custom_minimum_size.y = px(size) + 13
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return p
+
+
+## What a cap wears while its key is held.
+static func lit_cap() -> StyleBox:
+	var cap := SoftBox.flat(ORANGE_FILL.lerp(CARD, 0.45), 8.0, Vector2(8, 1), ORANGE, 1.5)
+	cap.border_width_bottom = 3
+	return cap
 
 
 ## An empty page that says what will stand here and how to get it.
@@ -570,6 +581,26 @@ static func empty_note(title: String, how: String) -> Control:
 		m.add_theme_constant_override(side, 90)
 	m.add_child(v)
 	return fill(m)
+
+
+## The ship's clock. It runs like any clock; when the game begins it is eight in
+## the morning of the first day.
+const MORNING := 8.0 * 3600.0
+const DAY := 24.0 * 3600.0
+
+
+static func clock_text(play_time: float) -> String:
+	var t := int(MORNING + play_time)
+	return "%02d:%02d" % [(t / 3600) % 24, (t / 60) % 60]
+
+
+static func day_text(play_time: float) -> String:
+	return "%d. gün" % (1 + int((MORNING + play_time) / DAY))
+
+
+## Until what hour, and how long that still is: "En geç 09:05, 22 dk kaldı".
+static func until_text(at: float, now: float) -> String:
+	return "En geç %s, %s kaldı" % [clock_text(at), played_text(maxf(0.0, at - now))]
 
 
 ## How long something was played: "15 dk", "3 sa 20 dk" (time_text is for clocks that run down).

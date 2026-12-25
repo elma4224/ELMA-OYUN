@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bqmi0rsnhfnv3"
 path.bptc="res://.godot/imported/hammer_hammer_metallic-hammer_roughness.png-63d0e1e69fca205589995d1295d9526e.bptc.ctex"
-path.astc="res://.godot/imported/hammer_hammer_metallic-hammer_roughness.png-63d0e1e69fca205589995d1295d9526e.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/bench/hammer_hammer_metallic-hammer_roughness.png"
-dest_files=["res://.godot/imported/hammer_hammer_metallic-hammer_roughness.png-63d0e1e69fca205589995d1295d9526e.bptc.ctex", "res://.godot/imported/hammer_hammer_metallic-hammer_roughness.png-63d0e1e69fca205589995d1295d9526e.astc.ctex"]
+dest_files=["res://.godot/imported/hammer_hammer_metallic-hammer_roughness.png-63d0e1e69fca205589995d1295d9526e.bptc.ctex"]
 
 [params]
 

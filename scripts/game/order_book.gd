@@ -50,6 +50,24 @@ static func make(state: GameState, rng: RandomNumberGenerator) -> Dictionary:
 		"bonus_until": state.play_time + rng.randf_range(900.0, 1500.0), "note": _note(state, who, wants, rng)}
 
 
+## The first order of all is an easy one: a stone or two of the kind the player
+## has most of, from whoever has just been here.
+static func first(state: GameState) -> Dictionary:
+	var have := {}
+	for s: Dictionary in state.stones:
+		if (GeodeBench.SHELLS["standart_gri"]["pool"] as Dictionary).has(StringName(s["mineral"])) and not s["quality"] in ["catlak", "kirik"]:
+			have[s["mineral"]] = int(have.get(s["mineral"], 0)) + 1
+	var m := "quartz"
+	for id: String in have:
+		if int(have[id]) > int(have.get(m, 0)):
+			m = id
+	var who: String = VisitData.SCENES["kapida"]["who"][0]
+	var n := 2 if int(have.get(m, 0)) > 1 else 1
+	var pay := roundi(int(Economy.PRICE[StringName(m)]) * n * PAY_MULT)
+	return {"id": 0, "who": who, "wants": [{"mineral": m, "count": n, "quality": "", "polished": false, "grams": 0}], "pay": pay, "bonus": maxi(2, roundi(pay * BONUS_SHARE)),
+		"bonus_until": state.play_time + 1200.0, "note": NOTES[who][""][0]}
+
+
 ## A line that suits the wishes and is not on the board already.
 static func _note(state: GameState, who: String, wants: Array, rng: RandomNumberGenerator) -> String:
 	var lines: Dictionary = NOTES[who]

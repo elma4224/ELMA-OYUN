@@ -25,11 +25,10 @@ const GUIDE := [
 	["{w}", "Fareyle etrafa bak, {w} ile o yöne uç."],
 	["{m}", "Haritayı aç, almak istediğin taşa tıkla."],
 	["Sağ tık", "Tarayıcıyı çalıştır. Taşlar birkaç saniye parlar."],
-	["", "Parlayan bir taşa yaklaş."],
+	["{c}", "Parlayan bir taşa git, {c} ile üstüne alçal."],
 	["Sol tık", "Basılı tut, kollar taşı alsın."],
 	["{q}", "Taş sepette. Bir tane daha al, sonra {q} ile eve dön."],
 ]
-const KEYS_FLIGHTS := 4                         # the slip with the keys stays for the first flights
 
 var station: DroneStation
 var root: Control
@@ -41,7 +40,7 @@ var tape: Control
 var card: PanelContainer
 var told: PanelContainer
 var lesson: PanelContainer
-var keys: PanelContainer
+var keys: KeySlip
 var _told_label: Label
 var _told_left := 0.0
 var _card_key := ""
@@ -88,8 +87,10 @@ func setup(p_station: DroneStation) -> void:
 	_told_label = UiKit.text("", 20, UiKit.INK, UiKit.STRONG)
 	told = _low_slip(UiKit.boxed(UiKit.slip_box(Vector2(22, 9), 20.0), _told_label), -168.0)
 	told.visible = false
-	if int(station.state.stats["flights"]) < KEYS_FLIGHTS:
-		_build_keys()
+	if KeySlip.wanted():
+		keys = KeySlip.new()
+		root.add_child(keys)
+		keys.setup(null, KeySlip.FLIGHT)
 	step(0.0)
 
 
@@ -113,35 +114,6 @@ func _low_slip(p: PanelContainer, y: float) -> PanelContainer:
 	return p
 
 
-## The keys, for as long as they are new.
-func _build_keys() -> void:
-	var c := UiKit.column(5)
-	var move := UiKit.row(4)
-	for a: String in ["move_forward", "move_left", "move_back", "move_right"]:
-		move.add_child(UiKit.key(KeyMap.name_of(a), 14))
-	c.add_child(_key_row(move, "Uç"))
-	c.add_child(_key_row(UiKit.row(4, [UiKit.key(KeyMap.name_of("drone_up"), 14), UiKit.key(KeyMap.name_of("drone_down"), 14)]), "Yüksel, alçal"))
-	c.add_child(_key_row(UiKit.key(KeyMap.name_of("sprint"), 14), "Hızlan"))
-	c.add_child(_key_row(UiKit.key("Sağ tık", 14), "Tara"))
-	c.add_child(_key_row(UiKit.key("Sol tık", 14), "Taşı al"))
-	c.add_child(_key_row(UiKit.key(KeyMap.name_of("map"), 14), "Harita"))
-	c.add_child(_key_row(UiKit.key(KeyMap.name_of("view"), 14), "Dronun gözü"))
-	c.add_child(_key_row(UiKit.key(KeyMap.name_of("leave_bench"), 14), "Eve dön"))
-	keys = UiKit.boxed(UiKit.slip_box(Vector2(14, 10)), c)
-	keys.name = "Keys"
-	keys.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	keys.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	keys.offset_left = 24
-	keys.offset_top = -20
-	keys.offset_bottom = -20
-	root.add_child(keys)
-
-
-static func _key_row(caps: Control, what: String) -> Control:
-	caps.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	return UiKit.row(9, [caps, UiKit.text(what, 16)])
-
-
 # --- what the station tells it ----------------------------------------------------------------
 
 func tell(s: String) -> void:
@@ -150,10 +122,6 @@ func tell(s: String) -> void:
 	told.visible = true
 	told.modulate.a = 1.0
 	told.reset_size()
-
-
-static func own_keys(s: String) -> String:
-	return s.replace("{w}", KeyMap.name_of("move_forward")).replace("{q}", KeyMap.name_of("leave_bench")).replace("{m}", KeyMap.name_of("map"))
 
 
 ## Shows one step of the first flight.
@@ -165,8 +133,8 @@ func guide(i: int) -> void:
 		return
 	var row := UiKit.row(12)
 	if GUIDE[i][0] != "":
-		row.add_child(UiKit.key(own_keys(GUIDE[i][0]), 17))
-	row.add_child(UiKit.text(own_keys(GUIDE[i][1]), 21))
+		row.add_child(KeyHelp.caps(GUIDE[i][0], 17))
+	row.add_child(UiKit.text(KeyMap.own_keys(GUIDE[i][1]), 21))
 	row.add_child(UiKit.gap(4.0))
 	var dots := Control.new()
 	dots.custom_minimum_size = Vector2(GUIDE.size() * 13.0, 12)

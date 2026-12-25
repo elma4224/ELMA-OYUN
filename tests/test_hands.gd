@@ -312,11 +312,11 @@ func test_on_foot_the_hands_keep_to_the_edge_of_the_picture() -> bool:
 		var tip := h.transform * h.skeleton.get_bone_global_pose(h.skeleton.find_bone("middle3")).origin
 		ok = _check(tip.y / -tip.z < -0.30 * half, "%s reaches up to %.2f of the picture" % [h.name, tip.y / -tip.z / half]) and ok
 		ok = _check(absf(tip.x) > 0.10, "%s is in the middle" % h.name) and ok
-	# something to use: the right hand comes up and presses
-	var low := hands.right.position.y
+	# something to use: the hands stay as they are (no raised finger), E sends the right one out and back
+	var low := hands.right.position
 	room.player.target = "trade_kiosk"
 	_run(room, 0.8)
-	ok = _check(hands.right.position.y > low + 0.04 and hands.right.pose == "point", "the hand comes up") and ok
+	ok = _check(hands.right.position.distance_to(low) < 0.02 and hands.right.pose == "easy" and hands.left.pose == "easy", "a hand moves before a thing: %s, %s" % [hands.right.position - low, hands.right.pose]) and ok
 	var near := hands.right.position.z
 	hands._on_used("trade_kiosk")
 	_run(room, 0.16)

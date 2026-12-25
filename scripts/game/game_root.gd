@@ -29,10 +29,13 @@ var film: OpeningFilm                  # while it plays, before the first minute
 var _curtain: ColorRect
 var _watch := FrameWatch.new()
 var _watching := false                 # a real graphics card, not a test or a picture in software
+var _pace := -1                        # pictures a second asked for at the moment
 var _menu_time := 0.0
 var _since_save := 0.0
 var _save_soon := false
 var _dim := 1.0
+var _tablet_page := "log"              # the page the tablet showed last
+var _tablet_soon := ""                 # asked for in the middle of a jump
 
 
 func _ready() -> void:
@@ -151,6 +154,9 @@ func start(s: GameState, with_film := false) -> void:
 	room.hold.closed.connect(func() -> void:
 		hud.set_shown(true)
 		hud.show_mode())
+	room.tablet.closed.connect(func() -> void:
+		if stack.is_empty() and not in_menu:
+			_go_on())
 	scope = TelescopeView.new()
 	room.add_child(scope)
 	scope.setup(room)
@@ -160,6 +166,8 @@ func start(s: GameState, with_film := false) -> void:
 	s.room_added.connect(_on_room_added)
 	room.visit.finished.connect(_on_visit_over)
 	room.visit.ending_reached.connect(_on_ending)
+	room.film.finished.connect(_on_outside_over)
+	s.story_changed.connect(_show_door_hint)
 	s.visitor_waiting.connect(_on_waiting)
 	_new_hud()
 	_connect_state()
@@ -237,8 +245,10 @@ func _menu_camera(delta: float) -> void:
 func _process(delta: float) -> void:
 	if room == null:
 		return
-	if _watching and film == null:
-		_watch_picture()
+	if _watching:
+		_keep_pace()
+		if film == null:
+			_watch_picture()
 	music.set_mood(_mood())
 	if film != null:
 		return
@@ -247,6 +257,13 @@ func _process(delta: float) -> void:
 			GameSettings.keep_driver()
 		_menu_camera(delta)
 		return
+	if room.film.playing:
+		return
+	if _tablet_soon != "" and room.player.leap == "":
+		var page := _tablet_soon
+		_tablet_soon = ""
+		if stack.is_empty() and not room.player.busy:
+			open_tablet(page)
 	if stack.is_empty():
 		state.tick(delta)
 		_since_save += delta
@@ -256,6 +273,24 @@ func _process(delta: float) -> void:
 	if not is_equal_approx(want, _dim):
 		_dim = move_toward(_dim, want, delta * 0.6)
 		room.light.set_power(_dim)
+
+
+## How many pictures a second are worth drawing right now.
+func _wanted_pace() -> int:
+	var most := int(GameSettings.get_value("fps"))
+	var rest := not get_window().has_focus() or not stack.is_empty() and stack[-1] is PauseScreen
+	return most if not rest else GameSettings.REST_FPS
+
+
+func _keep_pace() -> void:
+	var want := _wanted_pace()
+	if want == _pace:
+		return
+	_pace = want
+	var screen := DisplayServer.screen_get_refresh_rate(get_window().current_screen)
+	Engine.max_fps = GameSettings.pace(want, screen)
+	_watch.refresh = Engine.max_fps if Engine.max_fps > 0 else 60.0
+	_watch.restart()
 
 
 ## A slow computer gets a lighter picture by itself, a step at a time.
@@ -283,6 +318,8 @@ func _mood() -> String:
 		return "menu"
 	if film != null:
 		return film.mood()
+	if room.film.playing:
+		return room.film.mood()
 	if room.visit.is_open():
 		return "gate" if room.visit.visit.get("id", "") == "kapi" else "visit"
 	if room.flight.is_open() or scope != null and is_instance_valid(scope) and scope.open:
@@ -331,9 +368,16 @@ func _pop(s: UiScreen) -> void:
 	if not in_menu and room.flight.is_open():
 		room.flight.set_still(false)
 	elif not in_menu and not room.visit.is_open():
-		room.player.set_busy(false)
-		hud.set_shown(true)
-		hud.show_mode()
+		room.tablet.put_away()
+		if not room.tablet.open and room.player.busy:
+			_go_on()
+
+
+## The last page is shut: the player has the game again.
+func _go_on() -> void:
+	room.player.set_busy(false)
+	hud.set_shown(true)
+	hud.show_mode()
 
 
 func _close_all() -> void:
@@ -369,10 +413,29 @@ func _pause_page() -> PauseScreen:
 	return p
 
 
-func open_notebook(first := "log") -> void:
-	var n := NotebookScreen.new()
-	n.setup(state, first)
-	show_page(n)
+## The tablet with this page, "" for the one it showed last.
+func open_tablet(first := "") -> void:
+	var t := TabletScreen.new()
+	t.turned.connect(func(id: String) -> void: _tablet_page = id)
+	t.lesson_wanted.connect(func() -> void:
+		hud.tutor.restart()
+		t.close())
+	t.setup(state, first if first != "" else _tablet_page, room.tablet)
+	show_page(t)
+
+
+## Its keys while playing. In the middle of a jump it comes once the boots are down.
+func _wants_tablet(event: InputEvent) -> bool:
+	if in_menu or not stack.is_empty() or room == null or film != null or room.film.playing or room.player.is_transitioning() or room.player.busy and not room.tablet.leaving:
+		return false
+	var id := TabletScreen.page_of(event)
+	if id == "" and not event.is_action_pressed("tablet"):
+		return false
+	if room.player.leap != "":
+		_tablet_soon = id if id != "" else _tablet_page
+	else:
+		open_tablet(id)
+	return true
 
 
 func _open_settings() -> void:
@@ -380,10 +443,12 @@ func _open_settings() -> void:
 	s.setup()
 	s.changed.connect(func(key: String) -> void:
 		GameSettings.apply(room)
+		_pace = -1
 		if key == "text":
 			_new_text_size()
-		if hud != null and key == "keys":
-			hud.refresh_keys())
+		if hud != null and key in ["keys", "key_help"]:
+			hud.refresh_keys()
+			room.flight.renew_hud())
 	_push(s)
 
 
@@ -482,7 +547,10 @@ func _on_pause(what: String) -> void:
 		"resume":
 			stack[-1].close()
 		"tutor":
-			state.tutor = -1
+			if state.tutor >= 0:
+				state.tutor = -1
+			else:
+				hud.tutor.restart()
 			stack[-1].close()
 		"save":
 			_open_saves(true)
@@ -513,18 +581,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_F11 or event.physical_keycode == KEY_ENTER and event.alt_pressed):
 		get_viewport().set_input_as_handled()
 		_toggle_screen()
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if not stack.is_empty() and stack[-1] is NotebookScreen and event.is_action_pressed("notebook"):      # its key shuts it again
+	elif event is InputEventKey and _wants_tablet(event):
 		get_viewport().set_input_as_handled()
-		(stack[-1] as NotebookScreen).close()
-		return
-	if in_menu or not stack.is_empty() or room == null or film != null:
-		return
-	if event.is_action_pressed("notebook") and not room.player.busy and not room.player.is_transitioning():
-		get_viewport().set_input_as_handled()
-		open_notebook()
 
 
 func _notification(what: int) -> void:
@@ -543,6 +601,7 @@ func _on_used(id: String) -> void:
 			UiSounds.play(tone)
 			hud.note(GiftData.info(gift)["text"], "door")
 		return
+	state.flags["yer_" + id] = true                 # the pin need not show the way there again
 	match id:
 		"trade_kiosk":
 			var t := TerminalScreen.new()
@@ -612,12 +671,51 @@ func _on_used(id: String) -> void:
 				hud.note("Süzgeç temiz.", "air")
 		"airlock_door":
 			var v := state.waiting()
-			if v.is_empty():
+			if _goes_out():
+				_play_outside("ayak")
+			elif v.is_empty():
 				hud.note("Dışarıda kimse yok.", "door")
+			elif v["kind"] == "story" and FilmData.has(v["id"]):
+				_play_outside(v["id"])
 			else:
-				room.life.calling = false
-				room.visit.begin(v)
-				hud.set_shown(false)
+				_let_in(v)
+
+
+## The story sends the player out to the ship's foot.
+func _goes_out() -> bool:
+	return state.caller == "" and StoryData.current(state).get("id", "") == "ayak"
+
+
+## A film of what happens before the door (GuestFilm).
+func _play_outside(id: String) -> void:
+	room.life.calling = false
+	hud.set_shown(false)
+	UiSounds.play("door")
+	room.film.begin(id)
+
+
+## It is over: the loose bolt is tight, or the guest from the film comes in.
+func _on_outside_over(id: String, _skipped: bool) -> void:
+	_curtain.color.a = 1.0
+	_raise_curtain()
+	_watch.restart()
+	if id == "ayak":
+		hud.set_shown(true)
+		hud.show_mode()
+		state.saw_somebody()
+		_save_soon = true
+	else:
+		_let_in(state.waiting())
+
+
+func _let_in(v: Dictionary) -> void:
+	room.life.calling = false
+	if v.is_empty():
+		hud.set_shown(true)
+		hud.show_mode()
+		return
+	room.visit.begin(v)
+	hud.set_shown(false)
 
 
 ## A new room has docked: say where its door is.
@@ -660,10 +758,14 @@ func _stand_work(i: int) -> void:
 ## Somebody knocks: the beacon breathes, the door's own line changes.
 func _on_waiting(on: bool, tell := true) -> void:
 	room.life.calling = on
-	room.player.hints["airlock_door"] = "Kapıyı aç" if on else WorkshopPlayer.HINTS["airlock_door"]
+	_show_door_hint()
 	if on and tell:
 		UiSounds.play("knock")
 		hud.note("Hava kilidi: biri bekliyor.", "door")
+
+
+func _show_door_hint() -> void:
+	room.player.hints["airlock_door"] = "Dışarı çık" if _goes_out() else ("Kapıyı aç" if state.caller != "" else WorkshopPlayer.HINTS["airlock_door"])
 
 
 func _on_visit_over(v: Dictionary) -> void:

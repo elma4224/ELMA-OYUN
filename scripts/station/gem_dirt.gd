@@ -7,7 +7,9 @@ extends RefCounted
 
 const N := 30
 const SPOTS := 420                       # points on the skin that are looked at for left()
-const DONE := 0.05                       # less than this goes by itself
+const DONE := 0.05                       # less than this goes by itself: 95 % clean is clean
+const FAINT := 0.12                      # a spot with less than this on it is clean: nobody sees that film
+const FIND := 0.30                       # when less than this is left, what is left glimmers
 
 static var _tris := {}                   # model (Minerals.model_of) -> its triangles
 static var _trees := {}
@@ -165,9 +167,10 @@ func _sum() -> void:
 	var s := 0.0
 	var all := 0.0001
 	for v in _on:
-		s += minf(1.0, v * 1.6)
+		s += clampf((v - FAINT) * 2.0, 0.0, 1.0)
 		all += 1.0
 	_left = s / all
+	material.set_shader_parameter("find", smoothstep(FIND, FIND * 0.5, _left))
 
 
 ## 1: as it came out of the rock, 0: clean.
@@ -196,7 +199,7 @@ func set_wet(w: float) -> void:
 ## robot and the tests.
 func worst(eye: Vector3) -> Vector3:
 	var best := Vector3.INF
-	var most := 0.04
+	var most := FAINT
 	var pts := spots(mineral)
 	for i in pts.size():
 		var way := (eye - pts[i]).normalized()

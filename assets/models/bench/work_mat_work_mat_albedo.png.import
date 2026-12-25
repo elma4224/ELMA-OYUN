@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://5xcwt1bhvh5k"
 path.bptc="res://.godot/imported/work_mat_work_mat_albedo.png-13f6de25586f6f753326a850a641fd74.bptc.ctex"
-path.astc="res://.godot/imported/work_mat_work_mat_albedo.png-13f6de25586f6f753326a850a641fd74.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/bench/work_mat_work_mat_albedo.png"
-dest_files=["res://.godot/imported/work_mat_work_mat_albedo.png-13f6de25586f6f753326a850a641fd74.bptc.ctex", "res://.godot/imported/work_mat_work_mat_albedo.png-13f6de25586f6f753326a850a641fd74.astc.ctex"]
+dest_files=["res://.godot/imported/work_mat_work_mat_albedo.png-13f6de25586f6f753326a850a641fd74.bptc.ctex"]
 
 [params]
 

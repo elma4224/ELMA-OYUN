@@ -11,7 +11,7 @@ func setup(p_state: GameState, id: String) -> void:
 	body.add_child(UiKit.fill(MemoryScreen.card(id, state.memories.get(id, "open"), 530.0)))
 
 
-## The card itself, also used in the notebook and the archive.
+## The card itself, also used on the tablet and in the archive.
 static func card(id: String, status: String, picture := 420.0) -> Control:
 	var d := MemoryData.info(id)
 	picture /= pow(UiKit.text_scale, 1.7)              # larger letters need the room

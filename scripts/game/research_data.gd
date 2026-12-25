@@ -73,6 +73,14 @@ static func info(id: String) -> Dictionary:
 	return NODES[id]
 
 
+## The card behind which a tool lies, "" for none.
+static func name_for_tool(id: String) -> String:
+	for r: String in NODES:
+		if (NODES[r]["gives"] as Dictionary).get("tool", "") == id or ToolData.info(id).get("card", "") == r:
+			return NODES[r]["name"]
+	return ""
+
+
 static func ids() -> Array:
 	return NODES.keys()
 

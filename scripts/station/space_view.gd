@@ -18,6 +18,8 @@ const BITE := Vector3(0.66, 0.10, 0.74)          # the open side (tools/space BI
 const RING_TILT := Vector3(17.0, 0.0, -14.0)
 const RING_SPIN := 0.0022                        # rad/s
 const LANE := 150.0                              # drifting stones wrap in a lane this wide
+const LANE_FROM := 104.0                         # metres: no boulder floats where the drone could fetch it (BeltField.REACH)
+const LANE_FAR := 340.0                          # their lane is wider: it is farther off
 const LANE_END := 6.0                            # they shrink away over its last metres, nobody sees one vanish
 const PLAIN := 0.010                             # radius : distance; whatever looks bigger is a boulder with a skin of its own
 const SPECK := 2.4                               # smaller stones round Zuva are a few pixels wide: 80 faces will do
@@ -130,9 +132,9 @@ func _build_wound(rng: RandomNumberGenerator) -> void:
 		_cloud(zuva, "Wound%d" % kind, kind, places, rng, 0.0)
 
 
-## Stones that drift past the windows, from far ones down to grit near the
-## glass, all of them above the ground: this moon hardly pulls at them. The
-## bigger ones are the belt's own boulders.
+## Stones of the belt that drift by over the hills, all of them farther out than
+## the drone goes, and grit near the glass. The bigger ones are the belt's own
+## boulders.
 func _build_lane(rng: RandomNumberGenerator) -> void:
 	var lane := Node3D.new()
 	lane.name = "Boulders"
@@ -142,9 +144,9 @@ func _build_lane(rng: RandomNumberGenerator) -> void:
 		var places := []
 		for i in 24:
 			var near := rng.randf()
-			var z := -lerpf(9.0, 150.0, near * near)
-			var s := lerpf(0.05, 2.1, pow(rng.randf(), 2.5)) * clampf(-z / 32.0, 0.35, 1.6)
-			var p := [Vector3(rng.randf_range(-LANE, LANE) * 0.5, rng.randf_range(3.0, 7.0) - z * (0.05 + 0.15 * absf(rng.randfn())) + s, z), s, rng.randf_range(0.05, 0.5), rng.randf_range(0.12, 0.5), 1.0]
+			var z := -lerpf(LANE_FROM, 165.0, near * near)
+			var s := lerpf(0.05, 2.1, pow(rng.randf(), 1.7)) * 3.6
+			var p := [Vector3(rng.randf_range(-LANE_FAR, LANE_FAR) * 0.5, rng.randf_range(3.0, 7.0) - z * (0.05 + 0.15 * absf(rng.randfn())) + s, z), s, rng.randf_range(0.05, 0.5), rng.randf_range(0.12, 0.5), 1.0]
 			if s / -z < PLAIN:
 				places.append(p)
 			else:
@@ -170,8 +172,8 @@ func _boulder(parent: Node3D, kind: int, p: Array, skin: ShaderMaterial) -> void
 ## Where a boulder is by now, and how it has turned.
 func _drift(b: Dictionary) -> void:
 	var node := b["node"] as Node3D
-	var x := fposmod(float(b["x"]) + _t * float(b["drift"]) + LANE * 0.5, LANE) - LANE * 0.5
-	var here := clampf((LANE * 0.5 - absf(x)) / LANE_END, 0.02, 1.0)
+	var x := fposmod(float(b["x"]) + _t * float(b["drift"]) + LANE_FAR * 0.5, LANE_FAR) - LANE_FAR * 0.5
+	var here := clampf((LANE_FAR * 0.5 - absf(x)) / LANE_END, 0.02, 1.0)
 	node.transform = Transform3D((Basis(b["axis"], _t * float(b["spin"])) * (b["turn"] as Basis)).scaled(Vector3.ONE * float(b["size"]) * here), Vector3(x, node.position.y, node.position.z))
 
 

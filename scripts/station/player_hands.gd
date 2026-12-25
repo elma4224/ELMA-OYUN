@@ -8,8 +8,8 @@ extends Node3D
 ##             rests on the bench
 ##   gesture() a wave or an open hand for the visitors, a look at the wrist
 ##   at the drone's stand DroneWork says where both hands are, with a stone in
-##   the hand StoneHold does
-## While a page or the drone has the player they are out of sight.
+##   the hand StoneHold does, with the tablet TabletHold
+## While another page or the drone has the player they are out of sight.
 
 ## Camera space, right hand; the left hand mirrors it. Meant for a view of
 ## VIEW degrees.
@@ -26,9 +26,7 @@ const LEFT_TURN := Vector3(-4.0, 3.0, 9.0)
 const IDLE_DROP := Vector3(0.012, -0.040, 0.020)        # after a while without a step
 const LOOK_UP_DROP := 0.20                              # metres per radian
 const AWAY_DROP := Vector3(0.03, -0.30, 0.10)
-const REACH_AT := Vector3(0.150, -0.172, -0.455)
-const REACH_TURN := Vector3(12.0, 9.0, -14.0)
-const PRESS := Vector3(-0.045, 0.040, -0.085)
+const PRESS := Vector3(-0.045, 0.040, -0.085)           # E: the easy hand goes out this far and comes back
 const PRESS_TIME := 0.32
 const WAVE_AT := Vector3(0.200, -0.075, -0.470)
 const WAVE_TURN := Vector3(82.0, 6.0, -4.0)
@@ -51,11 +49,12 @@ var right: PlayerHand
 var left: PlayerHand
 var work: DroneWork                       # the repair stand
 var hold: StoneHold                       # looking at a stone
+var tablet: TabletHold                    # reading the tablet
 
 var _grips := {}                          # hand -> {"node", "grip", "catch", "from"}
 var _pins := {}                           # hand -> Pin on the held tool
 var _seated := false
-var _lent := false                        # DroneWork or StoneHold has the hands
+var _lent := false                        # DroneWork, StoneHold or TabletHold has the hands
 var _press := 0.0                         # 1 .. 0 while a press runs
 var _gesture := ""
 var _gesture_t := 0.0
@@ -133,19 +132,22 @@ func _process(delta: float) -> void:
 func step(delta: float) -> void:
 	_clock += delta
 	var seat := at_bench()
-	var lent := work != null and work.open or hold != null and hold.open
+	var read := tablet != null and tablet.open
+	var lent := read or work != null and work.open or hold != null and hold.open
 	visible = seat or lent or not player.is_outside()       # seen from behind, the figure has its own hands
 	if lent != _lent:
 		_lent = lent
 		for h: PlayerHand in [right, left]:
-			h.set_near(not lent)
+			h.set_near(read or not lent and not seat)
 	if seat != _seated:
 		_seated = seat
 		tools.sit(seat)
 		for h: PlayerHand in [right, left]:
 			_let_go(h)
 			h.set_near(not seat)
-	if lent and hold != null and hold.open:
+	if read:
+		tablet.place_hands(self, delta)
+	elif lent and hold != null and hold.open:
 		hold.place_hands(self, delta)
 	elif lent:
 		work.place_hands(self, delta)
@@ -174,7 +176,7 @@ func _walking(delta: float) -> void:
 	var push := Vector2(clampf(d.x * 0.5, -0.05, 0.05), clampf(-d.y * 0.4, -0.04, 0.04))
 	_sway = (_sway + push) * exp(-delta * 9.0)
 	var moving := player._bob_weight
-	_still = 0.0 if moving > 0.05 or player.target != "" else _still + delta
+	_still = 0.0 if moving > 0.05 or _press > 0.0 else _still + delta
 	_press = maxf(0.0, _press - delta / PRESS_TIME)
 	if _gesture != "":
 		_gesture_t += delta
@@ -207,16 +209,14 @@ func _walking(delta: float) -> void:
 				pose = "cup"
 		elif away:
 			at += AWAY_DROP
-		elif h == right and (player.target != "" or _press > 0.0):
-			at = REACH_AT + PRESS * sin(PI * clampf(_press, 0.0, 1.0))
-			turn = REACH_TURN
-			pose = "point"
 		else:
 			at += IDLE_DROP * smoothstep(3.0, 5.0, _still)
 			at.y -= LOOK_UP_DROP * maxf(0.0, player.pitch)       # looking up, they stay down
 			# arms swing against each other, a little up at both ends
 			at += Vector3(0.006 * step_at * side, 0.014 * absf(step_at) - 0.010, -0.050 * step_at * side) * moving
 			turn.x += 7.0 * step_at * side * moving
+			if h == right:
+				at += PRESS * sin(PI * clampf(_press, 0.0, 1.0))
 		at.y += 0.0035 * sin(_clock * 1.25 + (0.6 if h.left else 0.0))
 		at.z *= far
 		var want := _free_place(h.left, at, turn)

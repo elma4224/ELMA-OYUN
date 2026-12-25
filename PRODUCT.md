@@ -35,6 +35,8 @@ A tactile geode-cracking loop, where every tool has exactly one job, combined wi
 - One human, the player: a sturdy astronaut in a clean technical suit, one of four people chosen at the start with a suit colour and a typed name. Looks only, never an advantage.
 - Seen from behind the shoulder while walking, through the player's own eyes at the workbench; V switches at any time. A ground plan for docking new rooms on a grid.
 - Ways to get rocks: the player flies the drone (scanner, claws, cage), mends it when it breaks, fits better parts by hand; with a pilot card drones fly by themselves. Ways to crack: by hand, very late a laser platform that is never as clean as the hand.
+- Everything the player looks up is on a tablet the character holds up (Tab): log, orders, tools, visitors, words, memories, stones, keys. Each page has its own key. The keys that work right now are always written on the screen.
+- A guest of the story is seen outside in a short film before they come in; the first film only shows somebody watching from a hill.
 - Research: 24 cards in three branches (tools, collecting, visitors) that meet in the gate home.
 - Upkeep is light: power (burn quartz) and an air filter. Nothing is lost when they run out.
 - Long sessions on a PC monitor; text is large and calm.

@@ -12,8 +12,10 @@
 #   Mipmaps on; never auto-switched by Godot (detect_3d/compress_to=0).
 # assets/space (tools/space): the sky, the planet and the belt, same settings.
 # assets/ui/pics, assets/ui/memories (tools/ui): lossless, with mipmaps.
-# Models and the moon: no automatic LODs (silhouettes and the triangles Godot reads for
-#   aiming stay exact at any distance).
+# Models: automatic LODs for what is modelled finely (furniture, people, drone, ship,
+#   tools): from a few metres away, and in every shadow map, half the triangles look
+#   the same. None for the hangar's tiles and the moon's ground (gaps would open
+#   between the pieces) nor for stones and minerals (their triangles are read).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 keep="tools/blender/lossless-textures.txt"
@@ -44,6 +46,6 @@ find assets/ui/pics assets/ui/memories -name '*.png.import' -print0 | xargs -0 -
   -e 's/^detect_3d\/compress_to=.*/detect_3d\/compress_to=0/'
 find assets/models assets/space/moon.glb.import -name '*.glb.import' -print0 | xargs -0 -r sed -i \
   -e 's/^meshes\/generate_lods=.*/meshes\/generate_lods=false/'
-# but what stands outside is mostly far away
-sed -i 's/^meshes\/generate_lods=.*/meshes\/generate_lods=true/' assets/models/ship/outpost.glb.import
+find assets/models/{hangar_props,people,drone,ship,tools,bench} -name '*.glb.import' -print0 | xargs -0 -r sed -i \
+  -e 's/^meshes\/generate_lods=.*/meshes\/generate_lods=true/'
 echo "import settings fixed"

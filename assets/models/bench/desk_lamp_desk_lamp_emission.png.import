@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://ceoso1tih85cn"
 path.bptc="res://.godot/imported/desk_lamp_desk_lamp_emission.png-f564255d9bdab232dac50951fa687ad8.bptc.ctex"
-path.astc="res://.godot/imported/desk_lamp_desk_lamp_emission.png-f564255d9bdab232dac50951fa687ad8.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/bench/desk_lamp_desk_lamp_emission.png"
-dest_files=["res://.godot/imported/desk_lamp_desk_lamp_emission.png-f564255d9bdab232dac50951fa687ad8.bptc.ctex", "res://.godot/imported/desk_lamp_desk_lamp_emission.png-f564255d9bdab232dac50951fa687ad8.astc.ctex"]
+dest_files=["res://.godot/imported/desk_lamp_desk_lamp_emission.png-f564255d9bdab232dac50951fa687ad8.bptc.ctex"]
 
 [params]
 

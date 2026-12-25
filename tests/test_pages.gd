@@ -62,7 +62,7 @@ func _pages(s: GameState) -> Array:
 	add.call("research", ResearchScreen.new(), [s])
 	add.call("plan", PlanScreen.new(), [s])
 	add.call("stores", StoresScreen.new(), [s])
-	add.call("notebook", NotebookScreen.new(), [s, "log"])
+	add.call("tablet", TabletScreen.new(), [s, "log"])
 	add.call("pause", PauseScreen.new(), [s])
 	add.call("settings", SettingsScreen.new(), [])
 	add.call("saves", SavesScreen.new(), [false])
@@ -204,7 +204,7 @@ func test_the_log_fits_at_every_step_of_the_story() -> bool:
 		for i in StoryData.STEPS.size() + 1:
 			var s := _full()
 			s.story_done.assign(StoryData.STEPS.slice(0, i).map(func(x: Dictionary) -> String: return x["id"]))
-			var page := NotebookScreen.new()
+			var page := TabletScreen.new()
 			page.setup(s, "log")
 			root.add_child(page)
 			page._opening.custom_step(1.0)

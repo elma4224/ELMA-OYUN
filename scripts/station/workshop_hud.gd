@@ -12,6 +12,7 @@ const BENCH_HINT := "Kalk [Q]"
 var dot: Panel
 var hint: Label
 var stand: Label
+var told := false                      # the keys are told elsewhere
 
 
 func _init() -> void:
@@ -81,13 +82,21 @@ func show_walk(text: String) -> void:
 	stand.visible = false
 
 
-## At the bench: only the quiet "Kalk [Q]" in the corner.
+## At the bench: only the quiet "Kalk [Q]" in the corner, unless the slip with
+## the keys lies there and says it (KeySlip).
 func show_bench() -> void:
 	dot.visible = false
 	hint.visible = false
 	stand.text = KeyMap.fill(BENCH_HINT)
 	stand.reset_size()
-	stand.visible = true
+	stand.visible = not told
+
+
+## Whether something else says how to get up.
+func set_told(on: bool) -> void:
+	told = on
+	if on:
+		stand.visible = false
 
 
 ## While the camera glides or a page lies open: nothing.

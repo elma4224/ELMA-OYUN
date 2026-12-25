@@ -15,10 +15,10 @@ void fragment() {
 	float d = UV.y - edge - (0.5 - edge) * 0.20 * p.x * p.x;
 	float in_rim = smoothstep(-WIDE - 0.006, -WIDE + 0.002, d) * (1.0 - smoothstep(-0.004, 0.004, d));
 	float behind = 1.0 - smoothstep(-WIDE - 0.004, -WIDE + 0.004, d);
-	float round_ = exp(-pow((d + WIDE * 0.34) / (WIDE * 0.13), 2.0)) * (0.35 + 0.30 * (1.0 - abs(p.x)));
+	float round_ = exp(-pow(abs((d + WIDE * 0.34) / (WIDE * 0.13)), 2.0)) * (0.35 + 0.30 * (1.0 - abs(p.x)));
 	vec3 band = mix(rubber.rgb, glint.rgb, round_);
 	float corner = smoothstep(0.92, 1.38, length(p * vec2(0.98, 0.90)));
-	float streak = exp(-pow((p.x * 0.86 + p.y * 0.5 + 0.98) / 0.06, 2.0)) * smoothstep(0.1, 0.9, -p.y) * 0.10;
+	float streak = exp(-pow(abs((p.x * 0.86 + p.y * 0.5 + 0.98) / 0.06), 2.0)) * smoothstep(0.1, 0.9, -p.y) * 0.10;
 	float glass = behind * (corner * 0.26 + streak);
 	COLOR = vec4(mix(glint.rgb, band, in_rim), max(in_rim, glass));
 }

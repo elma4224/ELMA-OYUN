@@ -483,3 +483,38 @@ func test_save_files_are_written_listed_and_survive_rubbish() -> bool:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveStore.folder))
 	SaveStore.folder = keep
 	return ok
+
+
+## The first order comes a few seconds after the first guest, and it is one the
+## player can fill; after that the board is never empty for long.
+func test_the_first_order_follows_the_first_guest() -> bool:
+	var s := GameState.new(21)
+	for i in 3:
+		s.add_stone(&"amethyst")
+	for i in 900:
+		s.tick(1.0)
+	var ok := _check(s.orders.is_empty(), "somebody orders before anybody has been here")
+	s.visit_over({"kind": "story", "id": "kapida"})
+	var waited := 0
+	while s.orders.is_empty() and waited < 60:
+		s.tick(1.0)
+		waited += 1
+	ok = _check(waited <= 10, "the first order comes after %d s" % waited) and ok
+	ok = _check(not s.orders.is_empty() and not s.stones_for(s.orders[0]).is_empty(), "the first order cannot be filled: %s" % [s.orders]) and ok
+	s.orders.clear()
+	s.stats["orders"] = 1
+	waited = 0
+	while s.orders.is_empty() and waited < 900:
+		s.tick(1.0)
+		waited += 1
+	ok = _check(waited <= GameState.ORDER_SOON + 1, "an empty board stays empty for %d s" % waited) and ok
+	# an old save with a long wait in it is put right as well
+	var old := s.to_dict()
+	old["orders"] = []
+	old["order_wait"] = 600.0
+	var again := GameState.from_dict(JSON.parse_string(JSON.stringify(old)))
+	waited = 0
+	while again.orders.is_empty() and waited < 900:
+		again.tick(1.0)
+		waited += 1
+	return _check(waited <= GameState.ORDER_SOON + 1, "an old save waits %d s for an order" % waited) and ok

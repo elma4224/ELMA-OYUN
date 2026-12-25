@@ -195,7 +195,7 @@ func _decide(how: String) -> void:
 ## Presses anything: the pages must stand it.
 func _monkey() -> void:
 	var hooks := ["station_plan", "research_desk", "trade_kiosk", "storage_crates", "geode_crate", "power_unit", "machine_stand", "laser", "air_filter", "stone_rack", "order_desk", "save_desk",
-		"tea_rack", "crystal_reader", "drone_stand_1", "drone_stand_2", "drift_map", "airlock_door", "drone_desk", "drone_stand", "telescope", "notebook", "pause", "workbench"]
+		"tea_rack", "crystal_reader", "drone_stand_1", "drone_stand_2", "drift_map", "airlock_door", "drone_desk", "drone_stand", "telescope", "tablet", "pause", "workbench"]
 	while g.state.play_time < until and did.size() < 100000:
 		var h: String = hooks[rng.randi_range(0, hooks.size() - 1)]
 		if g.in_menu:
@@ -207,8 +207,8 @@ func _monkey() -> void:
 			continue
 		did[h] = int(did.get(h, 0)) + 1
 		match h:
-			"notebook":
-				await tap(KEY_J)
+			"tablet":
+				await tap([KEY_TAB, KEY_J, KEY_P, KEY_L, KEY_U, KEY_K, KEY_N, KEY_T, KEY_H][rng.randi_range(0, 8)])
 			"pause":
 				await tap(KEY_ESCAPE)
 			"workbench":
@@ -235,7 +235,7 @@ func _monkey() -> void:
 				if not root.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.is_visible_in_tree() and b.name in ["quit", "menu", "Quit"] and b.get_global_rect().has_point(at)):
 					await click(at)
 			else:
-				await tap([KEY_Q, KEY_E, KEY_R, KEY_SPACE, KEY_1, KEY_2, KEY_4, KEY_5, KEY_8, KEY_TAB, KEY_ENTER][rng.randi_range(0, 10)])
+				await tap([KEY_Q, KEY_E, KEY_R, KEY_SPACE, KEY_1, KEY_2, KEY_4, KEY_5, KEY_8, KEY_TAB, KEY_ENTER, KEY_P, KEY_H][rng.randi_range(0, 12)])
 			await frames(rng.randi_range(1, 14))
 		await _calm()
 		g.state.money = maxi(g.state.money, 700)
@@ -248,7 +248,9 @@ func _calm() -> void:
 	for i in 90:
 		if g.stack.is_empty() and not g.room.player.busy and g.room.player.mode == WorkshopPlayer.WALK and not g.room.player.is_transitioning() or g.in_menu:
 			return
-		if g.room.visit.is_open():
+		if g.room.film.playing:
+			await tap(KEY_ESCAPE)
+		elif g.room.visit.is_open():
 			if g.room.visit.hud != null and g.room.visit.hud.has_choices():
 				await tap(KEY_1)
 			else:
@@ -566,6 +568,8 @@ func _turn() -> String:
 	var st := g.state
 	if not st.waiting().is_empty():
 		return await _visit()
+	if StoryData.current(st).get("id", "") == "ayak":
+		return await _outside()
 	if st.energy < 0.35 and (st.count(&"quartz") > 0 or st.powder > 3) or StoryData.current(st).get("id", "") == "bakim" and st.count(&"quartz") > 0 and st.energy < 0.97:
 		return await _power()
 	if st.air < 0.4:
@@ -1080,7 +1084,7 @@ func _look_at_map(f: DroneStation) -> void:
 
 ## The way to `to` round what stands between: a direction.
 func _free_way(f: DroneStation, to: Vector3) -> Vector3:
-	var straight := (to - f.at).normalized()
+	var straight := f._over_the_ship(to)                       # the ship may stand between
 	var far := minf(f.at.distance_to(to), 9.0)
 	var up := Vector3.UP if absf(straight.y) < 0.9 else Vector3.RIGHT
 	var right := straight.cross(up).normalized()
@@ -1341,9 +1345,51 @@ func _read() -> String:
 	return "memory"
 
 
+## Out to the loose bolt: the button is held until it is tight.
+func _outside() -> String:
+	if not await use("airlock_door"):
+		return ""
+	if not g.room.film.playing:
+		fail("the airlock does not lead out")
+		return ""
+	if not await _film():
+		return ""
+	if not "ayak" in g.state.story_done or g.room.player.busy or not g.hud.visible:
+		fail("the workshop is not back after the bolt")
+	return "outside"
+
+
+## Watches a film to its end; now and then it is skipped.
+func _film() -> bool:
+	var f := g.room.film
+	var id := f.id
+	var skips := rng.randf() < 0.25
+	var i := 0
+	while f.playing and i < 30 * 60:
+		i += 1
+		await process_frame
+		var bolt := float(f.shots[f.shot].get("work", 0)) if f.playing else 0.0
+		if f.turned < bolt and not f.pressing and i % 10 == 0:
+			press(true)
+		elif f.turned >= bolt and f.pressing:
+			press(false)
+		if skips and i == 60 and bolt == 0.0:
+			await tap(KEY_ESCAPE)
+	if f.pressing:
+		press(false)
+	if f.playing:
+		fail("the film %s does not end" % id)
+		return false
+	say("film %s, %.0f s%s" % [id, i / 30.0, ", skipped" if skips else ""])
+	await frames(3)
+	return true
+
+
 func _visit() -> String:
 	var v := g.state.waiting()
 	if not await use("airlock_door"):
+		return ""
+	if g.room.film.playing and not await _film():
 		return ""
 	var stage := g.room.visit
 	if not stage.is_open():
@@ -1397,12 +1443,23 @@ func _pages() -> void:
 		return
 	await tap(KEY_J)
 	await frames(6)
-	if not page() is NotebookScreen:
-		fail("J does not open the notebook")
+	if not page() is TabletScreen:
+		fail("J does not open the tablet")
 	else:
 		for b: Button in (page() as UiScreen).find_children("*", "Button", true, false):
 			if is_instance_valid(b) and b.is_visible_in_tree() and not b.disabled and b.theme_type_variation == "TabButton":
 				await push(b, "the tab " + words(b))
+		for p: Array in TabletScreen.PAGES:                     # and with the keys
+			if (page() as TabletScreen).page != p[0]:
+				await tap(KeyMap.key_of(p[2]) as Key)
+				await frames(3)
+			if not page() is TabletScreen or (page() as TabletScreen).page != p[0]:
+				fail("%s does not turn to %s" % [KeyMap.name_of(p[2]), p[1]])
+				break
+		await tap(KEY_TAB)
+		await frames(30)
+		if not g.stack.is_empty():
+			fail("Tab does not put the tablet away")
 	await shut()
 	for hook: String in ["station_plan", "research_desk", "trade_kiosk", "storage_crates", "geode_crate", "power_unit", "machine_stand", "laser", "air_filter", "airlock_door",
 			"stone_rack", "stone_stack", "order_desk", "save_desk", "tea_rack", "crystal_reader", "drone_stand", "drone_stand_1", "drone_stand_2", "drift_map", "telescope"]:
@@ -1421,6 +1478,8 @@ func _pages() -> void:
 				fail("Q does not leave the telescope")
 		if hook == "crystal_reader":
 			await frames(30 * 8)
+		if g.room.film.playing:                              # the bolt is still loose
+			await tap(KEY_ESCAPE)
 		if g.room.work.open:                                # every tab of the hand book, then Esc
 			for tab in ["Tab_parts", "Tab_computer", "Tab_repair"]:
 				await push(g.room.work.book.root.find_child(tab, true, false), tab)

@@ -1,10 +1,11 @@
 class_name BeltField
 extends Node3D
-## What the drone flies through: the moon's ground with the stones that lie on
-## it (MoonGround), the belt's boulders floating above it (tools/space/
-## build_belt.py), rubble, dust, and the stones worth bringing home: in the
-## dust, on a boulder, or adrift. Answers two questions: what is close to this
-## point, and what does the scanner find.
+## What the drone flies over: the moon's ground with the stones that stand on it
+## (MoonGround), boulders of the belt that came down there (tools/space/
+## build_belt.py), dust, and the stones worth bringing home. All of them lie on
+## the ground, on every side of the ship, somewhere else on every flight; nothing
+## hangs in the air. Answers two questions: what is close to this point, and what
+## does the scanner find.
 
 signal found(stone: Dictionary)
 
@@ -15,16 +16,14 @@ const SHAPE := Vector2(0.4, 1.6)                # radius at grey 0 and 1 in belt
 const LAYER := 1 << 11                          # what is outside: lit by the sun out there, not by the ship's lamps
 const REACH := 92.0                             # the drone's signal ends here (metres from HOME)
 const HOME := Vector3(-3.6, -1.6, -7.2)         # in front of the hatch
-const KEEP := AABB(Vector3(-40, -13, -15.0), Vector3(84, 29, 60))   # room for the ship
+const MIDDLE := Vector3(0.0, 0.0, 1.4)          # of the ship: the stones lie round it
 const WAVE := 34.0                              # m/s of the scanner's ring
 const STONES := 15
+const AHEAD := 3                                # so many of them lie before the hatch, for a short trip
 const GUESS := 5.0                              # metres: how far off the map is about a stone nobody scanned
 const STONE_R := Vector2(0.10, 0.128)           # light and heavy
-const RUBBLE := 110                             # pieces of each kind
-const ROOF := 46.0                              # boulders float up to here
 const CELL := 12.0                              # rocks are looked up by where they are, in blocks of this size
 const CLOSE := 3.5                              # as far as that look reaches; near() with more goes through all
-const PEBBLE := 0.12                            # rubble bigger than this has a boulder's skin
 ## What each stretch of the belt looks like: which boulders, their tint, the
 ## dust on them.
 const LOOK := {
@@ -36,14 +35,15 @@ const LOOK := {
 
 static var _radii := []                         # kind -> PackedFloat32Array (64 x 32)
 
-var rocks: Array[Dictionary] = []               # {node, at, turn, size, kind, spin, ground: lies on the moon}
-var pebbles: Array[Dictionary] = []             # {node, axis, spin}
+var solid: Array[AABB] = [ShipHull.HALL]        # the ship and what stands round it: nothing is laid there
+var rocks: Array[Dictionary] = []               # {node, at, turn, size, kind, near}
 var stones: Array[Dictionary] = []              # {node, info, at, r, seen, known, glow, taken}
 var scan := {}                                  # the ring on its way: {from, reach, far, shown}
 var dust: ShaderMaterial
 var others: Array[ShaderMaterial] = []          # what else the scanner's ring runs over (MoonGround.scanned)
 var _skins: Array[ShaderMaterial] = []
 var _cells := {}                                # block -> the rocks near it
+var _first := 0.0                               # the side the first of the far stones lies on
 var _rng := RandomNumberGenerator.new()
 
 
@@ -57,8 +57,8 @@ func build(zone: String, infos: Array, seed_value := 0) -> void:
 	var look: Dictionary = LOOK.get(zone, LOOK["akinti"])
 	for k in KINDS:
 		_skins.append(skin(k, look))
+	_first = _rng.randf() * TAU
 	_lay_rocks(look["kinds"])
-	_lay_rubble()
 	_build_dust()
 	for i in infos.size():
 		_lay_stone(infos[i], i)
@@ -143,35 +143,35 @@ func _pick_kind(weights: Array) -> int:
 func _lay_rocks(weights: Array) -> void:
 	for r in MoonGround.rocks():
 		_file(r)
-	# this moon hardly pulls: a few giants float over it, then smaller and
-	# smaller ones into the gaps between them, most of them low
+	# beside the moon's own stones a few of the belt's have come down: they show
+	# which stretch of it hangs overhead
 	var sizes := []
 	for i in 5:
-		sizes.append(_rng.randf_range(7.0, 11.5))
-	for i in 15:
-		sizes.append(_rng.randf_range(3.0, 6.2))
-	for i in 38:
-		sizes.append(_rng.randf_range(0.9, 2.7))
+		sizes.append(_rng.randf_range(3.4, 5.6))
+	for i in 12:
+		sizes.append(_rng.randf_range(1.7, 3.2))
+	for i in 22:
+		sizes.append(_rng.randf_range(0.8, 1.6))
 	for s: float in sizes:
 		for tries in 40:
-			var at := HOME + Vector3(_rng.randf_range(-78, 78), 0, -_rng.randf_range(6, 90))
-			at.y = lerpf(MoonGround.height(at.x, at.z) + s * 2.1 + 2.2, ROOF, pow(_rng.randf(), 1.5))
-			if at.distance_to(HOME) - s > REACH + 6.0 or not _is_free(at, s, lerpf(2.6, 5.5, clampf(s / 9.0, 0.0, 1.0))):
+			var at := _round(_rng.randf() * TAU, 88.0 * sqrt(_rng.randf_range(0.03, 1.0)))
+			at.y = MoonGround.height(at.x, at.z) + s * 0.42
+			if not _is_free(at, s, 1.6):
 				continue
-			_add_rock(_pick_kind(weights), at, s, true)
+			_add_rock(_pick_kind(weights), at, s)
 			break
-	# far ones nobody reaches, over the hills: the belt goes on
-	for i in 46:
-		var a := _rng.randf_range(-1.9, 1.9)
-		var d := _rng.randf_range(135.0, 300.0)
-		var at := HOME + Vector3(sin(a) * d, _rng.randf_range(0.16, 0.62) * d, -cos(a) * d)
-		_add_rock(_pick_kind(weights), at, _rng.randf_range(4.0, 15.0), false)
+
+
+## The place `d` metres from the ship's middle, `a` counted from straight ahead
+## of the windows (PI: behind the ship).
+static func _round(a: float, d: float) -> Vector3:
+	return MIDDLE + Vector3(sin(a) * d, 0.0, -cos(a) * d)
 
 
 ## Whether a boulder of this size fits: clear of the ship, of the way out of the
 ## hatch, and of the others.
 func _is_free(at: Vector3, size: float, gap: float) -> bool:
-	if KEEP.grow(size + 1.5).has_point(at):
+	if _by_the_ship(at, size * 1.3 + 2.5):
 		return false
 	var way := Geometry3D.get_closest_point_to_segment(at, HOME, HOME + Vector3(0, 0.5, -30))
 	if way.distance_to(at) < size * 1.1 + 5.0:
@@ -185,7 +185,13 @@ func _is_free(at: Vector3, size: float, gap: float) -> bool:
 	return true
 
 
-func _add_rock(kind: int, at: Vector3, size: float, near: bool) -> Dictionary:
+## Whether a place lies under or within `gap` metres of the ship or of anything
+## that stands round it, seen from above.
+func _by_the_ship(at: Vector3, gap: float) -> bool:
+	return solid.any(func(b: AABB) -> bool: return at.x > b.position.x - gap and at.x < b.end.x + gap and at.z > b.position.z - gap and at.z < b.end.z + gap)
+
+
+func _add_rock(kind: int, at: Vector3, size: float) -> Dictionary:
 	var turn := Basis.from_euler(Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU)
 	var mi := MeshInstance3D.new()
 	mi.name = "Rock"
@@ -193,10 +199,8 @@ func _add_rock(kind: int, at: Vector3, size: float, near: bool) -> Dictionary:
 	mi.material_override = _skins[kind]
 	mi.transform = Transform3D(turn.scaled(Vector3.ONE * size), at)
 	mi.layers = LAYER
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi, true)
-	var r := {"node": mi, "at": at, "turn": turn, "size": size, "kind": kind, "near": near,
-		"spin": _rng.randf_range(-0.05, 0.05) if near and size < 3.0 else 0.0, "axis": Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()).normalized(), "ground": false}
+	var r := {"node": mi, "at": at, "turn": turn, "size": size, "kind": kind, "near": true}
 	_file(r)
 	return r
 
@@ -213,54 +217,6 @@ func _file(r: Dictionary) -> void:
 		for y in range(a.y, b.y + 1):
 			for z in range(a.z, b.z + 1):
 				_cells.get_or_add(Vector3i(x, y, z), []).append(r)
-
-
-## Small stuff between them: rubble that nobody minds. What is big enough to be
-## looked at is a small boulder, the grit is not.
-func _lay_rubble() -> void:
-	var floating := rocks.filter(func(r: Dictionary) -> bool: return r["near"] and not r["ground"])
-	for kind in 4:
-		var grit := []
-		for i in RUBBLE:
-			var at := HOME + Vector3(_rng.randf_range(-74, 74), 0, -_rng.randf_range(5, 90))
-			at.y = lerpf(MoonGround.height(at.x, at.z) + 1.0, ROOF, pow(_rng.randf(), 1.7))
-			if i % 3 > 0 and not floating.is_empty():             # most of it keeps close to a boulder
-				var r: Dictionary = floating[_rng.randi_range(0, floating.size() - 1)]
-				at = r["at"] + Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()).normalized() * (float(r["size"]) * 1.15 + absf(_rng.randfn(0.0, 2.2)))
-			var s := lerpf(0.03, 0.34, pow(_rng.randf(), 3.0))
-			var where := Transform3D(Basis.from_euler(Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU).scaled(Vector3.ONE * s), at)
-			var how := Color(_rng.randf(), _rng.randf_range(-0.5, 0.5), 0.0, _rng.randf_range(0.7, 1.0))
-			if s > PEBBLE:
-				_add_pebble(kind, where, how.g)
-			else:
-				grit.append([where, how])
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		mm.mesh = GlbModels.meshes(DIR + "rocks.glb")["Rock%d" % kind]
-		mm.instance_count = grit.size()
-		for i in grit.size():
-			mm.set_instance_transform(i, grit[i][0])
-			mm.set_instance_custom_data(i, grit[i][1])
-		var mi := MultiMeshInstance3D.new()
-		mi.name = "Rubble%d" % kind
-		mi.multimesh = mm
-		mi.material_override = SpaceView._mat("space_rock", {"sun": SpaceView.SUN, "span": 0.0})
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.layers = LAYER
-		add_child(mi)
-
-
-func _add_pebble(kind: int, where: Transform3D, spin: float) -> void:
-	var mi := MeshInstance3D.new()
-	mi.name = "Pebble"
-	mi.mesh = GlbModels.meshes(KIT)["Boulder%d" % kind]
-	mi.material_override = _skins[kind]
-	mi.transform = where
-	mi.layers = LAYER
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi, true)
-	pebbles.append({"node": mi, "axis": Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()).normalized(), "spin": spin * 0.6})
 
 
 func _build_dust() -> void:
@@ -402,52 +358,46 @@ func clear_way(a: Vector3, b: Vector3, keep := 0.25) -> float:
 
 # --- the stones -------------------------------------------------------------------------------
 
-## Of five stones two lie in the moon's dust, one on a boulder that stands
-## there, one on a boulder that floats, and one is adrift. They are half sunk
-## into what grew round them. Heavier ones are farther out.
+## Every stone lies on the moon: in its dust, half sunk, and one in five on a
+## boulder that stands there. The first ones lie before the hatch, the others all
+## round the ship; the heavier ones farther out.
 func _lay_stone(info: Dictionary, i: int) -> void:
 	var share := (i + 0.5) / STONES
-	var far := lerpf(14.0, 74.0, pow(share, 1.15))
+	var far := lerpf(13.0, 72.0, pow(share, 1.1))
 	var r := lerpf(STONE_R.x, STONE_R.y, clampf((float(info["grams"]) - 60.0) / 110.0, 0.0, 1.0))
-	var at := Vector3.INF
-	var where: String = ["dust", "adrift", "rock", "dust", "boulder"][i % 5]
-	for tries in 120:
-		if where == "dust":
-			var a := _rng.randf_range(-1.25, 1.25)
-			var d := maxf(12.0, far + _rng.randf_range(-3.0, 3.0))
-			at = Vector3(HOME.x + sin(a) * d, 0, HOME.z - cos(a) * d)
-			at.y = MoonGround.height(at.x, at.z) + r * 0.34
-			if MoonGround.normal(at.x, at.z).y < 0.84 or KEEP.has_point(Vector3(at.x, 0, at.z)) or at.distance_to(HOME) > REACH - 8.0 \
-					or _crowded(at, 3.0) or MoonGround.is_by_a_thing(at) or near(at, 1.2).has("rock") or not has_room(at):
-				at = Vector3.INF
-				continue
-		elif where != "adrift":
-			var pick := rocks.filter(func(q: Dictionary) -> bool: return q["near"] and q["ground"] == (where == "boulder") and float(q["size"]) > 0.8 and absf((q["at"] as Vector3).distance_to(HOME) - far) < 8.0 + tries * 0.4)
-			if pick.is_empty():
-				continue
-			var rock: Dictionary = pick[_rng.randi_range(0, pick.size() - 1)]
-			var dir := Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()).normalized()
-			if dir.dot((HOME - (rock["at"] as Vector3)).normalized()) < -0.25:       # not on the far side
-				dir = -dir
-			if rock["ground"]:
-				dir.y = absf(dir.y) + 0.25
-				dir = dir.normalized()
-			at = rock["at"] + dir * (radius(rock["kind"], dir * (rock["turn"] as Basis)) * float(rock["size"]) + r * 0.62)
-			if KEEP.has_point(at) or at.distance_to(HOME) > REACH - 8.0 or at.y < MoonGround.height(at.x, at.z) + 0.8 or _crowded(at, 2.5) \
-					or near(at, 1.0).get("rock", rock) != rock or not has_room(at):
-				at = Vector3.INF
-				continue
-			rock["spin"] = 0.0
+	var side := _first + TAU * fposmod(i * 0.618034, 1.0)        # each one on another side than those before it
+	for tries in 200:
+		var wide := 0.45 + tries * 0.012
+		var a := _rng.randf_range(-0.95, 0.95) if i < AHEAD else side + _rng.randf_range(-wide, wide)
+		var d := far + _rng.randf_range(-4.0, 4.0) + (tries * 0.06 if share < 0.5 else 0.0)
+		var at := Vector3.INF
+		if i % 5 == 4 and tries < 120:
+			at = _on_a_boulder(a, d, r)
 		else:
-			at = HOME + Vector3(_rng.randfn(), absf(_rng.randfn()) * 0.6 + 0.06, -absf(_rng.randfn()) - 0.25).normalized() * far
-			if KEEP.grow(2.0).has_point(at) or _crowded(at, 3.0) or near(at, 2.0).get("d", 9.0) < 1.6 or not has_room(at):
-				at = Vector3.INF
+			at = _round(a, d)
+			at.y = MoonGround.height(at.x, at.z) + r * 0.34
+			if MoonGround.normal(at.x, at.z).y < 0.84 or near(at, 1.2).has("rock"):
 				continue
-		break
-	if at == Vector3.INF:
-		at = HOME + Vector3(0, 0, -far)
-		at.y = maxf(at.y, MoonGround.height(at.x, at.z) + 2.5)
+		if at != Vector3.INF and not _by_the_ship(at, 2.6) and at.distance_to(HOME) < REACH - 8.0 and not _crowded(at, 5.0) \
+				and not MoonGround.is_by_a_thing(at) and has_room(at):
+			add_stone(info, at, r)
+			return
+	var at := HOME + Vector3(0, 0, -far)
+	at.y = MoonGround.height(at.x, at.z) + r * 0.34
 	add_stone(info, at, r)
+
+
+## A place on the upper side of a boulder near there, INF when none stands there.
+func _on_a_boulder(a: float, d: float, r: float) -> Vector3:
+	var spot := _round(a, d)
+	var pick := rocks.filter(func(q: Dictionary) -> bool: return q["near"] and float(q["size"]) > 0.8 and Vector2(q["at"].x - spot.x, q["at"].z - spot.z).length() < 11.0)
+	if pick.is_empty():
+		return Vector3.INF
+	var rock: Dictionary = pick[_rng.randi_range(0, pick.size() - 1)]
+	var dir := Vector3(_rng.randfn(), 0.0, _rng.randfn()).normalized() + Vector3(0, _rng.randf_range(0.5, 2.0), 0)
+	dir = dir.normalized()
+	var at: Vector3 = rock["at"] + dir * (radius(rock["kind"], dir * (rock["turn"] as Basis)) * float(rock["size"]) + r * 0.62)
+	return at if at.y > MoonGround.height(at.x, at.z) + 0.6 and near(at, 1.0).get("rock", rock) == rock else Vector3.INF
 
 
 ## Whether the drone fits in front of a stone that lies here (where it hovers
@@ -472,7 +422,7 @@ func add_stone(info: Dictionary, at: Vector3, r := 0.11) -> Dictionary:
 	for m in node.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).layers = LAYER
 		(m as MeshInstance3D).material_overlay = glow
-	var s := {"node": node, "info": info, "at": at, "r": r, "seen": 0.0, "known": false, "glow": glow, "taken": false, "adrift": near(at, 0.5).is_empty()}
+	var s := {"node": node, "info": info, "at": at, "r": r, "seen": 0.0, "known": false, "glow": glow, "taken": false}
 	stones.append(s)
 	return s
 
@@ -546,11 +496,3 @@ func step(delta: float, going := Vector3.ZERO) -> void:
 			s["seen"] = seen
 		var hum := 0.35 if s["info"]["memory"] != "" else 0.0
 		(s["glow"] as ShaderMaterial).set_shader_parameter("power", maxf(hum, smoothstep(0.0, 0.7, seen)))
-		if s["adrift"]:
-			(s["node"] as Node3D).rotate(Vector3(0.3, 0.9, 0.1).normalized(), 0.12 * delta)
-	for p in pebbles:
-		(p["node"] as Node3D).rotate(p["axis"], float(p["spin"]) * delta)
-	for r in rocks:
-		if r["spin"] != 0.0:
-			r["turn"] = Basis(r["axis"], float(r["spin"]) * delta) * (r["turn"] as Basis)
-			(r["node"] as Node3D).basis = (r["turn"] as Basis).orthonormalized().scaled(Vector3.ONE * float(r["size"]))

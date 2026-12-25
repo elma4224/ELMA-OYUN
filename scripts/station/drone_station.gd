@@ -29,6 +29,9 @@ const HOME := BeltField.HOME                    # in front of it
 const GATE := Vector3(-0.84, -1.46, -4.4)       # in the way in, beside the other
 const DOOR := Vector3(-0.84, -1.6, -7.2)        # and in front of that
 const OVER_GROUND := 2.2                        # as low as it comes home by itself
+const OVER_SHIP := 2.4                          # and this far over the roof when the ship is in the way
+const ROOM_ROUND := DroneModel.LENGTH + 0.35    # it wants so much room on the way home
+const SLOW := 1.2                               # m/s: whoever hovers before the hatch wants in
 const BOOST := 1.7
 const BOOST_COST := 2.3
 const IDLE_COST := 0.5
@@ -109,7 +112,8 @@ var _flown := 0.0
 var _seen_low := false
 var _mark_near := false
 var _map_seen := false                          # the map was open on this flight
-var _boxes: Array[AABB] = []
+var _boxes: Array[AABB] = []                    # what is solid out there: first the ship's parts,
+var _of_ship := 0                               # so many of them, then what stands round it
 var _jets: AudioStreamPlayer
 
 
@@ -196,6 +200,10 @@ func _go_out() -> void:
 	model.set_layers(BeltField.LAYER)
 	model.set_burning(true)
 	model.set_headlight(true)
+	room.outside.build()
+	_boxes = hull.boxes()
+	_of_ship = _boxes.size()
+	_boxes.append_array(room.hangar.space.moon.boxes())
 	if belt == null:
 		var infos: Array = []
 		for i in BeltField.STONES:
@@ -208,10 +216,9 @@ func _go_out() -> void:
 		belt = BeltField.new()
 		add_child(belt)
 		belt.others = room.hangar.space.moon.scanned()
+		belt.solid = _boxes
 		belt.build(state.zone, infos)
 		belt.found.connect(_on_found)
-	room.outside.build()
-	_boxes = hull.boxes() + room.hangar.space.moon.boxes()
 	_show_outside(true)
 	at = HATCH
 	vel = Vector3.ZERO
@@ -521,7 +528,7 @@ func _fly(delta: float) -> void:
 	_scan_wait = maxf(0.0, _scan_wait - delta)
 	_teach()
 	_watch_mark()
-	if _flown > 6.0 and vel.dot(Vector3.BACK) > 0.0 and at.distance_to(Geometry3D.get_closest_point_to_segment(at, HOME, DOOR)) < 2.6:
+	if _flown > 6.0 and (vel.dot(Vector3.BACK) > 0.0 or vel.length() < SLOW) and at.distance_to(Geometry3D.get_closest_point_to_segment(at, HOME, DOOR)) < 2.6:
 		_dock()                                                        # before either hatch: it goes round to the right one
 
 
@@ -656,11 +663,21 @@ func _chase_view(delta: float) -> Transform3D:
 	var n := _watch_claws(1.0 if pressing and far < 1.3 else (NEAR_BY if far < 1.7 else 0.0), delta)
 	var off := CHASE.lerp(CLOSE, n).lerp(CLOSE.lerp(BESIDE, n), n)
 	var way := b * (off * Vector3(_side, 1, 1))
-	var free := 1.0 if belt == null else belt.clear_way(pivot, pivot + way, 0.22)
+	var free := 1.0 if belt == null else minf(belt.clear_way(pivot, pivot + way, 0.22), _clear_of_ship(pivot, pivot + way))
 	_back = minf(_back, free) if free < _back else move_toward(_back, free, delta * 1.4)
 	var from := pivot + way * maxf(_back, 0.12) - vel * 0.03
 	var goal := at + b * Vector3(0, TILT, -5.0).lerp(Vector3(0, -0.24, -0.34), n)
 	return Transform3D(Basis.looking_at(goal - from, b.y), from)
+
+
+## How far one sees from `a` toward `b` before the ship is in the way (0 .. 1).
+func _clear_of_ship(a: Vector3, b: Vector3) -> float:
+	var free := 1.0
+	for box in _boxes:
+		var hit: Variant = box.grow(0.25).intersects_segment(a, b)
+		if hit != null:
+			free = minf(free, a.distance_to(hit) / a.distance_to(b))
+	return free
 
 
 ## 0 .. 1 while the picture shows the claws at work: the marks on the glass make room.
@@ -801,12 +818,13 @@ func _fly_home(delta: float) -> void:
 	if left.length() < 1.6:
 		_dock()
 		return
-	var way := left.normalized()
+	var way := _over_the_ship(goal)
 	# over whatever the ground does on the way
 	var next := at + way * minf(5.0, left.length())
 	var low := maxf(MoonGround.height(at.x, at.z), MoonGround.height(next.x, next.z)) + OVER_GROUND - at.y
 	way = (way + Vector3.UP * clampf(low * 0.6, 0.0, 1.6)).normalized()
-	# round whatever stands in the way
+	way = _over_what_stands_there(way, minf(5.0, left.length()))
+	# past what stands beside it
 	var ahead := belt.near(at + way * 2.6, 3.4)
 	if not ahead.is_empty():
 		var n: Vector3 = ahead["n"]
@@ -824,6 +842,41 @@ func _fly_home(delta: float) -> void:
 	_show_model(delta, _model_thrust(want, top))
 	_bring_in(delta)
 	_camera(_eye_view(delta) if own_eye else _chase_view(delta), move_toward(room.camera.fov, EYE_FOV if own_eye else FOV, delta * 40.0))
+
+
+## The way toward `goal`: straight there, or first up and over the roof when the
+## ship stands between.
+func _over_the_ship(goal: Vector3) -> Vector3:
+	var top := -INF
+	for box in _boxes:
+		if box.end.y > 0.0 and box.grow(1.6).intersects_segment(at, goal) != null:
+			top = maxf(top, box.end.y + OVER_SHIP)
+	if top == -INF:
+		return (goal - at).normalized()
+	if at.y < top - 0.4:
+		var c := ShipHull.HALL.get_center()
+		var out := Vector3(at.x - c.x, 0.0, at.z - c.z).normalized() * (0.35 if _boxes.any(func(b: AABB) -> bool: return b.grow(1.6).has_point(at)) else 0.0)
+		return (Vector3.UP + out).normalized()
+	return (Vector3(goal.x, top, goal.z) - at).normalized()
+
+
+## The way on when a boulder, the mast or a crate stands right in it: up, and out
+## from under what hangs over the drone (the stair, the mast's head), until the
+## way is free.
+func _over_what_stands_there(way: Vector3, far: float) -> Vector3:
+	var there := at + way * far
+	var free := belt.clear_way(at, there, ROOM_ROUND)
+	var out := Vector3.ZERO
+	for i in _boxes.size():
+		var b := _boxes[i].grow(ROOM_ROUND)
+		var hit: Variant = b.intersects_segment(at, there)
+		if hit == null:
+			continue
+		free = minf(free, at.distance_to(hit) / far)
+		if b.has_point(at):
+			var c := ShipHull.HALL.get_center() if i < _of_ship else b.get_center()
+			out += Vector3(at.x - c.x, 0.0, at.z - c.z).normalized()
+	return way if free >= 1.0 else (way * free + Vector3.UP * (1.5 - free) + out.normalized() * 0.6).normalized()
 
 
 # --- the first flight -------------------------------------------------------------------------------------------------

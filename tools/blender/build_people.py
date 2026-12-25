@@ -24,8 +24,10 @@ from mathutils import Matrix, Vector
 from mathutils.kdtree import KDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(1, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "people"))
 import common as C  # noqa: E402
 import build_workbench as W  # noqa: E402
+from mend import mend  # noqa: E402
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(REPO, "assets", "models", "people")
@@ -296,6 +298,19 @@ def bake(pid, parts):
                                 cage_extrusion=reach, max_ray_distance=reach * 2.2, **kw)
         _back(undo)
         print("BAKED", pid, channel, flush=True)
+    # rays that passed over a rim and hit the wall inside left dark marks: fill them from beside
+    maps, tris = {k: C.image_array(imgs[k]) for k in ("albedo", "roughness", "metallic", "normal")}, []
+    for _p, _hi, lo in parts:
+        me = lo.data
+        me.calc_loop_triangles()
+        uv, t = np.empty(len(me.loops) * 2, np.float32), np.empty(len(me.loop_triangles) * 3, np.int32)
+        me.uv_layers[0].data.foreach_get("uv", uv)
+        me.loop_triangles.foreach_get("loops", t)
+        tris.append(uv.reshape(-1, 2)[t].reshape(-1, 3, 2) * SIZE)
+    print("MENDED", pid, mend(maps, np.vstack(tris)), "texels", flush=True)
+    for k, m in maps.items():
+        imgs[k].pixels.foreach_set(m.ravel())
+        imgs[k].update()
     # soft shade into the colour, and a second, gentler colour of light in it (skin never goes grey)
     al, ao = C.image_array(imgs["albedo"]), C.image_array(imgs["ao"])
     k = np.clip(ao[..., :1], 0, 1)

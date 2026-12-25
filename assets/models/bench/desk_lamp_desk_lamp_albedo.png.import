@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://dltrp0on1eywx"
 path.bptc="res://.godot/imported/desk_lamp_desk_lamp_albedo.png-141c135bee315c9ca0511be3045d7b60.bptc.ctex"
-path.astc="res://.godot/imported/desk_lamp_desk_lamp_albedo.png-141c135bee315c9ca0511be3045d7b60.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/bench/desk_lamp_desk_lamp_albedo.png"
-dest_files=["res://.godot/imported/desk_lamp_desk_lamp_albedo.png-141c135bee315c9ca0511be3045d7b60.bptc.ctex", "res://.godot/imported/desk_lamp_desk_lamp_albedo.png-141c135bee315c9ca0511be3045d7b60.astc.ctex"]
+dest_files=["res://.godot/imported/desk_lamp_desk_lamp_albedo.png-141c135bee315c9ca0511be3045d7b60.bptc.ctex"]
 
 [params]
 

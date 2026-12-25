@@ -289,7 +289,8 @@ func test_the_wrist_shows_what_the_station_has_and_the_pack_the_name() -> bool:
 	var w := WristScreen.new()
 	_tree().root.add_child(w)
 	w.setup(s)
-	var ok := _check(w.values() == [42, 90, 57], "the wrist shows %s" % [w.values()])
+	s.play_time = 42.0 * 60.0 + 5.0
+	var ok := _check(w.values() == [42, 90, 57, "08:42"], "the wrist shows %s" % [w.values()])
 	s.money = 60
 	w.step()
 	ok = _check(w._shown[2] == 60, "the wrist does not follow") and ok

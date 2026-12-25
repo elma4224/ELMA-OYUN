@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c54ft6nqrfnco"
 path.bptc="res://.godot/imported/workbench_workbench_metallic-workbench_roughness.png-e34f8766d437d9cdb520d3bff5d0b355.bptc.ctex"
-path.astc="res://.godot/imported/workbench_workbench_metallic-workbench_roughness.png-e34f8766d437d9cdb520d3bff5d0b355.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/bench/workbench_workbench_metallic-workbench_roughness.png"
-dest_files=["res://.godot/imported/workbench_workbench_metallic-workbench_roughness.png-e34f8766d437d9cdb520d3bff5d0b355.bptc.ctex", "res://.godot/imported/workbench_workbench_metallic-workbench_roughness.png-e34f8766d437d9cdb520d3bff5d0b355.astc.ctex"]
+dest_files=["res://.godot/imported/workbench_workbench_metallic-workbench_roughness.png-e34f8766d437d9cdb520d3bff5d0b355.bptc.ctex"]
 
 [params]
 

@@ -1,7 +1,8 @@
 class_name FilmFrame
 extends CanvasLayer
-## What lies over the picture in the opening film: two dark bars, the words in
-## the lower one, the player's eyelids, black, and how to get past it.
+## What lies over the picture in a film: two dark bars, the words in the lower
+## one, the player's eyelids, black, how to get past it, and what the player has
+## to do in a shot that waits for them.
 
 const DARK := Color("0d121b")
 const WORDS := Color("f3e9d6")
@@ -15,6 +16,10 @@ var _lids: ColorRect
 var _words: Label
 var _hint: HBoxContainer
 var _hint_left := 0.0
+var _task: PanelContainer
+var _task_box: VBoxContainer
+var _task_words := ""
+var _task_done := 0.0
 var _open := 0.0
 
 
@@ -50,6 +55,11 @@ func _ready() -> void:
 	_hint.modulate.a = 0.0
 	_bars[0].add_child(_hint)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 28)
+	_task_box = UiKit.column(9)
+	_task = UiKit.boxed(UiKit.slip_box(Vector2(20, 13), 20.0), _task_box)
+	_task.name = "Task"
+	_task.visible = false
+	add_child(_task)
 	set_bars(0.0)
 	set_eyes(1.0)
 	set_black(0.0)
@@ -98,6 +108,32 @@ func say(lines: Array, t: float) -> void:
 
 func words() -> String:
 	return _words.text if _words.modulate.a > 0.01 else ""
+
+
+## What the player has to do now: the key, the words and how much of it is done
+## (0 .. 1). No words: nothing.
+func set_task(key: String, words_: String, done: float) -> void:
+	_task_done = clampf(done, 0.0, 1.0)
+	if words_ != _task_words:
+		_task_words = words_
+		UiKit.clear(_task_box)
+		_task.visible = words_ != ""
+		if words_ == "":
+			return
+		var bar := Control.new()
+		bar.name = "Bar"
+		bar.custom_minimum_size = Vector2(0, UiKit.px(9))
+		bar.draw.connect(func() -> void:
+			UiKit.bar(bar, Rect2(Vector2.ZERO, bar.size), UiKit.TINT)
+			UiKit.bar(bar, Rect2(Vector2.ZERO, Vector2(maxf(bar.size.y, bar.size.x * _task_done), bar.size.y)), UiKit.ORANGE_FILL))
+		_task_box.add_child(UiKit.row(10, [UiKit.key(key, 18), UiKit.text(words_, 21, UiKit.INK, UiKit.STRONG)]))
+		_task_box.add_child(bar)
+		_task.reset_size()
+		_task.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE)
+		_task.offset_top -= get_viewport().get_visible_rect().size.y * (BAR + 0.03)
+		_task.offset_bottom -= get_viewport().get_visible_rect().size.y * (BAR + 0.03)
+	elif _task_box.get_child_count() > 1:
+		(_task_box.get_child(1) as Control).queue_redraw()
 
 
 ## Any key shows it again.

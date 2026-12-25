@@ -32,6 +32,7 @@ var _keys: Array[int] = []
 var _drag := 0.0
 var _turn_left := 0.0
 var _turn_way := 1
+var _turns := 0
 var _free := 0.0                          # how loose the crystal was at best
 var _need := 0.0                          # an early pull came to nothing: this loose it has to be before the next one
 var _pulled := false
@@ -284,6 +285,8 @@ func _clean(gb: GeodeBench, cam: Camera3D, delta: float) -> int:
 		_count("rubs")
 		if _spot == Vector3.INF:
 			_turn_left = 0.45
+			_turns += 1
+			_turn_way = 2 if _turns % 4 == 3 else 1               # over the top now and then: its foot has dirt too
 			return 0
 	var p := cam.unproject_position(gb._world(m * _spot)) + Vector2(cos(_t * 21.0), sin(_t * 17.0)) * 7.0
 	down = _go(p, delta, 900.0) or down
@@ -315,7 +318,7 @@ func drive(vp: Viewport, gb: GeodeBench, delta: float) -> void:
 		e.global_position = at
 		vp.push_input(e, true)
 	if a["turn"] != _sent["turn"]:
-		for way: Array in [[-1, "move_left"], [1, "move_right"]]:
+		for way: Array in [[-1, "move_left"], [1, "move_right"], [2, "move_forward"]]:
 			if a["turn"] == way[0]:
 				Input.action_press(way[1])
 			elif _sent["turn"] == way[0]:
@@ -338,6 +341,6 @@ func rest(vp: Viewport) -> void:
 		e.pressed = false
 		e.position = at
 		vp.push_input(e, true)
-	for action: String in ["move_left", "move_right"]:
+	for action: String in ["move_left", "move_right", "move_forward"]:
 		Input.action_release(action)
 	_sent = {"down": false, "turn": 0}

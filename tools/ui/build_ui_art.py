@@ -178,12 +178,94 @@ def signs():
         stroke(d, P, k, [(64, 24), (70, 16), (64, 8)], 4.5)
     out["cups"] = heart
 
+    # the mouse: which of its parts is meant is filled
+    def mouse_body(d, P, k):
+        d.rounded_rectangle([20 * k, 5 * k, 76 * k, 91 * k], 28 * k, outline=255, width=int(7 * k))
+        stroke(d, P, k, [(23, 44), (73, 44)], 5)
+
+    def button(d, P, side):
+        pts = [(27, 40), (45, 40), (45, 12), (38, 14), (31, 20), (27, 29)]
+        poly(d, P, [(x if side < 0 else 96 - x, y) for x, y in pts])
+
+    def mouse_left(d, P, k):
+        mouse_body(d, P, k)
+        button(d, P, -1)
+        stroke(d, P, k, [(48, 9), (48, 44)], 5)
+    out["mouse_left"] = mouse_left
+
+    def mouse_right(d, P, k):
+        mouse_body(d, P, k)
+        button(d, P, 1)
+        stroke(d, P, k, [(48, 9), (48, 44)], 5)
+    out["mouse_right"] = mouse_right
+
+    def mouse_wheel(d, P, k):
+        mouse_body(d, P, k)
+        d.rounded_rectangle([40 * k, 14 * k, 56 * k, 40 * k], 8 * k, fill=255)
+    out["mouse_wheel"] = mouse_wheel
+
     def mouse(d, P, k):
-        d.rounded_rectangle([24 * k, 8 * k, 72 * k, 88 * k], 24 * k, outline=255, width=int(7 * k))
-        poly(d, P, [(30, 34), (47, 34), (47, 14), (38, 16), (31, 24)])
-        stroke(d, P, k, [(27, 38), (69, 38)], 5)
-        stroke(d, P, k, [(48, 12), (48, 38)], 5)
+        # it is only moved
+        d.rounded_rectangle([28 * k, 16 * k, 68 * k, 80 * k], 20 * k, outline=255, width=int(6.5 * k))
+        stroke(d, P, k, [(48, 28), (48, 40)], 6)
+        for s in (-1, 1):
+            poly(d, P, [(48 + s * 45, 48), (48 + s * 30, 36), (48 + s * 30, 60)])
     out["mouse"] = mouse
+
+    def tool(d, P, k):
+        # a hammer, its head up at the left
+        stroke(d, P, k, [(40, 40), (80, 82)], 11)
+        poly(d, P, [(16, 42), (44, 12), (58, 22), (50, 32), (56, 38), (36, 58), (30, 52), (24, 54)])
+    out["tool"] = tool
+
+    def face(d, P, k):
+        # one of the visitors: a long head with large eyes
+        d.ellipse([18 * k, 4 * k, 78 * k, 62 * k], fill=255)
+        pts = [(48 + s * x, y) for s in (-1, 1) for x, y in ((29.5, 38), (27, 52), (20, 68), (11, 81), (5, 87), (0, 89))]
+        poly(d, P, pts[:6] + pts[6:][::-1])
+        for s in (-1, 1):                                 # the eyes, their outer ends higher
+            c, n = np.cos(0.52), np.sin(0.52)
+            poly(d, P, [(48 + s * (14.5 + 11.5 * np.cos(t) * c + 6.8 * np.sin(t) * n), 50 - 11.5 * np.cos(t) * n + 6.8 * np.sin(t) * c) for t in np.linspace(0, 2 * np.pi, 40)], 0)
+    out["face"] = face
+
+    def speech(d, P, k):
+        d.rounded_rectangle([8 * k, 12 * k, 88 * k, 68 * k], 16 * k, fill=255)
+        poly(d, P, [(24, 60), (48, 66), (22, 90)])
+        for y, x1 in ((32, 70), (48, 54)):
+            stroke(d, P, k, [(26, y), (x1, y)], 7, 0)
+    out["speech"] = speech
+
+    def photo(d, P, k):
+        # a picture card: a sun over hills
+        d.rounded_rectangle([8 * k, 14 * k, 88 * k, 82 * k], 10 * k, outline=255, width=int(7 * k))
+        d.ellipse([58 * k, 26 * k, 74 * k, 42 * k], fill=255)
+        poly(d, P, [(18, 72), (38, 40), (52, 60), (60, 50), (78, 72)])
+    out["photo"] = photo
+
+    def order(d, P, k):
+        # a list on a clip board, two lines ticked off
+        d.rounded_rectangle([16 * k, 14 * k, 80 * k, 90 * k], 9 * k, outline=255, width=int(7 * k))
+        d.rounded_rectangle([34 * k, 6 * k, 62 * k, 24 * k], 6 * k, fill=255)
+        for y in (42, 66):
+            stroke(d, P, k, [(28, y), (34, y + 6), (43, y - 6)], 5)
+            stroke(d, P, k, [(54, y), (68, y)], 6)
+    out["order"] = order
+
+    def keys(d, P, k):
+        # a key board with a space bar
+        d.rounded_rectangle([6 * k, 22 * k, 90 * k, 76 * k], 10 * k, outline=255, width=int(7 * k))
+        for y, xs in ((38, (22, 35, 48, 61, 74)), (50, (28, 41, 54, 67))):
+            for x in xs:
+                d.rounded_rectangle([(x - 4) * k, (y - 4) * k, (x + 4) * k, (y + 4) * k], 2 * k, fill=255)
+        stroke(d, P, k, [(34, 63), (62, 63)], 7)
+    out["keys"] = keys
+
+    def tablet(d, P, k):
+        d.rounded_rectangle([6 * k, 18 * k, 90 * k, 78 * k], 10 * k, outline=255, width=int(7 * k))
+        stroke(d, P, k, [(28, 34), (28, 62)], 6)
+        for y, x1 in ((38, 72), (50, 72), (62, 58)):
+            stroke(d, P, k, [(42, y), (x1, y)], 5)
+    out["tablet"] = tablet
     return out
 
 

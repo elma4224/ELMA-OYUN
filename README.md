@@ -22,7 +22,7 @@ Oyun yalnızca bilgisayar için yapılıyor. Listede `ElmaOyun.apk` duruyorsa o 
 3. Çıkan klasördeki `ElmaOyun.exe` dosyasını çift tıkla.
 4. "Windows bilgisayarınızı korudu" uyarısı çıkarsa: "Ek bilgi", sonra "Yine de çalıştır". Uygulama imzalı olmadığı için bu uyarı normaldir.
 
-Oyun tam ekran açılır; `F11` pencereye alır. İlk açılış, ekran kartı hazırlanırken biraz uzun sürebilir. Bilgisayar zorlanırsa oyun grafiği kendisi hafifletir; elle seçmek için: Ayarlar, Grafik. Klasördeki `LISANSLAR.txt` kullanılan serbest işlerin (Godot, yazı tipleri, piyano ve orkestra kayıtları, insan modeli) izin metinleridir.
+Oyun tam ekran açılır; `F11` pencereye alır. İlk açılış, ekran kartı hazırlanırken biraz uzun sürebilir. Bilgisayar zorlanırsa oyun grafiği kendisi hafifletir; elle seçmek için: Ayarlar, Grafik. Laptop ısınıyorsa Ayarlar'da "Kare sınırı"nı 30 yap. Klasördeki `LISANSLAR.txt` kullanılan serbest işlerin (Godot, yazı tipleri, piyano ve orkestra kayıtları, insan modeli) izin metinleridir.
 
 ## Tuşlar
 
@@ -38,7 +38,15 @@ Oyun tam ekran açılır; `F11` pencereye alır. İlk açılış, ekran kartı h
 | Sol tık | tezgâhta, kısa: kabuğu dinle |
 | Sol tık (basılı tut, bırak) | vur; ne kadar tutarsan o kadar sert |
 | `R` | mattaki taşı kenara koy (uygun alet yoksa) |
-| `J` | defter |
+| `Tab` | tableti çıkar ya da kaldır |
+| `J` | tablette günlük |
+| `P` | tablette siparişler |
+| `L` | tablette aletler, hangisi nasıl kullanılır |
+| `U` | tablette uzaylılar |
+| `K` | tablette kelimeler |
+| `N` | tablette anılar |
+| `T` | tablette taşlar |
+| `H` | tablette bütün tuşlar |
 | `F11` | tam ekran ya da pencere |
 | `Esc` | duraklat |
 
@@ -47,11 +55,14 @@ Kabuk açılınca:
 | Tuş | Ne yapar |
 |---|---|
 | Sol tık (basılı tut) | fırçayla kumu süpür, sonra kristali fırçala |
-| `A` `D` | taşı çevir |
+| `A` `D` | taşı çevir; temizlerken kristali yana çevir |
+| `W` `S` | temizlerken kristali öne, arkaya çevir |
 | `4` | kristal gevşeyince kıskaç |
-| Sağ tık | kristali elinde çevir |
+| Sağ tık | kristali fareyle elinde çevir |
 | `Boşluk` | su sık |
 | `E` | kristali olduğu gibi bırak |
+
+Uğuldayan taşa vurulmaz. Rezonans çatalını al (`8`), fareyle taşın üstünde gezdir, çubuk dolunca orada bekle. Üç ses tutunca taş açılır.
 
 Dronu uçururken:
 
@@ -66,7 +77,7 @@ Dronu uçururken:
 | `V` | dronun kendi gözü |
 | `Q` | eve dön; bir daha basarsan hemen içeride |
 
-Yeni oyunun başında kısa bir öğretici var. İstemezsen `Esc` ile Mola sayfasını açıp kapatabilirsin.
+O an hangi tuşun ne yaptığı ekranın sol altında yazar; Ayarlar'daki "Tuş yazıları" onu kapatır. Yeni oyunun başında bir de öğretici var. `Esc` ile Mola sayfasını açıp kapatabilir, istediğin zaman baştan açabilirsin.
 
 Bu tuşların çoğu Ayarlar sayfasındaki "Tuşlar" bölümünden değiştirilebilir; oklar her zaman da çalışır.
 

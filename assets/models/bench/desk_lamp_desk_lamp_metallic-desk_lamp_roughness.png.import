@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4q0uckqsamjb"
 path.bptc="res://.godot/imported/desk_lamp_desk_lamp_metallic-desk_lamp_roughness.png-cee4c29a56403d86a395beb056392db7.bptc.ctex"
-path.astc="res://.godot/imported/desk_lamp_desk_lamp_metallic-desk_lamp_roughness.png-cee4c29a56403d86a395beb056392db7.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/bench/desk_lamp_desk_lamp_metallic-desk_lamp_roughness.png"
-dest_files=["res://.godot/imported/desk_lamp_desk_lamp_metallic-desk_lamp_roughness.png-cee4c29a56403d86a395beb056392db7.bptc.ctex", "res://.godot/imported/desk_lamp_desk_lamp_metallic-desk_lamp_roughness.png-cee4c29a56403d86a395beb056392db7.astc.ctex"]
+dest_files=["res://.godot/imported/desk_lamp_desk_lamp_metallic-desk_lamp_roughness.png-cee4c29a56403d86a395beb056392db7.bptc.ctex"]
 
 [params]
 

@@ -22,8 +22,7 @@ void vertex() {
 
 void fragment() {
 	vec3 how = texture(orm, UV).rgb;
-	float rough = fract(sin(dot(floor(world.xz * 23.0), vec2(12.99, 78.23))) * 43758.5);
-	float dusty = at_foot(world, 0.12, rough) * 0.85;
+	float dusty = at_foot(world, 0.12, dust_line(world)) * 0.85;
 	ALBEDO = mix(texture(paint, UV).rgb, foot_dust * 0.9, dusty);
 	NORMAL_MAP = texture(normals, UV).xyz;
 	AO = how.r;
@@ -32,7 +31,10 @@ void fragment() {
 	SPECULAR = 0.3;
 	vec3 own_light = texture(light, UV).rgb;
 	float gem = smoothstep(0.02, 0.10, own_light.b - own_light.g * 1.25);
-	float rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.2);
+	// (at the edge of a surface NORMAL and VIEW are read a little beside it and may
+	// be longer than 1: a power of a number below zero is no number, and the glow
+	// spreads it round the legs as white flicker)
+	float rim = pow(clamp(1.0 - abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.2);
 	EMISSION = own_light * 1.25 + gem * vec3(0.42, 0.24, 0.85) * rim * 0.9;
 	if (scan_power > 0.0) {
 		float behind = scan_reach - distance(world, scan_from);

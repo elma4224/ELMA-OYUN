@@ -189,7 +189,9 @@ func test_esc_holds_the_flight_still_and_q_brings_it_home() -> bool:
 
 
 func _sizes(page: Control) -> Array:
-	return page.find_children("*", "Label", true, false).map(func(l: Label) -> int: return l.get_theme_font_size("font_size"))
+	var keys := page.get_node_or_null("Keys")                  # filled again when the game goes on
+	return page.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return keys == null or not keys.is_ancestor_of(l)) \
+		.map(func(l: Label) -> int: return l.get_theme_font_size("font_size"))
 
 
 ## The pause page lies under the settings; it has the new size before anybody
@@ -202,6 +204,7 @@ func test_a_new_text_size_shows_on_every_open_page_at_once() -> bool:
 	var ok := true
 	var small := _sizes(g.stack[0])
 	var small_hud := _sizes(g.hud.root)
+	var small_keys := _sizes(g.hud.keys)
 	g._on_pause("settings")
 	for size: float in [1.3, 1.0]:
 		(g.stack[1] as SettingsScreen)._change("text", size)
@@ -217,6 +220,8 @@ func test_a_new_text_size_shows_on_every_open_page_at_once() -> bool:
 	g._on_pause("resume")
 	await _tree().process_frame
 	ok = _check(g.stack.is_empty() and g.hud.visible and not g.room.player.busy, "the game does not go on") and ok
+	await _tree().process_frame
+	ok = _check(small_keys.size() > 4 and _sizes(g.hud.keys) == small_keys, "the keys: %s, %s" % [small_keys, _sizes(g.hud.keys)]) and ok
 	_end(g)
 	return ok
 
@@ -339,6 +344,28 @@ func test_the_geode_slip_tells_the_crystals_habits() -> bool:
 	return ok
 
 
+## The fork over the humming stone: the slip shows how near the note is.
+func test_the_slip_of_a_humming_stone_follows_the_note() -> bool:
+	var g := _game()
+	await _tree().process_frame
+	g.start(GameRoot.fresh(5))
+	var tools := g.room.tools
+	g.room.player.enter_mode(WorkshopPlayer.BENCH)
+	tools.set_owned(["hammer", "fork"])
+	g.room.geode_bench.set_active_shell(GeodeBench.MEMORY, {"shell": GeodeBench.MEMORY, "dusty": false, "grams": 120, "memory": "su_canlari"})
+	tools.choose("fork")
+	g.hud.show_mode()
+	g.hud._show_geode()
+	g.hud._process(0.1)
+	var ok := _check(g.hud.geode.visible and g.hud._work_gauge != null, "no slip for the humming stone")
+	var quiet := float(g.hud._work_gauge.get_meta("value"))
+	tools.nearness = 1.0
+	g.hud._process(0.1)
+	ok = _check(float(g.hud._work_gauge.get_meta("value")) > quiet + 0.3, "the bar stays at %.2f on the note" % quiet) and ok
+	_end(g)
+	return ok
+
+
 func test_settings_file_keeps_what_was_chosen() -> bool:
 	GameSettings.file = "user://test_ayarlar_%d.cfg" % OS.get_process_id()
 	GameSettings.load_file()
@@ -438,8 +465,8 @@ func test_pages_fit_the_picture_at_every_text_size() -> bool:
 			var t := TerminalScreen.new()
 			t.setup(s, tab)
 			return t,
-		"notebook": func(s: GameState, tab: String) -> UiScreen:
-			var t := NotebookScreen.new()
+		"tablet": func(s: GameState, tab: String) -> UiScreen:
+			var t := TabletScreen.new()
 			t.setup(s, tab)
 			return t,
 		"stores": func(s: GameState, tab: String) -> UiScreen:
@@ -475,7 +502,7 @@ func test_pages_fit_the_picture_at_every_text_size() -> bool:
 			t.setup()
 			return t,
 	}
-	var tabs := {"terminal": ["sell", "orders", "list", "tools", "parts"], "notebook": ["log", "words", "memories", "stones", "people"], "stores": ["tray", "shelf", "stack"]}
+	var tabs := {"terminal": ["sell", "orders", "list", "tools", "parts"], "tablet": TabletScreen.PAGES.map(func(p: Array) -> String: return p[0]), "stores": ["tray", "shelf", "stack"]}
 	var was := _tree().root.size
 	_tree().root.size = Vector2i(1280, 720)                    # (headless it is a small square)
 	for size: float in GameSettings.TEXT_SIZES:
@@ -498,7 +525,7 @@ func test_pages_fit_the_picture_at_every_text_size() -> bool:
 	return ok
 
 
-## Every card of the memories, in the notebook and on its own page, whole at every text size.
+## Every card of the memories, on the tablet and on its own page, whole at every text size.
 func test_every_memory_card_fits_at_every_text_size() -> bool:
 	var ok := true
 	var s := GameState.new(1)
@@ -506,7 +533,7 @@ func test_every_memory_card_fits_at_every_text_size() -> bool:
 		UiKit.text_scale = size
 		for id: String in MemoryData.ORDER:
 			s.memories = {id: "open"}
-			var book := NotebookScreen.new()
+			var book := TabletScreen.new()
 			book.setup(s)
 			var alone := MemoryScreen.new()
 			alone.setup(s, id)
@@ -519,7 +546,7 @@ func test_every_memory_card_fits_at_every_text_size() -> bool:
 			for page: UiScreen in [book, alone]:
 				var need := (page._stack if page._stack != null else page.sheet).get_combined_minimum_size()
 				if need.x > 1250.0 or need.y > (712.0 if page._stack != null else page.sheet.size.y + 0.5):
-					ok = _check(false, "%s in the %s at %.2f needs %s" % [id, "notebook" if page == book else "card", size, need])
+					ok = _check(false, "%s in the %s at %.2f needs %s" % [id, "tablet" if page == book else "card", size, need])
 				page.queue_free()
 	UiKit.text_scale = 1.0
 	return ok

@@ -10,9 +10,9 @@ const SCREEN_FILE := "user://ekran.cfg"
 ## `auto`: nobody chose the quality by hand yet, so the game may lower it on a
 ## slow computer. `saver`: even "Hızlı" was slow, draw fewer lines still.
 const DEFAULTS := {
-	"quality": 1, "auto": true, "saver": false, "fullscreen": false, "vsync": true,
+	"quality": 1, "auto": true, "saver": false, "fullscreen": false, "vsync": true, "fps": 60,
 	"volume_all": 0.9, "volume_music": 0.7, "volume_effects": 0.9, "volume_room": 0.8,
-	"mouse": 1.0, "bob": true, "third": true, "text": 1.0, "keys": {}, "driver": "vulkan",
+	"mouse": 1.0, "bob": true, "third": true, "text": 1.0, "keys": {}, "key_help": true, "driver": "vulkan",
 }
 const DRIVER_KEY := "rendering_device/driver.windows"
 const BUSES := {"volume_music": "Muzik", "volume_effects": "Efekt", "volume_room": "Ortam"}
@@ -22,6 +22,10 @@ const TEXT_SIZES := [1.0, 1.15, 1.3]
 ## window; the pages always have the window's own.
 const LINES := [720, 1440, 4320]
 const SAVER_LINES := 540
+## At most so many pictures a second ("fps"; 0: as many as the screen shows).
+## Without it a 165 Hz screen has the card draw 165 of them, and a laptop
+## runs hot for a difference hardly anybody sees in a calm game.
+const REST_FPS := 30                 # on the pause page, and while another window is in front
 
 static var values := DEFAULTS.duplicate()
 ## Where the file lives (tests point it somewhere else).
@@ -132,6 +136,19 @@ static func apply_window() -> void:
 	if is_full != bool(values["fullscreen"]):
 		DisplayServer.window_set_mode(want)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if values["vsync"] else DisplayServer.VSYNC_DISABLED)
+
+
+## `want` pictures a second as an even share of what the screen shows, the
+## nearest one (144 Hz: 72, 165 Hz: 55): every picture then stays up equally
+## long and moving things do not stutter. 0: no limit.
+static func pace(want: int, refresh: float) -> int:
+	if want <= 0 or refresh < 1.0:             # a screen that does not tell
+		return maxi(want, 0)
+	var share := 1
+	for k in range(2, 17):
+		if absf(log(refresh / k / want)) < absf(log(refresh / share / want)):
+			share = k
+	return roundi(refresh / share) if share > 1 else ceili(refresh) + 1          # the screen itself keeps time; this only holds a window nobody draws
 
 
 ## How many pixels the 3D picture gets.

@@ -266,6 +266,7 @@ var tray_room := Callable()
 ## Takes back a geode that was put aside while others wait in the ore bin:
 ## func(info). Without it such a geode is gone.
 var put_back := Callable()
+var memory_waits := Callable()                        ## whether a humming stone lies in the ore bin
 ## Where the next stone lands: func() -> Vector3 in tray space. Unset: any compartment.
 var tray_target := Callable()
 ## Moves the player's eyes closer: func(view: Transform3D, fov: float); called
@@ -356,6 +357,8 @@ func set_input_enabled(on: bool) -> void:
 	if on:
 		if state == State.DIGGING:
 			look("dig")
+		else:
+			call_memory()
 		return
 	_pending = {}
 	_spin_push = 0.0
@@ -484,6 +487,33 @@ func set_aside() -> bool:
 	tw.parallel().tween_method(m[4], 0.0, 1.0, drop_time).set_delay(0.45)
 	tw.tween_callback(done)
 	return true
+
+
+## With the fork at hand a humming stone does not wait behind the others: it
+## comes onto the mat in place of the closed geode there.
+func call_memory() -> void:
+	if tools == null or not "fork" in tools.owned or _busy or shell == MEMORY or not can_set_aside():
+		return
+	var at := _in_row()
+	if at < 0 and memory_waits.is_valid() and memory_waits.call():
+		var last: Node3D = queue.pop_back()                # it lies in the bin: the last of the row makes room
+		put_back.call(info_of(last))
+		_dispose(last)
+		refill(false)
+		at = _in_row()
+	if at < 0:
+		return
+	var g := queue[at]
+	queue.remove_at(at)
+	queue.push_front(g)
+	for i in queue.size():
+		queue[i].position = Vector3(queue_slots[i].x, queue[i].position.y, queue_slots[i].z)
+	set_aside()
+
+
+## Where in the row a humming stone lies, -1: nowhere.
+func _in_row() -> int:
+	return queue.find_custom(func(g: Node3D) -> bool: return info_of(g).get("memory", "") != "")
 
 
 ## What happens behind the mat when it becomes free. The next closed geode rolls

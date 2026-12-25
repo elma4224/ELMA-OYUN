@@ -122,6 +122,7 @@ var _t := 0.0                                            # seconds in this stage
 var _from := Transform3D.IDENTITY                        # of the crystal when it was lifted
 var laid := false                               # the crystal is back in its sand: the tray was full and the player got up
 var _laid := 0.0                                # 0 in the hand .. 1 in the sand
+var _digger := ""                               # the brush the player last asked for; "": the best there is
 var _turn := Basis.IDENTITY                              # of the crystal in the hand (camera)
 var _push := Vector2.ZERO
 var _dist := -AT.z
@@ -183,12 +184,20 @@ func setup(bench: GeodeBench) -> void:
 
 
 func set_owned(list: Array) -> void:
+	if "needle" in list and not "needle" in owned:
+		_digger = ""                                    # the new one is wanted
 	for id: String in ["needle", "airpen"]:
 		owned.erase(id)
 		if id in list:
 			owned.append(id)
 	for id: String in nodes:
 		(nodes[id] as Node3D).visible = id in owned
+
+
+## What lies in the hand when the sand is reached: the brush of the last stone,
+## or the broad one as soon as it is there.
+func first_digger() -> String:
+	return _digger if _digger in owned else ("needle" if "needle" in owned else "scraper")
 
 
 ## Where a tool waits: standing in its hole, tip up; the bottle on the mat.
@@ -235,7 +244,7 @@ func open(p_half: Node3D, p_stone: Node3D, id: StringName) -> void:
 	_tip = Vector3(0.030, 0.012, 0.030)
 	_grip = {} if gb.instant else _find_grip()
 	_enter(Stage.DIG)
-	take("scraper")
+	take(first_digger())
 
 
 ## The crystal broke in the sand or in the hand: `model` is what is left of it.
@@ -284,7 +293,7 @@ func pause(on: bool) -> void:
 	_turning = false
 	_let_go_of_crystal()
 	if stage == Stage.DIG:
-		take("" if on else "scraper")
+		take("" if on else first_digger())
 	elif not on and laid:
 		laid = false
 		if stage == Stage.CLEAN:
@@ -734,8 +743,8 @@ func _spin(by: Vector2) -> void:
 
 func _turn_in_hand(delta: float) -> void:
 	var keys := _keys()
-	if keys != 0.0:
-		_push = Vector2(keys * TURN_KEYS, 0)
+	if keys != Vector2.ZERO:
+		_push = keys * TURN_KEYS
 	if not _turning and _push.length() > 0.001:
 		_spin(_push * delta)
 		_push *= exp(-delta * 5.0)
@@ -744,8 +753,9 @@ func _turn_in_hand(delta: float) -> void:
 	_shine_on(delta)
 
 
-func _keys() -> float:
-	return Input.get_axis("move_left", "move_right") if gb.input_enabled else 0.0
+## A D turn it round, W S tip it over: every side comes to the front.
+func _keys() -> Vector2:
+	return Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_forward", "move_back")) if gb.input_enabled else Vector2.ZERO
 
 
 func _step_clean(delta: float) -> void:
@@ -849,7 +859,7 @@ func _finish_clean() -> void:
 
 
 func _step_show(delta: float) -> void:
-	if not laid and not _turning and _keys() == 0.0:
+	if not laid and not _turning and _keys() == Vector2.ZERO:
 		_push.x = maxf(_push.x, 0.42)
 	_turn_in_hand(delta)
 	if _glint >= 0.0:
@@ -1100,7 +1110,7 @@ func _button(b: InputEventMouseButton) -> bool:
 				var by := 1 if b.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1
 				if stage == Stage.DIG:
 					var list := choice()
-					take(list[posmod(list.find(held) + by, list.size())])
+					_ask(list[posmod(list.find(held) + by, list.size())])
 				else:
 					_dist = clampf(_dist + 0.02 * by, NEAREST, FARTHEST)
 			return true
@@ -1125,7 +1135,14 @@ func _by_number(n: int) -> void:
 	elif id == "spray":
 		spray()
 	elif _spray < 0.0:
-		take(id)
+		_ask(id)
+
+
+## The player wants this one; a brush for the sand is kept in mind.
+func _ask(id: String) -> void:
+	if id in DIGGERS and id != "tongs":
+		_digger = id
+	take(id)
 
 
 ## A tool was chosen on the screen's strip.
@@ -1133,7 +1150,7 @@ func choose(id: String) -> void:
 	if id == "spray":
 		spray()
 	elif id in choice() and _spray < 0.0:
-		take(id)
+		_ask(id)
 
 
 ## Said once for every crystal.

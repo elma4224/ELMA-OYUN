@@ -12,7 +12,7 @@ import sys
 import os
 
 import numpy as np
-from scipy.optimize import minimize
+from scipy.optimize import least_squares, minimize
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hands import CURL, FINGERS, JOINTS, RADII  # noqa: E402
@@ -118,6 +118,57 @@ def bar_grip(r, z, tilt=0.0, thumb_at=None, index=None):
     return p, c, d, err
 
 
+# The tablet (tools/blender/build_tablet.py): half its size, its middle, its back and the pad for the thumb.
+SLAB, SLAB_AT = np.array([0.2054, 0.1120, 0.01125]), np.array([0, 0, -0.0094])
+SLAB_BACK, PAD = -0.0206, np.array([0.1905, 0.0040, 0.0026])
+
+
+def slab(p):
+    """Distance of points to the tablet, below zero inside it."""
+    q = np.abs(p - SLAB_AT) - SLAB
+    return np.linalg.norm(np.maximum(q, 0), axis=-1) + np.minimum(q.max(-1), 0)
+
+
+def edge_grip(at=(0.2220, -0.0880, -0.0440), up=52.0, lean=2.0, roll=4.0):
+    """The right hand at the tablet's right edge: four fingers flat behind it, the
+    thumb round the edge on its pad. `at` and the turns say where the wrist is,
+    measured from the middle of the glass (TabletHold.WRIST)."""
+    p, (a, b, c) = np.array(at), np.radians([up, lean, roll])
+    f = np.array([-np.sin(a) * np.cos(b), np.cos(a) * np.cos(b), np.sin(b)])
+    y = np.array([0, 0, -1.0])
+    y = y - f * (y @ f)
+    y /= np.linalg.norm(y)
+    x = np.cross(y, -f)
+    y = np.cos(c) * y + np.sin(c) * x
+    w = np.stack([np.cross(y, -f), y, -f], 1)
+
+    def along(pts, rad):
+        q = np.array([pts[i] + (pts[i + 1] - pts[i]) * t for i in range(3) for t in (0, 0.5, 1)])
+        return (w @ q.T).T + p, np.array([rad[i] + (rad[i + 1] - rad[i]) * t for i in range(3) for t in (0, 0.5, 1)])
+
+    out = {}
+    for n in FINGERS:
+        def res(v, n=n):
+            pts, _f = finger(n, [v[3], *v[:3]])
+            q, r = along(pts, RADII[n])
+            lo, hi = np.array([-22, -12, -10]), np.array([75, 85, 60])
+            return np.concatenate([np.minimum(slab(q) - r + 0.0006, 0) * 2000, [(q[8][2] - SLAB_BACK + RADII[n][3]) * 600, (q[5][2] - SLAB_BACK + RADII[n][2]) * 250],
+                                   (v[:3] - (12, 22, 12)) * (0.05, 0.05, 0.07), [v[3] * 0.25], np.maximum(0, lo - v[:3]), np.maximum(0, v[:3] - hi)])
+        v = min((least_squares(res, s, max_nfev=60) for s in ((8, 15, 10, 0), (-15, 5, 4, 0), (30, 30, 15, 0))), key=lambda q: q.cost).x
+        out[n] = [v[3], *v[:3]]
+
+    def res(v):
+        pts, _f = thumb(v)
+        q, r = along(pts, RADII["thumb"])
+        end = PAD + np.array([0, 0, RADII["thumb"][3] - 0.0012])
+        return np.concatenate([np.minimum(slab(q) - r + 0.0010, 0) * 2500, (q[8] - end) * 1200, v[:3] * 0.03, v[3:] * 0.05, [v[5] * 0.1, v[8] * 0.1],
+                               np.maximum(0, np.abs(v) - np.array([50, 45, 60, 50, 40, 25, 45, 45, 25])) * 0.5])
+    s = ([-36, -9, 25, 1, -2, -8, 46, -29, -5], [-34, 13, 53, 0, 7, 2, 9, -26, -3], [-20, 20, 30, -10, 20, 0, -10, 20, 0])
+    best = min((least_squares(res, q, max_nfev=80) for q in s), key=lambda q: q.cost)
+    out["thumb"] = [float(q) for q in best.x]
+    return out, p, w, best.cost
+
+
 def solve():
     out = {}
     out["rest"] = {n: [0, 0, 0, 0] for n in FINGERS} | {"thumb": [0] * 9}
@@ -160,6 +211,8 @@ def solve():
     info["pinch"] = {"c": a.tolist(), "d": d.tolist(), "r": 0.0095, "err": float(e)}
     # both hands under a stone: fingers gently bent
     out["cup"] = {"index": [2, 14, 16, 8], "middle": [0, 18, 18, 10], "ring": [-1, 20, 20, 12], "pinky": [-3, 20, 22, 12], "thumb": [-10, -12, 0, -6, 2, 0, -8, 4, 0]}
+    out["tablet"], at, w, e = edge_grip()
+    info["tablet"] = {"c": at.tolist(), "d": w.T.reshape(-1).tolist(), "r": 0.0, "err": float(e)}
     return out, info
 
 

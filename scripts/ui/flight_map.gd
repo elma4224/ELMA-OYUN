@@ -4,7 +4,7 @@ extends UiScreen
 ## belt laid out for this flight. One the scanner has met stands where it is;
 ## of the others the map knows the kind and roughly the place. A click marks a
 ## stone, and the compass out there points to it. The second page says which
-## stones float in which stretch of the belt and what comes out of them.
+## stones come from which stretch of the belt and what is in them.
 
 const MAP := Vector2(540, 500)
 const LEAST := 118.0                     # metres from the map's top to its foot, at least
@@ -26,7 +26,7 @@ var _here: Control
 var _note: VBoxContainer
 var _rows := {}                         # shell -> its line in the list
 var _places := []                       # [stone, where it is (map), where its picture stands]
-var _rocks := []                        # [outline, floats]
+var _rocks := []                        # outlines
 var _hover := {}
 var _clock := 0.0
 
@@ -262,8 +262,7 @@ func _lay_rocks() -> void:
 			var a := TAU * i / 14.0
 			var dir := Vector3(cos(a), 0.0, sin(a))
 			pts.append(mid + Vector2(dir.x, dir.z) * BeltField.radius(r["kind"], dir * (r["turn"] as Basis)) * float(r["size"]) * MAP.x / view.size.x)
-		_rocks.append([pts, not r["ground"]])
-	_rocks.sort_custom(func(a: Array, b: Array) -> bool: return not a[1] and b[1])        # what floats lies over the rest
+		_rocks.append(pts)
 
 
 func stone_at(p: Vector2) -> Dictionary:
@@ -299,15 +298,9 @@ func _hover_at(p: Vector2) -> void:
 func _draw_map() -> void:
 	var m := _marks
 	var per := MAP.x / view.size.x
-	for r: Array in _rocks:
-		var pts: PackedVector2Array = r[0]
-		if r[1]:
-			var under := PackedVector2Array()
-			for p in pts:
-				under.append(p + Vector2(2.5, 3.5))
-			m.draw_colored_polygon(under, Color(0.02, 0.06, 0.09, 0.40))
-		m.draw_colored_polygon(pts, Color("3f6474") if r[1] else Color("2b4c5c"))
-		m.draw_polyline(pts + PackedVector2Array([pts[0]]), Color(LINE, 0.42 if r[1] else 0.22), 1.1, true)
+	for pts: PackedVector2Array in _rocks:
+		m.draw_colored_polygon(pts, Color("2b4c5c"))
+		m.draw_polyline(pts + PackedVector2Array([pts[0]]), Color(LINE, 0.26), 1.1, true)
 	# as far as the signal goes
 	var home := on_map(BeltField.HOME)
 	var reach := BeltField.REACH * per

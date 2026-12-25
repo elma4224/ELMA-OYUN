@@ -25,3 +25,9 @@ float at_foot(vec3 p, float size, float rough) {
 	float over_ground = p.y - ground_height(p.xz);
 	return 1.0 - smoothstep(0.02, 0.16 + 0.20 * size, over_ground + (rough - 0.5) * (0.10 + 0.22 * size));
 }
+
+// How high the dust lies here (0 .. 1), in soft waves: cells would stand on thin
+// legs and on the stair as white bars that flicker when the picture moves.
+float dust_line(vec3 p) {
+	return 0.5 + 0.27 * sin(p.x * 3.1 + 1.6 * sin(p.z * 2.3)) + 0.23 * sin(p.z * 4.3 + 1.3 * sin(p.x * 3.7) + p.y * 2.0);
+}

@@ -84,7 +84,7 @@ func setup(p_room: WorkshopRoom) -> void:
 	_cabin.light_color = Color("ffcf94")
 	_cabin.omni_range = 11.0
 	_cabin.light_energy = 0.0
-	_cabin.light_cull_mask = 1
+	_cabin.light_cull_mask = 1 | RoomLight.SHADE_LAYER
 	_cabin.position = Vector3(-1.6, 3.2, -1.6)
 	add_child(_cabin)
 	_alarm = OmniLight3D.new()
@@ -222,6 +222,7 @@ func begin() -> void:
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_sun_was = room.light.sun.basis
+	room.light.sun.shadow_caster_mask = 0xFFFFF                    # the falling ship turns its other sides to it
 	frame.set_bars(1.0)
 	frame.set_black(1.0)
 	frame.show_hint()
@@ -299,6 +300,7 @@ func _end(skipped: bool) -> void:
 	_light_engines(0.0, 0.0)
 	room.light.set_quarters([1.0, 1.0, 1.0, 1.0])
 	room.light.sun.basis = _sun_was
+	room.light.sun.shadow_caster_mask = 0xFFFFF & ~RoomLight.SHADE_LAYER
 	var space := room.hangar.space
 	space.transform = Transform3D.IDENTITY
 	space.zuva.scale = Vector3.ONE * SpaceView.ZUVA_SCALE

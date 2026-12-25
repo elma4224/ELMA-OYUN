@@ -141,7 +141,7 @@ func test_the_settings_page_changes_a_key() -> bool:
 	ok = _check(use.text == "Tuşa bas" and page._key_note.text.begins_with("Boşluk"), "Space was given away") and ok
 	_press(KEY_J)
 	ok = _check(use.text == "J" and book.text == "E" and said == ["keys"], "J and E did not change places: %s %s %s" % [use.text, book.text, said]) and ok
-	ok = _check(page._key_note.text.contains("Defter") and page._key_note.text.ends_with("E."), "it does not say so: " + page._key_note.text) and ok
+	ok = _check(page._key_note.text.contains("Günlük") and page._key_note.text.ends_with("E."), "it does not say so: " + page._key_note.text) and ok
 	_press(KEY_K)
 	ok = _check(use.text == "J", "a key was taken though nobody asked") and ok
 	page._usual.pressed.emit()
@@ -161,24 +161,24 @@ func test_the_game_follows_the_new_keys() -> bool:
 	g._open_settings()
 	var page := g.stack[-1] as SettingsScreen
 	page._ask("notebook")
-	_press(KEY_N)
+	_press(KEY_G)
 	page._ask("interact")
 	_press(KEY_F)
 	page.close()
 	await _tree().create_timer(UiScreen.OPEN_TIME + 0.2).timeout
 	var ok := _check(g.stack.is_empty() and not g.room.player.busy, "the settings page did not close")
 	var shown: Array = g.hud.keys.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
-	ok = _check("N" in shown and not "J" in shown, "the slip still shows %s" % [shown]) and ok
+	ok = _check("F" in shown and not "E" in shown, "the slip still shows %s" % [shown]) and ok
 	g.room.player.hud.show_walk("Araştırma Masası [E]")
 	ok = _check(g.room.player.hud.hint.text == "Araştırma Masası [F]", "the hint says " + g.room.player.hud.hint.text) and ok
 	_press(KEY_J)
-	ok = _check(g.stack.is_empty(), "J still opens the notebook") and ok
-	_press(KEY_N)
-	ok = _check(g.stack.size() == 1 and g.stack[0] is NotebookScreen, "N does not open the notebook") and ok
+	ok = _check(g.stack.is_empty(), "J still opens the log") and ok
+	_press(KEY_G)
+	ok = _check(g.stack.size() == 1 and g.stack[0] is TabletScreen and (g.stack[0] as TabletScreen).page == "log", "G does not open the log") and ok
 	await _tree().create_timer(UiScreen.OPEN_TIME + 0.1).timeout
-	_press(KEY_N)
+	_press(KEY_G)
 	await _tree().create_timer(UiScreen.OPEN_TIME + 0.2).timeout
-	ok = _check(g.stack.is_empty() and not g.room.player.busy, "N does not close it again") and ok
+	ok = _check(g.stack.is_empty() and not g.room.player.busy, "G does not close it again") and ok
 	g.queue_free()
 	for s in SaveStore.SLOTS:
 		SaveStore.erase(s)

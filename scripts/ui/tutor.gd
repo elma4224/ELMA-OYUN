@@ -1,31 +1,50 @@
 class_name Tutor
 extends Control
 ## The tutorial a new game begins with: one card high in the middle that says
-## what to do now and with which keys, and a pin over the place it happens at.
-## A step is over when the player has done it, however they got there; who
-## knows it all already shuts it on the pause page. GameState.tutor remembers
-## the step; saves from before there was a tutorial have none. The first flight
-## has its own lessons (DroneHud.GUIDE).
+## what to do now, with every key it needs as a cap that lights up when it is
+## pressed, and a pin over the place it happens at. A step is over when the
+## player has done it, however they got there. The pause page shuts it or begins
+## it anew; GameState.tutor remembers the step. After it a tool that comes
+## later still gets one card the first time a stone asks for it (LATER), and
+## the pin still stands over a place of the story nobody has used yet. The first
+## flight has its own lessons (DroneHud.GUIDE).
 
-signal moved                              ## another card shows, or none any more
-
-const LAST := 9.0                         # seconds the last card stays
+const LAST := 12.0                        # seconds the last card stays
 const RISE := 0.24
-## id, words, [[key, words] ...]; `at`: what the pin stands over (interact id);
-## `sit`: done at the bench. {e} and the like are the player's own keys.
+const CHEER := 0.7                        # a step just done: so long its card shows the tick
+const PATIENCE := 20.0                    # who walks and looks round need not try every key
+const WIDE := 590.0                       # the text and the caps wrap here
+## id, words, [[keys, what they do, seconds until it gets its tick] ...]; `at`: what
+## the pin stands over (interact id); `sit`: done at the bench. {e} and the
+## like are the player's own keys (KeyMap.SHORT).
 const STEPS := [
-	{"id": "walk", "text": "Biraz yürü, fareyle etrafına bak.", "keys": [["{w} {a} {s} {d}", "yürü"], ["{shift}", "hızlan"], ["{space}", "zıpla"]]},
-	{"id": "sit", "text": "Taşlar tezgâhta kırılıyor. Yanına git, otur.", "keys": [["{e}", "otur"]], "at": "workbench"},
-	{"id": "listen", "text": "Taşa kısa tıklayıp dinle. Boş ses gelen yeri bul.", "keys": [["Sol tık", "dinle"], ["{a} {d}", "taşı çevir"]], "sit": true},
-	{"id": "strike", "text": "Şimdi oraya vur. Gösterge turuncuya gelince tuşu bırak.", "keys": [["Sol tık", "basılı tut, bırak"]], "sit": true},
-	{"id": "split", "text": "Çatlağın ucuna vurdukça çatlak uzar. İki ucu birleşince taş açılır.", "keys": [["Sol tık", "basılı tut, bırak"], ["{a} {d}", "taşı çevir"]], "sit": true},
-	{"id": "sweep", "text": "Kristalin çevresindeki kumu süpür.", "keys": [["Sol tık", "basılı tut, süpür"], ["{a} {d}", "taşı çevir"]], "sit": true},
-	{"id": "pull", "text": "Kristal gevşedi. Kıskacı al, kristali tutup yukarı çek.", "keys": [["4", "kıskaç"], ["Sol tık", "basılı tut, çek"]], "sit": true},
-	{"id": "clean", "text": "Üstündeki kiri temizle.", "keys": [["Sol tık", "fırçala"], ["Boşluk", "su sık"], ["Sağ tık", "elinde çevir"]], "sit": true},
-	{"id": "tray", "text": "Kristal temiz. Tepsiye bırak.", "keys": [["{e}", "tepsiye koy"]], "sit": true},
-	{"id": "fly", "text": "Yeni taşlar dışarıda. Dronu sol pencerenin önünden uçur.", "keys": [["{e}", "kumandaya otur"]], "at": "drone_desk"},
-	{"id": "sell", "text": "Terminalde bir kristal sat.", "keys": [["{e}", "terminali aç"]], "at": "trade_kiosk"},
-	{"id": "end", "text": "Sıradaki iş hep sol üstte yazıyor. Eskilerine defterden bakarsın.", "keys": [["{j}", "defter"]]},
+	{"id": "walk", "text": "Önce şu tuşları bir dene.", "rows": [["{w} {a} {s} {d}", "yürü", 0.5], ["Fare", "etrafına bak", 0.9], ["{shift}", "yürürken basılı tut, hızlan", 0.4], ["{space}", "zıpla", 0.01]]},
+	{"id": "sit", "text": "Taşlar tezgâhta kırılıyor. Önüne git, {e} tuşuna bas.", "rows": [["{e}", "tezgâha otur"]], "at": "workbench"},
+	{"id": "listen", "text": "Taşa kısa kısa tıkla, sesini dinle. Boş ses gelen yeri ara.", "rows": [["Sol tık", "kısa tıkla: dinle", 0.01], ["{a} {d}", "taşı çevir", 0.25]], "sit": true},
+	{"id": "strike", "text": "Boş yeri buldun. Sol tuşu orada basılı tut, gösterge turuncuya gelince bırak.", "rows": [["Sol tık", "basılı tut, bırak: vur"]], "sit": true},
+	{"id": "split", "text": "Şimdi çatlağın ucuna vur, çatlak uzasın. İki ucu birleşince taş açılır.", "rows": [["Sol tık", "basılı tut, bırak: vur"], ["{a} {d}", "taşı çevir", 0.25]], "sit": true},
+	{"id": "sweep", "text": "Taş açıldı. Kristalin çevresindeki kumu süpür.", "rows": [["Sol tık", "basılı tut, gezdir", 0.6], ["{a} {d}", "taşı çevir", 0.25]], "sit": true},
+	{"id": "pull", "text": "Kristal gevşedi. Kıskacı al, kristali tut, yukarı çek.", "rows": [["4", "kıskacı al", 0.01], ["Sol tık", "basılı tut, yukarı çek"]], "sit": true},
+	{"id": "clean", "text": "Kristali elinde çevir, her yanını fırçala.", "rows": [["Sol tık", "basılı tut, fırçala", 0.6], ["{w} {a} {s} {d}", "elinde çevir", 0.4], ["Boşluk", "su sık", 0.01]], "sit": true},
+	{"id": "tray", "text": "Kristal temizlendi. {e} tuşuna bas, tepsiye koy.", "rows": [["{e}", "tepsiye koy"]], "sit": true},
+	{"id": "fly", "text": "Yeni taşlar dışarıda. Sol pencerenin önündeki kumandaya git, {e} tuşuna bas.", "rows": [["{e}", "kumandaya otur"]], "at": "drone_desk"},
+	{"id": "sell", "text": "Terminale git, {e} tuşuna bas. Orada bir kristal sat.", "rows": [["{e}", "terminali aç"]], "at": "trade_kiosk"},
+	{"id": "tablet", "text": "Tabletini çıkar. Saat de siparişler de onun içinde.", "rows": [["{tab}", "tableti çıkar, kaldır"]]},
+	{"id": "end", "text": "Sıradaki iş hep sol üstte yazıyor. Bir tuşu unutursan {h} tuşuna bas.", "rows": [["{h}", "bütün tuşlar"]]},
+]
+## Told once each, the first time the stone on the mat asks for it.
+const LATER := [
+	{"id": "hum", "text": "Bu taş uğulduyor, buna vurulmaz. Çatalı al, taşta yavaşça gezdir. Çubuk dolunca orada bekle.", "rows": [["8", "çatalı al", 0.01], ["Fare", "taşta gezdir"]], "sit": true},
+	{"id": "dust", "text": "Kabuk tozlu, deseni görünmüyor. Fırçayı al, tozunu süpür.", "rows": [["5", "fırçayı al", 0.01], ["Sol tık", "basılı tut, gezdir", 0.6]], "sit": true},
+	{"id": "ice", "text": "Kabuk buz tutmuş, keski kayar. Isı tabancasını al, buzu erit.", "rows": [["7", "ısı tabancasını al", 0.01], ["Sol tık", "basılı tut, gezdir", 0.6]], "sit": true},
+	{"id": "iron", "text": "Bu kabukta demir damarı var. Matkapla oraya delik aç, çatlak oradan yürür.", "rows": [["6", "matkabı al", 0.01], ["Sol tık", "damarda basılı tut", 0.6]], "sit": true},
+]
+const LATER_FOR := {"fork": "hum", "brush": "dust", "heat_gun": "ice"}
+## In between, when the next step cannot be done from here.
+const BETWEEN := [
+	{"id": "up", "text": "Sıradaki taşı da kırabilirsin. Kalkmak için {q} tuşuna bas.", "rows": [["{q}", "kalk"]]},
+	{"id": "empty", "text": "Tezgâhta taş kalmadı. {q} tuşuna bas, kalk.", "rows": [["{q}", "kalk"]]},
+	{"id": "fetch", "text": "Kıracak taş kalmadı. Önce dronla birkaç taş getir.", "rows": [["{e}", "kumandaya otur"]], "at": "drone_desk"},
 ]
 
 var state: GameState
@@ -33,11 +52,16 @@ var room: WorkshopRoom
 var card: PanelContainer
 var pin: Control
 var _shown := ""                          # which card that is
+var _held: Array[float] = []              # seconds each of its keys was held
+var _since := 0.0                         # seconds it has been there
 var _walked := 0.0
 var _turned := 0.0
 var _was := Vector3.INF
 var _look := Vector2.ZERO
 var _left := LAST
+var _cheer := 0.0
+var _tablet_was := 0                      # how often the tablet had been out when this began
+var _stone := 0                           # the one a later lesson is about
 var _places := {}
 var _clock := 0.0
 
@@ -56,23 +80,47 @@ func setup(p_state: GameState, p_room: WorkshopRoom) -> void:
 	add_child(pin)
 
 
+## From the first card again, whatever was done before.
+func restart() -> void:
+	state.begin_tutor()
+	_walked = 0.0
+	_turned = 0.0
+	_left = LAST
+	_cheer = 0.0
+	_tablet_was = room.tablet.times
+	_show("")
+
+
 ## What a new one needs to go on where this one stood (another text size).
 func whereabouts() -> Dictionary:
-	return {"shown": _shown, "walked": _walked, "turned": _turned, "left": _left}
+	return {"shown": _shown, "held": _held.duplicate(), "since": _since, "walked": _walked, "turned": _turned, "left": _left, "tablet": _tablet_was, "stone": _stone}
 
 
 func go_on(d: Dictionary) -> void:
 	_walked = d["walked"]
 	_turned = d["turned"]
 	_left = d["left"]
+	_tablet_was = d["tablet"]
+	_stone = d["stone"]
 	if d["shown"] != "":
 		_show(d["shown"], false)
+		_held.assign(d["held"])
+		_since = d["since"]
+		_tick()
 
 
-## A card about the bench shows now: what the geode's own slip says about the
-## keys is not needed twice.
+## A card about the bench shows now: what is said there about the same work is
+## not needed twice.
 func speaks() -> bool:
-	return _shown != "" and _now().get("sit", false)
+	return _shown != "" and card_of(_shown).get("sit", false)
+
+
+static func card_of(id: String) -> Dictionary:
+	for list: Array in [STEPS, LATER, BETWEEN]:
+		for q: Dictionary in list:
+			if q["id"] == id:
+				return q
+	return {}
 
 
 ## The step the player is at ({}: over).
@@ -85,33 +133,54 @@ func _process(delta: float) -> void:
 
 
 func step(delta: float) -> void:
-	if state == null:
-		return
-	if state.tutor < 0:
-		if _shown != "":
-			_show("")
-		return
-	if not is_visible_in_tree():
+	if state == null or not is_visible_in_tree():
 		return
 	_clock += delta
-	_feel_walk()
-	if _now()["id"] == "end":
-		_left -= delta
-	while state.tutor >= 0 and _done(_now()["id"]):
-		state.tutor = state.tutor + 1 if state.tutor + 1 < STEPS.size() else -1
-	var want := ""
-	if state.tutor >= 0:
-		want = _now()["id"]
-		var seated := room.player.mode == WorkshopPlayer.BENCH
-		if _now().get("sit", false) and not seated:
-			want = "sit"                                    # up again in the middle of it
-		elif _now().has("at") and seated and want != "sit":
-			want = _rest_card()
-		if room.player.is_transitioning() and _shown != "":
-			want = _shown
-	if want != _shown:
-		_show(want)
 	pin.queue_redraw()
+	if _cheer > 0.0:
+		_cheer -= delta
+		if _cheer > 0.0:
+			return
+	_feel(delta)
+	var done := false
+	if state.tutor >= 0:
+		if _now()["id"] == "end" and _shown == "end":
+			_left -= delta
+		while state.tutor >= 0 and _done(_now()["id"]):
+			done = done or _now()["id"] == _shown and _shown != "end"
+			state.tutor = state.tutor + 1 if state.tutor + 1 < STEPS.size() else -1
+	_learn()
+	var want := _wanted()
+	if want == _shown:
+		return
+	if done and is_inside_tree() and DisplayServer.get_name() != "headless":
+		_praise()
+	else:
+		_show(want)
+
+
+## The card that belongs here now, "" for none.
+func _wanted() -> String:
+	var seated := room.player.mode == WorkshopPlayer.BENCH
+	if room.player.is_transitioning() and _shown != "":
+		return _shown
+	var later := _later()
+	if later != "":
+		return later
+	if state.tutor < 0:
+		return ""
+	var gb := room.geode_bench
+	var now := _now()
+	if now.get("sit", false) or now["id"] == "sit":
+		if gb.active == null and not gb.is_busy() and state.bin.is_empty():
+			return "empty" if seated else "fetch"
+		if not seated:
+			return "sit"                                     # up again in the middle of it
+		if gb.shell == GeodeBench.MEMORY:
+			return ""                                        # nothing to do with it yet: its slip says so
+	elif now.has("at") and seated:
+		return _rest_card()
+	return now["id"]
 
 
 ## Still seated though the next step is elsewhere: another rock may be cracked
@@ -123,24 +192,73 @@ func _rest_card() -> String:
 	return "" if gb.fine.is_open() or gb.split.started or gb.split.taps > 0 else "up"
 
 
-func _feel_walk() -> void:
+# --- what comes later -----------------------------------------------------------------------------------
+
+## The lesson about a tool the stone on the mat needs, if it was never told.
+## While the tutorial itself is at the bench it is told again.
+func _later() -> String:
+	var gb := room.geode_bench
+	if room.player.mode != WorkshopPlayer.BENCH or gb.active == null or gb.fine.is_open() or gb.state > GeodeBench.State.CRACKING:
+		return ""
+	var id: String = LATER_FOR.get(KeySlip.first_tool(gb), "")
+	if id == "" and gb.shell == "demir_murdum" and "drill" in room.tools.owned and not gb.active.has_meta("drilled"):
+		id = "iron"
+	return id if id != "" and (not state.flags.get("ders_" + id, false) or _now().get("sit", false)) else ""
+
+
+## A later lesson is learnt when its work on that very stone is done.
+func _learn() -> void:
+	var gb := room.geode_bench
+	if room.player.mode != WorkshopPlayer.BENCH or gb.active == null:
+		return
+	var here := int(gb.active.get_instance_id())
+	if here == _stone and _later() == "" and LATER.any(func(q: Dictionary) -> bool: return q["id"] == _shown):
+		state.flags["ders_" + _shown] = true
+	if _later() != "":
+		_stone = here
+
+
+# --- what the player does ---------------------------------------------------------------------------------
+
+func _feel(delta: float) -> void:
+	_since += delta
 	var p := room.player
 	if _was != Vector3.INF:
 		_walked += Vector2(p.position.x - _was.x, p.position.z - _was.z).length()
 		_turned += absf(angle_difference(_look.x, p.yaw)) + absf(_look.y - p.pitch)
 	_was = p.position
 	_look = Vector2(p.yaw, p.pitch)
+	if card == null:
+		return
+	KeyHelp.light(card)
+	var rows: Array = card_of(_shown)["rows"]
+	for i in rows.size():
+		if rows[i][0] == "Fare":
+			_held[i] = _turned
+		elif Array((rows[i][0] as String).split(" ") if "{" in rows[i][0] else [rows[i][0]]).any(KeyHelp.is_down):
+			_held[i] += delta
+	_tick()
+
+
+## Whether the player has tried every key of the card.
+func _tried(from := 0, to := 99) -> bool:
+	var rows: Array = card_of(_shown).get("rows", [])
+	for i in range(from, mini(to, rows.size())):
+		if rows[i].size() > 2 and _held[i] < rows[i][2]:
+			return false
+	return not rows.is_empty()
 
 
 ## Whether a step needs no more telling. What lies further on in the work also
 ## settles everything before it.
 func _done(id: String) -> bool:
 	var gb := room.geode_bench
-	var first := int(state.stats["cracked"]) >= 1
+	var first := _more("cracked")
 	var stage := gb.fine.stage if gb.fine.is_open() else FineWork.Stage.OFF
 	match id:
 		"walk":
-			return _walked > 1.6 and _turned > 0.9 or room.player.mode == WorkshopPlayer.BENCH or first
+			var some := _walked > 1.6 and _turned > 0.9
+			return some and _shown == "walk" and (_tried() or _since > PATIENCE) or room.player.mode == WorkshopPlayer.BENCH or first
 		"sit":
 			return room.player.mode == WorkshopPlayer.BENCH or first
 		"listen":
@@ -158,49 +276,71 @@ func _done(id: String) -> bool:
 		"tray":
 			return first
 		"fly":
-			return int(state.stats["caught"]) >= 1
+			return _more("caught")
 		"sell":
-			return int(state.stats["sold"]) >= 1
+			return _more("sold")
+		"tablet":
+			return room.tablet.times > _tablet_was
 		"end":
 			return _left <= 0.0
 	return true
 
 
+## Whether one more of these was done since the tutorial began.
+func _more(stat: String) -> bool:
+	return int(state.stats[stat]) > int(state.tutor_from.get(stat, 0))
+
+
 # --- the card -------------------------------------------------------------------------------------------
-
-static func own_keys(s: String) -> String:
-	for k: Array in [["{w}", "move_forward"], ["{a}", "move_left"], ["{s}", "move_back"], ["{d}", "move_right"], ["{shift}", "sprint"], ["{space}", "drone_up"], ["{e}", "interact"], ["{q}", "leave_bench"], ["{j}", "notebook"]]:
-		s = s.replace(k[0], KeyMap.name_of(k[1]))
-	return s
-
 
 func _show(id: String, fresh := true) -> void:
 	_shown = id
+	_since = 0.0
+	_held.clear()
 	if card != null:
 		card.queue_free()
 		card = null
-	moved.emit()
 	if id == "":
 		return
-	var s := {"text": "Sıradaki taşı da kırabilirsin. İşin bitince kalk." if id == "up" else "Tezgâhta taş kalmadı. Kalk.", "keys": [["{q}", "kalk"]]}
-	for q: Dictionary in STEPS:
-		if q["id"] == id:
-			s = q
-	var words := UiKit.text(s["text"], 21, UiKit.INK, UiKit.STRONG)
-	var keys := UiKit.row(8)
-	keys.alignment = BoxContainer.ALIGNMENT_CENTER
-	for k: Array in s["keys"]:
-		if keys.get_child_count() > 0:
-			keys.add_child(UiKit.gap(8.0))
-		for cap: String in own_keys(k[0]).split(" ") if "{" in k[0] else [k[0]]:
-			keys.add_child(UiKit.key(cap, 15))
-		keys.add_child(UiKit.text(k[1], 17, UiKit.INK_SOFT))
+	var s := card_of(id)
+	var words := UiKit.text(KeyMap.own_keys(s["text"]), 21, UiKit.INK, UiKit.STRONG)
+	words.name = "Words"
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var rows := HFlowContainer.new()
+	rows.name = "Rows"
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows.add_theme_constant_override("h_separation", 26)
+	rows.add_theme_constant_override("v_separation", 8)
+	var all := -26.0
+	for r: Array in s["rows"]:
+		_held.append(0.0)
+		var row := UiKit.row(9, [KeyHelp.caps(r[0], 19), UiKit.text(r[1], 18, UiKit.INK_SOFT)])
+		if r.size() > 2:
+			var tick := UiKit.mark("check", 18, UiKit.GREEN)
+			tick.modulate.a = 0.0
+			row.add_child(tick)
+		rows.add_child(row)
+		all += row.get_combined_minimum_size().x + 26.0
+	var at := -1
+	for i in STEPS.size():
+		if STEPS[i]["id"] == id:
+			at = i
+	var head: Control = words
+	var side := 0.0
+	if at >= 0:
+		var pill := UiKit.badge("%d / %d" % [at + 1, STEPS.size()], UiKit.ORANGE, 16, "")
+		pill.name = "Pill"
+		pill.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		side = pill.get_combined_minimum_size().x + 13.0
+		head = UiKit.row(13, [pill, words])
+	var line := UiKit.font(UiKit.STRONG).get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(21)).x + 2.0
+	var wide := maxf(minf(line, WIDE - side) + side, minf(all, WIDE))
+	words.custom_minimum_size.x = wide - side
+	rows.custom_minimum_size.x = wide
+	var v := UiKit.column(12, [head, rows])
 	if state.tutor == 0:
-		keys.add_child(UiKit.gap(14.0))
-		keys.add_child(UiKit.key("Esc", 15))
-		keys.add_child(UiKit.text("öğreticiyi kapatmak istersen", 17, UiKit.INK_SOFT))
-	card = UiKit.boxed(UiKit.slip_box(Vector2(24, 13), 20.0), UiKit.column(8, [words, keys]))
-	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(UiKit.row(8, [UiKit.key("Esc", 14), UiKit.text("Öğreticiyi istemezsen buradan kapat.", 16, UiKit.INK_SOFT)]))
+	card = UiKit.boxed(UiKit.slip_box(Vector2(22, 15), 22.0), v)
 	card.name = "Card"
 	card.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	card.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -215,6 +355,39 @@ func _show(id: String, fresh := true) -> void:
 	var t := card.create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	t.tween_property(card, "modulate:a", 1.0, RISE)
 	t.tween_property(card, "offset_top", card.offset_top, RISE).from(card.offset_top - 14.0)
+
+
+## The rows whose keys were tried get their tick.
+func _tick() -> void:
+	var rows: Array = card_of(_shown).get("rows", [])
+	if card == null or rows.is_empty():
+		return
+	var flow := card.find_child("Rows", true, false)
+	for i in rows.size():
+		if rows[i].size() > 2 and _held[i] >= rows[i][2]:
+			var row := flow.get_child(i)
+			(row.get_child(2) as Control).modulate.a = 1.0
+			(row.get_child(1) as Label).add_theme_color_override("font_color", UiKit.GREEN)
+
+
+## Done: the card says so for a moment before the next one comes.
+func _praise() -> void:
+	_cheer = CHEER
+	for i in _held.size():
+		_held[i] = INF
+	_tick()
+	var pill := card.find_child("Pill", true, false) as Control if card != null else null
+	if pill == null:
+		return
+	var box := pill.get_parent()
+	var wide := pill.size.x
+	pill.free()
+	var good := UiKit.badge("", UiKit.GREEN, 16, "check")
+	good.custom_minimum_size.x = wide
+	good.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	box.add_child(good)
+	box.move_child(good, 0)
+	UiSounds.play("found")
 
 
 # --- the pin --------------------------------------------------------------------------------------------
@@ -233,17 +406,27 @@ func place_of(id: String) -> Vector3:
 					var box := c.global_transform * AABB(-size / 2.0, size)
 					all = all.merge(box) if any else box
 					any = true
-		_places[id] = Vector3(all.get_center().x, minf(all.end.y, 1.0) + 0.12, all.get_center().z) if any else Vector3.INF
+		if not any:                                 # its room is not built yet
+			return Vector3.INF
+		_places[id] = Vector3(all.get_center().x, minf(all.end.y, 1.0) + 0.12, all.get_center().z)
 	return _places[id]
 
 
+## What the pin stands over: the place on the card, or the one the story sends
+## the player to for the first time.
+func goal_place() -> String:
+	if _shown != "":
+		return card_of(_shown).get("at", "")
+	if state.tutor >= 0 or room.player.mode == WorkshopPlayer.BENCH:
+		return ""
+	var id := StoryData.place(StoryData.current(state), state)
+	return "" if id == "" or state.flags.get("yer_" + id, false) else id
+
+
 func _draw_pin() -> void:
-	if state.tutor < 0 or _shown in ["", "up", "empty"] or room.player.busy or room.player.is_transitioning():
+	if state == null or room.player.busy or room.player.is_transitioning():
 		return
-	var id := ""
-	for q: Dictionary in STEPS:
-		if q["id"] == _shown:
-			id = q.get("at", "")
+	var id := goal_place()
 	if id == "" or room.player.current_target() == id:
 		return
 	var at := place_of(id)
@@ -252,7 +435,7 @@ func _draw_pin() -> void:
 	var k := 1.7 * UiKit.text_scale
 	var cam := room.camera
 	var view := Rect2(Vector2.ZERO, size)
-	var frame := view.grow_individual(-54.0, -190.0 * UiKit.text_scale, -54.0, -70.0)
+	var frame := view.grow_individual(-54.0, -210.0 * UiKit.text_scale, -54.0, -280.0 * UiKit.text_scale)          # between the cards above and below
 	var p := cam.unproject_position(at)
 	if not cam.is_position_behind(at) and view.grow(-30.0).has_point(p):
 		UiKit.draw_pin(pin, p + Vector2(0, 3.0 * sin(_clock * 3.2)), k)

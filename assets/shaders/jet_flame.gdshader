@@ -22,12 +22,12 @@ void vertex() {
 void fragment() {
 	float along = clamp(1.0 - UV.y, 0.0, 1.0);
 	float across = abs(UV.x * 2.0 - 1.0);
-	float shape = mix(0.62, 0.16, pow(along, 0.7));                  // it narrows
-	float body = exp(-pow(across / shape, 2.0) * 2.6);
-	float hot = exp(-pow(across / (shape * 0.42), 2.0) * 2.2) * (1.0 - smoothstep(0.0, 0.55, along));
+	float shape = mix(0.62, 0.16, pow(max(along, 0.0), 0.7));                  // it narrows
+	float body = exp(-pow(abs(across / shape), 2.0) * 2.6);
+	float hot = exp(-pow(abs(across / (shape * 0.42)), 2.0) * 2.2) * (1.0 - smoothstep(0.0, 0.55, along));
 	float knots = 0.80 + 0.20 * sin(along * 26.0 - TIME * 40.0 + seed);
 	float shiver = 0.93 + 0.07 * sin(TIME * 61.0 + seed * 3.0);
 	float cough = mix(1.0, step(0.25, fract(sin(floor(TIME * 9.0) + seed) * 43758.5)), choke);
-	float fall = pow(1.0 - along, 2.2) * smoothstep(0.0, 0.04, along);
+	float fall = pow(max(1.0 - along, 0.0), 2.2) * smoothstep(0.0, 0.04, along);
 	ALBEDO = (edge * body * knots * 0.75 + core * hot * 1.4) * fall * shiver * cough * power;
 }

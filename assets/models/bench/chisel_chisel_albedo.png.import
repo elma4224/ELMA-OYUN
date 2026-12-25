@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7atxf6mo0tnd"
 path.bptc="res://.godot/imported/chisel_chisel_albedo.png-98f05c4de1e5629f57e0461903af1371.bptc.ctex"
-path.astc="res://.godot/imported/chisel_chisel_albedo.png-98f05c4de1e5629f57e0461903af1371.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/bench/chisel_chisel_albedo.png"
-dest_files=["res://.godot/imported/chisel_chisel_albedo.png-98f05c4de1e5629f57e0461903af1371.bptc.ctex", "res://.godot/imported/chisel_chisel_albedo.png-98f05c4de1e5629f57e0461903af1371.astc.ctex"]
+dest_files=["res://.godot/imported/chisel_chisel_albedo.png-98f05c4de1e5629f57e0461903af1371.bptc.ctex"]
 
 [params]
 

@@ -9,7 +9,7 @@ const TAKES := {
 	"sit": 5.0, "fly_out": 12.0, "catch": 17.0, "catch_wide": 12.5, "fly_home": 13.0, "mend": 45.0, "build_drone": 110.0, "mount": 35.0, "load": 20.0,
 	"place": 3.0, "blow": 3.4, "open": 1.5, "dig": 1.0, "wash": 25.0, "collect": 4.0, "tool": 2.0, "brush": 6.0, "heat": 7.0, "probe": 6.0, "drill": 5.0, "fork": 34.0,
 	"sell": 24.0, "order": 16.0, "buy": 14.0, "research": 24.0, "build": 45.0, "charge": 14.0, "clean": 16.0, "polish": 7.0, "store": 14.0,
-	"visit": 95.0, "talk": 40.0, "read_memory": 40.0, "notes": 14.0, "look_round": 45.0, "drift": 25.0,
+	"outside": 15.0, "visit": 95.0, "talk": 40.0, "read_memory": 40.0, "notes": 14.0, "look_round": 45.0, "drift": 25.0,
 }
 ## Seconds of tapping until the weak place is found, and of brushing until the
 ## crystal comes loose. The mouse hand (bench_hand.gd) needs about half of it.
@@ -92,7 +92,11 @@ func _step() -> void:
 func _visitor() -> bool:
 	var v := st.waiting()
 	if v.is_empty():
-		return false
+		if StoryData.current(st).get("id", "") != "ayak":
+			return false
+		_pass("outside")                       # out to the loose bolt; the film itself stops the clock
+		st.saw_somebody()
+		return true
 	if v["kind"] == "story":
 		_pass("visit")
 		var scene: Dictionary = VisitData.SCENES[v["id"]]

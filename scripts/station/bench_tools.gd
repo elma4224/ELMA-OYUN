@@ -64,9 +64,12 @@ const BRUSH_RATE := 2.2                 # cover wiped per second under the brush
 const HEAT_RATE := 1.7
 const DRILL_TIME := 1.5
 const PROBE_TIME := 0.55
-const NOTE_TIME := 0.9                  # a note must be held this long
-const NOTE_GAP := 0.065                 # and this close (tone runs 0 .. 1 across the stone)
+const NOTE_TIME := 0.65                 # a note must be held this long
+const NOTE_GAP := 0.10                  # and this close (tone runs 0 .. 1 across the stone)
 const NOTES := 3
+const SHOW_AFTER := 3.0                 # seconds of searching until the stone shows where the note sits ...
+const SHOW_IN := 2.5                    # ... and until that is as bright as it gets
+const SINGS_ON := 1.6                   # a fork that nobody moves falls silent, unless it is on the note
 const SONG_SHADER := preload("res://assets/shaders/shell_song.gdshader")
 
 var gb: GeodeBench
@@ -78,6 +81,7 @@ var tone := 0.5                         # fork: where the player holds it
 var target_tone := 0.5
 var notes := 0                          # notes found on this stone
 var progress := 0.0                     # of the job in hand (drill, probe, note)
+var nearness := 0.0                     # fork: 0 .. 1, how close to the note
 var seated := false                     # the player sits at the bench, the tools are in the hands
 var has_belt := false                   # there is a player who takes the small tools along
 var lent := ""                          # the tool a visitor holds just now
@@ -95,6 +99,8 @@ var _wiggle := 0.0
 var _job_done := false
 var _tick := 0.0
 var _song: Array[ShaderMaterial] = []
+var _searched := 0.0                    # seconds spent on this note
+var _idle := 0.0                        # since the fork was last moved
 var _glow: OmniLight3D
 var _sfx: ToolSfx
 var _flying := {}                       # node -> tween
@@ -409,6 +415,7 @@ func handle_input(event: InputEvent) -> bool:
 			return true
 	if event is InputEventMouseMotion and is_touch():
 		_aim(event.position)
+		_idle = 0.0
 		return false
 	return false
 
@@ -527,9 +534,10 @@ func _lean(limit: float) -> Vector3:
 
 ## One step of the job in hand (called every frame; tests call it directly).
 func work(delta: float) -> void:
-	if not pressing or not _on or not gb.has_geode() or not is_touch() or gb.is_busy():
+	if not (pressing or _sings()) or not _on or not gb.has_geode() or not is_touch() or gb.is_busy():
 		if _glow.visible:
 			_glow.visible = false
+		nearness = 0.0
 		return
 	_wiggle += delta
 	var dir := gb.dir_of(_point)
@@ -632,17 +640,27 @@ func _work_drill(delta: float, dir: Vector3) -> void:
 		progress = 0.0
 
 
+## The fork needs no button: it answers as soon as it is over the humming stone.
+func _sings() -> bool:
+	return held == "fork" and seated and gb.input_enabled and gb.shell == GeodeBench.MEMORY and gb.state == GeodeBench.State.IDLE and (_idle < SINGS_ON or nearness > 0.7)
+
+
 ## Two tones sound together: the stone's own and the fork's. The nearer they
-## are the slower they beat; held still on the note the lines light up.
+## are the slower they beat; held still on the note the lines light up. Whoever
+## searches for long sees the place glimmer on the stone.
 func _work_fork(delta: float) -> void:
 	if gb.shell != GeodeBench.MEMORY:
 		_say_once("Bu taştan ses gelmiyor.")
 		return
 	var off := absf(tone - target_tone)
+	_idle += delta
+	_searched += delta
 	_sfx.sing(tone, target_tone)
-	var near := clampf(1.0 - off / 0.35, 0.0, 1.0)
-	progress = minf(1.0, progress + delta / NOTE_TIME) if off <= NOTE_GAP else maxf(0.0, progress - delta * 1.5)
+	var near := clampf(1.0 - maxf(0.0, off - NOTE_GAP) / 0.35, 0.0, 1.0)
+	nearness = near
+	progress = minf(1.0, progress + delta / NOTE_TIME) if off <= NOTE_GAP else maxf(0.0, progress - delta * 0.8)
 	_set_song(0.15 + 0.85 * near * near + 0.35 * progress + 0.12 * notes, 1.0 - near)
+	_set_place(maxf(near * near * near, clampf((_searched - SHOW_AFTER) / SHOW_IN, 0.0, 1.0)))
 	working.emit("fork", progress)
 	if progress >= 1.0:
 		progress = 0.0
@@ -654,11 +672,14 @@ func _work_fork(delta: float) -> void:
 			gb.open_memory_stone()
 		else:
 			_new_note()
-			gb.said.emit("Bir ses tuttu. %s" % ("İki tane daha." if notes == 1 else "Son bir ses."))
+			gb.said.emit("Bir ses tuttu. %s" % ("İki tane daha var, başka yerlerde." if notes == 1 else "Son bir ses kaldı."))
+		gb.geode_changed.emit()
 
 
 func _new_note() -> void:
 	var last := target_tone
+	_searched = 0.0
+	_set_place(0.0)
 	for i in 20:
 		target_tone = randf_range(0.12, 0.88)
 		if absf(target_tone - last) > 0.22:
@@ -676,6 +697,19 @@ func _set_song(glow: float, beat: float) -> void:
 	for m in _song:
 		m.set_shader_parameter("glow", glow)
 		m.set_shader_parameter("beat", beat)
+
+
+## Lights the strip of the stone the note sits in.
+func _set_place(k: float) -> void:
+	if _song.is_empty() or gb.active == null:
+		return
+	var r: float = gb.active.get_meta("radius")
+	var mid := gb._world(gb.active.position + Vector3((target_tone - 0.5) * 1.7 * r, 0, 0))
+	for m in _song:
+		m.set_shader_parameter("place", mid)
+		m.set_shader_parameter("across", gb.global_transform.basis.x.normalized())
+		m.set_shader_parameter("wide", NOTE_GAP * 1.7 * r)
+		m.set_shader_parameter("shown", k)
 
 
 ## A new geode lies on the mat (or its cover changed).

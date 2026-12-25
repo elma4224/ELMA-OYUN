@@ -62,6 +62,9 @@ func _play(s: GameState, until := "") -> Array[String]:
 					s.do_research("soft_blow")
 					s.buy_tool("mallet")
 				"research", "flag":
+					if c[1] == "saw_one":            # the film at the loose leg
+						s.saw_somebody()
+						continue
 					for id in ResearchData.ids():
 						if s.do_research(id):
 							break

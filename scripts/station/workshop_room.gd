@@ -64,7 +64,9 @@ var outside: OutsideView
 var flight: DroneStation
 var work: DroneWork                             # the drones' repair stand
 var visit: VisitStage
+var film: GuestFilm                             # what goes on outside before a guest comes in
 var hold: StoneHold                             # a stone in the player's hand
+var tablet: TabletHold                          # the tablet in both hands
 var guests: GuestCorner                         # the visitors' shelf, crate and list by the airlock
 var samples: Array[Node3D] = []                 # stones that lie on the bench for show
 var sound: RoomSound
@@ -131,6 +133,9 @@ func build() -> void:
 		visit = VisitStage.new()
 		add_child(visit)
 		visit.setup(self, state)
+		film = GuestFilm.new()
+		add_child(film)
+		film.setup(self)
 	guests = GuestCorner.new()
 	add_child(guests)
 	guests.transform = Transform3D(Basis(Vector3.UP, PI), GUESTS_AT)
@@ -143,6 +148,11 @@ func build() -> void:
 	add_child(hold)
 	hold.setup(self, state)
 	hands.hold = hold
+	light.spare_the_sun(props)
+	tablet = TabletHold.new()
+	camera.add_child(tablet)
+	tablet.setup(self)
+	hands.tablet = tablet
 
 
 ## The stand of drone `i`, null while there is none.
@@ -263,6 +273,7 @@ func _bind_state() -> void:
 	state.bin_changed.connect(_on_bin_changed)
 	state.memory_geode_gone.connect(geode_bench.take_away)
 	geode_bench.put_back = func(info: Dictionary) -> void: state.geode_done(info, true)
+	geode_bench.memory_waits = func() -> bool: return state.bin.any(func(g: Dictionary) -> bool: return g["memory"] != "")
 	geode_bench.mineral_collected.connect(_on_mineral_collected)
 	geode_bench.memory_opened.connect(func(id: String, _at: Vector3) -> void: state.find_memory(id))
 	geode_bench.memory_taken.connect(func(_id: String) -> void: state.geode_done(geode_bench.info_of(geode_bench.active)))

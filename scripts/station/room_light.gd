@@ -20,6 +20,7 @@ const SKY_COLOUR := Color("a9c1ea")
 const LAMP_COLOUR := Color("ffcf94")
 const STRIP_X := 2.88
 const BLOCKER_LAYER := 1 << 9                     # the hull that keeps the sun out (seen by the sun only)
+const SHADE_LAYER := 1 << 10                      # furniture the sun never reaches: not drawn into its shadow map
 const WINDOW := Vector2(2.40, 1.50)               # opening of a panorama window, its corner radius, the porthole's radius
 const WINDOW_R := 0.24
 const PORT_R := 0.43
@@ -56,7 +57,8 @@ func set_quality(q: int) -> void:
 	e.volumetric_fog_enabled = quality == Quality.HIGH
 	e.glow_enabled = true
 	key.shadow_enabled = true
-	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if quality == Quality.LOW else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	# this light is faint and its shadows are soft: a second, finer map of the whole room shows no difference
+	key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if quality == Quality.HIGH else DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.shadow_enabled = true
 	for l in _strips:
 		l.visible = quality >= Quality.MID
@@ -192,6 +194,7 @@ func _build_sun() -> void:
 	# the coarse one: their border cut shadows off along a straight line
 	sun.directional_shadow_split_1 = 0.25
 	sun.directional_shadow_blend_splits = true
+	sun.shadow_caster_mask = 0xFFFFF & ~SHADE_LAYER
 	add_child(sun)
 	sun.look_at_from_position(Vector3.ZERO, SUN_DIR, Vector3.UP)
 	# soft light from straight above: gives everything on the floor its shadow
@@ -216,6 +219,34 @@ func _build_sun() -> void:
 	hull.layers = BLOCKER_LAYER
 	hull.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	add_child(hull)
+
+
+## The sun's map holds the whole room twice, every frame. What stands where no
+## sunbeam comes changes nothing in it: `root`'s models there are left out.
+func spare_the_sun(root: Node3D) -> void:
+	if not root.is_inside_tree():                   # nobody knows yet where it stands
+		return
+	for gi: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		if gi.layers == 1 and not in_the_sun((gi.global_transform * gi.get_aabb()).grow(SWAY)):
+			gi.layers = SHADE_LAYER
+
+
+const SWAY := 0.4                                 # a chair turns, a lamp swings
+
+## Whether the sun can touch anything in `box` (room space), coming in through
+## the openings of the window wall.
+static func in_the_sun(box: AABB) -> bool:
+	var slope := SUN_DIR / SUN_DIR.z
+	var seen := Rect2()
+	for i in 8:                                      # where the box lies on the window wall, looked at along the beams
+		var p := box.get_endpoint(i)
+		var q := p - slope * (p.z - Hangar.WIN_Z)
+		seen = Rect2(q.x, q.y, 0, 0) if i == 0 else seen.expand(Vector2(q.x, q.y))
+	for w: Vector2 in Hangar.WINDOWS + [Hangar.PORTHOLE]:
+		var half := WINDOW / 2.0 if w != Hangar.PORTHOLE else Vector2.ONE * PORT_R
+		if Rect2(Vector2((w.x + w.y) / 2.0, Hangar.WIN_CY) - half, half * 2.0).grow(0.1).intersects(seen):
+			return true
+	return false
 
 
 ## A closed box round the hangar with the window openings cut out. Never seen:

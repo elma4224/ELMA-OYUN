@@ -175,7 +175,7 @@ func test_the_claws_bring_stones_home() -> bool:
 		ok = _check(not f.aim.is_empty(), "stone %d is not seen from two metres" % i) and ok
 		var have := f.cage.size()
 		f.pressing = true
-		ok = _check(_until(f, 4.0, func() -> bool: return not f._coming.is_empty()), "stone %d is not taken (%s)" % [i, "adrift" if s["adrift"] else "lying"]) and ok
+		ok = _check(_until(f, 4.0, func() -> bool: return not f._coming.is_empty()), "stone %d is not taken" % i) and ok
 		if not f._coming.is_empty():
 			var off := (f._coming["from"] as Transform3D).origin.distance_to(DroneModel.MOUTH)
 			ok = _check(off < 0.07, "stone %d is %.2f m beside the claws when they have it" % [i, off]) and ok
@@ -481,11 +481,17 @@ func test_every_stone_in_the_belt_can_be_reached() -> bool:
 			ok = _check(b.clear_way(DroneStation.HOME, DroneStation.HOME + Vector3(0, 0.4, -26), 3.0) >= 1.0, "%s %d: something stands before the hatch" % [zone, seed_value]) and ok
 			ok = _check(b.stones.size() >= BeltField.STONES - 1, "%s %d: only %d stones" % [zone, seed_value, b.stones.size()]) and ok
 			var close := 0
-			var low := b.stones.filter(func(s: Dictionary) -> bool: return s["at"].y - MoonGround.height(s["at"].x, s["at"].z) < 0.2).size()
-			ok = _check(low >= 4 and low <= 8, "%s %d: %d stones lie in the dust" % [zone, seed_value, low]) and ok
+			# nothing hangs in the air, and there are some on every side of the ship
+			var sides := {"before": 0, "behind": 0, "left": 0, "right": 0}
+			for s in b.stones:
+				var ground := b.near(s["at"], 1.0)
+				ok = _check(not ground.is_empty() and float(ground["d"]) < 0.2, "%s %d: a stone in the air at %s" % [zone, seed_value, s["at"]]) and ok
+				ok = _check(not b._by_the_ship(s["at"], 2.0), "%s %d: a stone under the ship" % [zone, seed_value]) and ok
+				var rel: Vector3 = s["at"] - BeltField.MIDDLE
+				sides[("behind" if rel.z > 0.0 else "before") if absf(rel.z) > absf(rel.x) else ("left" if rel.x < 0.0 else "right")] += 1
+			ok = _check(sides.values().min() >= 1 and sides["behind"] + sides["left"] + sides["right"] >= 6, "%s %d: %s" % [zone, seed_value, sides]) and ok
 			for q in b.rocks:
-				if q["near"] and not q["ground"]:
-					ok = _check((q["at"] as Vector3).y - MoonGround.height(q["at"].x, q["at"].z) > float(q["size"]) * 1.6, "%s %d: a boulder sits in the ground at %s" % [zone, seed_value, q["at"]]) and ok
+				ok = _check((q["at"] as Vector3).y - MoonGround.height(q["at"].x, q["at"].z) < float(q["size"]) * 1.3, "%s %d: a boulder in the air at %s" % [zone, seed_value, q["at"]]) and ok
 			for s in b.stones:
 				var at: Vector3 = s["at"]
 				if at.distance_to(DroneStation.HOME) < 36.0:
@@ -497,6 +503,34 @@ func test_every_stone_in_the_belt_can_be_reached() -> bool:
 				ok = _check(at.distance_to(DroneStation.HOME) < DroneStation.SIGNAL - 6.0, "%s %d: a stone beyond the signal" % [zone, seed_value]) and ok
 			ok = _check(close >= 4, "%s %d: only %d stones close by" % [zone, seed_value, close]) and ok
 			b.free()
+	return ok
+
+
+## From behind the ship and from both its sides Q brings the drone home: over
+## the roof, not through it.
+## From behind the ship, from the side where the mast stands in the way, from
+## under the stair and from above the roof.
+func test_it_comes_home_from_everywhere() -> bool:
+	var r := _room(GameState.new(4))
+	var f := r.flight
+	var ok := _launch(r)
+	for from: Vector3 in [Vector3(0, -3, 45), Vector3(38, -3, 8), Vector3(-30, -3, 22), Vector3(3, -4.6, 13), Vector3(0.5, 9, 3),
+			Vector3(-29.3, -2.9, -8.9), Vector3(-55.1, -3.5, -12.4), Vector3(2.3, -2.4, 9.2)]:
+		f.mode = DroneStation.Mode.FLY
+		f.at = from
+		f.at.y = maxf(from.y, MoonGround.height(from.x, from.z) + 1.0)
+		f.vel = Vector3.ZERO
+		f.call_home()
+		var knocks := 0
+		for i in int(60.0 / STEP):
+			var was := f.knock
+			f.step(STEP)
+			knocks += 1 if f.knock > was else 0
+			if f.mode != DroneStation.Mode.HOME:
+				break
+		ok = _check(f.mode == DroneStation.Mode.DOCK, "from %s it hangs at %s" % [from, f.at]) and ok
+		ok = _check(knocks <= 1, "from %s it knocks %d times against something" % [from, knocks]) and ok
+	r.free()
 	return ok
 
 

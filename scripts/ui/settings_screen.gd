@@ -7,7 +7,8 @@ signal changed(key: String)
 const KEY_CAP := Vector2(100, 29)
 const KEY_HELP := "Değiştirmek için tuşa tıkla, sonra yenisine bas."
 ## Left and right column: the actions, then keys that stay as they are.
-const KEY_ROWS := [["move_forward", "move_back", "move_left", "move_right", "sprint", "drone_up", "drone_down"], ["interact", "leave_bench", "put_aside", "notebook", "view", "scan", "map"]]
+const KEY_ROWS := [["move_forward", "move_back", "move_left", "move_right", "sprint", "drone_up", "drone_down", "tablet", "notebook", "page_orders", "page_tools"],
+	["interact", "leave_bench", "put_aside", "view", "scan", "map", "page_people", "page_words", "page_memories", "page_stones", "page_keys"]]
 const FIXED_ROWS := [[["1 - 8", "Alet seç"]], [["F11", "Tam ekran"], ["Esc", "Duraklat"]]]
 
 ## The piano's recording is free to use only when its maker is named here.
@@ -28,8 +29,11 @@ func setup() -> void:
 	a.add_child(UiKit.rule())
 	a.add_child(_choice("Grafik", "quality", [[0, "Hızlı"], [1, "Dengeli"], [2, "Yüksek"]]))
 	a.add_child(UiKit.para("Oyun yavaşlarsa bunu kendisi düşürür. Sen seçersen seçtiğin kalır.", 16, UiKit.INK_SOFT))
+	a.add_child(_choice("Kare sınırı", "fps", [[30, "30"], [60, "60"], [0, "Yok"]]))
+	a.add_child(UiKit.para("Sayı küçüldükçe bilgisayar daha az ısınır.", 16, UiKit.INK_SOFT))
 	a.add_child(_choice("Ekran", "fullscreen", [[false, "Pencere"], [true, "Tam ekran"]]))
 	a.add_child(_choice("Yazı boyu", "text", [[1.0, "Normal"], [1.15, "Büyük"], [1.3, "Çok büyük"]]))
+	a.add_child(_choice("Tuş yazıları", "key_help", [[true, "Açık"], [false, "Kapalı"]]))
 	if OS.get_name() == "Windows" or OS.has_environment("SHOW_DRIVER"):
 		a.add_child(_choice("Çizim yolu", "driver", [["vulkan", "Vulkan"], ["d3d12", "Direct3D"]]))
 		a.add_child(UiKit.para("Değiştirirsen oyunu yeniden aç.", 16, UiKit.INK_SOFT))

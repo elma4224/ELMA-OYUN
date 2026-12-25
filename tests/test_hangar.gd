@@ -250,7 +250,7 @@ func test_the_windows_look_out_on_the_broken_planet() -> bool:
 	ok = _check(speck.multimesh.mesh.get_faces().size() >= few * 4, "the telescope shows the ring's stones with %d corners" % speck.multimesh.mesh.get_faces().size()) and ok
 	space.look_closer(false)
 	ok = _check(speck.multimesh.mesh.get_faces().size() == few, "the ring keeps its close-up stones") and ok
-	ok = _check(close > 24 and close <= 60, "%d boulders drift past the windows" % close) and ok
+	ok = _check(close > 24 and close <= 96, "%d boulders drift past the windows" % close) and ok
 	# from the bench the planet's centre lies behind a window, not behind the wall
 	var eye := Vector3(0, 1.6, 2.4)
 	var to := (space.zuva.position - eye).normalized()

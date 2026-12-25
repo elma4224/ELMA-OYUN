@@ -197,6 +197,7 @@ var _next_glance := 1.0
 var _wrist_t := -1.0
 var _reach_t := -1.0
 var _reach_at := Vector3.ZERO
+var _reach_along := Vector3.ZERO         # the way the thing points that this hand closes round (zero: nothing)
 var _sign := ""                          # the gesture that runs
 var _sign_t := 0.0
 var _sign_time := 1.0
@@ -397,7 +398,17 @@ func shut_visor(on: bool, at_once := false) -> void:
 ## The right hand goes out to `p` (room space) and comes back.
 func reach(p: Vector3) -> void:
 	_reach_at = p
+	_reach_along = Vector3.ZERO
 	_reach_t = 0.0
+
+
+## The same, but it stays there as long as this is called every frame. With
+## `along` the hand closes round a handle at `p` that points this way, the thumb
+## on its side.
+func hold_to(p: Vector3, along := Vector3.ZERO) -> void:
+	_reach_at = p
+	_reach_along = along
+	_reach_t = minf(maxf(_reach_t, 0.0), REACH_TIME * 0.5)
 
 
 ## "wave" lifts the right hand, "give" holds it out open, "both" holds out both.
@@ -600,15 +611,17 @@ func stand() -> void:
 
 
 ## Where the wrist goes and how the hand turns (body space) for a closed hand
-## round a stick at `at` that points along `up`, the thumb on top.
-func _round_stick(s: String, at: Vector3, up: Vector3) -> Array:
+## round a stick at `at` that points along `up`, the thumb on top. The fingers
+## point to `fwd`, or a little inward if there is none.
+func _round_stick(s: String, at: Vector3, up: Vector3, fwd := Vector3.ZERO) -> Array:
 	var side := float(SIGN[s])
 	var wrist: Vector3 = _rest["hand_" + s]
 	var w := ((_rest["middle1_" + s] as Vector3) - wrist).normalized()
 	var u := ((_rest["pinky1_" + s] as Vector3) - (_rest["index1_" + s] as Vector3)).normalized()
 	var palm := (u.cross(w) * side).normalized()                # out of the palm
 	var rest := axes(-u, w)
-	var fwd := Vector3(0, 0, 1).rotated(Vector3.UP, -deg_to_rad(STICK_IN) * side)
+	if fwd == Vector3.ZERO:
+		fwd = Vector3(0, 0, 1).rotated(Vector3.UP, -deg_to_rad(STICK_IN) * side)
 	var turn := axes(up, fwd) * rest.transposed()
 	return [at - turn * (w * STICK_AT.y + palm * STICK_AT.x), turn]
 
@@ -1323,10 +1336,15 @@ func _show_arm(s: String) -> void:
 	if s == "r" and _reach_t >= 0.0:
 		var e := sin(PI * clampf(_reach_t / REACH_TIME, 0.0, 1.0))
 		e = smoothstep(0.0, 0.85, e)
-		var to := _arm_to(s, _to_body(_reach_at))
+		var hold := [_to_body(_reach_at)]
+		if _reach_along != Vector3.ZERO:
+			var up := Basis(Vector3.UP, -heading) * _reach_along
+			var lies: Basis = _arm_to(s, _round_stick(s, hold[0], up)[0])[2]          # the hand goes on straight from the forearm
+			hold = _round_stick(s, hold[0], up, lies * ((_rest["hand_" + s] as Vector3) - (_rest["fore_" + s] as Vector3)))
+		var to := _arm_to(s, hold[0])
 		arm = arm.slerp(to[0], e)
 		fore = fore.slerp(to[1], e)
-		hand = hand.slerp(Quaternion.from_euler(Vector3(-0.25, 0, 0)), e)
+		hand = hand.slerp(Quaternion.from_euler(Vector3(-0.25, 0, 0)) if hold.size() < 2 else ((to[2] as Basis).transposed() * (hold[1] as Basis)).get_rotation_quaternion(), e)
 	if _sits > 0.55:
 		var e := smoothstep(0.55, 0.98, _sits)
 		var grip: Array = _chair["grips"][s]

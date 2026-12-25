@@ -148,6 +148,8 @@ func test_a_story_visit_from_the_knock_to_the_goodbye() -> bool:
 	var money := s.money
 	g._on_used("airlock_door")
 	var v := g.room.visit
+	ok = _check(g.room.film.playing and g.room.film.id == "kapida" and not v.is_open() and not g.hud.visible, "nobody is seen outside first") and ok
+	g.room.film.skip()
 	ok = _check(v.is_open() and g.room.player.busy and v.people.size() == 1, "the visit did not begin") and ok
 	ok = _check(not g.room.life.calling, "the beacon still calls") and ok
 	var most := [0.0]
@@ -368,3 +370,76 @@ func test_a_visitor_moves_like_somebody_alive() -> bool:
 	ok = _check(absf(turned) < deg_to_rad(60) and absf(turned) > deg_to_rad(8), "the head turned %.0f degrees" % rad_to_deg(turned)) and ok
 	p.free()
 	return ok
+
+
+## After somebody has left, nobody knocks for a few minutes, and the goal does not
+## send the player to a door with nobody behind it.
+func test_guests_do_not_come_one_right_after_the_other() -> bool:
+	var ok := true
+	for seed_value in 6:
+		var s := GameState.new(40 + seed_value)
+		for step in StoryData.STEPS:
+			if step["id"] == "ziyaret":
+				break
+			s.story_done.append(step["id"])
+		s.add_memory_geode("su_canlari")
+		var left := -1.0
+		var came := 0
+		for i in 3600:
+			s.tick(1.0)
+			if s.caller == "":
+				continue
+			came += 1
+			if left >= 0.0:
+				ok = _check(s.play_time - left >= GameState.GUEST_REST.x - 1.0, "%s knocks %.0f s after the last guest" % [s.caller, s.play_time - left]) and ok
+			var v := s.waiting()
+			if v["kind"] == "story":
+				ok = _check(StoryData.goal(StoryData.current(s), s) == StoryData.current(s)["goal"], "somebody waits and the goal does not say so") and ok
+				for step: Dictionary in VisitData.SCENES[v["id"]]["steps"]:
+					s.apply_visit_step(step)
+			s.visit_over(v)
+			left = s.play_time
+			s.story_done.append_array(["siparis", "depo", "guven"].filter(func(x: String) -> bool: return not x in s.story_done))      # as if the work between were done
+			s.check_story()
+			var now := StoryData.current(s)
+			if now.has("visit"):
+				ok = _check(StoryData.goal(now, s) == StoryData.NOT_YET and StoryData.title(now, s) == StoryData.QUIET, "“%s” while nobody is there" % now["goal"]) and ok
+		ok = _check(came >= 3, "only %d guests in an hour" % came) and ok
+	return ok
+
+
+## The step before the first guest: E at the airlock leads out, the bolt is
+## tightened, somebody stands on the hill, and that is all that happens.
+func test_the_first_time_somebody_is_only_seen() -> bool:
+	var g := _game()
+	var fresh := GameRoot.fresh(3)
+	for step in StoryData.STEPS:
+		if step["id"] == "ayak":
+			break
+		fresh.story_done.append(step["id"])
+	g.start(fresh)
+	await _tree().process_frame
+	var s := g.state
+	var ok := _check(StoryData.current(s)["id"] == "ayak" and g.room.player.hints["airlock_door"] == "Dışarı çık", "the airlock does not say that one can go out: %s" % g.room.player.hints["airlock_door"])
+	var money := s.money
+	g._on_used("airlock_door")
+	var f := g.room.film
+	ok = _check(f.playing and f.id == "ayak", "E at the airlock does nothing") and ok
+	f.pressing = true
+	for i in 1200:
+		if not f.playing:
+			break
+		f.step(STEP)
+	ok = _check(not f.playing and "ayak" in s.story_done and s.caller == "" and not g.room.visit.is_open(), "it is more than a look") and ok
+	ok = _check(s.money == money and g.hud.visible and not g.room.player.busy, "the workshop is not back") and ok
+	ok = _check(g.room.player.hints["airlock_door"] == WorkshopPlayer.HINTS["airlock_door"], "the airlock still leads out") and ok
+	_end(g)
+	# a save from before the bolt is not sent back to it
+	var old := GameState.new(4)
+	for step in StoryData.STEPS:
+		if step["id"] == "ziyaret":
+			break
+		if step["id"] != "ayak":
+			old.story_done.append(step["id"])
+	var again := GameState.from_dict(JSON.parse_string(JSON.stringify(old.to_dict())))
+	return _check(StoryData.current(again)["id"] == "ziyaret", "an old save has to go back: %s" % StoryData.current(again)["id"]) and ok

@@ -28,8 +28,7 @@ void fragment() {
 	n = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	vec3 l = normalize(sun);
 	vec3 v = normalize(CAMERA_POSITION_WORLD - world);
-	float rough = fract(sin(dot(floor(world.xz * 23.0), vec2(12.99, 78.23))) * 43758.5);
-	float dusty = at_foot(world, 0.12, rough) * 0.85;
+	float dusty = at_foot(world, 0.12, dust_line(world)) * 0.85;
 	vec3 own = mix(texture(paint, UV).rgb, foot_dust * 0.9, dusty);
 	float lit = smoothstep(-0.05, 0.95, dot(n, l)) * ship_shade(world, l);
 	vec3 col = own * (night * (0.4 + 0.6 * how.r) + day * 1.3 * lit);
@@ -38,6 +37,6 @@ void fragment() {
 	col += day * shine * mix(vec3(0.5), own * 2.0, how.b);
 	vec3 own_light = texture(light, UV).rgb;
 	float gem = smoothstep(0.02, 0.10, own_light.b - own_light.g * 1.25);        // the violet crystals: light gathers at their edges
-	float rim = pow(1.0 - abs(dot(n, v)), 2.2);
+	float rim = pow(clamp(1.0 - abs(dot(n, v)), 0.0, 1.0), 2.2);
 	ALBEDO = col + own_light * 1.25 + gem * vec3(0.42, 0.24, 0.85) * rim * 0.9;
 }

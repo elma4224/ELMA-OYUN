@@ -844,3 +844,67 @@ func _check(cond: bool, msg: String) -> bool:
 	if not cond:
 		push_error(msg)
 	return cond
+
+
+## The broad brush lies in the hand first as soon as it was bought; whoever
+## takes another one finds that at the next stone.
+func test_the_broad_brush_comes_first() -> bool:
+	var gb := _bench(7, "standart_gri")
+	var f := gb.fine
+	_split(gb)
+	var ok := _check(f.held == "scraper", "without it: '%s'" % f.held)
+	gb.press()
+	gb.collect()
+	f.set_owned(["needle"])
+	gb.set_active_shell("arduvaz_mavi")
+	_split(gb)
+	ok = _check(f.held == "needle", "with it: '%s'" % f.held) and ok
+	f.choose("scraper")
+	gb.press()
+	gb.collect()
+	gb.set_active_shell("standart_gri")
+	_split(gb)
+	ok = _check(f.held == "scraper", "the player's own choice: '%s'" % f.held) and ok
+	f.set_owned(["needle", "airpen"])
+	f.choose("tongs")
+	gb.press()
+	gb.collect()
+	gb.set_active_shell("standart_gri")
+	_split(gb)
+	ok = _check(f.held == "scraper", "the tongs are no brush: '%s'" % f.held) and ok
+	_done(gb)
+	return ok
+
+
+## W and S tip the crystal in the hand over, so its foot can be brushed too; and
+## when only a twentieth of the dirt is left it counts as clean.
+func test_every_side_can_be_cleaned_and_a_little_dirt_is_forgiven() -> bool:
+	var gb := _bench(7, "standart_gri")
+	_split(gb)
+	gb.press()
+	var f := gb.fine
+	gb.input_enabled = true
+	var up := f._turn * Vector3.UP
+	Input.action_press("move_forward")
+	var most := 0.0
+	for i in 90:
+		f._turn_in_hand(1.0 / 30.0)
+		most = maxf(most, rad_to_deg(up.angle_to(f._turn * Vector3.UP)))
+	Input.action_release("move_forward")
+	var ok := _check(most > 150.0, "W tips it by %.0f degrees" % most)
+	# all but a small patch is brushed off
+	f.dirt.lay(f.mineral, f.stone, Color("9a8f80"), 5)
+	var pts := GemDirt.spots(f.mineral)
+	var far := pts[0]
+	for p in pts:
+		far = p if p.y < far.y else far
+	for p in pts:
+		if p.distance_to(far) > 0.0105:
+			f.dirt.rub(p, 0.004, 1.0)
+	var left := f.dirt.left()
+	f.step(1.0 / 30.0)
+	ok = _check((left < GemDirt.DONE) == (f.stage == FineWork.Stage.SHOW) and f.clean() > 0.9, "%.3f left, stage %d" % [left, f.stage]) and ok
+	f.dirt.fade(GemDirt.FAINT)
+	ok = _check(f.dirt.left() == 0.0, "a film nobody sees still counts: %.3f" % f.dirt.left()) and ok
+	_done(gb)
+	return ok

@@ -20,11 +20,27 @@ const ACTIONS := {
 	"drone_down": [KEY_C, KEY_CTRL],
 	"scan": [KEY_F],
 	"map": [KEY_M],
+	"tablet": [KEY_TAB],
+	"page_orders": [KEY_P],
+	"page_tools": [KEY_L],
+	"page_people": [KEY_U],
+	"page_words": [KEY_K],
+	"page_memories": [KEY_N],
+	"page_stones": [KEY_T],
+	"page_keys": [KEY_H],
 }
 const CAPTIONS := {
 	"move_forward": "İleri", "move_back": "Geri", "move_left": "Sola", "move_right": "Sağa", "sprint": "Hızlı yürü",
-	"interact": "Kullan", "leave_bench": "Kalk", "put_aside": "Taşı kenara koy", "notebook": "Defter",
+	"interact": "Kullan", "leave_bench": "Kalk", "put_aside": "Taşı kenara koy", "notebook": "Günlük",
 	"view": "Bakışı değiştir", "drone_up": "Zıpla, dronda yüksel", "drone_down": "Dron: alçal", "scan": "Dron: tara", "map": "Dron: harita",
+	"tablet": "Tableti çıkar", "page_orders": "Siparişler", "page_tools": "Aletler", "page_people": "Uzaylılar", "page_words": "Kelimeler",
+	"page_memories": "Anılar", "page_stones": "Taşlar", "page_keys": "Tuşlar",
+}
+## How the texts call the player's own keys: "{e}" is whatever "interact" lies on.
+const SHORT := {
+	"{w}": "move_forward", "{a}": "move_left", "{s}": "move_back", "{d}": "move_right", "{shift}": "sprint", "{space}": "drone_up", "{c}": "drone_down",
+	"{e}": "interact", "{q}": "leave_bench", "{r}": "put_aside", "{v}": "view", "{f}": "scan", "{m}": "map", "{tab}": "tablet", "{j}": "notebook", "{p}": "page_orders",
+	"{l}": "page_tools", "{u}": "page_people", "{k}": "page_words", "{n}": "page_memories", "{t}": "page_stones", "{h}": "page_keys",
 }
 ## Keys with a job of their own: the pages, the tools on the rail, the answers.
 const FIXED := [KEY_NONE, KEY_UNKNOWN, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_F11, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT,
@@ -33,12 +49,12 @@ const FIXED := [KEY_NONE, KEY_UNKNOWN, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_
 ## this action may have it (on foot it is the jump); an action that would get it in a swap takes one of
 ## SPARE.
 const ONLY := {KEY_SPACE: "drone_up"}
-const SPARE := [KEY_G, KEY_H, KEY_B, KEY_N, KEY_T, KEY_Y, KEY_U, KEY_K, KEY_L, KEY_P, KEY_X, KEY_Z, KEY_F, KEY_R]
+const SPARE := [KEY_G, KEY_B, KEY_Y, KEY_I, KEY_O, KEY_X, KEY_Z, KEY_H, KEY_N, KEY_T, KEY_U, KEY_K, KEY_L, KEY_P, KEY_F, KEY_R]
 ## Actions that came with a later version: a player who had already put
 ## something else on that key keeps it, and the new action takes a free one.
-const LATER := ["map"]
+const LATER := ["map", "tablet", "page_orders", "page_tools", "page_people", "page_words", "page_memories", "page_stones", "page_keys"]
 const NAMES := {
-	KEY_SPACE: "Boşluk", KEY_ESCAPE: "Esc", KEY_CAPSLOCK: "Caps Lock", KEY_BACKSPACE: "Backspace", KEY_PAGEUP: "Page Up", KEY_PAGEDOWN: "Page Down",
+	KEY_SPACE: "Boşluk", KEY_ESCAPE: "Esc", KEY_TAB: "Tab", KEY_CAPSLOCK: "Caps Lock", KEY_BACKSPACE: "Backspace", KEY_PAGEUP: "Page Up", KEY_PAGEDOWN: "Page Down",
 	KEY_COMMA: ",", KEY_PERIOD: ".", KEY_MINUS: "-", KEY_SLASH: "/", KEY_BACKSLASH: "\\", KEY_SEMICOLON: ";", KEY_APOSTROPHE: "'", KEY_QUOTEDBL: "\"",
 	KEY_QUOTELEFT: "`", KEY_BRACKETLEFT: "[", KEY_BRACKETRIGHT: "]", KEY_EQUAL: "=", KEY_LESS: "<", KEY_ASTERISK: "*", KEY_PLUS: "+",
 }
@@ -61,6 +77,14 @@ static func key_name(key: int) -> String:
 		if printed == KEY_NONE:
 			printed = key
 	return NAMES[printed] if NAMES.has(printed) else OS.get_keycode_string(printed as Key)
+
+
+## A text with the player's own keys in place of {w}, {e} and the like.
+static func own_keys(s: String) -> String:
+	if "{" in s:
+		for k: String in SHORT:
+			s = s.replace(k, name_of(SHORT[k]))
+	return s
 
 
 ## "Kullan [E]" with the player's own key.

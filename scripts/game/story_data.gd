@@ -15,12 +15,20 @@ const FILM := {
 	"dusus": [[0.4, 4.1, "Meğer altımda küçük bir uydu varmış."]],
 	"uyanis": [[2.8, 6.4, "Ne kadar baygın kaldım, bilmiyorum."], [8.0, 11.6, "Eklips ayakta, hava var. Motorlardan ses yok."]],
 }
+const QUIET := "Şimdilik sakin"                 # over the goal while a guest of the story is still on the way
+const NOT_YET := "Birazdan biri gelir. O zamana kadar işine bak."
+## Where the work of a step is done, for the pin that shows the way there the
+## first time (Tutor.goal_place).
+const PLACES := {"ilk_tas": "workbench", "isin": "drone_desk", "terminal": "trade_kiosk", "bakim": "power_unit", "ayak": "airlock_door", "ise_gore": "research_desk",
+	"topal_dron": "drone_stand", "siparis": "trade_kiosk", "defter": "research_desk", "depo": "station_plan", "ilk_ani": "workbench", "kaliplar": "research_desk",
+	"okuyucu": "station_plan", "iyi_gunler": "crystal_reader", "cay": "station_plan", "yardimci": "station_plan", "arsiv": "research_desk", "harita": "station_plan",
+	"lazer": "research_desk", "kapi": "research_desk", "karar": "airlock_door"}
 const STEPS := [
 	# --- 1 Eklips
 	{"id": "ilk_tas", "chapter": 1, "title": "İlk taş", "goal": "Tezgâhta bir jeot kır.",
 		"text": "Eklips küçük bir uyduya düştü, motorlar çalışmıyor. Cevher kutusunda üç kaya, tezgâhta da bir çekiç var. Bunlarla başlayayım.",
 		"when": [["stat", "cracked", 1]], "gift": {}},
-	{"id": "isin", "chapter": 1, "title": "Pencereden geçen", "goal": "Dronla çıkıp iki taş getir.",
+	{"id": "isin", "chapter": 1, "title": "Dışarıdaki taşlar", "goal": "Dronla çıkıp iki taş getir.",
 		"text": "Geminin küçük bir dronu var, sağlam görünüyor. Kumandası sol pencerenin önünde. Dışarıdaki taşları onunla toplarım.",
 		"when": [["stat", "caught", 2]], "gift": {}},
 	{"id": "terminal", "chapter": 1, "title": "Duvardaki terminal", "goal": "Ticaret terminalinde üç taş sat.",
@@ -29,6 +37,9 @@ const STEPS := [
 	{"id": "bakim", "chapter": 1, "title": "Geminin yakıtı", "goal": "Enerji ünitesine bir kuvars ver.",
 		"text": "Gemi kuvars yakıyor. Lumbozun altındaki ünite bir tane alınca ışıklar toparlanıyor. Hava süzgecini de arada bir silkele.",
 		"when": [["stat", "charged", 1]], "gift": {}},
+	{"id": "ayak", "chapter": 1, "title": "Sallanan zemin", "goal": "Hava kilidinden dışarı çık, geminin ayağını sık.",
+		"text": "Yürürken zemin hafif sallanıyor. Dışarıdaki ayaklardan biri gevşemiş olmalı. Çıkıp bir bakayım.",
+		"when": [["flag", "saw_one", 1]], "gift": {}},
 	{"id": "ise_gore", "chapter": 1, "title": "İşe göre alet", "goal": "Araştırma konsolunda bir kart aç, aletini terminalden al.",
 		"text": "Çekiçle hepsi kırılıyor ama temiz çıkmıyor. Kumtaşı için ayrı, tozlu kabuk için ayrı alet lazım.",
 		"when": [["tools", "", 2]], "gift": {"fault": "jet"}},
@@ -40,7 +51,7 @@ const STEPS := [
 		"when": [["stat", "cracked", 12]], "gift": {"memory_geode": "su_canlari"}},
 	# --- 2 Kapıdakiler
 	{"id": "ziyaret", "chapter": 2, "title": "Kapıda biri var", "goal": "Hava kilidine git, gelenle görüş.",
-		"text": "Taş uğulduyordu, kırmaya elim varmadı. Sonra kapı çaldı. Burada benden başka kimse yok sanıyordum.",
+		"text": "Taş uğulduyordu, kırmaya elim varmadı. Sonra kapı çaldı. Tepede gördüğüm o uzun boylu gelmiş olmalı.",
 		"when": [["visit", "kapida", 1]], "gift": {}, "visit": "kapida"},
 	{"id": "siparis", "chapter": 2, "title": "İlk sipariş", "goal": "Terminaldeki siparişlerden birini teslim et.",
 		"text": "Terminale siparişler diye yeni bir sayfa gelmiş. Altında onların işaretleri var. Terminali de onlar açmış herhalde.",
@@ -58,7 +69,7 @@ const STEPS := [
 	{"id": "catal", "chapter": 3, "title": "Geri gelen taş", "goal": "Hava kilidine git, gelenle görüş.",
 		"text": "Götürdükleri taş için bıraktıkları zerreleri hâlâ harcamadım. O taşın ne olduğunu bilmeden içime sinmiyor.",
 		"when": [["visit", "dinle", 1]], "gift": {}, "visit": "dinle"},
-	{"id": "ilk_ani", "chapter": 3, "title": "Önce dinle", "goal": "Uğuldayan taşı rezonans çatalıyla aç.",
+	{"id": "ilk_ani", "chapter": 3, "title": "Önce dinle", "goal": "Tezgâha otur, çatalı al (8 tuşu). Uğuldayan taşı onunla aç.",
 		"text": "Çatalı taşa değdirince uğultu inceliyor. Doğru yeri bulunca bir an kesiliyor, sanki biri beni duymuş gibi.",
 		"when": [["memory_open", "", 1]], "gift": {}},
 	{"id": "kaliplar", "chapter": 3, "title": "Ses kalıpları", "goal": "Araştırma: Ses kalıpları.",
@@ -94,7 +105,7 @@ const STEPS := [
 		"text": "Su kaynadı, gözüm kapıda. Eskiden böyle misafir beklemezdim.",
 		"when": [["visit", "sofra", 1]], "gift": {}, "visit": "sofra"},
 	{"id": "yardimci", "chapter": 5, "title": "Küçük yardımcı", "goal": "Dron hangarını kur.",
-		"text": "Ben konuklarla otururken taşlar pencerenin önünden geçip gidiyor. Kendi başına uçan bir dron olsa onları toplar.",
+		"text": "Ben konuklarla otururken dışarıda taş toplayan yok. Kendi başına uçan bir dron olsa o toplar.",
 		"when": [["room", "dron", 1]], "gift": {}},
 	{"id": "otopilot", "chapter": 5, "title": "Kendi uçan dron", "goal": "Bir drona otopilot kartı tak, bilgisayardan yükle.",
 		"text": "Yeni dron parça parça bir kutuda geldi. Önce onu toplayacağım. Otopilot kartı terminalde satılıyor.",
@@ -147,6 +158,28 @@ static func current(state: GameState) -> Dictionary:
 static func chapter(state: GameState) -> int:
 	var s := current(state)
 	return CHAPTERS.size() if s.is_empty() else int(s["chapter"])
+
+
+## What to do now, in words. A guest who is not there yet cannot be let in: until
+## then the player goes on with their work.
+static func goal(step: Dictionary, state: GameState) -> String:
+	return NOT_YET if on_the_way(step, state) else String(step["goal"])
+
+
+## Where it is done (interact id), "" when there is no one place.
+static func place(step: Dictionary, state: GameState) -> String:
+	if step.has("visit"):
+		return "" if on_the_way(step, state) else "airlock_door"
+	return PLACES.get(step.get("id", ""), "")
+
+
+static func title(step: Dictionary, state: GameState) -> String:
+	return QUIET if on_the_way(step, state) else String(step["title"])
+
+
+## Whether the step waits for a guest who has not knocked yet.
+static func on_the_way(step: Dictionary, state: GameState) -> bool:
+	return step.has("visit") and state.caller != "story:" + String(step["visit"])
 
 
 ## The story visit waiting at the airlock now, or "".

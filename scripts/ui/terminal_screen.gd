@@ -292,7 +292,7 @@ func _order_card(o: Dictionary) -> Control:
 	v.add_child(UiKit.row(6, [UiKit.grow(UiKit.text("Öder", 19)), UiKit.money(int(o["pay"]), 24)]))
 	var left: float = float(o["bonus_until"]) - state.play_time
 	if left > 0.0:
-		v.add_child(UiKit.row(6, [UiKit.mark("clock", 18, UiKit.INK_SOFT), UiKit.grow(UiKit.text("%s içinde" % UiKit.time_text(left), 17, UiKit.INK_SOFT)), UiKit.text("+", 18, UiKit.PURPLE, UiKit.STRONG), UiKit.money(int(o["bonus"]), 19, UiKit.PURPLE)]))
+		v.add_child(UiKit.row(6, [UiKit.mark("clock", 18, UiKit.INK_SOFT), UiKit.grow(UiKit.text(UiKit.until_text(o["bonus_until"], state.play_time), 16, UiKit.INK_SOFT)), UiKit.text("+", 18, UiKit.PURPLE, UiKit.STRONG), UiKit.money(int(o["bonus"]), 19, UiKit.PURPLE)]))
 	else:
 		v.add_child(UiKit.text("Ek ödeme kaçtı ama sipariş duruyor.", 16, UiKit.INK_SOFT))
 	var give := UiKit.button("Teslim et", func() -> void: _deliver(o))
@@ -332,7 +332,7 @@ func _list_page() -> void:
 	v.add_child(UiKit.row(14, [UiKit.photo(UiKit.pic("who_" + String(l["who"])), 84, 18.0, 0.075), UiKit.grow(names)]))
 	v.add_child(UiKit.hand("“%s”" % l["note"], 21))
 	v.add_child(UiKit.rule())
-	v.add_child(UiKit.row(6, [UiKit.mark("clock", 19, UiKit.INK_SOFT), UiKit.grow(UiKit.text("Kalan süre", 19)), UiKit.text(UiKit.time_text(float(l["until"]) - state.play_time), 19, UiKit.INK, UiKit.STRONG)]))
+	v.add_child(UiKit.row(6, [UiKit.mark("clock", 19, UiKit.INK_SOFT), UiKit.grow(UiKit.para(UiKit.until_text(l["until"], state.play_time), 18))]))
 	v.add_child(UiKit.row(6, [UiKit.grow(UiKit.text("Tamamı", 19)), UiKit.money(int(l["pay"]), 24)]))
 	if l["gift"] != "":
 		v.add_child(UiKit.row(6, [UiKit.grow(UiKit.text("Yanında", 19)), UiKit.text("bir hediye", 19, UiKit.PURPLE, UiKit.STRONG)]))
@@ -477,11 +477,7 @@ func _tool_card(id: String) -> Control:
 		b.disabled = state.money < int(d["price"])
 		v.add_child(UiKit.row(8, [UiKit.money(int(d["price"]), 23), UiKit.gap(), b]))
 	else:
-		var need := ""
-		for r in ResearchData.NODES:
-			if (ResearchData.NODES[r]["gives"] as Dictionary).get("tool", "") == id or d.get("card", "") == r:
-				need = ResearchData.NODES[r]["name"]
-		v.add_child(_needs_card(need))
+		v.add_child(_needs_card(ResearchData.name_for_tool(id)))
 	return _card(v)
 
 

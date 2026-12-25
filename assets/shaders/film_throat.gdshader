@@ -17,7 +17,7 @@ void fragment() {
 	float shiver = 0.93 + 0.07 * sin(TIME * 47.0 + seed * 5.0);
 	float stutter = mix(1.0, smoothstep(0.35, 0.65, fract(sin(floor(TIME * 13.0) + seed) * 43758.5)), cough);
 	float middle = exp(-r * r * 7.0);
-	float ring = exp(-pow((r - 0.80 + 0.05 * lick) / 0.13, 2.0));
+	float ring = exp(-pow(abs((r - 0.80 + 0.05 * lick) / 0.13), 2.0));
 	float inside = 1.0 - smoothstep(0.92, 1.0, r);
 	ALBEDO = (core * middle * 2.4 + edge * ring * (0.45 + 0.4 * lick) + edge * 0.35 * (1.0 - r)) * inside * power * shiver * stutter;
 }

@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://te5114t75eue"
 path.bptc="res://.godot/imported/workbench_workbench_albedo.png-8d3fa4b4f5612c23c770245a7e4c41df.bptc.ctex"
-path.astc="res://.godot/imported/workbench_workbench_albedo.png-8d3fa4b4f5612c23c770245a7e4c41df.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/bench/workbench_workbench_albedo.png"
-dest_files=["res://.godot/imported/workbench_workbench_albedo.png-8d3fa4b4f5612c23c770245a7e4c41df.bptc.ctex", "res://.godot/imported/workbench_workbench_albedo.png-8d3fa4b4f5612c23c770245a7e4c41df.astc.ctex"]
+dest_files=["res://.godot/imported/workbench_workbench_albedo.png-8d3fa4b4f5612c23c770245a7e4c41df.bptc.ctex"]
 
 [params]
 

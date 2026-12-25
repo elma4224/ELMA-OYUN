@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckww8xau2y6nj"
 path.bptc="res://.godot/imported/chisel_chisel_metallic-chisel_roughness.png-9abb03bc7ad94487eb24996edce614ca.bptc.ctex"
-path.astc="res://.godot/imported/chisel_chisel_metallic-chisel_roughness.png-9abb03bc7ad94487eb24996edce614ca.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/bench/chisel_chisel_metallic-chisel_roughness.png"
-dest_files=["res://.godot/imported/chisel_chisel_metallic-chisel_roughness.png-9abb03bc7ad94487eb24996edce614ca.bptc.ctex", "res://.godot/imported/chisel_chisel_metallic-chisel_roughness.png-9abb03bc7ad94487eb24996edce614ca.astc.ctex"]
+dest_files=["res://.godot/imported/chisel_chisel_metallic-chisel_roughness.png-9abb03bc7ad94487eb24996edce614ca.bptc.ctex"]
 
 [params]
 

@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cdjy5w3lpwrnw"
 path.bptc="res://.godot/imported/workbench_workbench_emission.png-67d96c76e4b49f80e259004bb8ff8a78.bptc.ctex"
-path.astc="res://.godot/imported/workbench_workbench_emission.png-67d96c76e4b49f80e259004bb8ff8a78.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/bench/workbench_workbench_emission.png"
-dest_files=["res://.godot/imported/workbench_workbench_emission.png-67d96c76e4b49f80e259004bb8ff8a78.bptc.ctex", "res://.godot/imported/workbench_workbench_emission.png-67d96c76e4b49f80e259004bb8ff8a78.astc.ctex"]
+dest_files=["res://.godot/imported/workbench_workbench_emission.png-67d96c76e4b49f80e259004bb8ff8a78.bptc.ctex"]
 
 [params]
 

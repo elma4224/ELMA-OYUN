@@ -38,6 +38,8 @@ const BIN_DEEP := 5
 const ICE_EARLY := 0.35                 # ice drifts by less often while nothing on board can melt it
 const MAX_ORDERS := 3
 const ORDER_EVERY := 480.0             # seconds between new orders
+const ORDER_SOON := 100.0              # an empty board does not stay empty for long
+const FIRST_ORDER := 8.0               # the very first one comes right after the first guest
 const LIST_FROM := 4                   # visits before anybody leaves a long list (GuestList)
 ## Upkeep: the station loses this share of a full charge per second, and what
 ## refills it. Every room, drone and the laser take a little more. Nothing
@@ -53,6 +55,7 @@ const VISIT_GAP := Vector2(380, 600)     # seconds between two callers
 const OWN_PLACES := 2                  # places in the ore bin that self-flying drones leave to the player
 const MEMORY_GAPS := [10, 10, 10, 10, 12, 12, 14, 14, 18, 22, 24, 26]      # geodes opened between two humming stones: the first ones come sooner
 const STORY_GAP := 30.0                 # the story does not keep the player waiting long
+const GUEST_REST := Vector2(170, 240)   # but after a guest has left nobody knocks for this long
 const LOW := 0.25
 const TRUST_STEPS := [0, 4, 10, 19, 32]        # points for Mesafe, Alışveriş, Merak, Güven, Sofra
 const TRUST_NAMES := ["Mesafe", "Alışveriş", "Merak", "Güven", "Sofra"]
@@ -90,6 +93,7 @@ var money := START_MONEY
 var powder := 0
 var play_time := 0.0
 var tutor := -1                         # step of the tutorial a new game begins with (Tutor.STEPS), -1: over
+var tutor_from := {}                   # the counts it was begun anew at ({}: a new game)
 var stones: Array[Dictionary] = []     # {id, mineral, quality, grams, polished, clean, place}
 var bin: Array[Dictionary] = []        # uncracked: {shell, dusty, grams, memory}
 var on_bench: Array[Dictionary] = []   # taken out of the bin, not opened yet (saved back into it)
@@ -98,7 +102,7 @@ var research: Array[String] = []
 var rooms := {}                        # Vector2i -> room id
 var flags := {}
 var orders: Array[Dictionary] = []
-var order_wait := 60.0
+var order_wait := FIRST_ORDER
 var guest_list := {}                   # the long list a visitor left (GuestList.make), {} = none
 var list_wait := 0.0                   # seconds until somebody may leave the next one
 var gifts: Array[String] = []          # presents on the shelf (GiftData), in the order they came
@@ -113,6 +117,7 @@ var zone := "akinti"
 var stats := {"cracked": 0, "perfect": 0, "sold": 0, "earned": 0, "orders": 0, "caught": 0, "visits": 0, "polished": 0, "charged": 0, "cleaned": 0, "flights": 0, "mended": 0, "lists": 0}
 var visits: Array[String] = []         # visit scenes already played
 var visit_wait := 0.0
+var guest_left := -1000.0               # when the last guest went out of the door (play_time)
 var caller := ""                       # who stands at the airlock: "story:<scene>", "talk:<who>" or ""
 var drones: Array[Dictionary] = [DroneData.fresh()]      # the first is the player's own (DroneData.fresh)
 var parts: Array[String] = []          # drone parts bought and not mounted yet
@@ -151,11 +156,7 @@ func tick(delta: float) -> void:
 	_drain("air", AIR_DRAIN * (0.45 if has_room("sera") else 1.0) * delta)
 	for id in demand:
 		demand[id] = minf(1.0, float(demand[id]) + Economy.DEMAND_BACK * delta / 60.0)
-	order_wait -= delta
-	if order_wait <= 0.0:
-		order_wait = ORDER_EVERY * rng.randf_range(0.8, 1.2)
-		if can_take_orders() and orders.size() < MAX_ORDERS:
-			add_order(OrderBook.make(self, rng))
+	_wait_for_orders(delta)
 	if guest_list.is_empty():
 		list_wait = maxf(0.0, list_wait - delta)
 	elif play_time > float(guest_list["until"]):
@@ -964,6 +965,20 @@ func set_auto(i: int, on: bool) -> bool:
 
 # --- orders --------------------------------------------------------------------------
 
+## The clock for the next order only runs while one may come: nobody waits
+## longer because the board was full or no guest had been here yet.
+func _wait_for_orders(delta: float) -> void:
+	if not can_take_orders() or orders.size() >= MAX_ORDERS:
+		return
+	var first: bool = int(stats["orders"]) == 0 and orders.is_empty()
+	if orders.is_empty():
+		order_wait = minf(order_wait, FIRST_ORDER if first else ORDER_SOON)
+	order_wait -= delta
+	if order_wait <= 0.0:
+		order_wait = ORDER_EVERY * rng.randf_range(0.8, 1.2)
+		add_order(OrderBook.first(self) if first else OrderBook.make(self, rng))
+
+
 func can_take_orders() -> bool:
 	return int(stats["visits"]) > 0
 
@@ -1194,7 +1209,8 @@ func check_story() -> void:
 		changed = true
 	if changed:
 		if caller == "" and StoryData.waiting_visit(self) != "":
-			visit_wait = minf(visit_wait, STORY_GAP) if visit_wait > 2.0 else STORY_GAP
+			var soon := maxf(STORY_GAP, GUEST_REST.x - (play_time - guest_left))
+			visit_wait = minf(visit_wait, soon) if visit_wait > 2.0 else soon
 		story_changed.emit()
 
 
@@ -1250,6 +1266,7 @@ func waiting() -> Dictionary:
 ## The door closed behind them.
 func visit_over(v: Dictionary) -> void:
 	caller = ""
+	guest_left = play_time
 	visit_wait = rng.randf_range(VISIT_GAP.x, VISIT_GAP.y)
 	visitor_waiting.emit(false)
 	if v["kind"] == "story":
@@ -1262,7 +1279,13 @@ func visit_over(v: Dictionary) -> void:
 			notice.emit("Seranın çayı demlendi. %s fincanı iki eliyle tuttu." % VisitData.who(v["who"])["name"])
 		_leave_list(v["who"])
 	if StoryData.waiting_visit(self) != "":
-		visit_wait = minf(visit_wait, STORY_GAP)
+		visit_wait = minf(visit_wait, rng.randf_range(GUEST_REST.x, GUEST_REST.y))
+
+
+## The film outside is over: somebody was standing on the hill.
+func saw_somebody() -> void:
+	flags["saw_one"] = true
+	check_story()
 
 
 func mark_visit(id: String) -> void:
@@ -1299,9 +1322,16 @@ func finish(how: String) -> void:
 
 # --- saving ---------------------------------------------------------------------------------
 
-const PLAIN := ["look", "player_name", "money", "powder", "play_time", "tutor", "stones", "bin", "tools", "research", "flags", "orders", "order_wait", "guest_list", "list_wait", "gifts", "demand", "owed", "found",
-	"energy", "air", "trust", "memories", "zone", "stats", "visits", "visit_wait", "caller", "drones", "parts", "laser_wait", "tea", "tea_wait", "memory_due", "said",
+const PLAIN := ["look", "player_name", "money", "powder", "play_time", "tutor", "tutor_from", "stones", "bin", "tools", "research", "flags", "orders", "order_wait", "guest_list", "list_wait", "gifts", "demand", "owed", "found",
+	"energy", "air", "trust", "memories", "zone", "stats", "visits", "visit_wait", "guest_left", "caller", "drones", "parts", "laser_wait", "tea", "tea_wait", "memory_due", "said",
 	"story_done", "ending"]
+
+
+## The tutorial from its first card, whatever was done before.
+func begin_tutor() -> void:
+	tutor = 0
+	for k: String in ["cracked", "caught", "sold"]:
+		tutor_from[k] = int(stats[k])
 
 
 func to_dict() -> Dictionary:
@@ -1328,7 +1358,7 @@ static func from_dict(d: Dictionary) -> GameState:
 	s.money = int(d.get("money", START_MONEY))
 	for k in ["powder", "tea", "memory_due", "tutor"]:
 		s.set(k, int(d.get(k, s.get(k))))
-	for k in ["play_time", "order_wait", "list_wait", "energy", "air", "visit_wait", "laser_wait", "tea_wait"]:
+	for k in ["play_time", "order_wait", "list_wait", "energy", "air", "visit_wait", "guest_left", "laser_wait", "tea_wait"]:
 		s.set(k, float(d.get(k, s.get(k))))
 	for k in ["zone", "ending", "caller"]:
 		s.set(k, String(d.get(k, s.get(k))))
@@ -1367,6 +1397,8 @@ static func from_dict(d: Dictionary) -> GameState:
 		s.owed[StringName(m)] = float(d["owed"][m])
 	for f in d.get("flags", {}):
 		s.flags[String(f)] = bool(d["flags"][f])
+	for c in d.get("tutor_from", {}):
+		s.tutor_from[String(c)] = int(d["tutor_from"][c])
 	for w in d.get("trust", {}):
 		s.trust[String(w)] = int(d["trust"][w])
 	for m in d.get("memories", {}):
@@ -1384,6 +1416,9 @@ static func from_dict(d: Dictionary) -> GameState:
 			s.drones.append(DroneData.from_dict(dr))
 	else:
 		s._bring_drones()
+	if "ise_gore" in s.story_done and not "ayak" in s.story_done:          # a save from before the loose bolt
+		s.story_done.append("ayak")
+		s.flags["saw_one"] = true
 	var hums: Array[String] = []
 	for g in s.bin:                        # an older save may hold a humming stone that is known already
 		if s._hums(g) and (s.memories.has(g["memory"]) or g["memory"] in hums):

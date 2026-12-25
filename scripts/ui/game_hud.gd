@@ -1,15 +1,16 @@
 class_name GameHud
 extends CanvasLayer
-## What lies over the picture while playing: the goal (upper left), the purse
-## with the two station gauges (upper right), news that come and go under it,
-## and at the bench the tool strip and the geode's own card. Few words, large
-## type, nothing that blinks.
+## What lies over the picture while playing: the goal (upper left), the clock,
+## the purse and the two station gauges (upper right), news that come and go
+## under them, the keys that work right now (lower left), and at the bench the
+## tool strip and the geode's own card. Few words, large type, nothing that
+## blinks.
 
+const SLOW := 0.2                                       # seconds between two looks at what changes slowly
 const NOTE_TIME := 5.5
 const SAID_TIME := 3.6
 const STEPS := ["Yar", "Süpür", "Temizle"]                # what is done to a stone at the bench ...
 const STEP_GAUGE := ["Çatlak", "Gevşedi", "Temiz"]      # ... and what tells how far it is
-const HOW_LONG := 5                                     # so many stones long the card says how
 
 var state: GameState
 var room: WorkshopRoom
@@ -19,9 +20,10 @@ var purse: PanelContainer
 var strip: PanelContainer
 var geode: PanelContainer
 var said: PanelContainer
-var keys: Control
+var keys: KeySlip
 var _goal_box: VBoxContainer
 var _goal_id := ""
+var _clock: Label
 var _money: Label
 var _money_shown := 0.0
 var _energy: Control
@@ -61,7 +63,6 @@ func setup(p_state: GameState, p_room: WorkshopRoom) -> void:
 	tutor = Tutor.new()
 	root.add_child(tutor)
 	tutor.setup(state, room)
-	tutor.moved.connect(func() -> void: _show_geode.call_deferred())
 	_build_goal()
 	_build_purse()
 	_build_bench()
@@ -70,6 +71,7 @@ func setup(p_state: GameState, p_room: WorkshopRoom) -> void:
 	state.money_changed.connect(_on_money)
 	state.notice.connect(note)
 	state.story_changed.connect(_on_story)
+	state.visitor_waiting.connect(func(_on: bool) -> void: _show_goal())
 	state.orders_changed.connect(_refresh_slow)
 	state.tool_added.connect(func(id: String) -> void:
 		note("Yeni alet: %s" % ToolData.info(id)["name"], "check")
@@ -125,8 +127,8 @@ func _show_goal() -> void:
 		return
 	_goal_id = s["id"]
 	var pr := StoryData.progress_text(s, state)
-	_goal_box.add_child(UiKit.row(8, [UiKit.grow(UiKit.heading(s["title"], 23)), UiKit.text(pr, 18, UiKit.ORANGE, UiKit.STRONG)]))
-	var p := UiKit.para(s["goal"], 17.5, UiKit.INK)
+	_goal_box.add_child(UiKit.row(8, [UiKit.grow(UiKit.heading(StoryData.title(s, state), 23)), UiKit.text(pr, 18, UiKit.ORANGE, UiKit.STRONG)]))
+	var p := UiKit.para(StoryData.goal(s, state), 17.5, UiKit.INK)
 	p.custom_minimum_size.x = 254
 	_goal_box.add_child(p)
 	goal.reset_size()
@@ -150,12 +152,14 @@ func _on_story() -> void:
 # --- purse and gauges --------------------------------------------------------------------
 
 func _build_purse() -> void:
+	_clock = UiKit.text(UiKit.clock_text(state.play_time), 22, UiKit.INK, UiKit.STRONG)
+	_clock.custom_minimum_size.x = 56.0 * UiKit.text_scale          # the digits differ in width, the slip should not
 	_money = UiKit.text("0", 27, UiKit.INK, UiKit.STRONG)
 	_energy = UiKit.gauge(1.0, 92, GameState.LOW)
 	_air = UiKit.gauge(1.0, 92, GameState.LOW)
 	var money := UiKit.row(6, [UiKit.mark("shard", 26, UiKit.PURPLE), _money])
 	money.custom_minimum_size.x = 92
-	var row := UiKit.row(18, [money, UiKit.row(5, [UiKit.mark("bolt", 21), _energy]), UiKit.row(5, [UiKit.mark("air", 21), _air])])
+	var row := UiKit.row(18, [UiKit.row(6, [UiKit.mark("clock", 21), _clock]), money, UiKit.row(5, [UiKit.mark("bolt", 21), _energy]), UiKit.row(5, [UiKit.mark("air", 21), _air])])
 	purse = UiKit.boxed(UiKit.slip_box(Vector2(20, 10), 24.0), row)
 	purse.name = "Purse"
 	purse.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -324,8 +328,10 @@ func _show_geode() -> void:
 		_show_finished(gb)
 		return
 	var tip := ""
-	if memory:
-		tip = "Çatalı gezdir, sesi tutunca bekle." if room.tools.held == "fork" else "Vurma, dinlemek lazım."
+	if memory and not gb.workable():
+		tip = "Vurma, dinlemek lazım. Aleti sende yok, kenara koy."
+	elif memory:
+		tip = "Çatalı taşta gezdir. Çubuk dolunca orada bekle." if room.tools.held == "fork" else "Buna vurulmaz. Rezonans çatalını al."
 	elif gb.covered(ShellCover.DUST) > GeodeBench.DUST_BLOCKS:
 		tip = "Toz deseni örtüyor."
 	elif gb.covered(ShellCover.ICE) > GeodeBench.ICE_BLOCKS:
@@ -336,12 +342,13 @@ func _show_geode() -> void:
 			tip = habits[0] + ("" if habits.size() < 2 else ", " + habits[1].to_lower()) + "."
 	if tip != "":
 		_geode_box.add_child(_geode_tip(tip))
+	if memory and gb.workable():
+		_add_tuning()
 	if not memory:
 		_work_gauge = UiKit.gauge(_work_done(), 118, 0.0, UiKit.ORANGE_FILL)
 		_whole_gauge = UiKit.gauge(gb.integrity / 100.0, 118, 0.0)
 		_geode_box.add_child(UiKit.row(8, [UiKit.grow(UiKit.text(STEP_GAUGE[clampi(gb.fine.stage - 1, 1, 2) if inside else 0], 16, UiKit.INK_SOFT)), _work_gauge]))
 		_geode_box.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Sağlamlık", 16, UiKit.INK_SOFT)), _whole_gauge]))
-		_add_how(gb)
 	if gb.can_set_aside():
 		var b := UiKit.button("Kenara koy", func() -> void: gb.set_aside(), "quiet")
 		b.name = "Aside"
@@ -350,6 +357,16 @@ func _show_geode() -> void:
 		_geode_box.add_child(UiKit.seam())
 		_geode_box.add_child(UiKit.row(7, [UiKit.key(KeyMap.name_of("put_aside"), 15), b, UiKit.gap()]))
 	geode.reset_size()
+
+
+## The humming stone and the fork: how near the note is, how many were found.
+func _add_tuning() -> void:
+	if room.tools.held != "fork":
+		_geode_box.add_child(UiKit.row(7, [UiKit.key(ToolData.number("fork"), 15), UiKit.text("Rezonans çatalı", 17, UiKit.INK)]))
+		return
+	_work_gauge = UiKit.gauge(_work_done(), 118, 0.0, UiKit.PURPLE)
+	_geode_box.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Ses", 16, UiKit.INK_SOFT)), _work_gauge]))
+	_geode_box.add_child(UiKit.row(8, [UiKit.grow(UiKit.text("Tutan ses", 16, UiKit.INK_SOFT)), UiKit.text("%d / %d" % [room.tools.notes, BenchTools.NOTES], 17, UiKit.INK, UiKit.STRONG)]))
 
 
 ## Split, dig out, clean: where the work stands (3 = all of it is done).
@@ -367,32 +384,11 @@ func _steps(now: int) -> Control:
 ## 0 .. 1 of the step the player is at.
 func _work_done() -> float:
 	var gb := room.geode_bench
+	if gb.shell == GeodeBench.MEMORY:
+		return 0.62 * room.tools.nearness + 0.38 * room.tools.progress
 	if not gb.fine.is_open():
 		return gb.split.share()
 	return clampf(gb.fine.freedom() / FineWork.EASY, 0.0, 1.0) if gb.fine.stage == FineWork.Stage.DIG else gb.fine.clean()
-
-
-## What the hands can do now, for the first stones; after that only what is
-## easily forgotten.
-func _add_how(gb: GeodeBench) -> void:
-	var early: bool = state.stats["cracked"] < HOW_LONG and not tutor.speaks()      # (the tutorial shows the same keys)
-	var rows: Array = []
-	if gb.fine.is_open():
-		match gb.fine.stage:
-			FineWork.Stage.DIG:
-				if early:
-					rows = [["Sol tık", "basılı tut, kumu süpür"], ["%s %s" % [KeyMap.name_of("move_left"), KeyMap.name_of("move_right")], "taşı çevir"], ["4", "gevşeyince kıskaç"]]
-			FineWork.Stage.LIFT, FineWork.Stage.CLEAN:
-				if early:
-					rows = [["Sol tık", "basılı tut, fırçala"], ["Sağ tık", "elinde çevir"], ["Boşluk", "su sık"]]
-				rows.append([KeyMap.name_of("interact"), "böyle bırak"])
-	elif early and gb.may_work():
-		rows = [["Sol tık", "kısa: dinle"], ["Sol tık", "basılı tut, bırak: vur"], ["%s %s" % [KeyMap.name_of("move_left"), KeyMap.name_of("move_right")], "taşı çevir"]]
-	if rows.is_empty():
-		return
-	_geode_box.add_child(UiKit.seam())
-	for row: Array in rows:
-		_geode_box.add_child(UiKit.row(7, [UiKit.key(row[0], 14), UiKit.text(row[1], 16, UiKit.INK_SOFT)]))
 
 
 ## The clean stone in the hand: how it came out and what it is worth.
@@ -401,7 +397,7 @@ func _show_finished(gb: GeodeBench) -> void:
 	var tone: Color = {"kusursuz": UiKit.GREEN, "temiz": UiKit.INK}.get(gb.quality, UiKit.ORANGE)
 	_geode_box.add_child(UiKit.row(8, [UiKit.grow(UiKit.text(Economy.QUALITY_NAME[gb.quality], 20, tone, UiKit.STRONG)), UiKit.money(state.price_of(stone), 23)]))
 	if not state.found.has(gb.mineral):
-		_geode_box.add_child(_geode_tip("Bunu ilk kez buldun, deftere yazdın."))
+		_geode_box.add_child(_geode_tip("Bunu ilk kez buldun, tablete yazdın."))
 	_geode_box.add_child(UiKit.seam())
 	_geode_box.add_child(UiKit.row(7, [UiKit.key(KeyMap.name_of("interact"), 15), UiKit.text("Tepsiye koy", 17, UiKit.INK)]))
 	geode.reset_size()
@@ -443,24 +439,19 @@ func say(s: String) -> void:
 
 
 func _build_keys() -> void:
-	keys = UiKit.boxed(UiKit.slip_box(Vector2(15, 8), 20.0), UiKit.row(8, [UiKit.key(KeyMap.name_of("notebook"), 15), UiKit.text("Defter", 17), UiKit.gap(4.0),
-		UiKit.key(KeyMap.name_of("drone_up"), 15), UiKit.text("Zıpla", 17), UiKit.gap(4.0),
-		UiKit.key(KeyMap.name_of("view"), 15), UiKit.text("Bakış", 17), UiKit.gap(4.0), UiKit.key("Esc", 15), UiKit.text("Mola", 17)]))
-	keys.name = "Keys"
-	keys.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	keys.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	keys.offset_left = 26
-	keys.offset_bottom = -20
-	keys.offset_top = -20
+	keys = KeySlip.new()
 	root.add_child(keys)
+	keys.setup(room)
 
 
-## The player gave the keys new places.
+## The player gave the keys new places, or wants no lines about them.
 func refresh_keys() -> void:
 	keys.free()
 	_build_keys()
 	_show_geode()
 	show_mode()
+	if room.player.mode == WorkshopPlayer.BENCH and not room.player.busy:
+		room.player.hud.show_bench()
 
 
 ## Which slips belong to the current mode.
@@ -468,7 +459,10 @@ func show_mode() -> void:
 	var bench: bool = room.player.mode == WorkshopPlayer.BENCH and not room.player.is_transitioning()
 	strip.visible = bench and _strip_ids.size() > 1
 	geode.visible = bench and _geode_box.get_child_count() > 0
-	keys.visible = not bench and not room.player.busy and state.chapter() <= 1
+	keys.visible = KeySlip.wanted() and not room.player.busy
+	room.player.hud.set_told(KeySlip.wanted())
+	if keys.visible and not room.player.is_transitioning():
+		keys.follow()
 
 
 ## Hides everything (visits, the drone, menus) or brings it back.
@@ -494,14 +488,18 @@ func _process(delta: float) -> void:
 			said.modulate.a = _said_left / 0.4
 	if _work_gauge != null and geode.visible:
 		UiKit.set_gauge(_work_gauge, _work_done())
-		UiKit.set_gauge(_whole_gauge, room.geode_bench.integrity / 100.0)
+		if _whole_gauge != null:                    # a humming stone has none
+			UiKit.set_gauge(_whole_gauge, room.geode_bench.integrity / 100.0)
 	_slow -= delta
 	if _slow <= 0.0:
-		_slow = 0.5
+		_slow = SLOW
 		_refresh_slow()
 
 
 func _refresh_slow() -> void:
+	if keys.visible and not room.player.is_transitioning():
+		keys.follow()
+	_clock.text = UiKit.clock_text(state.play_time)
 	UiKit.set_gauge(_energy, state.energy)
 	UiKit.set_gauge(_air, state.air)
 	var s := StoryData.current(state)

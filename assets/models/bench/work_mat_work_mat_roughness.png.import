@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxsjk0cm77jjk"
 path.bptc="res://.godot/imported/work_mat_work_mat_roughness.png-167606ead999944f9c3d7a9f8da87685.bptc.ctex"
-path.astc="res://.godot/imported/work_mat_work_mat_roughness.png-167606ead999944f9c3d7a9f8da87685.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/bench/work_mat_work_mat_roughness.png"
-dest_files=["res://.godot/imported/work_mat_work_mat_roughness.png-167606ead999944f9c3d7a9f8da87685.bptc.ctex", "res://.godot/imported/work_mat_work_mat_roughness.png-167606ead999944f9c3d7a9f8da87685.astc.ctex"]
+dest_files=["res://.godot/imported/work_mat_work_mat_roughness.png-167606ead999944f9c3d7a9f8da87685.bptc.ctex"]
 
 [params]
 

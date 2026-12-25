@@ -31,7 +31,13 @@ Süre: deneme oyuncusuyla 16,5–17 saat, etrafına bakınan biriyle tahminen 20
 
 ### Öğretici (sahibin isteği, 24 Aralık 2026)
 
-Yeni oyun, filmden sonra tek tek gelen kartlarla başlar: yürü, tezgâha otur, dinle, vur, çatlağı yürüt, kumu süpür, kıskaçla çek, temizle, tepsiye bırak, dronu uçur, sat. Kart, iş yapılınca gider; işi kendiliğinden yapan oyuncu o kartı hiç görmez. Yürürken gidilecek yerin üstünde bir iğne durur, görüş dışındaysa ekranın kenarında bir ok. Mola sayfasındaki "Öğreticiyi kapat" hepsini bitirir. Eski kayıtlarda öğretici çıkmaz.
+Yeni oyun, filmden sonra tek tek gelen kartlarla başlar: yürü, tezgâha otur, dinle, vur, çatlağı yürüt, kumu süpür, kıskaçla çek, temizle, tepsiye bırak, dronu uçur, sat, tableti çıkar. Her kart basılacak tuşu resmiyle yazar; tuş denenince yanına tik konur (sahibi "hangi tuş ne işe yarıyor yazmıyor bile" dedi, 25 Aralık). Fırça, ısı tabancası, çatal ve matkap ilk gerektiği taşta bir kez anlatılır. Kart, iş yapılınca gider; işi kendiliğinden yapan oyuncu o kartı hiç görmez. Yürürken gidilecek yerin üstünde bir iğne durur, görüş dışındaysa ekranın kenarında bir ok. Mola sayfasındaki "Öğreticiyi kapat" hepsini bitirir, "Öğreticiyi aç" baştan başlatır. Eski kayıtlarda öğretici kendiliğinden çıkmaz.
+
+Öğreticiden ayrı olarak ekranın sol altında o an işe yarayan tuşlar hep yazılı durur; Ayarlar'dan kapatılır.
+
+### Tablet (sahibin isteği, 25 Aralık 2026)
+
+Oyuncu `Tab` ile elindeki tableti kaldırır. Saat, para, hava ve enerji üstünde hep yazar. İçinde sekiz sayfa var, her birinin kendi tuşu: günlük (`J`), siparişler (`P`), aletler (`L`), uzaylılar (`U`), kelimeler (`K`), anılar (`N`), taşlar (`T`), tuşlar (`H`). Eski defterin yerini aldı. Saat ekranın sağ üstünde ve bilek ekranında da görünür. Saat 08.00'de başlar ve oynanan süre kadar ilerler; oyunda gece gündüz yoktur.
 
 ## 4. Aletler
 
@@ -73,7 +79,7 @@ Sağlamlık hep görünür: kusursuz, temiz, çatlak, kırık. Kırık kristal d
 Sahibin sözü: "taşların çeşitlenmesi gerek, satıldığında hemen gelişmememiz gerek, yani kolay bitmemeli." Üçüncü soru turu yanıtsız kaldı, önerilen yapıldı: sekiz yerine **yirmi** kristal, deneme oyuncusunda 15,5–17,5, bir insanda **20–25 saat**. Taşın içi yumuşak kum olunca taş başına iş kısaldı, buna karşılık 90 zerreden pahalı şeylerin fiyatı üçte bir arttı.
 
 - Dört basamak: her taşta çıkanlar (kuvars, akik, pirit, ametist, sitrin, pembe kuvars), seyrekler, nadirler ve yalnızca zor kabuklarda bulunan beşi (ham yakut, krokoit, zümrüt, elmas, Zuvanit).
-- Her birinin huyu başka: kuma tutunursa uzun süpürülür, kirliyse uzun temizlenir, kırılgansa çabuk çatlar. Defterdeki Taşlar sayfası bunu gösterir.
+- Her birinin huyu başka: kuma tutunursa uzun süpürülür, kirliyse uzun temizlenir, kırılgansa çabuk çatlar. Tabletteki Taşlar sayfası bunu gösterir.
 - Her kristalin kırık hâli var: elde, tepside, rafta ve resimde kırık durur.
 
 ### Konukların listesi (sahibin isteği: kota olsun, cezası olmasın)
@@ -84,7 +90,7 @@ Alışverişe başladıktan sonra bir konuk giderken duvara bir liste asar, yan�
 
 Sahibin sözleri: "drone'u biz kontrol edelim, taşları biz toplayalım, sonrasında biz getirelim; kontrolleri kolay olsun … drone'lar arızalanabilir olsun, arızalandığında biz sorunu çözelim, bir rehber tarzında oyuncuya öğretelim … drone'a ait bir tarayıcı olsun, çalıştırdığımızda 3-5 saniye taşları rahat görünebilir şekilde göstersin … ileride drone'ları kendimiz geliştirip otonom şekilde taş toplatabiliriz, gelişmiş robot malzemeleri satın alırız ve kendimiz monte ederiz, bir bilgisayara bağlayıp otonom sisteme geçtiğimizde drone'lar kendisi getirsin … drone kontrolleri de kolay olmalı ama basit gözükmemeli."
 
-1. **Uçur:** oyuncu dronu kuşakta kendi uçurur, taşı kendi tutar, gemiye kendi getirir. Bu, çekim ışınının yerine geçti ve oyunun başından beri vardır. Dron holün ortasındaki kaidede durur, asansörle iner, DRON ÇIKIŞI kapağından çıkar ve onun yanındaki DRON GİRİŞİ kapağından geri girer. Yer, tepeler, kayalar ve geminin çevresindeki eşyalar katıdır. Fare bakılan yer, W oraya uçar; ilk uçuşta altı adımlık bir öğretme vardır.
+1. **Uçur:** oyuncu dronu kuşakta kendi uçurur, taşı kendi tutar, gemiye kendi getirir. Bu, çekim ışınının yerine geçti ve oyunun başından beri vardır. Dron holün ortasındaki kaidede durur, asansörle iner, DRON ÇIKIŞI kapağından çıkar ve onun yanındaki DRON GİRİŞİ kapağından geri girer. Yer, tepeler, kayalar ve geminin çevresindeki eşyalar katıdır. Fare bakılan yer, W oraya uçar; ilk uçuşta altı adımlık bir öğretme vardır. Taşlar havada durmaz, uydunun tozunda ya da bir kayanın üstünde yatar. Her uçuşta geminin dört bir yanına yeniden dağılırlar; üçü kapağın önünde, en uzağı 70 metre kadar ötededir (sahibin isteği, 25 Aralık).
 2. **Tara:** tarayıcı 3–5 saniye boyunca taşları uzaktan da rahat seçilir gösterir (küçük göz 3,6, geniş göz 5 saniye).
    **Harita (sahibin isteği, 24 Aralık 2026):** uçarken M tuşu bölgenin haritasını açar. Taranmış taşın yeri belli, taranmamışınki 5 metrelik bir çemberdir; yandaki liste her kabuktan kaç tane olduğunu, en yakınının uzaklığını ve içinden neler çıktığını gösterir. Tıklanan taşı uçarken bir iğne ve pusula gösterir. İkinci sayfada dört bölgenin hangi kabuktan ne kadar taşıdığı yazar.
 3. **Tamir et:** her uçuş dronu biraz yıpratır, çarpmak daha çok. Beş arıza var (motor, pil, kablo, kıskaç, göz); her birinin dışarıdan görünen bir belirtisi olur. Oyuncu kaidenin başına geçer ve parçaları eliyle söküp takar: çevirir, çeker, fırçalar, yerine iter. Yanında sayfa sayfa resimli bir el kitabı açık durur; hangi arızanın nasıl anlaşıldığını, sırada ne olduğunu gösterir. Tamir para istemez.
@@ -133,6 +139,8 @@ Seçim yalnızca görünüştür; hiçbir seçim oyunu kolaylaştırmaz ya da zo
 **Karar 9:** Hem yanına gelirler hem terminalden yazarlar. Geldiklerinde gerçekten kapıdan girer, tezgâhına ve raflarına bakarlar.
 
 **Dil:** Kendi dillerinde konuşurlar ("Zib zab. Zuva ba zubiri?"), altında çevirisi çıkar. Kelimeler rastgele değil: aynı kelime hep aynı anlama gelir. Çevirmen başta kötüdür, cümlelerin yarısını boş bırakır. Araştırma ve güven arttıkça cümleler tamamlanır.
+
+**Gelişlerinden önce kısa filmler (sahibin isteği, 25 Aralık 2026).** Hikâyedeki konuklar içeri girmeden önce dışarıda görünür. İlkinde hiçbir şey olmaz: oyuncu geminin gevşeyen ayağını sıkarken tepede birinin durduğunu görür, o da arkasını dönüp gider. Sonra gelen on konuğun her birinin kendi filmi var; Ziravi merdivenin dibine üç taş dizer, Ubzum merdivenin demirine vurup dinler, Zaleya kapıyı çalmadan önce kucağındaki bezi dinler. Esc filmi geçer. Bir konuk gidince üç dört dakika kimse gelmez.
 
 **Yakınlaşma yavaş olur.** Beş basamak: *Mesafe → Alışveriş → Merak → Güven → Sofra.* Basamak parayla geçilmez; verdiğin sözleri tutmak, anıları geri vermek ve doğru soruyu sormakla geçilir.
 
@@ -188,7 +196,7 @@ Son karede kamera oyuncunun gözündedir ve oyun oradan devam eder.
 
 **Araştırma ağacı (Karar 21):** 24 düğüm, üç dal: *aletler, toplama, yabancılar*. Üç dal sonunda *Eve Dönüş Kapısı*nda birleşir.
 
-**Siparişler (Karar 10):** Süre sınırı yok. İstersen süreli bonus için acele edersin (15–25 dakika); kaçırırsan yalnızca bonus gider.
+**Siparişler (Karar 10):** Süre sınırı yok. İstersen süreli bonus için acele edersin (15–25 dakika); kaçırırsan yalnızca bonus gider. İlk uzaylı gidince ilk sipariş birkaç saniye içinde gelir, liste boş kalırsa yenisi iki dakikayı bulmaz (sahibi "onu beklemek oyuncuyu yorar" dedi, 25 Aralık).
 
 ## 10. Görünüş, menüler, ses
 
@@ -202,7 +210,7 @@ Son karede kamera oyuncunun gözündedir ve oyun oradan devam eder.
 
 1. Hangar eşyaları ve alet panosu (Blender), yeni ışık.
 2. Oyunun temeli: para, taş envanteri, kayıt.
-3. Menüler: ana menü, karakter seçimi, terminal, defter, araştırma, plan, ayarlar.
+3. Menüler: ana menü, karakter seçimi, terminal, tablet, araştırma, plan, ayarlar.
 4. Yeni aletler ve yeni kabuklar.
 5. Çekim ışını (sonradan yerini oyuncunun uçurduğu dron aldı).
 6. Depo ve öteki odalar.

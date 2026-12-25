@@ -331,3 +331,69 @@ func test_a_geode_can_be_put_aside_until_its_tool_is_there() -> bool:
 	ok = _check(gb.workable(), "with the heat gun it can be worked") and ok
 	_free(t)
 	return ok
+
+
+## What a player does who was only told to move the fork over the stone: no
+## button, no ear for the notes, only the bar and the glimmer.
+func test_the_fork_sings_without_a_button() -> bool:
+	var info := {"shell": "ani_tasi", "dusty": false, "grams": 120, "memory": "su_canlari"}
+	var t := _tools("ani_tasi", info)
+	var gb := t.gb
+	t.seated = true
+	gb.input_enabled = true
+	t.choose("fork")
+	var ok := true
+	var r: float = gb.active.get_meta("radius")
+	for k in BenchTools.NOTES:
+		var best := -1.0
+		var where := 0.0
+		for i in 13:                                  # once across, watching the bar
+			var x := lerpf(-0.8, 0.8, i / 12.0) * r
+			_touch(t, Vector3(x, 0.5 * sqrt(r * r - x * x), sqrt(r * r - x * x)))
+			t._idle = 0.0
+			t.pressing = false
+			t.work(0.05)
+			if t.nearness > best:
+				best = t.nearness
+				where = x
+		ok = _check(best > 0.9, "note %d never shows: %.2f" % [k, best]) and ok
+		_touch(t, Vector3(where, 0.5 * sqrt(r * r - where * where), sqrt(r * r - where * where)))
+		t.pressing = false
+		for i in 40:                                  # and rests there
+			t.work(1.0 / 30.0)
+			if gb.state != GeodeBench.State.IDLE or t.notes > k:
+				break
+	ok = _check(gb.state == GeodeBench.State.REVEALED, "opened: state %d, %d notes" % [gb.state, t.notes]) and ok
+	_free(t)
+	return ok
+
+
+## The humming stone lies at the back of the row or in the bin: with the fork
+## it comes to the mat by itself when the player sits down.
+func test_the_humming_stone_comes_to_the_mat() -> bool:
+	var ok := true
+	for where: String in ["row", "bin"]:
+		var t := _tools("standart_gri", {"shell": "standart_gri", "dusty": false, "grams": 100, "memory": ""})
+		var gb := t.gb
+		var pile: Array = []
+		var hums := {"shell": "ani_tasi", "dusty": false, "grams": 120, "memory": "su_canlari"}
+		gb.supply = func() -> Dictionary: return {} if pile.is_empty() else pile.pop_front()
+		gb.memory_waits = func() -> bool: return pile.any(func(g: Dictionary) -> bool: return g["memory"] != "")
+		gb.put_back = func(g: Dictionary) -> void:
+			pile.append(g)
+			gb.refill(false)
+		for g in gb.queue.duplicate():
+			gb.queue.erase(g)
+			gb._dispose(g)
+		for i in gb.queue_slots.size():
+			pile.append({"shell": "kumtasi_kehribar", "dusty": false, "grams": 100, "memory": ""})
+		if where == "row":
+			pile[-1] = hums
+		gb.refill(false)
+		if where == "bin":
+			pile.push_front(hums)
+		gb.input_enabled = false
+		gb.set_input_enabled(true)
+		ok = _check(gb.shell == GeodeBench.MEMORY and gb.queue.size() == gb.queue_slots.size(), "from the %s: %s on the mat" % [where, gb.shell]) and ok
+		_free(t)
+	return ok

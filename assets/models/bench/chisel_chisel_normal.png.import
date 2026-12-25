@@ -4,9 +4,8 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cuxr016owio7e"
 path.s3tc="res://.godot/imported/chisel_chisel_normal.png-3ebcfc3fefccf91230d8581da058baa2.s3tc.ctex"
-path.etc2="res://.godot/imported/chisel_chisel_normal.png-3ebcfc3fefccf91230d8581da058baa2.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -16,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/bench/chisel_chisel_normal.png"
-dest_files=["res://.godot/imported/chisel_chisel_normal.png-3ebcfc3fefccf91230d8581da058baa2.s3tc.ctex", "res://.godot/imported/chisel_chisel_normal.png-3ebcfc3fefccf91230d8581da058baa2.etc2.ctex"]
+dest_files=["res://.godot/imported/chisel_chisel_normal.png-3ebcfc3fefccf91230d8581da058baa2.s3tc.ctex"]
 
 [params]
 
